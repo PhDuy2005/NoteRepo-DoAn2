@@ -54,6 +54,8 @@ tasks.check {
 
 Replace `projectPackageRegExp` when BASE_PACKAGE changes (escape literal dots). If Kotlin DSL cannot resolve `Checkstyle`/`Pmd`, import `org.gradle.api.plugins.quality.Checkstyle` and `org.gradle.api.plugins.quality.Pmd` at top of script. Keep no `ignoreFailures=true`, broad exclusions or `-x` in CI.
 
+Lombok annotation processing must run for both main and test compilation. Checkstyle and PMD still inspect authored Java source; generated accessors and constructors do not excuse violations or justify disabling rules. If an annotation causes a false positive, verify it with the actual report and apply the narrow exception policy below.
+
 ## config/checkstyle/checkstyle.xml
 
 ```xml

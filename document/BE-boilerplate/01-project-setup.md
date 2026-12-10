@@ -40,16 +40,20 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.flywaydb:flyway-mysql")
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
     runtimeOnly("com.mysql:mysql-connector-j")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testCompileOnly("org.projectlombok:lombok")
+    testAnnotationProcessor("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 tasks.withType<Test>().configureEach { useJUnitPlatform() }
 ```
 
-Integration tests use real MySQL (CI service/container), not H2 as an acceptance substitute. No Lombok baseline; explicit constructors and accessors. Optional Lombok requires compatible annotation processing and quality rule review. No frontend, AI, batch, mail or Azure dependencies by default.
+Integration tests use real MySQL (CI service/container), not H2 as an acceptance substitute. Lombok is available to main and test sources through compile-only dependencies and annotation processors; Spring Boot dependency management supplies its version. Verify Lombok and Java 21 compatibility during implementation. Follow the usage limits in 02 and run the quality gates in 07. No frontend, AI, batch, mail or Azure dependencies by default.
 
 Main class `BackendApplication.java` at root package: standard `@SpringBootApplication`, `SpringApplication.run(BackendApplication.class, args)`. Use `@ConfigurationPropertiesScan` for typed config if chosen.
 
@@ -125,6 +129,6 @@ volumes:
   db_data:
 ```
 
-Pin an exact image digest in production. Local `mysql:8.4` tracks the 8.4 patch series deliberately. Compose variables are not automatically exported into the JVM process. Commit `.env.example` with placeholders, not actual values; ignore `.env`, `.env.*` except `.env.example`, `.gradle/`, `build/`, IDE files, logs, local data. The example includes DB_NAME, DB_URL (e.g. `jdbc:mysql://localhost:3306/app_db`), DB_USERNAME, DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET_BASE64, JWT_ISSUER, JWT_AUDIENCE, CORS_ALLOWED_ORIGINS. Document how to export values into the running shell/IDE; do not source untrusted files.
+Pin an exact image digest in production. Local `mysql:8.4` tracks the 8.4 patch series deliberately. Copy [the environment template](.env.example) into the generated project's root as `.env.example`, then copy it to `.env` locally and fill the blank secrets before starting. Keep `DB_URL` and `DB_NAME`/`DB_PORT` consistent if changed. Compose reads `.env` for interpolation, but does not export its variables into the JVM process; configure the same application variables in the shell or IDE before `bootRun`. Never source an untrusted env file. Ignore `.env`, `.env.*` except `.env.example`, `.gradle/`, `build/`, IDE files, logs, local data. Admin bootstrap credentials are supplied temporarily to the one-off process as specified in 06, never stored in `.env`.
 
 Local start: create random passwords and a signing secret (`openssl rand -base64 32`), populate local env, `docker compose up -d --wait db`, `./gradlew bootRun`. Windows: `gradlew.bat bootRun` in PowerShell with `$env:...` values. Health check `GET /actuator/health` returns UP only when healthy. Database recreation via `docker compose down -v` is destructive and never a default troubleshooting step.

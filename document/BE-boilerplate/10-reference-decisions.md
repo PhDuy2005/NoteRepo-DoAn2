@@ -16,6 +16,7 @@ Reference repository: `PhDuy2005/Java-CoBan` (formerly `DuyPTK/Java-CoBan`), bra
 | Subject | New baseline | Reason |
 |---|---|---|
 | Packaging | feature-first, lowercase, layer names preserved | reusable across unrelated domains |
+| Lombok | compile-only and annotation processing for main/test, with restricted entity usage | reduce repetitive code while keeping persistence and secret-bearing behavior explicit |
 | Stack | actual Java 21 / Boot 4 / Gradle Kotlin DSL | match current project rather than stale old boilerplate |
 | User identity | Long ID, normalized username, many-to-many roles | close to current implementation; simpler than UUID generator |
 | Auth | standard Spring Security JWT / Nimbus, HS256 | remove handwritten signing/verification |

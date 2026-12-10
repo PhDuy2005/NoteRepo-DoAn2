@@ -23,7 +23,7 @@ Environment-specific passwords, signing keys and admin credentials are **not** i
 
 | Stage | Specification | Deliverables / acceptance |
 |---|---|---|
-| A | [01 — Project setup](01-project-setup.md) | Gradle wrapper, dependencies, application configuration, local MySQL, README |
+| A | [01 — Project setup](01-project-setup.md) and [.env.example](.env.example) | Gradle wrapper, dependencies, application configuration, local MySQL, README |
 | A | [02 — Architecture & conventions](02-architecture-conventions.md) | canonical tree, layer rules, naming, example extension |
 | A | [03 — Common & API contract](03-common-api.md) | error envelope, validation, pagination, trace ID |
 | B | [04 — User domain & persistence](04-user-domain.md) | entities, repositories, Flyway, default roles |
@@ -39,7 +39,7 @@ All links are mandatory except explicitly marked optional extensions. Read 01–
 ## 3. Non-negotiable baseline
 
 - Feature-first packages; within features use entity, DTO, repository, service, controller. Controller -> service -> repository; entities do not depend on transport or security.
-- Backend only, single deployable application, MySQL + Flyway, `ddl-auto=validate`, constructor injection, DTOs at the HTTP boundary.
+- Backend only, single deployable application, MySQL + Flyway, `ddl-auto=validate`, constructor injection, DTOs at the HTTP boundary. Lombok is configured for main and test sources; use it within the rules in 02.
 - Public registration always grants USER only. ADMIN endpoints are denied unless the current persisted account has ADMIN; user status and token version are checked on each bearer request. JWT access-only (15 minutes), no refresh token in v1. Logout revokes all tokens for the current account. No handmade JWT parser.
 - No secret defaults in committed code, no wildcard credentialed CORS, no password/token in logs or returned user DTO, no hard-coded admin account.
 - Both production and test source must pass Checkstyle and PMD, with explicit rule-specific and justified exceptions only. Tests must exercise actual security filter chain and real MySQL migrations.
