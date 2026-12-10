@@ -1,0 +1,96 @@
+:root {
+  /* Base Palette (StudyFlow Figma Foundations) */
+  --palette-blue-500: #4765bc;
+  --palette-blue-600: #39529e;
+  --palette-blue-50: #eaf0ff;
+
+  --palette-slate-50: #f5f7fa;
+  --palette-slate-100: #eff2f6;
+  --palette-slate-150: #f1f4f9;
+  --palette-slate-200: #dde3ea;
+  --palette-slate-300: #c4cdd8;
+  --palette-slate-400: #8391a2;
+  --palette-slate-600: #647386;
+  --palette-slate-900: #1c2938;
+  --palette-white: #ffffff;
+
+  --palette-green-50: #eaf5ed;
+  --palette-green-700: #2b7951;
+
+  --palette-amber-50: #fff3df;
+  --palette-amber-800: #956011;
+
+  --palette-red-50: #faeeee;
+  --palette-red-600: #ba454f;
+  --palette-red-700: #9d363f;
+
+  /* Semantic Background Tokens (bg/*) */
+  --bg-canvas: var(--palette-slate-50);
+  --bg-surface: var(--palette-white);
+  --bg-subtle: var(--palette-slate-100);
+  --bg-hover: var(--palette-slate-150);
+  --bg-draft: var(--palette-blue-50);
+  --bg-success: var(--palette-green-50);
+  --bg-warning: var(--palette-amber-50);
+  --bg-danger: var(--palette-red-50);
+
+  /* Semantic Text Tokens (text/*) */
+  --text-primary: var(--palette-slate-900);
+  --text-secondary: var(--palette-slate-600);
+  --text-muted: var(--palette-slate-400);
+  --text-inverse: var(--palette-white);
+  --text-accent: var(--palette-blue-500);
+  --text-success: var(--palette-green-700);
+  --text-warning: var(--palette-amber-800);
+  --text-danger: var(--palette-red-600);
+
+  /* Semantic Border Tokens (border/*) */
+  --border-subtle: var(--palette-slate-200);
+  --border-strong: var(--palette-slate-300);
+  --border-focus: var(--palette-blue-500);
+  --border-danger: var(--palette-red-600);
+  --border-success: #b7dec3;
+  --border-warning: #f3d7a4;
+
+  /* Semantic Action Tokens (action/*) */
+  --action-primary: var(--palette-blue-500);
+  --action-primary-hover: var(--palette-blue-600);
+  --action-danger: var(--palette-red-600);
+  --action-danger-hover: var(--palette-red-700);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --text-h1: 28px;
+  --text-h2: 20px;
+  --text-h3: 16px;
+  --text-body: 13px;
+  --text-label: 12px;
+  --text-caption: 11px;
+
+  /* Spacing Scale (4, 8, 12, 16, 24, 32px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Border Radii (6, 10, 14px) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  /* Layout Measurements */
+  --sidebar-width: 218px;
+  --header-height: 82px;
+  --content-max-width: 1360px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(28, 41, 56, 0.05);
+  --shadow-md: 0 4px 14px rgba(28, 41, 56, 0.08);
+  --shadow-lg: 0 12px 32px rgba(28, 41, 56, 0.14);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(71, 101, 188, 0.22);
+}

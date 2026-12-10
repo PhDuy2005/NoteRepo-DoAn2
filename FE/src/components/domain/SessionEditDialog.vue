@@ -1,0 +1,239 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import AppIcon from '@/components/icons/AppIcon.vue';
+import BaseButton from '@/components/ui/BaseButton.vue';
+import BaseSelect from '@/components/ui/BaseSelect.vue';
+import BaseTextField from '@/components/ui/BaseTextField.vue';
+import type { AcademicTask, DayOfWeek, StudySession } from '@/types/study';
+
+const props = defineProps<{
+  open: boolean;
+  session: StudySession | null;
+  tasks: AcademicTask[];
+}>();
+
+const emit = defineEmits<{
+  close: [];
+  save: [
+    payload: {
+      sessionId: string;
+      taskId: string;
+      date: string;
+      dayOfWeek: DayOfWeek;
+      startTime: string;
+      endTime: string;
+      locked: boolean;
+    },
+  ];
+  delete: [sessionId: string];
+}>();
+
+const taskId = ref('');
+const date = ref('');
+const dayOfWeek = ref('1');
+const startTime = ref('19:00');
+const endTime = ref('20:30');
+const locked = ref(false);
+const errorMsg = ref('');
+
+const DAY_OPTIONS = [
+  { value: '1', label: 'Thứ 2' },
+  { value: '2', label: 'Thứ 3' },
+  { value: '3', label: 'Thứ 4' },
+  { value: '4', label: 'Thứ 5' },
+  { value: '5', label: 'Thứ 6' },
+  { value: '6', label: 'Thứ 7' },
+  { value: '7', label: 'Chủ Nhật' },
+];
+
+const taskOptions = computed(() =>
+  props.tasks.map((t) => ({ value: t.id, label: t.title })),
+);
+
+watch(
+  () => [props.open, props.session],
+  () => {
+    if (props.session) {
+      taskId.value = props.session.taskId;
+      date.value = props.session.date;
+      dayOfWeek.value = String(props.session.dayOfWeek);
+      startTime.value = props.session.startTime;
+      endTime.value = props.session.endTime;
+      locked.value = props.session.locked;
+      errorMsg.value = '';
+    }
+  },
+);
+
+function handleSave() {
+  if (!props.session) return;
+  if (endTime.value <= startTime.value) {
+    errorMsg.value = 'Giờ kết thúc phải lớn hơn giờ bắt đầu.';
+    return;
+  }
+  errorMsg.value = '';
+  emit('save', {
+    sessionId: props.session.id,
+    taskId: taskId.value,
+    date: date.value,
+    dayOfWeek: Number(dayOfWeek.value) as DayOfWeek,
+    startTime: startTime.value,
+    endTime: endTime.value,
+    locked: locked.value,
+  });
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="open && session" class="sf-dialog-backdrop">
+      <div class="sf-dialog" role="dialog" aria-modal="true" aria-label="Chi tiết &amp; chỉnh sửa phiên học">
+        <div class="sf-dialog__header">
+          <h3 class="sf-dialog__title">Chi tiết &amp; chỉnh sửa phiên học</h3>
+          <button type="button" class="sf-dialog__close" aria-label="Đóng" @click="emit('close')">
+            <AppIcon name="close" :size="16" />
+          </button>
+        </div>
+
+        <form class="sf-dialog__body" @submit.prevent="handleSave">
+          <BaseSelect v-model="taskId" label="Công việc (Task)" :options="taskOptions" required />
+
+          <div class="sf-edit-grid">
+            <BaseSelect v-model="dayOfWeek" label="Thứ trong tuần" :options="DAY_OPTIONS" required />
+            <BaseTextField v-model="date" type="date" label="Ngày" required />
+          </div>
+
+          <div class="sf-edit-grid">
+            <BaseTextField v-model="startTime" type="time" label="Giờ bắt đầu (24h)" required />
+            <BaseTextField
+              v-model="endTime"
+              type="time"
+              label="Giờ kết thúc (24h)"
+              :error="errorMsg"
+              required
+            />
+          </div>
+
+          <label class="sf-pin-toggle">
+            <input v-model="locked" type="checkbox" />
+            <span>
+              <strong>Ghim / khóa phiên học (FR-PLAN-005)</strong>
+              <small>Giữ nguyên khung giờ này khi chạy tái lập lịch (Re-plan).</small>
+            </span>
+          </label>
+
+          <p class="sf-text-caption">
+            Lưu ý (FR-MODIFY-002): Chỉnh sửa hoặc xóa phiên học chỉ thay đổi kế hoạch, không làm thay đổi Remaining Effort của task.
+          </p>
+
+          <div class="sf-dialog__footer">
+            <BaseButton variant="danger" @click="emit('delete', session.id)">
+              <template #icon><AppIcon name="trash" :size="14" /></template>
+              Xóa phiên
+            </BaseButton>
+            <div class="sf-dialog__footer-right">
+              <BaseButton variant="secondary" @click="emit('close')">Hủy</BaseButton>
+              <BaseButton type="submit">Lưu thay đổi</BaseButton>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.sf-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(28, 41, 56, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  z-index: 50;
+}
+
+.sf-dialog {
+  width: 100%;
+  max-width: 520px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.sf-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sf-dialog__title {
+  font-size: var(--text-h3);
+  font-weight: 600;
+}
+
+.sf-dialog__close {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.sf-dialog__body {
+  padding: var(--space-4) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sf-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.sf-pin-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-canvas);
+  cursor: pointer;
+}
+
+.sf-pin-toggle input {
+  margin-top: 3px;
+}
+
+.sf-pin-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sf-pin-toggle small {
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+
+.sf-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sf-dialog__footer-right {
+  display: flex;
+  gap: var(--space-2);
+}
+</style>
