@@ -1,0 +1,55 @@
+name: backend-ci
+
+on:
+  push:
+    paths: ['BE/EduMate/EduMate/**', '.github/workflows/backend-ci.yml']
+  pull_request:
+    paths: ['BE/EduMate/EduMate/**', '.github/workflows/backend-ci.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: BE/EduMate/EduMate
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: edumate_test
+          MYSQL_USER: ci_user
+          MYSQL_PASSWORD: ci-isolated-password
+          MYSQL_ROOT_PASSWORD: ci-isolated-root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=3s --health-retries=30
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/edumate_test
+      DB_USERNAME: ci_user
+      DB_PASSWORD: ci-isolated-password
+      SPRING_PROFILES_ACTIVE: test
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: BE/EduMate/EduMate/*.gradle.kts
+      - name: Generate ephemeral signing key
+        run: echo "JWT_SECRET_BASE64=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Verify and package
+        run: ./gradlew --no-daemon clean check bootJar
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: backend-verification-reports
+          path: BE/EduMate/EduMate/build/reports/
+          if-no-files-found: warn

@@ -80,11 +80,12 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
 server:
   port: ${SERVER_PORT:8080}
-  error:
-    include-message: never
-    include-stacktrace: never
 management:
   endpoints:
     web:

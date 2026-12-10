@@ -1,0 +1,473 @@
+package com.uit.se.doan2.edumate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.SignedJWT;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import com.uit.se.doan2.edumate.security.CurrentUser;
+import com.uit.se.doan2.edumate.user.domain.dto.request.RegisterRequest;
+import com.uit.se.doan2.edumate.user.service.UserService;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class BackendIntegrationTests {
+    private static final String PASSWORD = "test-password-with-length";
+    private static final String AUTH = "/api/v1/auth";
+    private static final String USERNAME = "username";
+    private static final String REGISTER = "/register";
+    private static final String ERROR_CODE = "$.code";
+    private static final String PASSWORD_FIELD = "password";
+    private static final String SESSION_USER = "session_user";
+    private static final String ACCOUNT = "/account";
+    private static final String AUTHORIZATION = "Authorization";
+    private static final String BEARER = "Bearer ";
+    private static final String LOGIN = "/login";
+    private static final String VERSION = "ver";
+    private static final String MANAGED_USER = "managed_user";
+
+    private static final String USERS = "/api/v1/users";
+    private static final byte[] KEY = new byte[32];
+
+    static {
+        new java.security.SecureRandom().nextBytes(KEY);
+    }
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private ObjectMapper mapper;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private PasswordEncoder encoder;
+    @Autowired
+    private UserService users;
+    @Autowired
+    private ApplicationContext context;
+
+    @DynamicPropertySource
+    static void isolatedConfiguration(DynamicPropertyRegistry registry) {
+        String url = System.getenv("DB_URL");
+        if (url == null || !url.matches("jdbc:mysql://(127\\.0\\.0\\.1|localhost):[0-9]+/"
+                + "(app_test|edumate_test)(\\?.*)?")) {
+            throw new IllegalStateException("Tests require a local isolated app_test or edumate_test database");
+        }
+        registry.add("app.jwt.secret-base64", () -> Base64.getEncoder().encodeToString(KEY));
+        registry.add("BOOTSTRAP_ADMIN_USERNAME", () -> "should_not_exist");
+        registry.add("BOOTSTRAP_ADMIN_PASSWORD", () -> PASSWORD);
+    }
+
+    @BeforeEach
+    void cleanIsolatedDatabase() {
+        SecurityContextHolder.clearContext();
+        jdbc.update("DELETE FROM user_role");
+        jdbc.update("DELETE FROM app_user");
+    }
+
+    @Test
+    void migrationsSeedRolesAndRegistrationStoresOnlyHash() throws Exception {
+        assertThat(context.containsBean("adminBootstrapService")).isFalse();
+        assertThat(context.containsBean("bootstrapRunner")).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
+                Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT code FROM app_role ORDER BY code", String.class))
+                .containsExactly("ADMIN", "USER");
+        JsonNode user = register("  Mixed.User  ");
+        assertThat(user.path(USERNAME).asText()).isEqualTo("mixed.user");
+        assertThat(user.path("roles").toString()).isEqualTo("[\"USER\"]");
+        assertThat(user.has("passwordHash")).isFalse();
+        String hash = jdbc.queryForObject("SELECT password_hash FROM app_user", String.class);
+        assertThat(encoder.matches(PASSWORD, hash)).isTrue();
+        assertThat(Instant.parse(user.path("createdAt").asText())).isBeforeOrEqualTo(Instant.now());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"roles", "enabled", "passwordHash", "tokenVersion", "admin"})
+    void registrationRejectsUnknownOrPrivilegedFields(String field) throws Exception {
+        Map<String, Object> body = registration("unknown_field");
+        body.put(field, true);
+        mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath(ERROR_CODE).value("VALIDATION_FAILED"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app_user", Integer.class)).isZero();
+    }
+
+    @Test
+    void invalidPasswordsAndDuplicateNormalizationAreRejected() throws Exception {
+        for (String password : List.of("short", "ç•Œ".repeat(25))) {
+            Map<String, Object> body = registration("invalid_password");
+            body.put(PASSWORD_FIELD, password);
+            body.put("confirmPassword", password);
+            mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body))).andExpect(status().isBadRequest());
+        }
+        Map<String, Object> mismatch = registration("mismatch");
+        mismatch.put("confirmPassword", PASSWORD + "x");
+        mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(mismatch))).andExpect(status().isBadRequest());
+        register("duplicate");
+        mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(registration(" DUPLICATE "))))
+                .andExpect(status().isConflict()).andExpect(jsonPath(ERROR_CODE).value("USERNAME_TAKEN"));
+    }
+
+    @Test
+    void concurrentDuplicateCreatesExactlyOneUser() throws Exception {
+        List<Integer> results = simultaneous(() -> mvc.perform(post(AUTH + REGISTER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(registration("concurrent"))))
+                .andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(201, 409);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app_user", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void loginAccountAndAllSessionLogoutUseRealBearerTokens() throws Exception {
+        JsonNode user = register(SESSION_USER);
+        String first = login(SESSION_USER);
+        String second = login(SESSION_USER);
+        SignedJWT signed = SignedJWT.parse(first);
+        assertThat(signed.getJWTClaimsSet().getSubject()).isEqualTo(user.path("id").asText());
+        assertThat(signed.getJWTClaimsSet().getAudience()).containsExactly("edumate-test-api");
+        assertThat(signed.getJWTClaimsSet().getClaims()).doesNotContainKeys("roles", PASSWORD_FIELD, "passwordHash");
+        mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + first))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value(SESSION_USER))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(post(AUTH + "/logout").header(AUTHORIZATION, BEARER + first))
+                .andExpect(status().isNoContent());
+        for (String token : List.of(first, second)) {
+            assertUnauthenticated(token);
+        }
+        mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + login(SESSION_USER)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void invalidCredentialsHaveEquivalentErrors() throws Exception {
+        register("disabled_user");
+        jdbc.update("UPDATE app_user SET enabled = false");
+        List<String> errors = new ArrayList<>();
+        for (String username : List.of("disabled_user", "absent_user")) {
+            MvcResult result = mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(Map.of(USERNAME, username, PASSWORD_FIELD, PASSWORD))))
+                    .andExpect(status().isUnauthorized()).andReturn();
+            JsonNode error = mapper.readTree(result.getResponse().getContentAsString());
+            errors.add(error.path("code").asText() + error.path("message").asText());
+        }
+        assertThat(errors.getFirst()).isEqualTo(errors.getLast());
+        mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of(USERNAME, "disabled_user", PASSWORD_FIELD, "wrong"))))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath(ERROR_CODE).value("INVALID_CREDENTIALS"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing-exp", "missing-iat", "missing-jti", "missing-sub", "missing-ver",
+        "expired", "future-iat", "future-nbf", "issuer", "audience", "fractional-ver", "negative-ver",
+        "overflow-ver", "bad-sub", "bad-jti", "long-lifetime", "wrong-key", "wrong-alg", "string-ver",
+        "malformed-exp", "malformed-iat", "malformed-sub", "malformed-jti", "malformed-aud"})
+    void rejectsInvalidSignedClaims(String scenario) throws Exception {
+        JsonNode user = register("claims_user");
+        Map<String, Object> claims = validClaims(user.path("id").asLong());
+        byte[] signingKey = KEY;
+        JWSAlgorithm algorithm = JWSAlgorithm.HS256;
+        if (scenario.startsWith("missing-")) {
+            claims.remove(scenario.substring(8));
+        } else {
+            switch (scenario) {
+                case "expired" -> {
+                    claims.put("iat", Instant.now().minusSeconds(1000).getEpochSecond());
+                    claims.put("exp", Instant.now().minusSeconds(100).getEpochSecond());
+                }
+                case "future-iat" -> claims.put("iat", Instant.now().plusSeconds(120).getEpochSecond());
+                case "future-nbf" -> claims.put("nbf", Instant.now().plusSeconds(120).getEpochSecond());
+                case "wrong-key" -> signingKey = new byte[32];
+                case "wrong-alg" -> {
+                    algorithm = JWSAlgorithm.HS384;
+                    signingKey = new byte[48];
+                }
+                default -> mutateClaim(claims, scenario);
+            }
+        }
+        assertUnauthenticated(sign(claims, signingKey, algorithm));
+    }
+
+    @Test
+    void missingMalformedTamperedAndUnsignedTokensAreDenied() throws Exception {
+        register("bad_token");
+        mvc.perform(get(AUTH + ACCOUNT)).andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", "Bearer"));
+        String token = login("bad_token");
+        assertUnauthenticated("malformed");
+        String[] segments = token.split("\\.");
+        segments[2] = (segments[2].startsWith("A") ? "B" : "A") + segments[2].substring(1);
+        assertUnauthenticated(String.join(".", segments));
+        String unsigned = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                "{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8)) + "." + segments[1] + ".";
+        assertUnauthenticated(unsigned);
+    }
+
+    @Test
+    void usersCannotAccessAnyAdminEndpointIncludingOwnIdOrService() throws Exception {
+        JsonNode user = register("regular_user");
+        String token = login("regular_user");
+        String path = USERS + "/" + user.path("id").asLong();
+        mvc.perform(get(USERS).header(AUTHORIZATION, BEARER + token)).andExpect(status().isForbidden());
+        mvc.perform(get(path).header(AUTHORIZATION, BEARER + token)).andExpect(status().isForbidden());
+        mvc.perform(patch(path + "/status").header(AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isForbidden());
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                new CurrentUser(user.path("id").asLong(), "regular_user", 0), null,
+                List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+        try {
+            assertThatThrownBy(() -> users.list(0, 20)).isInstanceOf(AccessDeniedException.class);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        Map<String, Object> forged = validClaims(user.path("id").asLong());
+        forged.put("roles", List.of("ADMIN"));
+        mvc.perform(get(USERS).header(AUTHORIZATION, BEARER + sign(forged, KEY, JWSAlgorithm.HS256)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminPaginationStatusRevocationAndLiveRoles() throws Exception {
+        long adminId = administrator("administrator");
+        JsonNode user = register(MANAGED_USER);
+        long userId = user.path("id").asLong();
+        String adminToken = login("administrator");
+        String userToken = login(MANAGED_USER);
+        mvc.perform(get(USERS).header(AUTHORIZATION, BEARER + adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(adminId));
+        for (String query : List.of("?page=-1", "?size=0", "?size=101", "?page=bad")) {
+            mvc.perform(get(USERS + query).header(AUTHORIZATION, BEARER + adminToken))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(USERS + "/" + userId).header(AUTHORIZATION, BEARER + adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value(MANAGED_USER));
+        mvc.perform(get(USERS + "/999999").header(AUTHORIZATION, BEARER + adminToken))
+                .andExpect(status().isNotFound());
+        setStatus(adminToken, adminId, false, 403);
+        long otherAdmin = administrator("other_admin");
+        setStatus(adminToken, otherAdmin, false, 403);
+        setStatus(adminToken, userId, false, 200);
+        assertUnauthenticated(userToken);
+        mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of(USERNAME, MANAGED_USER, PASSWORD_FIELD, PASSWORD))))
+                .andExpect(status().isUnauthorized());
+        setStatus(adminToken, userId, true, 200);
+        assertUnauthenticated(userToken);
+        login(MANAGED_USER);
+        jdbc.update("DELETE FROM user_role WHERE user_id = ?", adminId);
+        jdbc.update("INSERT INTO user_role SELECT ?, id FROM app_role WHERE code = 'USER'", adminId);
+        mvc.perform(get(USERS).header(AUTHORIZATION, BEARER + adminToken)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void concurrentLogoutAndStatusCannotRestoreTokensOrLoseVersions() throws Exception {
+        administrator("race_admin");
+        long userId = register("race_user").path("id").asLong();
+        String admin = login("race_admin");
+        String token = login("race_user");
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var logout = executor.submit(() -> {
+                start.await();
+                return mvc.perform(post(AUTH + "/logout").header(AUTHORIZATION, BEARER + token))
+                        .andReturn().getResponse().getStatus();
+            });
+            var disable = executor.submit(() -> {
+                start.await();
+                setStatus(admin, userId, false, 200);
+                return true;
+            });
+            start.countDown();
+            int logoutStatus = logout.get(20, TimeUnit.SECONDS);
+            assertThat(disable.get(20, TimeUnit.SECONDS)).isTrue();
+            assertThat(logoutStatus).isIn(204, 401);
+            assertThat(jdbc.queryForObject("SELECT token_version FROM app_user WHERE id = ?", Long.class, userId))
+                    .isEqualTo(logoutStatus == 204 ? 2L : 1L);
+        }
+        assertUnauthenticated(token);
+    }
+
+    @Test
+    void errorEnvelopeHeadersAndCorsAreConsistent() throws Exception {
+        register("http_user");
+        String token = login("http_user");
+        mvc.perform(get("/missing").header(AUTHORIZATION, BEARER + token))
+                .andExpect(status().isNotFound()).andExpect(jsonPath(ERROR_CODE).value("RESOURCE_NOT_FOUND"));
+        mvc.perform(put(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + token))
+                .andExpect(status().isMethodNotAllowed()).andExpect(header().exists("Allow"))
+                .andExpect(jsonPath(ERROR_CODE).value("METHOD_NOT_ALLOWED"));
+        mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors").isMap());
+        mvc.perform(post(AUTH + REGISTER).contentType(MediaType.TEXT_PLAIN).content("invalid"))
+                .andExpect(status().isUnsupportedMediaType());
+        MvcResult result = mvc.perform(get(AUTH + ACCOUNT).header("X-Request-Id", "untrusted"))
+                .andExpect(status().isUnauthorized()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath(ERROR_CODE).value("UNAUTHENTICATED")).andReturn();
+        String requestId = result.getResponse().getHeader("X-Request-Id");
+        assertThat(UUID.fromString(requestId)).isNotNull();
+        assertThat(mapper.readTree(result.getResponse().getContentAsString()).path("requestId").asText())
+                .isEqualTo(requestId);
+        mvc.perform(options(AUTH + LOGIN).header("Origin", "https://client.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "Content-Type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://client.example.test"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+        mvc.perform(options(AUTH + LOGIN).header("Origin", "https://evil.example.test")
+                .header("Access-Control-Request-Method", "POST")).andExpect(status().isForbidden())
+                .andExpect(jsonPath(ERROR_CODE).value("ACCESS_DENIED"));
+    }
+
+    private long administrator(String username) {
+        users.register(new RegisterRequest(username, PASSWORD, PASSWORD));
+        Long id = jdbc.queryForObject("SELECT id FROM app_user WHERE username = ?", Long.class, username);
+        jdbc.update("DELETE FROM user_role WHERE user_id = ?", id);
+        jdbc.update("INSERT INTO user_role SELECT ?, id FROM app_role WHERE code = 'ADMIN'", id);
+        return id;
+    }
+
+    private JsonNode register(String username) throws Exception {
+        MvcResult result = mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(registration(username))))
+                .andExpect(status().isCreated()).andReturn();
+        return mapper.readTree(result.getResponse().getContentAsString());
+    }
+
+    private Map<String, Object> registration(String username) {
+        Map<String, Object> body = new HashMap<>();
+        body.put(USERNAME, username);
+        body.put(PASSWORD_FIELD, PASSWORD);
+        body.put("confirmPassword", PASSWORD);
+        return body;
+    }
+
+    private String login(String username) throws Exception {
+        MvcResult result = mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of(USERNAME, username, PASSWORD_FIELD, PASSWORD))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(900)).andReturn();
+        return mapper.readTree(result.getResponse().getContentAsString()).path("accessToken").asText();
+    }
+
+    private void assertUnauthenticated(String token) throws Exception {
+        mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + token))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath(ERROR_CODE).value("UNAUTHENTICATED"));
+    }
+
+    private void setStatus(String token, long id, boolean enabled, int expected) throws Exception {
+        mvc.perform(patch(USERS + "/" + id + "/status").header(AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + "}"))
+                .andExpect(status().is(expected));
+    }
+
+    private void mutateClaim(Map<String, Object> claims, String scenario) {
+        Map<String, Map.Entry<String, Object>> mutations = Map.ofEntries(
+                Map.entry("issuer", Map.entry("iss", "other")),
+                Map.entry("audience", Map.entry("aud", List.of("other"))),
+                Map.entry("fractional-ver", Map.entry(VERSION, 0.5)),
+                Map.entry("negative-ver", Map.entry(VERSION, -1)),
+                Map.entry("overflow-ver", Map.entry(VERSION, new java.math.BigInteger("9223372036854775808"))),
+                Map.entry("string-ver", Map.entry(VERSION, "0")),
+                Map.entry("bad-sub", Map.entry("sub", "01")),
+                Map.entry("bad-jti", Map.entry("jti", "bad")),
+                Map.entry("long-lifetime", Map.entry("exp", Instant.now().plusSeconds(2000).getEpochSecond())),
+                Map.entry("malformed-exp", Map.entry("exp", "tomorrow")),
+                Map.entry("malformed-iat", Map.entry("iat", "yesterday")),
+                Map.entry("malformed-sub", Map.entry("sub", List.of("1"))),
+                Map.entry("malformed-jti", Map.entry("jti", 7)),
+                Map.entry("malformed-aud", Map.entry("aud", 7)));
+        Map.Entry<String, Object> mutation = mutations.get(scenario);
+        claims.put(mutation.getKey(), mutation.getValue());
+    }
+
+    private Map<String, Object> validClaims(long id) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("iss", "edumate-test");
+        claims.put("aud", List.of("edumate-test-api"));
+        claims.put("sub", Long.toString(id));
+        claims.put("iat", Instant.now().getEpochSecond());
+        claims.put("exp", Instant.now().plusSeconds(900).getEpochSecond());
+        claims.put("jti", UUID.randomUUID().toString());
+        claims.put(VERSION, 0);
+        return claims;
+    }
+
+    private String sign(Map<String, Object> claims, byte[] key, JWSAlgorithm algorithm) throws JOSEException {
+        String payload = mapper.writeValueAsString(claims);
+        JWSObject jwt = new JWSObject(new JWSHeader.Builder(algorithm).type(JOSEObjectType.JWT).build(),
+                new com.nimbusds.jose.Payload(payload));
+        jwt.sign(new MACSigner(key));
+        return jwt.serialize();
+    }
+
+    private List<Integer> simultaneous(Callable<Integer> operation) throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            Callable<Integer> task = () -> {
+                start.await();
+                return operation.call();
+            };
+            var first = executor.submit(task);
+            var second = executor.submit(task);
+            start.countDown();
+            return List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+        }
+    }
+}
