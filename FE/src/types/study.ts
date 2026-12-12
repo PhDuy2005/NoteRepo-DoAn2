@@ -108,12 +108,16 @@ export interface PlanDiffItem {
 export interface PlanProposal {
   id: string;
   weekLabel: string;
+  /** Local Monday and plan revision at the time this changeset was proposed. */
+  weekStart?: string;
+  basePlanVersion?: number;
   state: PlanState;
   weeklyStrategySummary: string;
   availableMinutes: number;
   allocatedMinutes: number;
   overloadMinutes: number;
   overloadedTaskTitles: string[];
+  /** In the local demo, these are additions to the active plan. */
   sessions: StudySession[];
   diffs?: PlanDiffItem[];
 }
@@ -121,6 +125,9 @@ export interface PlanProposal {
 export interface ConflictDetail {
   sessionId: string;
   busySlot: BusySlot;
+  kind?: 'busy' | 'exception' | 'session' | 'constraint';
+  message?: string;
+  overridable?: boolean;
   proposedDate: string;
   proposedStartTime: string;
   proposedEndTime: string;

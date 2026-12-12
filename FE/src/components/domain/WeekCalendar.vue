@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import type { BusySlot, DayOfWeek, StudySession } from '@/types/study';
+import { timeMinutes } from '@/utils/scheduleValidation';
 
 const props = withDefaults(
   defineProps<{
@@ -14,7 +15,6 @@ const props = withDefaults(
     endHour?: number;
   }>(),
   {
-    availableMinutes: 1080,
     allocatedMinutes: 0,
     startHour: 7,
     endHour: 22,
@@ -47,15 +47,10 @@ const hours = computed(() => {
 
 const gridHeight = computed(() => (props.endHour - props.startHour + 1) * PIXELS_PER_HOUR);
 
-function toMinutes(time: string): number {
-  const [h, m] = time.split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
-
 function blockPosition(startTime: string, endTime: string) {
   const originMinutes = props.startHour * 60;
-  const startMin = Math.max(originMinutes, toMinutes(startTime));
-  const endMin = Math.max(startMin + 30, toMinutes(endTime));
+  const startMin = Math.max(originMinutes, timeMinutes(startTime) ?? originMinutes);
+  const endMin = Math.max(startMin, timeMinutes(endTime) ?? startMin);
   const top = ((startMin - originMinutes) / 60) * PIXELS_PER_HOUR;
   const height = Math.max(26, ((endMin - startMin) / 60) * PIXELS_PER_HOUR);
   return {
@@ -72,7 +67,7 @@ function formatHours(minutes: number): string {
   return `${(minutes / 60).toFixed(1)} giờ`;
 }
 
-const isOverloaded = computed(() => props.allocatedMinutes > props.availableMinutes);
+const isOverloaded = computed(() => props.availableMinutes !== undefined && props.allocatedMinutes > props.availableMinutes);
 
 function sessionsForDay(day: DayOfWeek) {
   return props.sessions.filter((s) => s.dayOfWeek === day);
@@ -87,8 +82,10 @@ function busyForDay(day: DayOfWeek) {
   <section class="sf-calendar" aria-label="Lịch học 7 ngày">
     <div class="sf-calendar__capacity">
       <div class="sf-calendar__cap-stats">
-        <span>Quỹ thời gian rảnh: <strong>{{ formatHours(availableMinutes) }}</strong></span>
-        <span>·</span>
+        <template v-if="availableMinutes !== undefined">
+          <span>Quỹ thời gian rảnh: <strong>{{ formatHours(availableMinutes) }}</strong></span>
+          <span>·</span>
+        </template>
         <span>Đã phân bổ: <strong>{{ formatHours(allocatedMinutes) }}</strong></span>
         <StatusBadge
           v-if="isOverloaded"

@@ -14,8 +14,9 @@ const startTime = ref('13:30');
 const endTime = ref('17:00');
 const error = ref('');
 
-const exDate = ref('2026-10-18');
+const exDate = ref('');
 const exLabel = ref('');
+const exceptionError = ref('');
 
 function handleAddBusy() {
   if (!title.value.trim()) {
@@ -27,23 +28,31 @@ function handleAddBusy() {
     return;
   }
   error.value = '';
-  planStore.addBusySlot({
+  const added = planStore.addBusySlot({
     title: title.value.trim(),
     dayOfWeek: Number(dayOfWeek.value) as DayOfWeek,
     startTime: startTime.value,
     endTime: endTime.value,
     recurring: true,
   });
+  if (!added) {
+    error.value = 'Kiểm tra lại thứ và khung giờ bận.';
+    return;
+  }
   title.value = '';
 }
 
 function handleAddException() {
-  if (!exLabel.value.trim()) return;
-  planStore.addException({
+  const added = planStore.addException({
     date: exDate.value,
     label: exLabel.value.trim(),
     allDayUnavailable: true,
   });
+  if (!added) {
+    exceptionError.value = 'Nhập ngày hợp lệ và lý do bận.';
+    return;
+  }
+  exceptionError.value = '';
   exLabel.value = '';
 }
 </script>
@@ -90,7 +99,7 @@ function handleAddException() {
       <h2 class="sf-section-title">Ngoại lệ bận đột xuất theo ngày (FR-SCHEDULE-003)</h2>
       <form class="sf-ex-form" @submit.prevent="handleAddException">
         <BaseTextField v-model="exDate" type="date" label="Ngày ngoại lệ" required />
-        <BaseTextField v-model="exLabel" label="Lý do / Sự kiện" placeholder="VD: Bận việc gia đình cả ngày" required />
+        <BaseTextField v-model="exLabel" label="Lý do / Sự kiện" placeholder="VD: Bận việc gia đình cả ngày" :error="exceptionError" required />
         <BaseButton type="submit" variant="secondary">Đánh dấu bận đột xuất</BaseButton>
       </form>
 

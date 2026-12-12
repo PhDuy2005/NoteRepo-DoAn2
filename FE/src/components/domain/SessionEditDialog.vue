@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import { useDialogFocus } from '@/composables/useDialogFocus';
 import { computed, ref, watch } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import BaseSelect from '@/components/ui/BaseSelect.vue';
 import BaseTextField from '@/components/ui/BaseTextField.vue';
 import type { AcademicTask, DayOfWeek, StudySession } from '@/types/study';
+import { localWeekday, timeMinutes } from '@/utils/scheduleValidation';
 
 const props = defineProps<{
   open: boolean;
   session: StudySession | null;
   tasks: AcademicTask[];
+  saveError?: string;
 }>();
 
 const emit = defineEmits<{
@@ -30,7 +33,7 @@ const emit = defineEmits<{
 
 const taskId = ref('');
 const date = ref('');
-const dayOfWeek = ref('1');
+const dayOfWeek = computed(() => localWeekday(date.value));
 const startTime = ref('19:00');
 const endTime = ref('20:30');
 const locked = ref(false);
@@ -56,7 +59,6 @@ watch(
     if (props.session) {
       taskId.value = props.session.taskId;
       date.value = props.session.date;
-      dayOfWeek.value = String(props.session.dayOfWeek);
       startTime.value = props.session.startTime;
       endTime.value = props.session.endTime;
       locked.value = props.session.locked;
@@ -67,8 +69,18 @@ watch(
 
 function handleSave() {
   if (!props.session) return;
-  if (endTime.value <= startTime.value) {
+  const start = timeMinutes(startTime.value);
+  const end = timeMinutes(endTime.value);
+  if (!dayOfWeek.value) {
+    errorMsg.value = 'Ngày không hợp lệ.';
+    return;
+  }
+  if (start === null || end === null || end <= start) {
     errorMsg.value = 'Giờ kết thúc phải lớn hơn giờ bắt đầu.';
+    return;
+  }
+  if (end - start < 30 || end - start > 180) {
+    errorMsg.value = 'Thời lượng phiên học phải từ 30 đến 180 phút.';
     return;
   }
   errorMsg.value = '';
@@ -76,18 +88,19 @@ function handleSave() {
     sessionId: props.session.id,
     taskId: taskId.value,
     date: date.value,
-    dayOfWeek: Number(dayOfWeek.value) as DayOfWeek,
+    dayOfWeek: dayOfWeek.value,
     startTime: startTime.value,
     endTime: endTime.value,
     locked: locked.value,
   });
 }
+const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
 </script>
 
 <template>
   <Teleport to="body">
     <div v-if="open && session" class="sf-dialog-backdrop">
-      <div class="sf-dialog" role="dialog" aria-modal="true" aria-label="Chi tiết &amp; chỉnh sửa phiên học">
+      <div ref="dialog" class="sf-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Chi tiết &amp; chỉnh sửa phiên học" @keydown="onKeydown">
         <div class="sf-dialog__header">
           <h3 class="sf-dialog__title">Chi tiết &amp; chỉnh sửa phiên học</h3>
           <button type="button" class="sf-dialog__close" aria-label="Đóng" @click="emit('close')">
@@ -99,7 +112,7 @@ function handleSave() {
           <BaseSelect v-model="taskId" label="Công việc (Task)" :options="taskOptions" required />
 
           <div class="sf-edit-grid">
-            <BaseSelect v-model="dayOfWeek" label="Thứ trong tuần" :options="DAY_OPTIONS" required />
+            <BaseSelect :model-value="String(dayOfWeek ?? '')" disabled label="Thứ trong tuần" :options="DAY_OPTIONS" required />
             <BaseTextField v-model="date" type="date" label="Ngày" required />
           </div>
 
@@ -125,6 +138,8 @@ function handleSave() {
           <p class="sf-text-caption">
             Lưu ý (FR-MODIFY-002): Chỉnh sửa hoặc xóa phiên học chỉ thay đổi kế hoạch, không làm thay đổi Remaining Effort của task.
           </p>
+
+          <p v-if="saveError" role="alert" class="sf-text-caption">{{ saveError }}</p>
 
           <div class="sf-dialog__footer">
             <BaseButton variant="danger" @click="emit('delete', session.id)">

@@ -1,65 +1,64 @@
 import type { ApiError } from '@/types/api';
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
-const TOKEN_KEY = 'edumate_access_token';
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const TOKEN_KEY = 'edumate_access_token';
+let memoryToken: string | null = null;
+let memoryOnly = false;
+let unauthorizedHandler: ((token: string) => void) | null = null;
 
 export class HttpClientError extends Error {
-  status: number;
-  apiError?: ApiError;
-
-  constructor(status: number, message: string, apiError?: ApiError) {
+  constructor(public status: number, message: string, public apiError?: ApiError) {
     super(message);
     this.name = 'HttpClientError';
-    this.status = status;
-    this.apiError = apiError;
   }
 }
-
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  if (memoryOnly) return memoryToken;
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    memoryOnly = true;
+  }
+  return memoryToken;
 }
-
 export function setStoredToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
+  memoryToken = token;
+  if (memoryOnly) return;
+  try { if (token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch { memoryOnly = true; }
+}
+export function setRequestToken(token: string | null): void { memoryToken = token; }
+
+export function onUnauthorized(handler: (token: string) => void): () => void {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
 }
 
-export async function apiRequest<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const token = getStoredToken();
+function parseError(value: unknown): ApiError | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const obj = value as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+  if (obj.fieldErrors && typeof obj.fieldErrors === 'object') {
+    for (const [key, val] of Object.entries(obj.fieldErrors)) if (typeof val === 'string') fields[key] = val;
+  }
+  return { code: typeof obj.code === 'string' ? obj.code : '', message: typeof obj.message === 'string' ? obj.message : '', requestId: typeof obj.requestId === 'string' ? obj.requestId : '', fieldErrors: fields };
+}
+export async function apiRequest(path: string, options: RequestInit = {}, authenticated = true): Promise<unknown> {
+  const token = authenticated ? memoryToken : null;
   const headers = new Headers(options.headers);
-
-  if (!headers.has('Content-Type') && options.body) {
-    headers.set('Content-Type', 'application/json');
-  }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  const contentType = response.headers.get('content-type') || '';
-  const isJson = contentType.includes('application/json');
-  const payload = isJson ? await response.json().catch(() => null) : null;
-
+  if (!headers.has('Content-Type') && options.body) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  let response: Response;
+  try { response = await fetch(`${BASE_URL}${path}`, { ...options, headers }); }
+  catch { throw new HttpClientError(0, 'Không thể kết nối máy chủ. Vui lòng thử lại.'); }
+  if (response.status === 401 && token) unauthorizedHandler?.(token);
+  if (response.status === 204 && response.ok) return undefined;
+  const payload: unknown = (response.headers.get('content-type') || '').includes('application/json') ? await response.json().catch(() => null) : null;
   if (!response.ok) {
-    const apiError = payload && typeof payload === 'object' ? (payload as ApiError) : undefined;
-    const message =
-      apiError?.message || `Yêu cầu thất bại (${response.status})`;
-    throw new HttpClientError(response.status, message, apiError);
+    const error = parseError(payload);
+    throw new HttpClientError(response.status, error?.message || `Yêu cầu thất bại (${response.status})`, error);
   }
-
-  return payload as T;
+  if (payload === null) throw new HttpClientError(response.status, 'Phản hồi máy chủ không hợp lệ.');
+  return payload;
 }

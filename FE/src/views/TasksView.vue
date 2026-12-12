@@ -18,7 +18,7 @@ const activeTab = ref('all');
 const title = ref('');
 const courseId = ref(planStore.courses[0]?.id ?? '');
 const category = ref<TaskCategory>('Assignment');
-const deadline = ref('2026-10-22T23:59');
+const deadline = ref('');
 const estimatedHours = ref('3');
 const importance = ref('4.0');
 const formError = ref('');
@@ -49,14 +49,18 @@ function handleCreateTask() {
   }
 
   formError.value = '';
-  planStore.addTask({
-    courseId: courseId.value || (planStore.courses[0]?.id ?? 'c1'),
+  const added = planStore.addTask({
+    courseId: courseId.value,
     title: title.value.trim(),
     category: category.value,
     deadline: deadline.value,
     estimatedMinutes: Math.round(hours * 60),
-    importance: Math.round(imp * 10) / 10,
+    importance: imp,
   });
+  if (!added) {
+    formError.value = 'Kiểm tra môn học, hạn nộp, thời gian ước lượng và mức quan trọng.';
+    return;
+  }
   title.value = '';
 }
 </script>

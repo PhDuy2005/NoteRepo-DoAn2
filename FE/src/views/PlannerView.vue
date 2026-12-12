@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import { AiExplanationPanel, StudySessionCard } from '@/components/domain';
 import {
@@ -12,28 +12,45 @@ import {
 } from '@/components/ui';
 import { usePlanStore } from '@/stores/planStore';
 import type { StudySession } from '@/types/study';
+import { getAdjacentISOWeekOptions, getISOWeekKey } from '@/utils/localDate';
 
 const planStore = usePlanStore();
 
-const selectedWeek = ref('2026-W42');
+const weekOptions = computed(() => getAdjacentISOWeekOptions());
+const selectedWeek = ref(getISOWeekKey(new Date()));
 const plannerMode = ref<'ready' | 'loading' | 'error'>('ready');
 const applyDialogOpen = ref(false);
+const requestError = ref('');
 const inspectedSession = ref<StudySession | null>(
   planStore.draftProposal?.sessions[0] ?? null,
 );
 
-function handleGenerate() {
+async function handleGenerate() {
   plannerMode.value = 'loading';
-  setTimeout(() => {
-    planStore.generateSampleDraft();
-    inspectedSession.value = planStore.draftProposal?.sessions[0] ?? null;
+  requestError.value = '';
+  try {
+    const generated = await planStore.generateSampleDraft(selectedWeek.value);
+    if (generated) {
+      inspectedSession.value = planStore.draftProposal?.sessions[0] ?? null;
+    } else if (planStore.draftError) {
+      requestError.value = planStore.draftError;
+      plannerMode.value = 'error';
+      return;
+    }
     plannerMode.value = 'ready';
-  }, 450);
+  } catch {
+    requestError.value = 'Không thể tạo đề xuất cho tuần đã chọn. Vui lòng thử lại.';
+    plannerMode.value = 'error';
+  }
 }
 
 function handleConfirmApply() {
-  planStore.applyDraftProposal();
+  const applied = planStore.applyDraftProposal();
   applyDialogOpen.value = false;
+  if (!applied && planStore.draftError) {
+    requestError.value = planStore.draftError;
+    plannerMode.value = 'error';
+  }
 }
 </script>
 
@@ -44,7 +61,7 @@ function handleConfirmApply() {
       <div class="sf-planner__config-left">
         <h2>Cấu hình trước khi sinh kế hoạch</h2>
         <p class="sf-text-secondary">
-          Kiểm tra điều kiện đầu vào và sở thích học tập trước khi chạy luồng Profile Agent → Planning Agent → Review Agent.
+          Bản demo kiểm tra các khung giờ mẫu trong tuần đã chọn. Đề xuất chỉ có hiệu lực sau khi bạn xác nhận.
         </p>
         <div class="sf-planner__readiness">
           <StatusBadge status="active" :label="`${planStore.courses.length} môn học`" size="sm" />
@@ -57,10 +74,7 @@ function handleConfirmApply() {
         <BaseSelect
           v-model="selectedWeek"
           label="Tuần lập kế hoạch"
-          :options="[
-            { value: '2026-W42', label: 'Tuần 12/10 – 18/10/2026' },
-            { value: '2026-W43', label: 'Tuần 19/10 – 25/10/2026' },
-          ]"
+          :options="weekOptions"
         />
         <BaseButton
           variant="primary"
@@ -68,7 +82,7 @@ function handleConfirmApply() {
           @click="handleGenerate"
         >
           <template #icon><AppIcon name="sparkles" :size="15" /></template>
-          Sinh kế hoạch nháp (Generate)
+          Tạo đề xuất mẫu
         </BaseButton>
       </div>
     </section>
@@ -82,6 +96,8 @@ function handleConfirmApply() {
     <StateView
       v-else-if="plannerMode === 'error'"
       state="error"
+      title="Không thể tạo hoặc áp dụng đề xuất mẫu"
+      :description="requestError || 'Không thể tạo đề xuất cho tuần đã chọn. Vui lòng thử lại.'"
       preserved-notice="Các thông số cấu hình bạn vừa chọn vẫn được bảo toàn."
     >
       <template #actions>
@@ -133,17 +149,17 @@ function handleConfirmApply() {
       v-else
       state="empty"
       title="Chưa có bản nháp kế hoạch tuần"
-      description="Bấm 'Sinh kế hoạch nháp (Generate)' để AI Planner phân bổ các task còn lại vào quỹ giờ rảnh."
+      description="Chọn tuần rồi tạo đề xuất mẫu để xem các phiên phù hợp với lịch hiện tại."
     >
       <template #actions>
-        <BaseButton variant="primary" @click="handleGenerate">Sinh kế hoạch nháp</BaseButton>
+        <BaseButton variant="primary" @click="handleGenerate">Tạo đề xuất mẫu</BaseButton>
       </template>
     </StateView>
 
     <ConfirmationDialog
       :open="applyDialogOpen"
       title="Xác nhận áp dụng kế hoạch tuần"
-      description="Các phiên đề xuất trong bản nháp sẽ trở thành kế hoạch chính thức (Active). Phiên đã hoàn thành và phiên đã khóa trước đó được bảo toàn."
+      description="Các phiên hiện có được giữ nguyên. Những phiên mới trong đề xuất sẽ được thêm vào kế hoạch sau khi bạn xác nhận."
       confirm-label="Áp dụng kế hoạch"
       @cancel="applyDialogOpen = false"
       @confirm="handleConfirmApply"

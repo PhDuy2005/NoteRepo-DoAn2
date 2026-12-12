@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDialogFocus } from '@/composables/useDialogFocus';
 import { ref, watch } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
@@ -19,8 +20,8 @@ const emit = defineEmits<{
 const overrideAccepted = ref(false);
 
 watch(
-  () => props.open,
-  (isOpen) => {
+  () => [props.open, props.conflict] as const,
+  ([isOpen]) => {
     if (isOpen) {
       overrideAccepted.value = false;
     }
@@ -28,18 +29,19 @@ watch(
 );
 
 function handleOverride() {
-  if (!props.conflict || !overrideAccepted.value) return;
+  if (!props.conflict || !overrideAccepted.value || props.conflict.overridable === false) return;
   emit(
     'confirm-override',
     `Trùng khung bận "${props.conflict.busySlot.title}" (${props.conflict.busySlot.startTime}–${props.conflict.busySlot.endTime})`,
   );
 }
+const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
 </script>
 
 <template>
   <Teleport to="body">
     <div v-if="open && conflict" class="sf-dialog-backdrop">
-      <div class="sf-dialog" role="dialog" aria-modal="true" aria-label="Cảnh báo xung đột lịch">
+      <div ref="dialog" class="sf-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Cảnh báo xung đột lịch" @keydown="onKeydown">
         <div class="sf-dialog__header">
           <div class="sf-dialog__title-wrap">
             <AppIcon name="alert" :size="18" class="sf-warn-icon" />
@@ -53,8 +55,8 @@ function handleOverride() {
         <div class="sf-dialog__body">
           <FeedbackBanner
             variant="warning"
-            :title="`Khung giờ ${conflict.proposedStartTime} – ${conflict.proposedEndTime} trùng với lịch bận cố định`"
-            :description="`Hoạt động bận: ${conflict.busySlot.title} (${conflict.busySlot.startTime} – ${conflict.busySlot.endTime}).`"
+            :title="`Không thể xếp phiên lúc ${conflict.proposedStartTime} – ${conflict.proposedEndTime}`"
+            :description="conflict.message ?? `Hoạt động bận: ${conflict.busySlot.title} (${conflict.busySlot.startTime} – ${conflict.busySlot.endTime}).`"
           />
 
           <div v-if="conflict.alternatives.length > 0" class="sf-alternatives">
@@ -73,7 +75,7 @@ function handleOverride() {
             </div>
           </div>
 
-          <div class="sf-override-box">
+          <div v-if="conflict.overridable !== false" class="sf-override-box">
             <p class="sf-override-box__title">Ghi đè thủ công (BR-USER-003)</p>
             <p class="sf-override-box__desc">
               AI không được phép tự xếp trùng giờ bận. Chỉ sinh viên mới có thể chủ động ghi đè sau khi xác nhận đánh đổi lịch bận; thao tác sẽ được ghi vào audit log.
@@ -88,6 +90,7 @@ function handleOverride() {
         <div class="sf-dialog__footer">
           <BaseButton variant="secondary" @click="emit('close')">Quay lại</BaseButton>
           <BaseButton
+            v-if="conflict.overridable !== false"
             variant="danger"
             :disabled="!overrideAccepted"
             @click="handleOverride"
