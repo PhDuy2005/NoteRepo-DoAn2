@@ -1,0 +1,103 @@
+# 04 — REST API contract v0.1 (proposed)
+
+[Entry point](00-SYSTEM-DESIGN.md) · [Domain](02-domain-model.md) · [Database](03-database-design.md)
+
+All paths below are relative to `/api/v1`. Keep existing seven auth/user endpoints unchanged. Protected routes accept Bearer JWT, derive owner from `CurrentUser.id`, never client-supplied owner. USER domain role; ADMIN account role does not grant student-data access. Direct DTO success; errors `{code,message,requestId,fieldErrors}` matching existing API. No entities, hashes, private prompts, or other owner IDs in response. All timestamps RFC3339 offset/UTC, local week date ISO Monday, time minutes-of-day integers. JSON strict unknown fields rejected. IDs positive numeric (FE treats as safe numeric within MVP; use string serialization if beyond JS safe range, decide before API freeze). Pagination `{items,page,size,totalElements,totalPages}` (verify current PageResponse names before generated OpenAPI); zero-based, 1..100. `If-Match: "<revisionId>"` required on plan mutation; 428 if missing, 409 `STALE_REVISION` if obsolete (documented application convention). Owner input mutations serialize under lock, profile update uses inputVersion optimistic field; course/task/busy update/delete use returned owner inputVersion in command body or `If-Match: "input-<n>"` (choose header uniformly, proposed header). GET returns `X-Input-Version` on domain reads; expose via CORS if cross-origin. All mutating POSTs support/require `Idempotency-Key` as noted; normalize hash of method/resource/body/precondition. Replay successful response for same request, 409 for same key changed payload. Check-in additionally permanently unique. No API accepts role escalation or LLM direct writes.
+
+## Resource matrix
+
+| UC | Method/path | Input / success |
+|---|---|---|
+| 01 | GET /profile | 200 profile; 404 PROFILE_REQUIRED if absent |
+| 01 | POST /profile | fullName, major?, notes?, preferences → 201; unique owner |
+| 01 | PATCH /profile | partial fields + input If-Match → 200 profile |
+| 02 | GET /availability/blocks | optional weekStart filter; 200 blocks |
+| 02 | POST /availability/blocks | BusyBlockRequest → 201; conflict confirmation below |
+| 02 | PATCH /availability/blocks/{id} | full updated block + input If-Match → 200 |
+| 02 | DELETE /availability/blocks/{id} | input If-Match → 204 archive |
+| 02 | GET /availability/slots?weekStart=YYYY-MM-DD | 200 computed intervals, minutes, daily budget |
+| 03 | GET /courses | page,size, archived=false → page |
+| 03 | POST /courses | name, code?, instructor?, color → 201 |
+| 03 | GET /courses/{id} | 200 course |
+| 03 | PATCH /courses/{id} | input If-Match → 200 |
+| 03 | GET /courses/{id}/archive-impact | affected task/session IDs + confirmation fingerprint |
+| 03 | POST /courses/{id}/archive | input If-Match + confirmation → 200 impact/result |
+| 04 | GET /tasks | courseId,status,deadline range,page,size → page |
+| 04 | POST /tasks | TaskCreateRequest → 201 |
+| 04 | GET /tasks/{id} | 200 task |
+| 04 | PATCH /tasks/{id} | input If-Match + title/deadline/type/importance/estimate changes (D-04) → 200 |
+| 04 | POST /tasks/{id}/complete | input If-Match → 200; explicit, no fabricated actual work |
+| 04 | GET /tasks/{id}/archive-impact | 200 impact + fingerprint |
+| 04 | POST /tasks/{id}/archive | input If-Match + confirmation → 200 |
+| 04 | POST /tasks/estimate | optional suggested effort (UN-12; D-11); no DB write → 200 |
+| 05/09 | POST /planning-runs | `{weekStart,mode}` + Idempotency-Key → 202 run |
+| 05/09 | GET /planning-runs/{runId} | 200 status/result/failure |
+| 05/09 | GET /weeks/{weekStart}/plan | 200 active/draft pointers and metadata (null if none) |
+| 06/09 | GET /plans/{planId}/revisions/{revisionId} | 200 full week snapshot/warnings/diff |
+| 06/09 | POST /plans/{planId}/revisions/{revisionId}/apply | plan If-Match + Idempotency-Key → 200 active |
+| 06 | POST /plans/{planId}/revisions/{revisionId}/discard | plan If-Match → 204 |
+| 07 | POST /plans/{planId}/revisions/{revisionId}/sessions | new task/time + If-Match + key → 201 new revision + allocation |
+| 07 | PATCH /plans/{planId}/revisions/{revisionId}/sessions/{logicalSessionId} | time/task/pin + If-Match → 200 new revision |
+| 07 | DELETE /plans/{planId}/revisions/{revisionId}/sessions/{logicalSessionId} | If-Match → 200 new revision |
+| 08 | POST /plans/{planId}/revisions/{revisionId}/sessions/{logicalSessionId}/check-in | CheckInRequest + If-Match + Idempotency-Key → 201 record |
+| 08 | GET /weeks/{weekStart}/progress | 200 weekly summary from active logical sessions + historical actuals |
+| 10 | GET /plans/{planId}/revisions/{revisionId}/sessions/{logicalSessionId}/explanation | 200 grounded explanation, no mandatory LLM call |
+
+POST create profile/course/task/busy and archive commands require Idempotency-Key; all other write commands support it (session edits/patches recommended required for lost-response recovery). Owner scope checked before returning receipts. Generation requires profile and at least one eligible task, availability policy (not necessarily at least one busy block); REPLAN requires active plan. No run for empty input, return 422 `NO_ELIGIBLE_TASKS` with friendly explanation; zero available with eligible tasks may produce empty valid DRAFT with overload warnings. Only current/next week generation by default; older week read-only. Re-generation of current ACTIVE uses same protected-session rules as REPLAN, or reject GENERATE with `REPLAN_REQUIRED` (proposed latter). GET plan detail must enforce revision belongs to supplied plan and owner.
+
+## Representative DTOs
+
+```json
+{"fullName":"Sinh viên A","major":"Software Engineering","notes":"","timezone":"Asia/Ho_Chi_Minh","targetSessionMinutes":60,"maxDailyMinutes":240,"preferredPeriod":"EVENING"}
+```
+
+Profile response adds `inputVersion`, created/updated timestamps. Availability request: `{"title":"Lịch học","kind":"WEEKLY","weekday":2,"startMinute":540,"endMinute":660}` or `kind:ONE_OFF` with `localDate` instead of weekday. End 1440 allowed; split overnight. Slots return date, start/end UTC, durationMinutes; distinguish raw available minutes from effective cap after preserved sessions and breaks. `CourseRequest`: name, optional code/instructor, color `#RRGGBB`. Task request:
+
+```json
+{"courseId":12,"title":"Đồ án môn học","type":"PROJECT","deadlineAt":"2027-01-07T16:00:00+07:00","estimatedMinutes":360,"importance":4.7}
+```
+
+Types ASSIGNMENT/PROJECT/EXAM_PREP/OTHER; map UI Quiz/Exam to EXAM_PREP. Importance decimal exactly one digit or integer equivalent; Java BigDecimal→tenths exact, no float comparison. Task response includes remainingMinutes, status, completedAt, archivedAt. FE hours→minutes exact; reject fractional minutes rather than silently round. Example generation (illustrative):
+
+```json
+{"weekStart":"2027-01-04","mode":"GENERATE"}
+```
+
+```json
+{"runId":72,"status":"QUEUED","pollAfterMs":750}
+```
+
+Run response states QUEUED/RUNNING/SUCCEEDED/FAILED/STALE/CANCELED; terminal success includes planId/revisionId, source AI/RULE_BASED/MIXED, warnings; failure safe code/message, no raw LLM error. `Location` run endpoint on 202. Draft revision response example:
+
+```json
+{"planId":21,"revisionId":85,"revisionNo":2,"state":"DRAFT","stale":false,"weekStart":"2027-01-04","baseActiveRevisionId":80,"source":"REPLAN","inputVersion":14,"sessions":[{"logicalSessionId":91,"allocationId":107,"taskId":55,"startAt":"2027-01-04T12:00:00Z","endAt":"2027-01-04T13:00:00Z","pinned":false,"source":"AI","status":"SCHEDULED","busyOverride":false}],"warnings":[],"summary":{"allocatedMinutes":60,"availableMinutes":180,"unscheduledMinutes":120},"diff":{"added":[91],"removed":[],"moved":[],"unchanged":[]}}
+```
+
+Diff computed from base active vs draft using logical IDs and immutable allocation fields; no promise that arbitrary AI-generated sessions match existing IDs. `moved` only if same logical ID/time changed; changed task represented remove/add. Preserve IDs for protected sessions. Apply returns new active revision and resulting inputVersion; no auto apply. User refresh reads pointers; no need client cache as truth.
+
+## Manual session edits and confirmation
+
+Session input `{taskId,startAt,endAt,pinned}`; PATCH subset; pin-only update follows same revision mechanism. Validate new intervals; never override hard deadline/daily cap/session overlap via busy override. Manual break exception allowed BR-PLAN-007; D-05 other manual constraints. For busy block overlap in UC-02 or manual session vs busy conflict UC-07, first command returns 409 `BUSY_CONFLICT` with exact conflict intervals and `confirmationFingerprint` computed server-side from owner, operation, resource/version, canonical payload and conflict IDs+interval snapshots. Can use HMAC with dedicated server secret or cryptographic hash of server-recomputed data plus explicit confirmation flag (not authorization token). Retry identical command with `{confirmBusyOverlap:true,confirmationFingerprint:...}` and new idempotency key; re-evaluate under lock, if inputs changed return fresh conflict. No boolean-only override; audit inserted atomically with revision/block change. Only manual route accepts confirmation; AI never can. If current active override allocation is copied unchanged into new revision, retain provenance; if edited, new confirmation required. Future pinned conflict after availability change → no AI draft/apply until resolved.
+
+## Check-in and progress
+
+```json
+{"outcome":"PARTIALLY_COMPLETED","actualMinutes":25,"note":"Hoàn thành một phần"}
+```
+
+COMPLETED derives actual from scheduled duration; MISSED derives 0; optional reason; reject conflicting actual values. Partial positive < scheduled duration; remaining estimate field from UC-08 is unresolved D-04 (separate optional `reportedRemainingMinutes` proposal, not consumed until owner approves semantics). Active revision only, start ≤ now, reject edits/re-check-in conflicting with committed record. A retry for same existing check-in returns original response even if active revision changed since commit. Progress response `{plannedMinutes,actualMinutes,completedCount,eligibleSessionCount,completionRate,missedCount,replanSuggested}`: denominator current active plan logical sessions that have started (proposed D-09), actual counts unique check-ins for week including historical records; no double counts across revisions, define zero denominator null.
+
+## Error and status dictionary
+
+| HTTP | code / condition |
+|---|---|
+| 400 | VALIDATION_FAILED, invalid local week, type, time, effort, importance |
+| 401/403 | UNAUTHENTICATED / ACCESS_DENIED, existing envelope |
+| 404 | RESOURCE_NOT_FOUND (including foreign ownership), PROFILE_REQUIRED |
+| 409 | STALE_INPUT, STALE_REVISION, BUSY_CONFLICT, ARCHIVE_CONFIRMATION_REQUIRED, RUN_IN_PROGRESS, CHECK_IN_EXISTS, REPLAN_REQUIRED, IDEMPOTENCY_CONFLICT, PROTECTED_SESSION |
+| 422 | NO_ELIGIBLE_TASKS, INVALID_PLAN, PINNED_CONFLICT, INVALID_SESSION, INCOMPATIBLE_TASK_STATE |
+| 428 | PRECONDITION_REQUIRED |
+| 429 | RATE_LIMITED |
+| 503 | SERVICE_UNAVAILABLE (e.g. queue saturation before accepting run); retry guidance |
+
+`fieldErrors` remains Map<String,String> baseline; structured conflict details require backward-compatible extension `details` object (D-10); never stuff JSON into message. Preserve requestId header and error envelope. OpenAPI spec generated/contract tested during implementation; this document is design, not generated OpenAPI. Add negative authorization and stale-state tests for each endpoint.

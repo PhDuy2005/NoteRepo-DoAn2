@@ -26,6 +26,7 @@
   - [11. Constraints](#11-constraints)
   - [12. Initial Multi-Agent Responsibility Mapping](#12-initial-multi-agent-responsibility-mapping)
   - [13. Priority](#13-priority)
+  - [14. System Design v0.1](#14-system-design-v01)
 
 ## 1. Introduction
 
@@ -459,3 +460,23 @@ Bảng phân loại ưu tiên dưới đây được thiết kế để bảo đ
 | **Đồng bộ hai chiều với Google Calendar** | **WON'T** | Đòi hỏi OAuth và Webhook phức tạp, để dành cho giai đoạn sau. |
 
 **Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 18; FR-PLAN-005 được nâng từ COULD lên MUST theo quyết định người dùng ngày 2026-10-14. Tiêu đề đã rút gọn thành `Priority` theo yêu cầu; mục 19 trở đi vẫn là draft.
+
+## 14. System Design v0.1
+
+Gói thiết kế hệ thống v0.1 được duyệt ở cấp thiết kế ngày 2026-12-13. Bản nguồn đầy đủ, thứ tự đọc và phạm vi từng tài liệu được giữ tại [System Design entrypoint](system-design/00-SYSTEM-DESIGN.md); [Decision register](system-design/08-decision-register.md) ghi các khuyến nghị và vấn đề cần làm rõ. Nhãn `PROPOSED`/“chưa được phê duyệt” trong các tệp nguồn phản ánh snapshot trước khi duyệt và được giữ nguyên để bảo toàn nguồn; việc duyệt gói thiết kế không tự sửa các yêu cầu đã duyệt.
+
+Thiết kế xác lập hướng modular monolith trên nền backend hiện có, kiểm tra quyền sở hữu dữ liệu theo sinh viên, dùng revision bất biến cho kế hoạch và yêu cầu sinh viên Apply trước khi đề xuất thành lịch chính thức. AI chỉ đề xuất; deterministic validator bảo vệ các hard constraint. Các nội dung này là baseline thiết kế theo gói được duyệt; chi tiết và phạm vi đầy đủ xem trong entrypoint ở trên.
+
+### Các điểm chưa khớp cần giữ nguyên trạng thái chờ xử lý
+
+Yêu cầu đã duyệt vẫn là nguồn quyết định cho hành vi nghiệp vụ. Những điểm dưới đây được ghi nhận để giải quyết riêng, không được hiểu là đã có quyết định sửa quy tắc:
+
+| Quyết định thiết kế | Nội dung yêu cầu đã duyệt liên quan | Điểm cần làm rõ |
+|---|---|---|
+| D-03 | BR-PLAN-004 yêu cầu session kết thúc **trước** deadline. | Thiết kế cho phép kết thúc đúng tại deadline; xác định rõ biên deadline trước khi hiện thực hóa. |
+| D-04 | UC-08 yêu cầu người dùng nhập số giờ thực tế **và ước lượng số giờ còn lại** khi làm một phần; BR-PROGRESS-002 quy định Remaining Effort = Estimated Effort − Actual Hours Spent. | Thiết kế đề xuất tính effort còn lại từ số thực tế tích lũy và chưa cho sửa check-in đã ghi nhận; đối chiếu với luồng nhập remaining estimate và quy tắc hiện hành trước khi chốt. |
+| D-05 | BR-USER-001 và FR-MODIFY-001 cho phép sửa bất kỳ Study Session nào do hệ thống tạo; BR-PLAN-008 chỉ cấm chỉnh sửa/di dời tự động session quá khứ. | Thiết kế giới hạn chỉnh sửa thủ công với session đang diễn ra/đã check-in và bổ sung giới hạn cho session quá khứ; cần quyết định rõ các quyền này, không suy ra việc yêu cầu đã được sửa. |
+
+Các điểm D-03, D-04 và D-05 vẫn cần được chủ sở hữu giải quyết trước khi triển khai phần hành vi liên quan.
+
+**Nguồn và trạng thái:** Gói `edumate-system-design.zip`, các tệp `system-design/00-SYSTEM-DESIGN.md` và `system-design/08-decision-register.md`; được duyệt ở cấp thiết kế ngày 2026-12-13. Các yêu cầu đối chiếu: BR-PLAN-004, BR-PROGRESS-002, BR-USER-001, BR-PLAN-008, FR-MODIFY-001, FR-PLAN-003 và UC-08; trạng thái yêu cầu giữ nguyên như hiện hành.
