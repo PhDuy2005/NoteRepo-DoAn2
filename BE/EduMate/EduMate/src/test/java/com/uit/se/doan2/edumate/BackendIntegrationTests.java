@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -75,7 +77,9 @@ class BackendIntegrationTests {
     private static final String LOGIN = "/login";
     private static final String VERSION = "ver";
     private static final String MANAGED_USER = "managed_user";
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
+    private static final String IF_MATCH = "If-Match";
     private static final String USERS = "/api/v1/users";
     private static final byte[] KEY = new byte[32];
 
@@ -111,8 +115,64 @@ class BackendIntegrationTests {
     @BeforeEach
     void cleanIsolatedDatabase() {
         SecurityContextHolder.clearContext();
-        jdbc.update("DELETE FROM user_role");
-        jdbc.update("DELETE FROM app_user");
+        try (Connection connection = jdbc.getDataSource().getConnection()) {
+            assertEffectiveDatasourceIsIsolated(connection);
+            deleteIfTableExists(connection, "command_receipt");
+            deleteIfTableExists(connection, "student_profile");
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("DELETE FROM user_role");
+                statement.executeUpdate("DELETE FROM app_user");
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Refusing fixture cleanup: could not safely clean "
+                    + "the isolated test database", exception);
+        }
+    }
+
+    /** Validate the connection Spring will actually use, not only DB_URL before overrides. */
+    private void assertEffectiveDatasourceIsIsolated(Connection connection) throws SQLException {
+        String configuredUrl = System.getenv("DB_URL");
+        if (!isAllowedTestUrl(configuredUrl)) {
+            throw new IllegalStateException("Refusing fixture cleanup: DB_URL must target "
+                    + "local app_test or edumate_test");
+        }
+        String effectiveUrl = connection.getMetaData().getURL();
+        String catalog = connection.getCatalog();
+        String configuredCatalog = configuredCatalog(configuredUrl);
+        if (!isAllowedTestUrl(effectiveUrl) || !sameEndpoint(configuredUrl, effectiveUrl)
+                || !List.of("app_test", "edumate_test").contains(catalog)
+                || !configuredCatalog.equals(catalog)) {
+            throw new IllegalStateException("Refusing fixture cleanup: effective Spring datasource is not "
+                    + "the configured local test database");
+        }
+    }
+
+    private boolean isAllowedTestUrl(String url) {
+        return url != null && url.matches("jdbc:mysql://(127\\.0\\.0\\.1|localhost):[0-9]+/"
+                + "(app_test|edumate_test)(\\?.*)?");
+    }
+
+    private String configuredCatalog(String url) {
+        return url.substring(url.indexOf('/', "jdbc:mysql://".length()) + 1).split("[?/]", 2)[0];
+    }
+
+    private boolean sameEndpoint(String expected, String actual) {
+        return expected.split("\\?", 2)[0].equals(actual.split("\\?", 2)[0]);
+    }
+
+    private void deleteIfTableExists(Connection connection, String table) throws SQLException {
+        try (var lookup = connection.prepareStatement("SELECT COUNT(*) FROM information_schema.tables "
+                + "WHERE table_schema = DATABASE() AND table_name = ?")) {
+            lookup.setString(1, table);
+            try (var result = lookup.executeQuery()) {
+                result.next();
+                if (result.getInt(1) > 0) {
+                    try (var statement = connection.createStatement()) {
+                        statement.executeUpdate("DELETE FROM " + table);
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -120,7 +180,7 @@ class BackendIntegrationTests {
         assertThat(context.containsBean("adminBootstrapService")).isFalse();
         assertThat(context.containsBean("bootstrapRunner")).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(2);
+                Integer.class)).isEqualTo(3);
         assertThat(jdbc.queryForList("SELECT code FROM app_role ORDER BY code", String.class))
                 .containsExactly("ADMIN", "USER");
         JsonNode user = register("  Mixed.User  ");
@@ -373,6 +433,122 @@ class BackendIntegrationTests {
         mvc.perform(options(AUTH + LOGIN).header("Origin", "https://evil.example.test")
                 .header("Access-Control-Request-Method", "POST")).andExpect(status().isForbidden())
                 .andExpect(jsonPath(ERROR_CODE).value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void profileReplayOwnershipVersionAndValidation() throws Exception {
+        register("profile_a");
+        register("profile_b");
+        String a = login("profile_a");
+        String b = login("profile_b");
+        String url = "/api/v1/profile";
+        String body = "{\"fullName\":\"Student A\",\"studentCode\":\"123\",\"major\":\"CS\"}";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).header(AUTHORIZATION, BEARER + a))
+                .andExpect(status().isNotFound()).andExpect(jsonPath(ERROR_CODE).value("PROFILE_REQUIRED"));
+        MvcResult created = mvc.perform(post(url).header(AUTHORIZATION, BEARER + a)
+                .header(IDEMPOTENCY_KEY, "create-a").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.inputVersion").value(0))
+                .andExpect(jsonPath("$.preferredPeriod").value("ANY")).andReturn();
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-0\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"major\":null}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.inputVersion").value(1))
+                .andExpect(jsonPath("$.major").doesNotExist()).andExpect(jsonPath("$.studentCode").value("123"));
+        MvcResult replay = mvc.perform(post(url).header(AUTHORIZATION, BEARER + a)
+                .header(IDEMPOTENCY_KEY, "create-a").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn();
+        assertThat(mapper.readTree(replay.getResponse().getContentAsString()))
+                .isEqualTo(mapper.readTree(created.getResponse().getContentAsString()));
+        mvc.perform(post(url).header(AUTHORIZATION, BEARER + a).header(IDEMPOTENCY_KEY, "create-a")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Changed\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath(ERROR_CODE).value("IDEMPOTENCY_CONFLICT"));
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"notes\":\"x\"}")).andExpect(status().isPreconditionRequired());
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "invalid")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"notes\":\"x\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-0\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"notes\":\"x\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath(ERROR_CODE).value("STALE_INPUT"));
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-1\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"targetSessionMinutes\":29}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.targetSessionMinutes").exists());
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-1\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ownerId\":1}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(url).header(AUTHORIZATION, BEARER + b)).andExpect(status().isNotFound());
+        administrator("profile_admin");
+        mvc.perform(get(url).header(AUTHORIZATION, BEARER + login("profile_admin")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void profilePreferenceBounds() throws Exception {
+        register("profile_bounds");
+        String token = login("profile_bounds");
+        String url = "/api/v1/profile";
+        mvc.perform(post(url).header(AUTHORIZATION, BEARER + token).header(IDEMPOTENCY_KEY, "bounds")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Bounds\"}"))
+                .andExpect(status().isCreated());
+        int version = 0;
+        for (String body : List.of("{\"targetSessionMinutes\":30,\"maxDailyMinutes\":60}",
+                "{\"targetSessionMinutes\":120,\"maxDailyMinutes\":720}")) {
+            mvc.perform(patch(url).header(AUTHORIZATION, BEARER + token)
+                    .header(IF_MATCH, "\"input-" + version++ + "\"")
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        }
+        for (String body : List.of("{\"targetSessionMinutes\":29}", "{\"targetSessionMinutes\":121}",
+                "{\"maxDailyMinutes\":59}", "{\"maxDailyMinutes\":721}",
+                "{\"preferredPeriod\":\"NIGHT\"}")) {
+            mvc.perform(patch(url).header(AUTHORIZATION, BEARER + token).header(IF_MATCH, "\"input-2\"")
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(url).header(AUTHORIZATION, BEARER + token))
+                .andExpect(jsonPath("$.inputVersion").value(2))
+                .andExpect(jsonPath("$.targetSessionMinutes").value(120))
+                .andExpect(jsonPath("$.maxDailyMinutes").value(720));
+    }
+
+    @Test
+    void profileConcurrentWritesSerialize() throws Exception {
+        register("profile_race");
+        String token = login("profile_race");
+        String url = "/api/v1/profile";
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Callable<Integer>> requests = new ArrayList<>();
+            for (int index = 0; index < 2; index++) {
+                final String key = "race-" + index;
+                requests.add(() -> {
+                    start.await();
+                    return mvc.perform(post(url).header(AUTHORIZATION, BEARER + token)
+                            .header(IDEMPOTENCY_KEY, key).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Race\"}")).andReturn().getResponse().getStatus();
+                });
+            }
+            var first = executor.submit(requests.get(0));
+            var second = executor.submit(requests.get(1));
+            start.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(201, 409);
+            CountDownLatch updateStart = new CountDownLatch(1);
+            List<Callable<Integer>> updates = new ArrayList<>();
+            for (int index = 0; index < 2; index++) {
+                final String value = "note-" + index;
+                updates.add(() -> {
+                    updateStart.await();
+                    return mvc.perform(patch(url).header(AUTHORIZATION, BEARER + token)
+                            .header(IF_MATCH, "\"input-0\"").contentType(MediaType.APPLICATION_JSON)
+                            .content(mapper.writeValueAsString(Map.of("notes", value))))
+                            .andReturn().getResponse().getStatus();
+                });
+            }
+            var left = executor.submit(updates.get(0));
+            var right = executor.submit(updates.get(1));
+            updateStart.countDown();
+            assertThat(List.of(left.get(), right.get())).containsExactlyInAnyOrder(200, 409);
+        }
+        mvc.perform(get(url).header(AUTHORIZATION, BEARER + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.inputVersion").value(1));
     }
 
     private long administrator(String username) {

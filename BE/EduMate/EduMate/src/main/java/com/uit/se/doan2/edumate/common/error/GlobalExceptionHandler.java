@@ -30,7 +30,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     public ResponseEntity<Object> applicationError(AppException exception, HttpServletRequest request) {
-        return error(exception.getStatus(), exception.getCode(), exception.getMessage(), request, Map.of());
+        return error(exception.getStatus(), exception.getCode(), exception.getMessage(), request,
+                exception.getFieldErrors());
     }
 
     @ExceptionHandler(AuthenticationException.class)
