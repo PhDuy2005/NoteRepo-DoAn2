@@ -11,6 +11,7 @@ import { usePlanStore } from '@/stores/planStore';
 import type { Daypart } from '@/types/study';
 
 const planStore = usePlanStore();
+const profile = ref({ ...planStore.profile });
 const targetMinutes = ref(String(planStore.profile.targetSessionMinutes));
 const maxHours = ref(String(planStore.profile.maxHoursPerDay));
 const daypart = ref<Daypart>(planStore.profile.preferredDaypart);
@@ -30,10 +31,12 @@ function handleSave() {
   }
 
   errorMsg.value = '';
-  planStore.profile.targetSessionMinutes = target;
-  planStore.profile.maxHoursPerDay = maxH;
-  planStore.profile.preferredDaypart = daypart.value;
-  saved.value = true;
+  saved.value = planStore.setProfile({
+    ...profile.value,
+    targetSessionMinutes: target,
+    maxHoursPerDay: maxH,
+    preferredDaypart: daypart.value,
+  });
 }
 </script>
 
@@ -52,8 +55,8 @@ function handleSave() {
       <h2 class="sf-section-title">Thông tin cá nhân &amp; tham số lập lịch (FR-PROFILE-001/002)</h2>
 
       <div class="sf-form-grid">
-        <BaseTextField v-model="planStore.profile.fullName" label="Họ và tên" required />
-        <BaseTextField v-model="planStore.profile.major" label="Chuyên ngành" required />
+        <BaseTextField v-model="profile.fullName" label="Họ và tên" required />
+        <BaseTextField v-model="profile.major" label="Chuyên ngành" required />
         <BaseTextField
           v-model="targetMinutes"
           type="number"
@@ -83,7 +86,7 @@ function handleSave() {
         />
       </div>
 
-      <BaseTextarea v-model="planStore.profile.bioNote" label="Ghi chú thói quen học tập" />
+        <BaseTextarea v-model="profile.bioNote" label="Ghi chú thói quen học tập" />
 
       <div class="sf-form-actions">
         <BaseButton type="submit">Lưu thay đổi</BaseButton>

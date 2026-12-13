@@ -11,12 +11,14 @@ withDefaults(
     userName?: string;
     userMeta?: string;
     authenticated?: boolean;
+    showAuthAction?: boolean;
   }>(),
   {
     mobileOpen: false,
     userName: 'Sinh viên UIT',
     userMeta: 'Chế độ xem mẫu MVP',
     authenticated: false,
+    showAuthAction: true,
   },
 );
 
@@ -77,7 +79,7 @@ function isActive(to: string): boolean {
       </div>
 
       <button
-        v-if="authenticated"
+        v-if="showAuthAction && authenticated"
         type="button"
         class="sf-sidebar__auth-action"
         @click="emit('logout')"
@@ -86,7 +88,7 @@ function isActive(to: string): boolean {
         <span>Đăng xuất</span>
       </button>
       <RouterLink
-        v-else
+        v-else-if="showAuthAction"
         to="/login"
         class="sf-sidebar__auth-action"
         @click="emit('close')"

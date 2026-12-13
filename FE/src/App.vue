@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import AppShell from '@/components/layout/AppShell.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
+import StateView from '@/components/ui/StateView.vue';
+import { isMockMode } from '@/config/runtimeMode';
 import { useAuthStore } from '@/stores/authStore';
 import { usePlanStore } from '@/stores/planStore';
 import type { NavGroup } from '@/types/navigation';
@@ -13,9 +15,9 @@ const router = useRouter();
 const authStore = useAuthStore();
 const planStore = usePlanStore();
 
-onMounted(() => {
-  if (authStore.token && !authStore.user) {
-    void authStore.fetchAccount();
+watch(() => authStore.state, (state) => {
+  if (!isMockMode && state === 'unauthenticated' && !route.meta.public) {
+    void router.replace({ path: '/login', query: { redirect: route.fullPath } });
   }
 });
 
@@ -62,7 +64,7 @@ const navGroups = computed<NavGroup[]>(() => [
     items: [
       { id: 'profile', label: 'Hồ sơ học tập', to: '/profile', icon: 'user' },
       { id: 'onboarding', label: 'Onboarding', to: '/onboarding', icon: 'compass' },
-      { id: 'ui-kit', label: 'UI Kit & States', to: '/ui-kit', icon: 'layers' },
+      ...(isMockMode ? [{ id: 'ui-kit', label: 'UI Kit & States', to: '/ui-kit', icon: 'layers' as const }] : []),
     ],
   },
 ]);
@@ -81,18 +83,23 @@ async function handleLogout() {
     :title="pageTitle"
     :subtitle="pageSubtitle"
     :plan-state="planStore.planState"
-    :user-name="authStore.user?.username || planStore.profile.fullName"
-    :user-meta="authStore.isAuthenticated ? 'Đã xác thực JWT' : planStore.profile.major"
+    :user-name="authStore.user?.username || (isMockMode ? planStore.profile.fullName : '')"
+    :user-meta="isMockMode ? 'Dữ liệu mô phỏng' : 'Đã xác thực'"
     :authenticated="authStore.isAuthenticated"
+    :show-auth-action="!isMockMode"
     @logout="handleLogout"
   >
-    <template #headerActions>
+    <template v-if="isMockMode && route.name !== 'planner'" #headerActions>
       <BaseButton variant="primary" size="sm" @click="router.push('/planner')">
         <template #icon><AppIcon name="sparkles" :size="14" /></template>
         Sinh kế hoạch tuần
       </BaseButton>
     </template>
 
-    <RouterView />
+    <template v-if="isMockMode">
+      <p role="status">Chế độ mô phỏng: dữ liệu chỉ dùng để minh họa.</p>
+      <RouterView />
+    </template>
+    <StateView v-else state="empty" title="Chức năng lập kế hoạch chưa khả dụng" description="API dữ liệu học tập chưa được tích hợp." />
   </AppShell>
 </template>

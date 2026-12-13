@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
+import { useDialogFocus } from '@/composables/useDialogFocus';
 import BaseButton from './BaseButton.vue';
 
 const props = withDefaults(
@@ -41,21 +42,22 @@ watch(
   },
 );
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !props.loading) {
-    emit('cancel');
-  }
-}
+const { dialog, onKeydown } = useDialogFocus(() => {
+  if (!props.loading) emit('cancel');
+});
 </script>
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="sf-dialog-backdrop" @keydown="onKeydown">
+    <div v-if="open" class="sf-dialog-backdrop">
       <div
+        ref="dialog"
         class="sf-dialog"
         role="dialog"
+        tabindex="-1"
         aria-modal="true"
         :aria-label="title"
+        @keydown="onKeydown"
       >
         <div class="sf-dialog__header">
           <h3 class="sf-dialog__title">{{ title }}</h3>

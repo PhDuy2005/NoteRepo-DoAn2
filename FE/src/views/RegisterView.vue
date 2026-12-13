@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { BaseButton, BaseTextField, FeedbackBanner } from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
 
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
 
 const username = ref('');
@@ -28,7 +29,7 @@ async function handleRegister() {
     confirmPassword: confirmPassword.value,
   });
   if (created) {
-    await router.push('/login');
+    await router.push({ path: '/login', query: route.query });
   }
 }
 </script>
@@ -82,7 +83,7 @@ async function handleRegister() {
       </form>
 
       <div class="sf-auth-card__links">
-        <RouterLink to="/login" class="sf-link">Đã có tài khoản? Đăng nhập</RouterLink>
+        <RouterLink :to="{ path: '/login', query: route.query }" class="sf-link">Đã có tài khoản? Đăng nhập</RouterLink>
       </div>
     </div>
   </div>

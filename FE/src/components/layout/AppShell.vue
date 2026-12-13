@@ -14,10 +14,12 @@ withDefaults(
     userName?: string;
     userMeta?: string;
     authenticated?: boolean;
+    showAuthAction?: boolean;
   }>(),
   {
     planState: 'none',
     authenticated: false,
+    showAuthAction: true,
   },
 );
 
@@ -43,6 +45,7 @@ const mobileOpen = ref(false);
       :user-name="userName"
       :user-meta="userMeta"
       :authenticated="authenticated"
+      :show-auth-action="showAuthAction"
       @close="mobileOpen = false"
       @logout="emit('logout')"
     />

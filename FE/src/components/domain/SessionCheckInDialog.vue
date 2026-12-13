@@ -4,6 +4,7 @@ import AppIcon from '@/components/icons/AppIcon.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import BaseTextField from '@/components/ui/BaseTextField.vue';
 import FeedbackBanner from '@/components/ui/FeedbackBanner.vue';
+import { useDialogFocus } from '@/composables/useDialogFocus';
 import type { StudySession } from '@/types/study';
 
 const props = defineProps<{
@@ -25,9 +26,10 @@ const emit = defineEmits<{
 const outcome = ref<'completed' | 'partial' | 'missed'>('completed');
 const actualMinutesInput = ref('45');
 const errorText = ref('');
+const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
 
 watch(
-  () => [props.open, props.session],
+  [() => props.open, () => props.session],
   () => {
     if (props.session) {
       outcome.value =
@@ -37,15 +39,21 @@ watch(
             ? 'missed'
             : 'completed';
       actualMinutesInput.value = String(
-        props.session.actualMinutes ?? Math.max(15, Math.round(props.session.durationMinutes / 2)),
+        props.session.status === 'partial'
+          ? props.session.actualMinutes ?? ''
+          : Math.floor(props.session.durationMinutes / 2),
       );
       errorText.value = '';
     }
   },
+  { immediate: true },
 );
 
 const impactMessage = computed(() => {
   if (!props.session) return '';
+  if (props.session.status === 'completed' || props.session.status === 'partial' || props.session.status === 'missed') {
+    return 'Khi sửa check-in, số phút thực tế mới thay thế bản ghi hiện tại để tính lại phần công việc còn lại.';
+  }
   if (outcome.value === 'completed') {
     return `Remaining Effort của task sẽ giảm ${props.session.durationMinutes} phút (FR-PROGRESS-001).`;
   }
@@ -59,14 +67,14 @@ function handleSubmit() {
   if (!props.session) return;
   if (outcome.value === 'partial') {
     const mins = Number(actualMinutesInput.value);
-    if (!Number.isFinite(mins) || mins <= 0 || mins > props.session.durationMinutes * 2) {
-      errorText.value = 'Vui lòng nhập số phút thực tế hợp lệ (lớn hơn 0).';
+    if (!Number.isSafeInteger(mins) || mins <= 0 || mins >= props.session.durationMinutes) {
+      errorText.value = 'Nhập số phút nguyên, lớn hơn 0 và nhỏ hơn thời lượng phiên.';
       return;
     }
     emit('submit', {
       sessionId: props.session.id,
       outcome: 'partial',
-      actualMinutes: Math.round(mins),
+      actualMinutes: mins,
     });
     return;
   }
@@ -81,7 +89,7 @@ function handleSubmit() {
 <template>
   <Teleport to="body">
     <div v-if="open && session" class="sf-dialog-backdrop">
-      <div class="sf-dialog" role="dialog" aria-modal="true" aria-label="Check-in phiên học">
+      <div ref="dialog" class="sf-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Check-in phiên học" @keydown="onKeydown">
         <div class="sf-dialog__header">
           <div>
             <h3 class="sf-dialog__title">Check-in &amp; ghi nhận tiến độ</h3>
@@ -125,7 +133,7 @@ function handleSubmit() {
             type="number"
             label="Số phút thực tế đã học"
             min="1"
-            :max="session.durationMinutes * 2"
+            :max="session.durationMinutes - 1"
             :error="errorText"
             required
           />

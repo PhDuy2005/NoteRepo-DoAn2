@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { addCalendarDays, formatISOWeekLabel, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
 import {
   AiExplanationPanel,
   ConflictAlertDialog,
@@ -8,16 +9,23 @@ import {
   StudySessionCard,
   WeekCalendar,
 } from '@/components/domain';
-import { FeedbackBanner, TabBar } from '@/components/ui';
+import { BaseButton, FeedbackBanner, TabBar } from '@/components/ui';
 import { usePlanStore } from '@/stores/planStore';
 import type { ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
+import { validateSession, suggestAlternatives, type SessionCandidate } from '@/utils/scheduleValidation';
 
 const planStore = usePlanStore();
 const viewMode = ref('grid');
+const selectedWeek = ref(getISOWeekKey(new Date()));
+const weekStart = computed(() => getISOWeekStartDate(selectedWeek.value));
+const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));
+function changeWeek(offset: number) { selectedWeek.value = getISOWeekKey(addCalendarDays(weekStart.value, offset * 7)); }
+const editError = ref('');
 const selectedSession = ref<StudySession | null>(planStore.activeSessions[0] ?? null);
 const editTarget = ref<StudySession | null>(null);
 const checkInTarget = ref<StudySession | null>(null);
 const conflictDetail = ref<ConflictDetail | null>(null);
+const acknowledgedBusyIds = ref<string[]>([]);
 const pendingEditPatch = ref<{
   sessionId: string;
   taskId: string;
@@ -29,7 +37,7 @@ const pendingEditPatch = ref<{
 } | null>(null);
 
 const allocatedMinutes = computed(() =>
-  planStore.activeSessions.reduce((sum, s) => sum + s.durationMinutes, 0),
+  visibleSessions.value.reduce((sum, s) => sum + s.durationMinutes, 0),
 );
 
 function handleSelectSession(session: StudySession) {
@@ -37,65 +45,89 @@ function handleSelectSession(session: StudySession) {
   editTarget.value = session;
 }
 
-function handleSaveSession(payload: {
-  sessionId: string;
-  taskId: string;
-  date: string;
-  dayOfWeek: DayOfWeek;
-  startTime: string;
-  endTime: string;
-  locked: boolean;
-}) {
-  const conflict = planStore.findBusyConflict(
-    payload.sessionId,
-    payload.dayOfWeek,
-    payload.date,
-    payload.startTime,
-    payload.endTime,
-  );
+function context() {
+  return { busySlots: planStore.busySlots, exceptions: planStore.exceptions, sessions: planStore.activeSessions, tasks: planStore.tasks, profile: planStore.profile };
+}
+
+function inspect(payload: SessionCandidate): ConflictDetail | null {
+  const result = validateSession(payload, context());
+  if (!result.error && result.conflicts.length === 0) return null;
+  const first = result.conflicts[0];
+  const fallback = { id: '', title: '', dayOfWeek: payload.dayOfWeek, startTime: payload.startTime, endTime: payload.endTime, recurring: false };
+  return {
+    sessionId: payload.sessionId,
+    busySlot: first?.busySlot ?? fallback,
+    proposedDate: payload.date,
+    proposedStartTime: payload.startTime,
+    proposedEndTime: payload.endTime,
+    message: result.error ?? result.conflicts.map((item) => item.message).join(' '),
+    kind: first?.kind ?? 'constraint',
+    overridable: !result.error && result.conflicts.length > 0 && result.conflicts.every((item) => item.overridable),
+    alternatives: suggestAlternatives(payload, context()),
+  };
+}
+
+function handleSaveSession(payload: NonNullable<typeof pendingEditPatch.value>) {
+  editError.value = '';
+  const conflict = inspect(payload);
   if (conflict) {
     pendingEditPatch.value = payload;
     conflictDetail.value = conflict;
+    acknowledgedBusyIds.value = validateSession(payload, context()).conflicts.flatMap((item) => item.busySlot ? [item.busySlot.id] : []);
     return;
   }
-  planStore.updateSession(payload.sessionId, {
-    ...payload,
-    hasConflict: false,
-    conflictReason: undefined,
-  });
-  editTarget.value = null;
+  if (planStore.updateSession(payload.sessionId, payload)) editTarget.value = null;
+  else editError.value = 'Không thể sửa phiên đã ghi nhận tiến độ hoặc dữ liệu đã thay đổi. Vui lòng kiểm tra lại.';
 }
 
 function handleSelectAlternative(alt: ConflictDetail['alternatives'][number]) {
   if (!pendingEditPatch.value) return;
-  planStore.updateSession(pendingEditPatch.value.sessionId, {
-    ...pendingEditPatch.value,
-    date: alt.date,
-    dayOfWeek: alt.dayOfWeek,
-    startTime: alt.startTime,
-    endTime: alt.endTime,
-    hasConflict: false,
-    conflictReason: undefined,
-  });
+  const patch = { ...pendingEditPatch.value, ...alt };
+  const conflict = inspect(patch);
+  if (conflict) {
+    pendingEditPatch.value = patch;
+    conflictDetail.value = conflict;
+    acknowledgedBusyIds.value = validateSession(patch, context()).conflicts.flatMap((item) => item.busySlot ? [item.busySlot.id] : []);
+    return;
+  }
+  if (!planStore.updateSession(patch.sessionId, patch)) {
+    conflictDetail.value = null;
+    editError.value = 'Không thể lưu vì phiên học hoặc lịch đã thay đổi. Vui lòng kiểm tra lại.';
+    return;
+  }
   conflictDetail.value = null;
   pendingEditPatch.value = null;
   editTarget.value = null;
 }
 
-function handleConfirmOverride(reason: string) {
+function handleConfirmOverride(_reason: string) {
   if (!pendingEditPatch.value) return;
-  planStore.updateSession(
-    pendingEditPatch.value.sessionId,
-    pendingEditPatch.value,
-    reason,
-  );
+  const result = validateSession(pendingEditPatch.value, context());
+  if (!result.error && result.conflicts.length === 0) {
+    conflictDetail.value = null;
+    editError.value = 'Lịch đã thay đổi và xung đột không còn. Vui lòng kiểm tra và lưu lại.';
+    return;
+  }
+  if (result.error || result.conflicts.some((item) => !item.overridable)) {
+    conflictDetail.value = inspect(pendingEditPatch.value);
+    return;
+  }
+  if (!planStore.updateSession(pendingEditPatch.value.sessionId, pendingEditPatch.value, acknowledgedBusyIds.value)) {
+    conflictDetail.value = inspect(pendingEditPatch.value);
+    if (!conflictDetail.value) editError.value = 'Không thể lưu vì phiên học hoặc lịch đã thay đổi. Vui lòng kiểm tra lại.';
+    acknowledgedBusyIds.value = validateSession(pendingEditPatch.value, context()).conflicts.flatMap((item) => item.busySlot ? [item.busySlot.id] : []);
+    return;
+  }
   conflictDetail.value = null;
   pendingEditPatch.value = null;
   editTarget.value = null;
 }
 
 function handleDeleteSession(sessionId: string) {
-  planStore.deleteSession(sessionId);
+  if (!planStore.deleteSession(sessionId)) {
+    editError.value = 'Không thể xóa phiên đã ghi nhận tiến độ.';
+    return;
+  }
   if (selectedSession.value?.id === sessionId) {
     selectedSession.value = null;
   }
@@ -115,14 +147,21 @@ function handleCheckInSubmit(payload: {
 <template>
   <div class="sf-calendar-page">
     <div class="sf-calendar-page__bar">
+      <div class="sf-week-nav">
+        <BaseButton variant="secondary" aria-label="Tuần trước" @click="changeWeek(-1)">←</BaseButton>
+        <strong>{{ formatISOWeekLabel(selectedWeek) }}</strong>
+        <BaseButton variant="secondary" aria-label="Tuần sau" @click="changeWeek(1)">→</BaseButton>
+      </div>
       <TabBar
         v-model="viewMode"
         :tabs="[
           { id: 'grid', label: 'Lưới lịch 7 ngày' },
-          { id: 'list', label: 'Danh sách phiên học', count: planStore.activeSessions.length },
+          { id: 'list', label: 'Danh sách phiên học', count: visibleSessions.length },
         ]"
       />
     </div>
+
+    <FeedbackBanner v-if="editError" variant="warning" title="Không thể lưu phiên học" :description="editError" />
 
     <FeedbackBanner
       v-if="planStore.auditLogs.length > 0"
@@ -133,16 +172,15 @@ function handleCheckInSubmit(payload: {
 
     <WeekCalendar
       v-if="viewMode === 'grid'"
-      :sessions="planStore.activeSessions"
+      :sessions="visibleSessions"
       :busy-slots="planStore.busySlots"
-      :available-minutes="1080"
       :allocated-minutes="allocatedMinutes"
       @select-session="handleSelectSession"
     />
 
     <div v-else class="sf-session-list">
       <StudySessionCard
-        v-for="session in planStore.activeSessions"
+        v-for="session in visibleSessions"
         :key="session.id"
         :session="session"
         @checkin="checkInTarget = $event"
@@ -158,6 +196,7 @@ function handleCheckInSubmit(payload: {
       :open="Boolean(editTarget)"
       :session="editTarget"
       :tasks="planStore.tasks"
+      :save-error="editError"
       @close="editTarget = null"
       @save="handleSaveSession"
       @delete="handleDeleteSession"
@@ -192,6 +231,8 @@ function handleCheckInSubmit(payload: {
   align-items: center;
   justify-content: space-between;
 }
+
+.sf-week-nav { display: flex; align-items: center; gap: var(--space-3); }
 
 .sf-session-list {
   display: grid;

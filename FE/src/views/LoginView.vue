@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { BaseButton, BaseTextField, FeedbackBanner } from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
+import { safeRedirect } from '@/router';
 
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
 
 const username = ref('');
 const password = ref('');
 
+async function retrySession() {
+  await authStore.fetchAccount();
+  if (authStore.isAuthenticated) await router.push(safeRedirect(route.query.redirect));
+}
 async function handleLogin() {
   const ok = await authStore.login({
     username: username.value.trim(),
     password: password.value,
   });
   if (ok) {
-    await router.push('/dashboard');
+    await router.push(safeRedirect(route.query.redirect));
   }
 }
 </script>
@@ -39,6 +45,8 @@ async function handleLogin() {
         :description="authStore.errorMessage"
       />
 
+      <FeedbackBanner v-if="authStore.state === 'error'" variant="danger" title="Không thể kiểm tra phiên đăng nhập" :description="authStore.errorMessage || 'Vui lòng thử lại.'" />
+      <BaseButton v-if="authStore.state === 'error'" :loading="authStore.loading" @click="retrySession">Thử lại</BaseButton>
       <form class="sf-auth-form" @submit.prevent="handleLogin">
         <BaseTextField
           v-model="username"
@@ -62,8 +70,7 @@ async function handleLogin() {
       </form>
 
       <div class="sf-auth-card__links">
-        <RouterLink to="/register" class="sf-link">Chưa có tài khoản? Đăng ký</RouterLink>
-        <RouterLink to="/dashboard" class="sf-link">Tiếp tục xem khung giao diện mẫu</RouterLink>
+        <RouterLink :to="{ path: '/register', query: route.query }" class="sf-link">Chưa có tài khoản? Đăng ký</RouterLink>
       </div>
     </div>
   </div>

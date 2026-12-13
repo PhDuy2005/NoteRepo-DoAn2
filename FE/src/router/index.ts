@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { useAuthStore } from '@/stores/authStore';
+import { isMockMode } from '@/config/runtimeMode';
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/dashboard' },
@@ -6,80 +8,81 @@ export const routes: RouteRecordRaw[] = [
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/views/DashboardView.vue'),
-    meta: { title: 'Tổng quan học tập', subtitle: 'Ảnh chụp tiến độ hôm nay, deadline sắp tới và rủi ro quá tải' },
+    meta: { requiresAuth: true, title: 'Tổng quan học tập', subtitle: 'Ảnh chụp tiến độ hôm nay, deadline sắp tới và rủi ro quá tải' },
   },
   {
     path: '/calendar',
     name: 'calendar',
     component: () => import('@/views/WeeklyCalendarView.vue'),
-    meta: { title: 'Lịch học tuần', subtitle: 'Khung thời gian 7 ngày (24h), lịch bận cố định và phiên học' },
+    meta: { requiresAuth: true, title: 'Lịch học tuần', subtitle: 'Khung thời gian 7 ngày (24h), lịch bận cố định và phiên học' },
   },
   {
     path: '/planner',
     name: 'planner',
     component: () => import('@/views/PlannerView.vue'),
-    meta: { title: 'AI Planner', subtitle: 'Cấu hình, sinh bản nháp và phê duyệt kế hoạch tuần (Draft → Apply)' },
+    meta: { requiresAuth: true, title: 'AI Planner', subtitle: 'Cấu hình, sinh bản nháp và phê duyệt kế hoạch tuần (Draft → Apply)' },
   },
   {
     path: '/replan',
     name: 'replan',
     component: () => import('@/views/ReplanView.vue'),
-    meta: { title: 'Tái lập kế hoạch (Re-plan)', subtitle: 'So sánh lịch cũ và đề xuất điều chỉnh từ thời điểm hiện tại' },
+    meta: { requiresAuth: true, title: 'Tái lập kế hoạch (Re-plan)', subtitle: 'So sánh lịch cũ và đề xuất điều chỉnh từ thời điểm hiện tại' },
   },
   {
     path: '/tasks',
     name: 'tasks',
     component: () => import('@/views/TasksView.vue'),
-    meta: { title: 'Quản lý công việc', subtitle: 'Danh sách academic task, deadline, ước lượng và Remaining Effort' },
+    meta: { requiresAuth: true, title: 'Quản lý công việc', subtitle: 'Danh sách academic task, deadline, ước lượng và Remaining Effort' },
   },
   {
     path: '/courses',
     name: 'courses',
     component: () => import('@/views/CoursesView.vue'),
-    meta: { title: 'Quản lý môn học', subtitle: 'Danh mục môn học, mã môn và màu sắc nhận diện' },
+    meta: { requiresAuth: true, title: 'Quản lý môn học', subtitle: 'Danh mục môn học, mã môn và màu sắc nhận diện' },
   },
   {
     path: '/availability',
     name: 'availability',
     component: () => import('@/views/AvailabilityView.vue'),
-    meta: { title: 'Quản lý thời gian rảnh', subtitle: 'Lịch bận cố định hàng tuần và ngoại lệ bận đột xuất theo ngày' },
+    meta: { requiresAuth: true, title: 'Quản lý thời gian rảnh', subtitle: 'Lịch bận cố định hàng tuần và ngoại lệ bận đột xuất theo ngày' },
   },
   {
     path: '/progress',
     name: 'progress',
     component: () => import('@/views/ProgressView.vue'),
-    meta: { title: 'Theo dõi tiến độ', subtitle: 'Tỷ lệ hoàn thành, số giờ thực tế và xử lý phiên bỏ lỡ' },
+    meta: { requiresAuth: true, title: 'Theo dõi tiến độ', subtitle: 'Tỷ lệ hoàn thành, số giờ thực tế và xử lý phiên bỏ lỡ' },
   },
   {
     path: '/profile',
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),
-    meta: { title: 'Hồ sơ & sở thích học tập', subtitle: 'Thời lượng phiên học mong muốn, giới hạn giờ/ngày và buổi ưa thích' },
+    meta: { requiresAuth: true, title: 'Hồ sơ & sở thích học tập', subtitle: 'Thời lượng phiên học mong muốn, giới hạn giờ/ngày và buổi ưa thích' },
   },
   {
     path: '/onboarding',
     name: 'onboarding',
     component: () => import('@/views/OnboardingView.vue'),
-    meta: { title: 'Thiết lập ban đầu', subtitle: 'Hướng dẫn 4 bước: Hồ sơ → Lịch bận → Môn học → Công việc' },
+    meta: { requiresAuth: true, title: 'Thiết lập ban đầu', subtitle: 'Hướng dẫn 4 bước: Hồ sơ → Lịch bận → Môn học → Công việc' },
   },
-  {
+  ...(import.meta.env.DEV ? [{
     path: '/ui-kit',
     name: 'ui-kit',
     component: () => import('@/views/UiKitView.vue'),
-    meta: { title: 'Shared UI Kit & States', subtitle: 'Thư viện component dùng chung và các trạng thái Empty / Loading / Error / Overload' },
-  },
+    meta: { requiresAuth: true, developmentOnly: true, title: 'Shared UI Kit & States', subtitle: 'Thư viện component dùng chung và các trạng thái Empty / Loading / Error / Overload' },
+  }] : []),
   {
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { title: 'Đăng nhập', publicShell: true },
+    meta: { title: 'Đăng nhập', publicShell: true, public: true, requiresAuth: false },
   },
   {
     path: '/register',
     name: 'register',
     component: () => import('@/views/RegisterView.vue'),
-    meta: { title: 'Đăng ký tài khoản', publicShell: true },
+    meta: { title: 'Đăng ký tài khoản', publicShell: true, public: true, requiresAuth: false },
   },
+  { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 
 const router = createRouter({
@@ -87,4 +90,19 @@ const router = createRouter({
   routes,
 });
 
+export function safeRedirect(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\x00-\x1f]/.test(value)) return '/dashboard';
+  const resolved = router.resolve(value);
+  if (!resolved.meta.requiresAuth || resolved.meta.developmentOnly) return '/dashboard';
+  return resolved.fullPath;
+}
+router.beforeEach(async (to) => {
+  if (to.meta.developmentOnly && !isMockMode) return '/dashboard';
+  if (isMockMode) return to.meta.public ? '/dashboard' : true;
+  const auth = useAuthStore();
+  if (auth.state === 'initializing') await auth.fetchAccount();
+  if (to.meta.public) return auth.isAuthenticated ? safeRedirect(to.query.redirect) : true;
+  if (to.meta.requiresAuth && !auth.isAuthenticated) return { path: '/login', query: { redirect: to.fullPath } };
+  return true;
+});
 export default router;
