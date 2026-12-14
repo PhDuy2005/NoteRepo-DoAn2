@@ -6,7 +6,7 @@ export type SessionStatus = 'planned' | 'draft' | 'completed' | 'partial' | 'mis
 
 export type PlanState = 'none' | 'draft' | 'active';
 
-export type Daypart = 'morning' | 'afternoon' | 'evening';
+export type Daypart = 'morning' | 'afternoon' | 'evening' | 'any';
 
 export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1 = Thứ 2 ... 7 = Chủ Nhật
 
@@ -53,6 +53,7 @@ export interface AvailabilityException {
 
 export interface StudyProfile {
   fullName: string;
+  studentCode?: string;
   major: string;
   bioNote: string;
   /** Preferred session duration 30-120 min per FR-PROFILE-002 (distinct from BR-PLAN-003 180 min hard cap) */
