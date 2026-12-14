@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import { BaseButton, BaseSelect, BaseTextField, StatusBadge } from '@/components/ui';
 import { usePlanStore } from '@/stores/planStore';
@@ -28,18 +28,29 @@ const conflictMessage = ref('');
 const acceptedRefresh = ref(false);
 const pendingInput = ref<BusyBlockInput | null>(null);
 const pendingId = ref<string | null>(null);
+const pendingFromForm = ref(false);
+const savedDraft = computed({ get: () => availability.savedDraft, set: value => { availability.savedDraft=value; } });
+availability.enterView();
 const confirming = ref(false);
 const quickDay = ref('');
 const conflictDialog = ref<HTMLDialogElement | null>(null);
 let viewGeneration = 0;
 watch(() => [auth.token, auth.user?.id, auth.isAuthenticated] as const, () => {
   viewGeneration++;
-  clearForm(); conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; quickDay.value=''; confirming.value=false; acceptedRefresh.value=false;
+  clearForm(); conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; quickDay.value=''; confirming.value=false; acceptedRefresh.value=false; pendingFromForm.value=false;
   if (!isMockMode && auth.token && auth.isAuthenticated) void availability.loadWeek(weekStart.value);
 }, { flush:'sync', immediate:true });
 watch(() => availability.slots?.days.map(d=>d.date).join('|'), () => { if (availability.slots?.days.length) quickDay.value=weekStart.value; }, { immediate:true });
-watch(quickDay, (date) => { if (!editingId.value && kind.value==='ONE_OFF' && date) localDate.value=date; });
-watch(conflictOpen, async (open) => { await nextTick(); const dialog=conflictDialog.value; if (!dialog) return; if (open && !dialog.open) { if (typeof dialog.showModal==='function') dialog.showModal(); else dialog.setAttribute('open',''); dialog.querySelector<HTMLElement>('#conflict-title')?.focus(); } else if (!open && dialog.open) dialog.close(); });
+onUnmounted(() => { viewGeneration++; availability.leaveView(); });
+watch(() => availability.retryOutcome, (outcome) => {
+  if (!outcome) return;
+  if (outcome.conflict && outcome.context.input) {
+    pendingInput.value=outcome.context.input; pendingId.value=outcome.context.id ?? null; conflictData.value=outcome.conflict; conflictOpen.value=true;
+  } else if (outcome.refreshFailed) { acceptedRefresh.value=true; if (pendingFromForm.value) clearForm(); }
+  else if (outcome.rejection && outcome.context.input && !pendingFromForm.value) { restoreInput(outcome.context.input,outcome.context.id ?? null); formError.value=errorMessage(); }
+  availability.retryOutcome=null;
+}, { immediate:true, flush:'sync' });
+watch(conflictOpen, async (open) => { await nextTick(); const dialog=conflictDialog.value; if (!dialog) return; if (open && !dialog.open) { if (typeof dialog.showModal==='function') dialog.showModal(); else dialog.setAttribute('open',''); dialog.querySelector<HTMLElement>('#conflict-title')?.focus(); } else if (!open && dialog.open) dialog.close(); }, { immediate:true });
 function todayInZone() { const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const get=(type:string)=>parts.find(p=>p.type===type)?.value||'01'; return new Date(`${get('year')}-${get('month')}-${get('day')}T12:00:00`); }
 function mondayOf(date: Date) { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dateInput(d); }
 function dateInput(date: Date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
@@ -53,6 +64,18 @@ function inputFromForm(): BusyBlockInput | null {
 }
 function beginEdit(block: BusyBlock) { editingId.value=block.id; titleApi.value=block.title; kind.value=block.kind; weekday.value=String(block.weekday??1); localDate.value=block.localDate??localDate.value; startMinute.value=minuteText(block.startMinute); endMinute.value=minuteText(block.endMinute); formError.value=''; }
 function clearForm() { editingId.value=null; titleApi.value=''; localDate.value=weekStart.value; startMinute.value='09:00'; endMinute.value='10:00'; formError.value=''; }
+function restoreInput(input: BusyBlockInput, id: string | null) {
+  const current = inputFromForm();
+  const hasDraft = !!editingId.value || !!titleApi.value || kind.value !== 'WEEKLY' || weekday.value !== '1' || localDate.value !== weekStart.value || startMinute.value !== '09:00' || endMinute.value !== '10:00';
+  if (hasDraft && (editingId.value !== id || JSON.stringify(current) !== JSON.stringify(input))) {
+    savedDraft.value = { id: editingId.value, title: titleApi.value, kind: kind.value, weekday: weekday.value, date: localDate.value, start: startMinute.value, end: endMinute.value };
+  }
+  editingId.value=id; titleApi.value=input.title; kind.value=input.kind; weekday.value=String(input.weekday ?? 1); localDate.value=input.localDate ?? localDate.value; startMinute.value=minuteText(input.startMinute); endMinute.value=minuteText(input.endMinute);
+}
+function restoreSavedDraft() {
+  const draft=savedDraft.value; if (!draft || availability.loading || availability.pendingMutation || availability.retryableMutation) return;
+  editingId.value=draft.id; titleApi.value=draft.title; kind.value=draft.kind; weekday.value=draft.weekday; localDate.value=draft.date; startMinute.value=draft.start; endMinute.value=draft.end; savedDraft.value=null; formError.value='';
+}
 function errorMessage() {
   if (availability.errorCode==='PROFILE_REQUIRED') return 'Bạn cần tạo hồ sơ trước khi quản lý thời gian bận.';
   if (availability.errorCode==='STALE_INPUT') return 'Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.';
@@ -67,7 +90,7 @@ async function saveBlock() {
   const generation=viewGeneration;
   if (availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation) return;
   const input=inputFromForm(); if (!input) { formError.value='Nhập tên hợp lệ, chọn ngày hoặc thứ và đặt giờ kết thúc sau giờ bắt đầu (tối đa 24:00).'; return; }
-  formError.value=''; pendingInput.value=input; pendingId.value=editingId.value;
+  formError.value=''; pendingInput.value=input; pendingId.value=editingId.value; pendingFromForm.value=true;
   try { if (editingId.value) await availability.updateBlock(editingId.value,input); else await availability.createBlock(input); if (generation!==viewGeneration) return; acceptedRefresh.value=false; conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; clearForm(); }
   catch (e) { if (generation!==viewGeneration) return; if (e instanceof AvailabilityConflictError) { conflictData.value=e; conflictMessage.value='Khung giờ giao với lịch bận hiện có.'; conflictOpen.value=true; } else if (e instanceof AvailabilityRefreshError) { acceptedRefresh.value=true; conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; clearForm(); } else if (staleInputError(e)) { conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; formError.value='Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.'; } else if (availability.retryableMutation) { conflictOpen.value=false; conflictData.value=null; } else if (availability.stale) return; else { conflictOpen.value=false; conflictData.value=null; formError.value=errorMessage(); } }
 }
@@ -76,21 +99,50 @@ async function confirmOverlap() {
   const generation=viewGeneration;
   confirming.value=true;
   const confirmation={ confirmBusyOverlap:true as const, confirmationFingerprint:conflictData.value.confirmationFingerprint };
-  try { if (pendingId.value) await availability.updateBlock(pendingId.value,pendingInput.value,confirmation); else await availability.createBlock(pendingInput.value,confirmation); if (generation!==viewGeneration) return; conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; clearForm(); }
-  catch (e) { if (generation!==viewGeneration) return; if (e instanceof AvailabilityConflictError) { conflictData.value=e; conflictMessage.value='Xung đột đã thay đổi. Hãy kiểm tra lại các khoảng giờ trước khi xác nhận.'; } else if (e instanceof AvailabilityRefreshError) { acceptedRefresh.value=true; conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; clearForm(); } else if (staleInputError(e)) { conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; formError.value='Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.'; } else if (availability.retryableMutation) { conflictOpen.value=false; conflictData.value=null; } else { conflictOpen.value=false; conflictData.value=null; formError.value=errorMessage(); } }
+  try { if (pendingId.value) await availability.updateBlock(pendingId.value,pendingInput.value,confirmation); else await availability.createBlock(pendingInput.value,confirmation); if (generation!==viewGeneration) return; conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; if (pendingFromForm.value) clearForm(); }
+  catch (e) { if (generation!==viewGeneration) return; if (e instanceof AvailabilityConflictError) { conflictData.value=e; conflictMessage.value='Xung đột đã thay đổi. Hãy kiểm tra lại các khoảng giờ trước khi xác nhận.'; } else if (e instanceof AvailabilityRefreshError) { acceptedRefresh.value=true; conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; if (pendingFromForm.value) clearForm(); } else if (staleInputError(e)) { if (pendingInput.value && !pendingFromForm.value) restoreInput(pendingInput.value,pendingId.value); conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; formError.value='Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.'; } else if (availability.retryableMutation) { conflictOpen.value=false; conflictData.value=null; } else { if (pendingInput.value && !pendingFromForm.value) restoreInput(pendingInput.value,pendingId.value); conflictOpen.value=false; conflictData.value=null; formError.value=errorMessage(); } }
   finally { if (generation===viewGeneration) confirming.value=false; }
 }
-async function removeBlock(block: BusyBlock) { if (availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation) return; if (!window.confirm(`Xóa “${block.title}”? Khung lặp sẽ bị xóa khỏi mọi tuần.`)) return; const generation=viewGeneration; try { await availability.deleteBlock(block.id); } catch (e) { if (generation!==viewGeneration) return; if(e instanceof AvailabilityRefreshError) acceptedRefresh.value=true; else formError.value=errorMessage(); } }
-async function retryPending() { const generation=viewGeneration; try { await availability.retryMutation(); if (generation===viewGeneration) { conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; clearForm(); } } catch { if (generation===viewGeneration && !availability.retryableMutation) formError.value=errorMessage(); } }
-function reviseConflict() { conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; conflictMessage.value=''; availability.cancelConflict(); }
+async function removeBlock(block: BusyBlock) { if (availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation) return; if (!window.confirm(`Xóa “${block.title}”? Khung lặp sẽ bị xóa khỏi mọi tuần.`)) return; pendingFromForm.value=false; const generation=viewGeneration; try { await availability.deleteBlock(block.id); } catch (e) { if (generation!==viewGeneration) return; if(e instanceof AvailabilityRefreshError) acceptedRefresh.value=true; else formError.value=errorMessage(); } }
+async function retryPending() {
+  const generation=viewGeneration;
+  const command=availability.pendingCommand;
+  if (!command || availability.pendingMutation || availability.loading) return;
+  try {
+    await availability.retryMutation();
+    if (generation!==viewGeneration) return;
+    conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null;
+    if (pendingFromForm.value) clearForm();
+  } catch (e) {
+    if (generation!==viewGeneration) return;
+    if (e instanceof AvailabilityConflictError && command.input) {
+      pendingInput.value=command.input; pendingId.value=command.id ?? null;
+      conflictData.value=e; conflictMessage.value='Xung đột đã thay đổi. Hãy kiểm tra lại các khoảng giờ trước khi xác nhận.'; conflictOpen.value=true;
+    } else if (e instanceof AvailabilityRefreshError) {
+      acceptedRefresh.value=true; conflictOpen.value=false; conflictData.value=null;
+      if (pendingFromForm.value) clearForm();
+    } else if (staleInputError(e)) {
+      if (command.input && !pendingFromForm.value) restoreInput(command.input, command.id ?? null);
+      formError.value='Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.';
+    } else if (!availability.retryableMutation) {
+      if (command.input && !pendingFromForm.value) restoreInput(command.input, command.id ?? null);
+      formError.value=errorMessage();
+    }
+  }
+}
+function reviseConflict() {
+  if (pendingInput.value && !pendingFromForm.value) restoreInput(pendingInput.value, pendingId.value);
+  conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; conflictMessage.value=''; availability.cancelConflict();
+}
 async function quickMark(date: string, period: 'DAY'|'MORNING'|'AFTERNOON') {
-  if (!date || availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation) return;
+  if (!date || savedDraft.value || availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation) return;
   const generation=viewGeneration;
   const mins=period==='DAY'?[0,1440]:period==='MORNING'?[0,720]:[720,1440];
   const titles={DAY:'Bận cả ngày',MORNING:'Bận nửa ngày đầu',AFTERNOON:'Bận nửa ngày sau'};
   const input:BusyBlockInput={title:titles[period],kind:'ONE_OFF',weekday:null,localDate:date,startMinute:mins[0],endMinute:mins[1]};
+  pendingFromForm.value=false;
   try { await availability.createBlock(input); }
-  catch (e) { if (generation!==viewGeneration) return; if (e instanceof AvailabilityConflictError) { conflictData.value=e; conflictMessage.value='Khung giờ giao với lịch bận hiện có.'; pendingInput.value=input; pendingId.value=null; conflictOpen.value=true; } else if (e instanceof AvailabilityRefreshError) acceptedRefresh.value=true; else if (staleInputError(e)) formError.value='Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.'; else if (!availability.retryableMutation) formError.value=errorMessage(); }
+  catch (e) { if (generation!==viewGeneration) return; if (e instanceof AvailabilityConflictError) { conflictData.value=e; conflictMessage.value='Khung giờ giao với lịch bận hiện có.'; pendingInput.value=input; pendingId.value=null; conflictOpen.value=true; } else if (e instanceof AvailabilityRefreshError) acceptedRefresh.value=true; else if (staleInputError(e)) { restoreInput(input,null); formError.value='Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới rồi gửi lại.'; } else if (!availability.retryableMutation) { restoreInput(input,null); formError.value=errorMessage(); } }
 }
 function conflictDayLabel(weekday:number|null,localDate:string|null) { if (localDate) return localDate; return weekday ? DAY_LABELS[weekday] : 'Ngày trong lịch'; }
 function cancelConflict() { conflictOpen.value=false; conflictData.value=null; pendingInput.value=null; pendingId.value=null; availability.cancelConflict(); }
@@ -150,7 +202,8 @@ function handleAddException() {
   <div v-if="!isMockMode" class="sf-avail-page sf-avail-api">
     <header class="avail-heading"><div><h2 class="sf-section-title">Thời gian bận và thời gian rảnh</h2><p>Múi giờ: {{ availability.slots?.zone || 'đang tải' }} · Ngủ {{ availability.slots ? minuteText(availability.slots.sleepStartMinute) : '—' }}–{{ availability.slots ? minuteText(availability.slots.wakeMinute) : '—' }}</p></div>
       <div class="avail-week-nav"><button type="button" :disabled="availability.loading || availability.pendingMutation || availability.retryableMutation" @click="shiftWeek(-1)" aria-label="Tuần trước">‹</button><strong>{{ weekLabel }}</strong><button type="button" :disabled="availability.loading || availability.pendingMutation || availability.retryableMutation" @click="shiftWeek(1)" aria-label="Tuần sau">›</button></div></header>
-    <div v-if="availability.error || acceptedRefresh" role="alert" class="avail-error"><span>{{ acceptedRefresh ? 'Đã lưu thay đổi; chưa tải lại được lịch. Tải lại để xem dữ liệu mới nhất.' : errorMessage() }}</span><BaseButton size="sm" variant="secondary" @click="acceptedRefresh ? reloadAcceptedWrite() : availability.retryLoad()">Thử tải lại lịch</BaseButton><BaseButton v-if="availability.errorCode === 'PROFILE_REQUIRED'" size="sm" variant="secondary" @click="$router.push('/profile')">Mở hồ sơ</BaseButton><BaseButton v-if="availability.retryableMutation" size="sm" variant="secondary" @click="retryPending">Thử lại thao tác đã gửi</BaseButton></div>
+    <div v-if="availability.error || acceptedRefresh" role="alert" class="avail-error"><span>{{ acceptedRefresh ? 'Đã lưu thay đổi; chưa tải lại được lịch. Tải lại để xem dữ liệu mới nhất.' : errorMessage() }}</span><BaseButton size="sm" variant="secondary" @click="acceptedRefresh ? reloadAcceptedWrite() : availability.retryLoad()">Thử tải lại lịch</BaseButton><BaseButton v-if="availability.errorCode === 'PROFILE_REQUIRED'" size="sm" variant="secondary" @click="$router.push('/profile')">Mở hồ sơ</BaseButton></div>
+    <div v-if="availability.retryableMutation" role="alert" class="avail-error"><span>Chưa nhận được phản hồi cuối cùng. Thử lại cùng thao tác để kiểm tra kết quả.</span><BaseButton size="sm" variant="secondary" :disabled="availability.loading || availability.pendingMutation" @click="retryPending">Thử lại thao tác đã gửi</BaseButton></div>
     <div v-if="availability.stale" role="alert" class="avail-error">Lịch đã thay đổi. Biểu mẫu được giữ lại; hãy kiểm tra lịch mới trước khi tiếp tục.</div>
     <p v-if="availability.loading" role="status">Đang tải lịch tuần…</p>
     <template v-if="availability.slots && !availability.loading">
@@ -164,9 +217,9 @@ function handleAddException() {
           <BaseTextField v-model="startMinute" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" type="text" placeholder="09:00" label="Bắt đầu (HH:mm)" required />
           <BaseTextField v-model="endMinute" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" type="text" placeholder="10:00 hoặc 24:00" label="Kết thúc (HH:mm)" required />
         </div><p class="sf-text-caption">Nhập giờ theo dạng HH:mm. Có thể kết thúc lúc 24:00; khung qua nửa đêm cần tách thành hai khung.</p>
-        <p v-if="formError" role="alert" class="avail-error">{{ formError }}</p><div class="avail-actions"><BaseButton type="submit" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation">{{ editingId ? 'Lưu thay đổi' : 'Thêm khung bận' }}</BaseButton><BaseButton v-if="editingId" variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="clearForm">Hủy sửa</BaseButton></div>
+        <p v-if="formError" role="alert" class="avail-error">{{ formError }}</p><p v-if="savedDraft" role="status">Bản nháp trước đã được giữ lại. <button type="button" :disabled="availability.loading || availability.pendingMutation || availability.retryableMutation" @click="restoreSavedDraft">Khôi phục bản nháp trước (thay nội dung đang sửa)</button></p><div class="avail-actions"><BaseButton type="submit" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation">{{ editingId ? 'Lưu thay đổi' : 'Thêm khung bận' }}</BaseButton><BaseButton v-if="editingId" variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="clearForm">Hủy sửa</BaseButton></div>
       </form>
-      <section class="sf-card sf-card-body sf-stack"><h3>Đánh dấu nhanh bận đột xuất</h3><div class="avail-quick"><label class="avail-label">Ngày<select v-model="quickDay" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation"><option v-for="day in availability.slots.days" :key="day.date" :value="day.date">{{ day.date }}</option></select></label><BaseButton variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="quickMark(quickDay,'DAY')">Cả ngày</BaseButton><BaseButton variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="quickMark(quickDay,'MORNING')">Nửa ngày đầu (00:00–12:00)</BaseButton><BaseButton variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="quickMark(quickDay,'AFTERNOON')">Nửa ngày sau (12:00–24:00)</BaseButton></div></section>
+      <section class="sf-card sf-card-body sf-stack"><h3>Đánh dấu nhanh bận đột xuất</h3><div class="avail-quick"><label class="avail-label">Ngày<select v-model="quickDay" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation || !!savedDraft"><option v-for="day in availability.slots.days" :key="day.date" :value="day.date">{{ day.date }}</option></select></label><BaseButton variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation || !!savedDraft" @click="quickMark(quickDay,'DAY')">Cả ngày</BaseButton><BaseButton variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation || !!savedDraft" @click="quickMark(quickDay,'MORNING')">Nửa ngày đầu (00:00–12:00)</BaseButton><BaseButton variant="secondary" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation || !!savedDraft" @click="quickMark(quickDay,'AFTERNOON')">Nửa ngày sau (12:00–24:00)</BaseButton></div></section>
       <div class="avail-calendar-scroll" tabindex="0" aria-label="Lịch tuần, cuộn ngang để xem các ngày"><section class="avail-calendar" aria-label="Lịch tuần từ 00:00 đến 24:00">
         <div class="avail-time-axis"><div class="avail-calendar-head">Giờ</div><div class="avail-ticks"><span v-for="h in 25" :key="h" :style="{top:`${(h-1)/24*100}%`}">{{ minuteText((h-1)*60) }}</span></div></div>
         <article v-for="(day,i) in availability.slots.days" :key="day.date" class="avail-day-column"><header class="avail-calendar-head"><strong>{{ ['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ Nhật'][i] }}</strong><span>{{ day.date.slice(5) }}</span><small>{{ Math.floor(day.availableMinutes/60) }}g {{ day.availableMinutes%60 }}p rảnh</small></header><div class="avail-day-track">
@@ -180,7 +233,7 @@ function handleAddException() {
       <div class="avail-legend" aria-label="Chú giải"><span><i class="legend-sleep"/> Giờ ngủ</span><span><i class="legend-free"/> Thời gian rảnh</span><span><i class="legend-busy"/> Thời gian bận</span></div>
       <section class="sf-card sf-card-body sf-stack"><h3>Khung bận trong tuần</h3><div class="avail-blocks"><div v-for="block in availability.blocks" :key="block.id" class="avail-block"><div><strong>{{ block.title }}</strong><span>{{ block.kind==='ONE_OFF' ? block.localDate : DAY_LABELS[block.weekday || 0] }} · {{ minuteText(block.startMinute) }}–{{ minuteText(block.endMinute) }} · {{ block.kind==='WEEKLY'?'Lặp hàng tuần':'Một lần' }}</span></div><button type="button" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="beginEdit(block)">Sửa</button><button type="button" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="removeBlock(block)">Xóa</button></div><p v-if="!availability.blocks.length" class="sf-text-caption">Chưa có khung bận trong tuần này.</p></div></section>
     </template>
-    <dialog v-if="conflictOpen && conflictData" ref="conflictDialog" aria-labelledby="conflict-title" class="avail-dialog" @cancel.prevent="cancelConflict"><div class="sf-card sf-card-body sf-stack"><h3 id="conflict-title" tabindex="-1">Khung giờ bị trùng</h3><p>Khung này giao với:</p><ul><li v-for="c in conflictData.conflicts" :key="c.id">{{ conflictDayLabel(c.weekday,c.localDate) }} · {{ minuteText(c.startMinute) }}–{{ minuteText(c.endMinute) }}</li></ul><p v-if="conflictMessage" role="status">{{ conflictMessage }}</p><p>Bạn có thể sửa lại, hủy hoặc xác nhận giữ cả hai khung.</p><div class="avail-actions"><BaseButton variant="secondary" :disabled="confirming || availability.stale || availability.loading" @click="reviseConflict">Sửa lại</BaseButton><BaseButton variant="secondary" :disabled="confirming" @click="cancelConflict">Hủy</BaseButton><BaseButton variant="danger" :loading="confirming" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="confirmOverlap">Xác nhận giữ cả hai</BaseButton></div></div></dialog>
+    <dialog v-if="conflictOpen && conflictData" ref="conflictDialog" aria-labelledby="conflict-title" class="avail-dialog" @cancel.prevent="cancelConflict"><div class="sf-card sf-card-body sf-stack"><h3 id="conflict-title" tabindex="-1">Khung giờ bị trùng</h3><p>Khung này giao với:</p><ul><li v-for="c in conflictData.conflicts" :key="c.id">{{ conflictDayLabel(c.weekday,c.localDate) }} · {{ minuteText(c.startMinute) }}–{{ minuteText(c.endMinute) }}</li></ul><p v-if="conflictMessage" role="status">{{ conflictMessage }}</p><BaseButton v-if="availability.stale || availability.error" variant="secondary" :disabled="availability.loading" @click="availability.retryLoad()">Tải lại lịch</BaseButton><p>Bạn có thể sửa lại, hủy hoặc xác nhận giữ cả hai khung.</p><div class="avail-actions"><BaseButton variant="secondary" :disabled="confirming || availability.stale || availability.loading" @click="reviseConflict">Sửa lại</BaseButton><BaseButton variant="secondary" :disabled="confirming" @click="cancelConflict">Hủy</BaseButton><BaseButton variant="danger" :loading="confirming" :disabled="availability.stale || availability.loading || availability.pendingMutation || availability.retryableMutation" @click="confirmOverlap">Xác nhận giữ cả hai</BaseButton></div></div></dialog>
   </div>
   <div v-else class="sf-avail-page">
     <section class="sf-card sf-card-body sf-stack">

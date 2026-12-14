@@ -48,6 +48,7 @@ describe('availability store', () => {
     uncertain.reject(new HttpClientError(0, 'offline'));
     await expect(firstAttempt).rejects.toThrow('offline');
     expect(store.pendingMutation).toBe(false); expect(store.retryableMutation).toBe(true);
+    expect(store.pendingCommand).toEqual({ kind: 'create', input: { title: 'Lớp', kind: 'WEEKLY', weekday: 1, localDate: null, startMinute: 540, endMinute: 600 } });
     input.title = 'Changed after submit';
     await expect(store.createBlock(input)).rejects.toThrow('Tải lại lịch');
     await store.retryMutation();
@@ -56,6 +57,102 @@ describe('availability store', () => {
     expect(mocked.create.mock.calls[0]![0]).toEqual(mocked.create.mock.calls[1]![0]);
     expect(mocked.create.mock.calls[0]![0].title).toBe('Lớp');
     expect(store.retryableMutation).toBe(false);
+    expect(store.pendingCommand).toBeNull();
+  });
+
+  it('keeps an uncertain command retryable after a successful week reload', async () => {
+    const store = useAvailabilityStore(); loaded('2026-12-14'); await store.loadWeek('2026-12-14');
+    mocked.create.mockRejectedValueOnce(new HttpClientError(0, 'offline'));
+    await expect(store.createBlock({ title: 'Lớp', kind: 'WEEKLY', weekday: 1, localDate: null, startMinute: 540, endMinute: 600 })).rejects.toThrow('offline');
+    loaded('2026-12-14', 4); await store.loadWeek('2026-12-14');
+    expect(store.error).toBeNull(); expect(store.retryableMutation).toBe(true);
+    mocked.create.mockResolvedValueOnce({ value: block, inputVersion: 4 }); loaded('2026-12-14', 5);
+    await store.retryMutation();
+    expect(mocked.create).toHaveBeenCalledTimes(2); expect(store.retryableMutation).toBe(false);
+  });
+
+  it('keeps an uncertain command retryable after a failed week reload', async () => {
+    const store = useAvailabilityStore(); loaded('2026-12-14'); await store.loadWeek('2026-12-14');
+    mocked.update.mockRejectedValueOnce(new HttpClientError(0, 'offline'));
+    await expect(store.updateBlock('1', { title: 'Lớp', kind: 'WEEKLY', weekday: 1, localDate: null, startMinute: 540, endMinute: 600 })).rejects.toThrow('offline');
+    mocked.blocks.mockRejectedValueOnce(new HttpClientError(0, 'reload offline')); mocked.slots.mockResolvedValueOnce({ value: week('2026-12-14'), inputVersion: 3 });
+    await store.loadWeek('2026-12-14');
+    expect(store.error).toBe('reload offline'); expect(store.retryableMutation).toBe(true);
+    mocked.update.mockResolvedValueOnce({ value: block, inputVersion: 4 }); loaded('2026-12-14', 4);
+    await store.retryMutation();
+    expect(mocked.update).toHaveBeenCalledTimes(2); expect(store.retryableMutation).toBe(false);
+  });
+
+  it('retains recovery state when another consumer obtains the same Pinia store', async () => {
+    const store = useAvailabilityStore(); loaded('2026-12-14'); await store.loadWeek('2026-12-14');
+    mocked.remove.mockRejectedValueOnce(new HttpClientError(0, 'offline'));
+    await expect(store.deleteBlock('1')).rejects.toThrow('offline');
+    const returnedStore = useAvailabilityStore();
+    expect(returnedStore).toBe(store); expect(returnedStore.retryableMutation).toBe(true);
+    mocked.remove.mockResolvedValueOnce({ inputVersion: 4 }); loaded('2026-12-14', 4);
+    await returnedStore.retryMutation();
+    expect(mocked.remove).toHaveBeenCalledTimes(2); expect(returnedStore.retryableMutation).toBe(false);
+  });
+
+  it.each(['create', 'update', 'delete'] as const)('replays the same immutable %s request after uncertainty', async kind => {
+    const store = useAvailabilityStore(); loaded('2026-12-14', 8); await store.loadWeek('2026-12-14');
+    const input = { title: 'One-off class', kind: 'ONE_OFF' as const, weekday: null, localDate: '2026-12-16', startMinute: 600, endMinute: 660 };
+    const confirmation = { confirmBusyOverlap: true as const, confirmationFingerprint: 'fingerprint-1' };
+    const rejectOnce = new HttpClientError(0, 'offline');
+    if (kind === 'create') mocked.create.mockRejectedValueOnce(rejectOnce).mockResolvedValueOnce({ value: block, inputVersion: 9 });
+    if (kind === 'update') mocked.update.mockRejectedValueOnce(rejectOnce).mockResolvedValueOnce({ value: block, inputVersion: 9 });
+    if (kind === 'delete') mocked.remove.mockRejectedValueOnce(rejectOnce).mockResolvedValueOnce({ inputVersion: 9 });
+    const first = kind === 'create' ? store.createBlock(input, confirmation) : kind === 'update' ? store.updateBlock('1', input, confirmation) : store.deleteBlock('1');
+    await expect(first).rejects.toThrow('offline');
+    loaded('2026-12-14', 9); await store.retryMutation();
+    const calls = kind === 'create' ? mocked.create.mock.calls : kind === 'update' ? mocked.update.mock.calls : mocked.remove.mock.calls;
+    expect(calls).toHaveLength(2); expect(calls[0]).toEqual(calls[1]);
+    if (kind === 'create' || kind === 'update') {
+      expect(calls[0]![kind === 'create' ? 0 : 1]).toEqual(input);
+      expect(calls[0]![kind === 'create' ? 2 : 3]).toBe(8);
+      expect(calls[0]![kind === 'create' ? 3 : 4]).toEqual(confirmation);
+    } else expect(calls[0]![2]).toBe(8);
+  });
+
+  it('keeps recovery after repeated network failures and prevents concurrent retry writes', async () => {
+    const store = useAvailabilityStore(); loaded('2026-12-14'); await store.loadWeek('2026-12-14');
+    const input = { title: 'Lớp', kind: 'WEEKLY' as const, weekday: 1, localDate: null, startMinute: 540, endMinute: 600 };
+    mocked.create.mockRejectedValueOnce(new HttpClientError(0, 'offline-1'));
+    await expect(store.createBlock(input)).rejects.toThrow('offline-1');
+    const replay = deferred<{ value: BusyBlock; inputVersion: number }>();
+    mocked.create.mockReturnValueOnce(replay.promise);
+    const retryA = store.retryMutation(); const retryB = store.retryMutation();
+    expect(mocked.create).toHaveBeenCalledTimes(2);
+    replay.reject(new HttpClientError(0, 'offline-2'));
+    await expect(retryA).rejects.toThrow('offline-2'); await expect(retryB).resolves.toBeUndefined();
+    expect(store.retryableMutation).toBe(true);
+    mocked.create.mockResolvedValueOnce({ value: block, inputVersion: 4 }); loaded('2026-12-14', 4);
+    await store.retryMutation();
+    expect(mocked.create).toHaveBeenCalledTimes(3); expect(store.retryableMutation).toBe(false);
+  });
+
+  it('clears pending recovery on account switch and ignores an in-flight retry response', async () => {
+    const store = useAvailabilityStore(); loaded('2026-12-14'); await store.loadWeek('2026-12-14');
+    mocked.create.mockRejectedValueOnce(new HttpClientError(0, 'uncertain write'));
+    await expect(store.createBlock({ title: 'Private class', kind: 'WEEKLY', weekday: 1, localDate: null, startMinute: 540, endMinute: 600 })).rejects.toThrow('uncertain write');
+    expect(store.retryableMutation).toBe(true);
+    const write = deferred<{ value: BusyBlock; inputVersion: number }>(); mocked.create.mockReturnValueOnce(write.promise);
+    const retry = store.retryMutation();
+    const auth = useAuthStore(); auth.token = 'b'; auth.user = { id: 2 } as typeof auth.user;
+    expect(store.retryableMutation).toBe(false); expect(store.pendingCommand).toBeNull();
+    write.resolve({ value: block, inputVersion: 4 }); await retry;
+    expect(store.retryableMutation).toBe(false);
+    expect(store.pendingCommand).toBeNull();
+    expect(mocked.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry a committed mutation when its follow-up refresh fails', async () => {
+    const store = useAvailabilityStore(); loaded('2026-12-14'); await store.loadWeek('2026-12-14');
+    mocked.create.mockResolvedValueOnce({ value: block, inputVersion: 4 });
+    mocked.blocks.mockRejectedValueOnce(new HttpClientError(0, 'refresh offline')); mocked.slots.mockResolvedValueOnce({ value: week('2026-12-14'), inputVersion: 4 });
+    await expect(store.createBlock({ title: 'Lớp', kind: 'WEEKLY', weekday: 1, localDate: null, startMinute: 540, endMinute: 600 })).rejects.toMatchObject({ name: 'AvailabilityRefreshError', mutationApplied: true });
+    expect(store.retryableMutation).toBe(false);
+    await store.retryMutation(); expect(mocked.create).toHaveBeenCalledTimes(1);
   });
 
   it.each([201, 204])('retains explicit retry state for ambiguous %i response failures', async status => {

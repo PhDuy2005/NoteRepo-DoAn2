@@ -16,14 +16,14 @@ const slots = { weekStart:'2026-12-14', zone:'Asia/Ho_Chi_Minh', sleepStartMinut
   days:Array.from({length:7},(_,i)=>({ date:`2026-12-${14+i}`, intervals:[{startMinute:500,endMinute:560,startAt:'2026-12-14T08:20:00Z',endAt:'2026-12-14T09:20:00Z',durationMinutes:60}],availableMinutes:60,dailyBudgetMinutes:60 })) };
 
 function mountView() {
-  return mount(AvailabilityView, { global:{ stubs:{ BaseButton:{ props:['type','variant','loading','disabled'],template:'<button :type="type || \'button\'" :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>' }, BaseTextField:{ props:['modelValue','label','type','disabled'], emits:['update:modelValue'],template:'<label>{{label}}<input :type="type || \'text\'" :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\',$event.target.value)" /></label>' }, BaseSelect:true, StatusBadge:true }, mocks:{ $router:{ push:vi.fn() } } } });
+  return mount(AvailabilityView, { global:{ stubs:{ BaseButton:{ props:['type','variant','loading','disabled'],emits:['click'],template:'<button :type="type || \'button\'" :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>' }, BaseTextField:{ props:['modelValue','label','type','disabled'], emits:['update:modelValue'],template:'<label>{{label}}<input :type="type || \'text\'" :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\',$event.target.value)" /></label>' }, BaseSelect:true, StatusBadge:true }, mocks:{ $router:{ push:vi.fn() } } } });
 }
 
 describe('AvailabilityView API mode', () => {
   beforeEach(() => {
     mocks.isMock=false;
-    mocks.availability=reactive({ blocks:[], slots, inputVersion:1, loading:false, error:null as string|null, errorCode:null as string|null, stale:false, pendingMutation:false, retryableMutation:false,
-      loadWeek:vi.fn(), retryLoad:vi.fn(), createBlock:vi.fn(), updateBlock:vi.fn(), deleteBlock:vi.fn(), retryMutation:vi.fn(), cancelConflict:vi.fn() });
+    mocks.availability=reactive({ blocks:[], slots, inputVersion:1, loading:false, error:null as string|null, errorCode:null as string|null, stale:false, pendingMutation:false, retryableMutation:false, pendingCommand:null as any, retryOutcome:null as any, savedDraft:null as any,
+      enterView:vi.fn(), leaveView:vi.fn(), loadWeek:vi.fn(), retryLoad:vi.fn(), createBlock:vi.fn(), updateBlock:vi.fn(), deleteBlock:vi.fn(), retryMutation:vi.fn(), cancelConflict:vi.fn() });
     mocks.auth=reactive({token:'token',user:{id:'student-1'},isAuthenticated:true}); mocks.plan=reactive({busySlots:[],exceptions:[],addBusySlot:vi.fn(),addException:vi.fn()});
   });
 
@@ -111,12 +111,177 @@ describe('AvailabilityView API mode', () => {
     await fields[0].setValue('Lịch');
     mocks.availability.createBlock.mockRejectedValueOnce(new AvailabilityConflictError([{id:'b',weekday:1,localDate:null,startMinute:540,endMinute:600}],'f'));
     await wrapper.get('form').trigger('submit');
-    mocks.availability.createBlock.mockImplementationOnce(async()=>{mocks.availability.retryableMutation=true; mocks.availability.error='network'; throw new Error('network');});
+    mocks.availability.createBlock.mockImplementationOnce(async()=>{mocks.availability.retryableMutation=true; mocks.availability.pendingCommand={kind:'create',input:{title:'Lịch',kind:'WEEKLY',weekday:1,localDate:null,startMinute:540,endMinute:600}}; mocks.availability.error='network'; throw new Error('network');});
     await wrapper.get('dialog button:last-child').trigger('click');
     expect(wrapper.find('dialog').exists()).toBe(false);
     expect(wrapper.text()).toContain('Thử lại thao tác đã gửi');
     await wrapper.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!.trigger('click');
     expect(mocks.availability.retryMutation).toHaveBeenCalled();
+  });
+
+  it('keeps uncertain recovery visible after a successful week reload', async () => {
+    const wrapper=mountView();
+    mocks.availability.pendingCommand={kind:'create',input:{title:'Giữ lịch',kind:'ONE_OFF',weekday:null,localDate:'2026-12-14',startMinute:0,endMinute:1440}};
+    mocks.availability.retryableMutation=true;
+    mocks.availability.createBlock.mockImplementationOnce(async()=>{mocks.availability.error='network'; throw new Error('network');});
+    await wrapper.get('input[type="text"]').setValue('Giữ lịch'); await wrapper.get('form').trigger('submit');
+    expect(wrapper.text()).toContain('Thử lại thao tác đã gửi');
+    mocks.availability.loadWeek.mockImplementationOnce(async()=>{mocks.availability.error=null;});
+    await mocks.availability.loadWeek('2026-12-14'); await nextTick();
+    expect(mocks.availability.error).toBeNull();
+    expect(wrapper.text()).toContain('Thử lại thao tác đã gửi');
+    expect(wrapper.get('input[type="text"]').element).toHaveProperty('disabled', true);
+  });
+
+  it('keeps uncertain recovery available when a week reload fails', async () => {
+    const wrapper=mountView();
+    mocks.availability.pendingCommand={kind:'create',input:{title:'Giữ lịch',kind:'ONE_OFF',weekday:null,localDate:'2026-12-14',startMinute:0,endMinute:1440}};
+    mocks.availability.retryableMutation=true;
+    mocks.availability.error='network';
+    await nextTick();
+    mocks.availability.retryLoad.mockImplementationOnce(async()=>{mocks.availability.error='week reload failed';});
+    await wrapper.findAll('button').find(button=>button.text()==='Thử tải lại lịch')!.trigger('click');
+    await nextTick();
+    expect(wrapper.text()).toContain('Thử lại thao tác đã gửi');
+    expect(mocks.availability.retryLoad).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('input[type="text"]').element).toHaveProperty('disabled', true);
+    expect(mocks.availability.retryMutation).not.toHaveBeenCalled();
+  });
+
+  it('restores retry recovery after leaving and returning to the view', async () => {
+    mocks.availability.pendingCommand={kind:'update',id:'busy-7',input:{title:'Lịch cần thử lại',kind:'WEEKLY',weekday:2,localDate:null,startMinute:540,endMinute:600}};
+    mocks.availability.retryableMutation=true;
+    const first=mountView(); first.unmount();
+    const returned=mountView();
+    expect(returned.text()).toContain('Thử lại thao tác đã gửi');
+    await returned.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!.trigger('click');
+    expect(mocks.availability.retryMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('reopens overlap confirmation when retry returns BUSY_CONFLICT and requires explicit reconfirmation', async () => {
+    const wrapper=mountView();
+    const command={kind:'create',input:{title:'Lịch cần thử lại',kind:'ONE_OFF',weekday:null,localDate:'2026-12-14',startMinute:540,endMinute:600}};
+    mocks.availability.pendingCommand=command; mocks.availability.retryableMutation=true;
+    await nextTick();
+    mocks.availability.retryMutation.mockImplementationOnce(async()=>{mocks.availability.retryableMutation=false; mocks.availability.pendingMutation=false; throw new AvailabilityConflictError([{id:'busy-new',weekday:1,localDate:null,startMinute:540,endMinute:600}],'fingerprint-new');});
+    await wrapper.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!.trigger('click');
+    expect(wrapper.find('dialog').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Xung đột đã thay đổi');
+    expect(wrapper.text()).toContain('Thứ 2');
+    expect(mocks.availability.createBlock).not.toHaveBeenCalled();
+    await wrapper.get('dialog button:last-child').trigger('click');
+    expect(mocks.availability.createBlock).toHaveBeenCalledWith(command.input,{confirmBusyOverlap:true,confirmationFingerprint:'fingerprint-new'});
+  });
+
+  it('allows reconfirmation after a stale conflict is refreshed', async () => {
+    const wrapper=mountView();
+    mocks.availability.createBlock.mockImplementationOnce(async()=>{mocks.availability.stale=true; mocks.availability.error='version changed'; throw new AvailabilityConflictError([{id:'busy-current',weekday:1,localDate:null,startMinute:540,endMinute:600}],'current-fingerprint');});
+    await wrapper.get('input[type="text"]').setValue('New schedule');
+    await wrapper.get('form').trigger('submit');
+    expect(wrapper.find('dialog').exists()).toBe(true);
+    expect(wrapper.get('dialog button:last-child').attributes('disabled')).toBeDefined();
+    mocks.availability.retryLoad.mockImplementationOnce(async()=>{mocks.availability.stale=false; mocks.availability.error=null;});
+    await wrapper.get('dialog button').trigger('click');
+    await nextTick();
+    expect(wrapper.get('dialog button:last-child').attributes('disabled')).toBeUndefined();
+    await wrapper.get('dialog button:last-child').trigger('click');
+    expect(mocks.availability.createBlock).toHaveBeenLastCalledWith(expect.objectContaining({title:'New schedule'}),{confirmBusyOverlap:true,confirmationFingerprint:'current-fingerprint'});
+  });
+
+  it('shows a retry conflict that settles after unmount when the view is remounted', async () => {
+    const command={kind:'create',input:{title:'Retry after return',kind:'ONE_OFF',weekday:null,localDate:'2026-12-14',startMinute:540,endMinute:600}};
+    mocks.availability.pendingCommand=command; mocks.availability.retryableMutation=true;
+    let rejectRetry!:(error:unknown)=>void;
+    mocks.availability.retryMutation.mockReturnValueOnce(new Promise((_,reject)=>{rejectRetry=reject;}));
+    const first=mountView(); await nextTick();
+    await first.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!.trigger('click');
+    first.unmount();
+    const conflict=new AvailabilityConflictError([{id:'busy-after-return',weekday:2,localDate:null,startMinute:540,endMinute:600}],'after-return-fingerprint');
+    mocks.availability.retryOutcome={context:command,conflict};
+    mocks.availability.pendingCommand=null; mocks.availability.retryableMutation=false;
+    rejectRetry(conflict); await Promise.resolve(); await nextTick();
+    const returned=mountView(); await nextTick();
+    expect((returned.get('dialog').element as HTMLDialogElement).open).toBe(true);
+    expect(returned.text()).toContain('Thứ 3');
+    await returned.get('dialog button:last-child').trigger('click');
+    expect(mocks.availability.createBlock).toHaveBeenLastCalledWith(command.input,{confirmBusyOverlap:true,confirmationFingerprint:'after-return-fingerprint'});
+  });
+
+  it('restores the pending draft after retry returns STALE_INPUT', async () => {
+    const wrapper=mountView();
+    mocks.availability.pendingCommand={kind:'create',input:{title:'Bản nháp cần giữ',kind:'ONE_OFF',weekday:null,localDate:'2026-12-14',startMinute:0,endMinute:1440}};
+    mocks.availability.retryableMutation=true;
+    await nextTick();
+    mocks.availability.retryMutation.mockRejectedValueOnce(new HttpClientError(409,'stale',{code:'STALE_INPUT',message:'stale',requestId:'r2',fieldErrors:{}}));
+    await wrapper.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!.trigger('click');
+    expect(wrapper.find('dialog').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Biểu mẫu được giữ lại');
+    expect((wrapper.get('input[type="text"]').element as HTMLInputElement).value).toBe('Bản nháp cần giữ');
+    expect((wrapper.get('input[type="date"]').element as HTMLInputElement).value).toBe('2026-12-14');
+    expect((wrapper.findAll('input[type="text"]')[1].element as HTMLInputElement).value).toBe('00:00');
+    expect((wrapper.findAll('input[type="text"]')[2].element as HTMLInputElement).value).toBe('24:00');
+  });
+
+  it('prevents a second retry while the first retry is pending', async () => {
+    const wrapper=mountView();
+    mocks.availability.retryableMutation=true;
+    let finish!:()=>void;
+    mocks.availability.pendingCommand={kind:'create',input:{title:'Retry',kind:'WEEKLY',weekday:1,localDate:null,startMinute:540,endMinute:600}};
+    mocks.availability.retryMutation.mockImplementationOnce(()=>{mocks.availability.pendingMutation=true; return new Promise<void>(resolve=>{finish=()=>{mocks.availability.pendingMutation=false;resolve();};});});
+    await nextTick();
+    const retry=wrapper.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!;
+    await retry.trigger('click');
+    expect(mocks.availability.retryMutation).toHaveBeenCalledTimes(1);
+    expect(retry.attributes('disabled')).toBeDefined();
+    await retry.trigger('click');
+    expect(mocks.availability.retryMutation).toHaveBeenCalledTimes(1);
+    finish(); await nextTick();
+  });
+
+  it('revises a Quick Mark conflict into the original editable input without mutating', async () => {
+    const wrapper=mountView();
+    mocks.availability.createBlock.mockRejectedValueOnce(new AvailabilityConflictError([{id:'busy',weekday:1,localDate:null,startMinute:0,endMinute:720}],'quick-fingerprint'));
+    const afternoon=wrapper.findAll('button').find(button=>button.text()==='Nửa ngày sau (12:00–24:00)')!;
+    await afternoon.trigger('click');
+    expect(wrapper.find('dialog').exists()).toBe(true);
+    await wrapper.get('dialog button:first-child').trigger('click');
+    expect(wrapper.find('dialog').exists()).toBe(false);
+    expect((wrapper.get('input[type="text"]').element as HTMLInputElement).value).toBe('Bận nửa ngày sau');
+    expect((wrapper.findAll('select')[0].element as HTMLSelectElement).value).toBe('ONE_OFF');
+    expect((wrapper.get('input[type="date"]').element as HTMLInputElement).value).toBe('2026-12-14');
+    expect((wrapper.findAll('input[type="text"]')[1].element as HTMLInputElement).value).toBe('12:00');
+    expect((wrapper.findAll('input[type="text"]')[2].element as HTMLInputElement).value).toBe('24:00');
+    expect(mocks.availability.createBlock).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves an unrelated unsaved draft when revising a Quick Mark conflict', async () => {
+    const wrapper=mountView();
+    await wrapper.findAll('input[type="text"]')[0].setValue('Ghi chú đang soạn');
+    mocks.availability.createBlock.mockRejectedValueOnce(new AvailabilityConflictError([{id:'busy',weekday:1,localDate:null,startMinute:0,endMinute:720}],'quick-fingerprint'));
+    await wrapper.findAll('button').find(button=>button.text()==='Nửa ngày đầu (00:00–12:00)')!.trigger('click');
+    await wrapper.get('dialog button:first-child').trigger('click');
+    expect(wrapper.find('dialog').exists()).toBe(false);
+    expect((wrapper.findAll('input[type="text"]')[0].element as HTMLInputElement).value).toBe('Bận nửa ngày đầu');
+    expect(mocks.availability.createBlock).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain('Bản nháp trước đã được giữ lại');
+    await wrapper.get('form button').trigger('click');
+    expect((wrapper.findAll('input[type="text"]')[0].element as HTMLInputElement).value).toBe('Ghi chú đang soạn');
+  });
+
+  it('keeps a parked unrelated draft available after leaving and returning to the view', async () => {
+    const wrapper=mountView();
+    await wrapper.findAll('input[type="text"]')[0].setValue('Draft survives navigation');
+    mocks.availability.createBlock.mockRejectedValueOnce(new AvailabilityConflictError([{id:'busy',weekday:1,localDate:null,startMinute:0,endMinute:720}],'quick-fingerprint'));
+    await wrapper.findAll('button').find(button=>button.text()==='Nửa ngày đầu (00:00–12:00)')!.trigger('click');
+    await wrapper.get('dialog button:first-child').trigger('click');
+    expect(mocks.availability.savedDraft).toMatchObject({id:null,title:'Draft survives navigation',kind:'WEEKLY',weekday:'1',start:'09:00',end:'10:00'});
+    wrapper.unmount();
+    const returned=mountView();
+    expect(returned.text()).toContain('Bản nháp trước đã được giữ lại');
+    const quickAction=returned.findAll('button').find(button=>button.text()==='Nửa ngày sau (12:00–24:00)')!;
+    expect(quickAction.attributes('disabled')).toBeDefined();
+    await returned.findAll('button').find(button=>button.text().includes('Khôi phục bản nháp trước'))!.trigger('click');
+    expect((returned.findAll('input[type="text"]')[0].element as HTMLInputElement).value).toBe('Draft survives navigation');
   });
 
   it('reports an accepted mutation when refresh fails and offers reload only', async () => {
@@ -126,5 +291,18 @@ describe('AvailabilityView API mode', () => {
     expect(wrapper.find('dialog').exists()).toBe(false);
     expect(wrapper.text()).toContain('Đã lưu thay đổi; chưa tải lại được lịch');
     expect(wrapper.text()).not.toContain('Thử lại thao tác đã gửi');
+  });
+
+  it('shows committed-write recovery after retry succeeds but its refresh fails', async () => {
+    const wrapper=mountView();
+    mocks.availability.pendingCommand={kind:'create',input:{title:'Đã commit',kind:'ONE_OFF',weekday:null,localDate:'2026-12-14',startMinute:540,endMinute:600}};
+    mocks.availability.retryableMutation=true;
+    await nextTick();
+    mocks.availability.retryMutation.mockImplementationOnce(async()=>{mocks.availability.pendingCommand=null; mocks.availability.retryableMutation=false; throw new AvailabilityRefreshError();});
+    await wrapper.findAll('button').find(button=>button.text().includes('Thử lại thao tác'))!.trigger('click');
+    expect(wrapper.text()).toContain('Đã lưu thay đổi; chưa tải lại được lịch');
+    expect(wrapper.text()).not.toContain('Thử lại thao tác đã gửi');
+    expect(mocks.availability.retryMutation).toHaveBeenCalledTimes(1);
+    expect(mocks.availability.createBlock).not.toHaveBeenCalled();
   });
 });

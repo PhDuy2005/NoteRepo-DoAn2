@@ -1,8 +1,8 @@
 # W2 — Dev note: availability
 
-**Report date:** 2026-12-14 · **Status:** QA complete; findings fixed and retested; owner review pending · **Baseline:** plan [W2-availability](../dev-plan/W2-availability.md)
+**Report date:** 2026-12-14 · **Status:** PR #3 review fixes implemented and retested. Re-review and owner acceptance pending. · **Baseline:** plan [W2-availability](../dev-plan/W2-availability.md)
 
-This note records implementation outcomes and QA evidence. The plan remains the source for scope and planned behavior. Approved requirements were not edited. No production files were changed by this QA pass.
+The PR #3 follow-up fixes pending-command recovery after reload or navigation, conflict handling on retry, and revision of a conflicting Quick Mark. See the [review regression report](W2-availability/test-plan-report.md#pr-3-review-regressions) and [acceptance disposition](W2-availability/acceptance-criteria.md). Implementation changes are limited to the Vue view and the Pinia store.
 
 ## Sections
 

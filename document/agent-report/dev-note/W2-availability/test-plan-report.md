@@ -51,3 +51,38 @@ All scripts and logs below remained under `%TEMP%\edumate-w2-isolated`; no crede
 **PASS:** A/B login and ownership; initial sleep/profile values; 24-hour week grid; weekly CRUD; one-off date scope; conflict cancel/confirm; totals and overlap union; sleep update/restore; week navigation; whole-day and half-day quick mark/archive; mobile scroll; validation error and unchanged profile; relogin persistence; stale-tab draft preservation; held 409 after account switch; lost-response same-key retry; Calendar route regression; legacy receipt replay via API; zero browser page errors. See the linked browser results and selected screenshots. Browser evidence does not replace DB rollback evidence or prove every listed HTTP input independently; those layers are identified above.
 
 All planned T01–T08 scenarios have evidence recorded. Approval of D-13 retention policy remains outside the test matrix and open in the decision register.
+
+## PR #3 review regressions
+
+### Executed checks
+
+| Layer | Command | Result |
+|---|---|---|
+| Backend, from `BE/EduMate/EduMate` | `& "$env:TEMP\edumate-w2-isolated\run-test.ps1" --no-daemon clean check bootJar` | PASS. 110 tests, zero failures/errors/skips. Checkstyle, PMD, JaCoCo report and bootJar passed on isolated MySQL 8.0.45. |
+| JaCoCo, from `BE/EduMate/EduMate` | `& .\gradlew.bat --no-daemon jacocoTestCoverageVerification` | PASS. Report recorded 823/901 lines (91.34%) and 446/615 branches (72.52%). The build declares no minimum coverage rule. |
+| Frontend, from `FE` | `npm.cmd run type-check`, `npm.cmd test -- --run`, `npm.cmd run build` | PASS. 18 files, 112 tests, zero failures. Store 16 tests, view 21. Earlier integration run failed because the view mocks lacked the new lifecycle methods. Final run used the updated mocks and opened-dialog assertion. |
+| Browser plus real API, from repository root | `node --test FE/scripts/w2-availability-browser.test.cjs` | PASS 5/5 on Chrome, Vite and Spring Boot backed by MySQL. Fixture run `713ce190`. |
+| Reviewed baseline, from repository root | `node --test --test-name-pattern 'R01\|R05\|R10' FE/scripts/w2-availability-browser.test.cjs` with `W2_TEST_UI=http://127.0.0.1:15174` | Expected FAIL 3/3 on `9a7ea6b`, run `00a107ab`. The retry control disappeared on return, the real 409 did not open a dialog, and Quick Mark revision left the form in the original edit state. |
+| Direct DB replay check | Run the [SQL in the review evidence](evidence/review-regressions.md#mysql-verification) on fixture run `713ce190` | PASS. One archived block, input version 3, exactly one availability receipt for each of POST, PATCH and DELETE. |
+| Restart persistence of an uncertain command | N/A | NOT RUN. Recovery applies within the current authenticated SPA session. |
+| Repeat historical populated V3 upgrade and direct constraint matrix | See earlier QA commands above | NOT RUN in this review pass. The rebuilt jar was checked on a fresh V1–V4 schema; backend and migration files have no follow-up changes. |
+
+### Regression mapping
+
+| ID | Finding | AC | Result and exercised layer |
+|---|---|---|---|
+| R01 | 01 | AC01 | PASS. Store and view successful reload, Chrome reload before route round-trip. |
+| R02 | 01 | AC01 | PASS. Store, view and Chrome intentionally failed week read. |
+| R03 | 01 | AC01 | PASS. View remount and Chrome route round-trip in the same session. |
+| R04 | 01/02 | AC07 | PASS. Store verifies exact arguments including confirmation fingerprint. Chrome compares request URL, body, key and version across POST/PATCH/DELETE replays. |
+| R05 | 02 | AC04 | PASS. View and Chrome real 409. View also exercises a conflict arriving after unmount. |
+| R06 | 02 | AC04, AC07 | PASS. View checks changed fingerprint and explicit reconfirmation. Chrome confirms the real fingerprint with a newly keyed command. |
+| R07 | 02 | AC01, AC07 | PASS. View exercises stale retry and original draft recovery. Existing backend integration covers stale version handling. |
+| R08 | 02 | AC01, AC07 | PASS. Store, view and Chrome verify a successful replay followed by read failure enters reload-only recovery. |
+| R09 | 01/02 | AC01, AC07 | PASS. Store and Chrome repeat a network failure and recover the same command. |
+| R10 | 03 | AC02, AC04, AC05 | PASS. View and Chrome verify editable original inputs, 00:00–24:00 boundaries and no implicit write. |
+| R11 | 03 | AC04, AC05 | PASS. View verifies parked draft across remount. Chrome restores an existing edit and verifies the underlying block remains unchanged. |
+| R12 | 01/02 | AC06 | PASS. Store checks the result of an in-flight retry after identity change. Chrome switches accounts while an uncertain command is pending. |
+| R13 | 01/02 | AC07 | PASS. Store and view prevent duplicate retry. Chrome double-click and MySQL row, version and receipt counts corroborate single application. |
+
+The changed-fingerprint and stale-retry UI branches have automated view coverage. The new live browser suite exercises a real stable-fingerprint 409 and representative recovery paths. See [review evidence](evidence/review-regressions.md) for reproducibility, the observed database state and remaining verification limits.

@@ -25,3 +25,7 @@ Blank-schema V1–V4 migration and health were checked on the pre-final jar; V4 
 | F-W2-UI07 | Half-day labels implied shorter periods than actual 00–12 and 12–24 ranges. | Labels now state exact ranges; focused 9/9 and type-check PASS; browser quick-mark evidence verifies persisted range. |
 
 All listed findings were fixed and retested. No unresolved product defect was found in this QA pass. D-13 remains an owner decision on retention policy, outside this QA scope.
+
+## PR #3 follow-up
+
+[Review regression evidence](evidence/review-regressions.md) records three failures reproduced on the reviewed commit, the successful follow-up browser run and direct MySQL verification. See [R01–R13 results](test-plan-report.md#regression-mapping).
