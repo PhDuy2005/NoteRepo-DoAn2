@@ -13,6 +13,18 @@ describe('demo planning state', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('preserves sample course links for tasks and sessions when adding a course without a code', () => {
+    const store = usePlanStore();
+    const tasks = JSON.stringify(store.tasks);
+    const sessions = JSON.stringify(store.activeSessions);
+    expect(store.addCourse({ name: 'Môn mẫu mới', code: '', color: '#4765BC' })).toBe(true);
+    expect(store.courses.find(course => course.name === 'Môn mẫu mới')?.code).toBe('');
+    expect(JSON.stringify(store.tasks)).toBe(tasks);
+    expect(JSON.stringify(store.activeSessions)).toBe(sessions);
+    expect(store.tasks.every(task => store.courses.some(course => course.id === task.courseId))).toBe(true);
+    expect(store.activeSessions.every(session => store.courses.some(course => course.id === session.courseId))).toBe(true);
+  });
+
   it('generates for the selected week and discards without changing the active plan', async () => {
     const store = usePlanStore();
     const original = JSON.stringify(store.activeSessions);

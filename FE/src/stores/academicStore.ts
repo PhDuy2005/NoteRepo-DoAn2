@@ -23,7 +23,7 @@ export const useAcademicStore = defineStore('academic', () => {
   }
 
   function addCourse(course: Omit<Course, 'id'>) {
-    if (!isMockMode || !course.code.trim() || !course.name.trim()) return false;
+    if (!isMockMode || !course.name.trim()) return false;
     courses.value.push({ ...course, id: crypto.randomUUID() });
     return true;
   }
