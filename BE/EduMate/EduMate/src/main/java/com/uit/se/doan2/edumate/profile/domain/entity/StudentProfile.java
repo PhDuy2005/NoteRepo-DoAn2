@@ -36,6 +36,10 @@ public class StudentProfile {
     private short maxDailyMinutes;
     @Column(name = "preferred_period", nullable = false, length = 16)
     private String preferredPeriod;
+    @Column(name = "sleep_start_minute", nullable = false)
+    private short sleepStartMinute;
+    @Column(name = "wake_minute", nullable = false)
+    private short wakeMinute;
     @Column(name = "input_version", nullable = false)
     private long inputVersion;
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
@@ -62,6 +66,11 @@ public class StudentProfile {
         updatedAt = now();
     }
 
+    public void bumpInputVersion() {
+        inputVersion = Math.incrementExact(inputVersion);
+        updatedAt = now();
+    }
+
     private void applyValues(ProfileValues profile) {
         java.util.Objects.requireNonNull(profile, "profile");
         fullName = profile.fullName();
@@ -72,6 +81,8 @@ public class StudentProfile {
         targetSessionMinutes = (short) profile.targetSessionMinutes();
         maxDailyMinutes = (short) profile.maxDailyMinutes();
         preferredPeriod = profile.preferredPeriod();
+        sleepStartMinute = (short) profile.sleepStartMinute();
+        wakeMinute = (short) profile.wakeMinute();
     }
 
     @PrePersist

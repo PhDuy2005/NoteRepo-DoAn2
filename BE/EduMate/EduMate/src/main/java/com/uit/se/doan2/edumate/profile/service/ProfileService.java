@@ -84,13 +84,14 @@ public class ProfileService {
                 entity.getNotes(), entity.getTimezone(),
                 entity.getTargetSessionMinutes(), entity.getMaxDailyMinutes(), entity.getPreferredPeriod(),
                 entity.getInputVersion(),
-                entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getCreatedAt(), entity.getUpdatedAt(), (int) entity.getSleepStartMinute(),
+                (int) entity.getWakeMinute());
     }
 
     private ProfileValues values(StudentProfile entity) {
         return new ProfileValues(entity.getFullName(), entity.getStudentCode(), entity.getMajor(), entity.getNotes(),
                 entity.getTimezone(), entity.getTargetSessionMinutes(), entity.getMaxDailyMinutes(),
-                entity.getPreferredPeriod());
+                entity.getPreferredPeriod(), entity.getSleepStartMinute(), entity.getWakeMinute());
     }
 
     private void validateKey(String key) {
