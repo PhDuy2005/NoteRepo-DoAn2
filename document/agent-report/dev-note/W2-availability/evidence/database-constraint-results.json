@@ -1,0 +1,15 @@
+﻿{
+  "environment": "MySQL 8.0.45 at 127.0.0.1:33322, schema edumate_w2_browser",
+  "checks": [
+    {"scenario":"sleep_start_minute=1441","status":"PASS","mysql":"ERROR 3819 ck_profile_sleep"},
+    {"scenario":"24:00-05:59 sleep duration","status":"PASS","mysql":"ERROR 3819 ck_profile_sleep"},
+    {"scenario":"busy end_minute=start_minute","status":"PASS","mysql":"ERROR 3819 ck_busy_minutes"},
+    {"scenario":"busy owner_id missing FK","status":"PASS","mysql":"ERROR 1452 foreign key constraint"},
+    {"scenario":"busy invalid kind","status":"PASS","mysql":"ERROR 3819 ck_busy_kind"},
+    {"scenario":"WEEKLY missing weekday","status":"PASS","mysql":"ERROR 3819 ck_busy_kind"},
+    {"scenario":"ONE_OFF missing local_date","status":"PASS","mysql":"ERROR 3819 ck_busy_kind"},
+    {"scenario":"WEEKLY with weekday and local_date","status":"PASS","mysql":"ERROR 3819 ck_busy_kind"},
+    {"scenario":"audit references existing busy block belonging to another owner","status":"PASS","mysql":"ERROR 1452 composite fk_audit_block"}
+  ],
+  "mutations": "Each case ran in an independent transaction with auto-commit disabled; expected constraint rejection was followed by rollback. The audit case used an existing active block from owner A with owner_id=actor_id=owner B, satisfying the actor check while violating the composite block FK. No commits, cleanup, or resets were run."
+}

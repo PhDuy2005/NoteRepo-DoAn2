@@ -40,4 +40,30 @@ class ProfileDomainTest {
                 () -> new CommandReceipt(0, "CREATE", "key", "a".repeat(64), "{}"));
         assertThrows(IllegalArgumentException.class, () -> new CommandReceipt(1, "CREATE", "key", "bad", "{}"));
     }
+    @Test
+    void sleepBoundsAndPatchMergeAreValidated() {
+        var defaults = new com.uit.se.doan2.edumate.profile.domain.dto.request.CreateProfileRequest(
+                java.util.Map.of("fullName", "Student")).values(null);
+        assertEquals(1380, defaults.sleepStartMinute());
+        assertEquals(420, defaults.wakeMinute());
+        var exact = new com.uit.se.doan2.edumate.profile.domain.dto.request.UpdateProfileRequest(
+                java.util.Map.of("sleepStartMinute", 1440, "wakeMinute", 360)).values(defaults);
+        assertEquals(1440, exact.sleepStartMinute());
+        assertEquals(360, exact.wakeMinute());
+        assertThrows(RuntimeException.class, () -> new com.uit.se.doan2.edumate.profile.domain.dto.request
+                .UpdateProfileRequest(java.util.Map.of("wakeMinute", 359)).values(exact));
+        assertThrows(RuntimeException.class, () -> new com.uit.se.doan2.edumate.profile.domain.dto.request
+                .UpdateProfileRequest(java.util.Map.of("sleepStartMinute", 1441)).values(defaults));
+    }
+
+    @Test
+    void oldReceiptResponseRetainsOriginalShape() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        String old = "{\"fullName\":\"Old\",\"studentCode\":null,\"major\":null,\"notes\":null,"
+                + "\"timezone\":\"Asia/Ho_Chi_Minh\",\"targetSessionMinutes\":60,\"maxDailyMinutes\":240,"
+                + "\"preferredPeriod\":\"ANY\",\"inputVersion\":0,\"createdAt\":null,\"updatedAt\":null}";
+        var response = mapper.readValue(old,
+                com.uit.se.doan2.edumate.profile.domain.dto.response.ProfileResponse.class);
+        assertEquals(mapper.readTree(old), mapper.readTree(mapper.writeValueAsString(response)));
+    }
 }

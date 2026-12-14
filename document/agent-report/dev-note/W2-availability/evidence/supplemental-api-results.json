@@ -1,0 +1,299 @@
+[
+  {
+    "scenario": "register",
+    "expected": [
+      201
+    ],
+    "actual": 201,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "login",
+    "expected": [
+      200
+    ],
+    "actual": 200,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "create profile",
+    "expected": [
+      201
+    ],
+    "actual": 201,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "sleep null",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "sleep string",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "sleep too short",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "sleep one field 23-05",
+    "expected": [
+      200
+    ],
+    "actual": 200,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "blank title",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "unknown field",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "invalid weekday",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "both weekday and date",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "missing weekday",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "negative minute",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "end beyond 1440",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "equal times",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "overnight unsplit",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "wrong minute type",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "invalid week start",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "post missing key",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "create weekly",
+    "expected": [
+      201
+    ],
+    "actual": 201,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "self edit unchanged interval",
+    "expected": [
+      200
+    ],
+    "actual": 200,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "patch missing if-match",
+    "expected": [
+      428
+    ],
+    "actual": 428,
+    "errorCode": "PRECONDITION_REQUIRED",
+    "pass": true
+  },
+  {
+    "scenario": "delete missing if-match",
+    "expected": [
+      428
+    ],
+    "actual": 428,
+    "errorCode": "PRECONDITION_REQUIRED",
+    "pass": true
+  },
+  {
+    "scenario": "delete missing key",
+    "expected": [
+      400
+    ],
+    "actual": 400,
+    "errorCode": "VALIDATION_FAILED",
+    "pass": true
+  },
+  {
+    "scenario": "weekly against one-off other week",
+    "expected": [
+      409
+    ],
+    "actual": 409,
+    "errorCode": "BUSY_CONFLICT",
+    "pass": true
+  },
+  {
+    "scenario": "wrong fingerprint",
+    "expected": [
+      409
+    ],
+    "actual": 409,
+    "errorCode": "BUSY_CONFLICT",
+    "pass": true
+  },
+  {
+    "scenario": "changed payload fingerprint",
+    "expected": [
+      409
+    ],
+    "actual": 409,
+    "errorCode": "BUSY_CONFLICT",
+    "pass": true
+  },
+  {
+    "scenario": "confirm fingerprint",
+    "expected": [
+      201
+    ],
+    "actual": 201,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "stale fingerprint",
+    "expected": [
+      409
+    ],
+    "actual": 409,
+    "errorCode": "BUSY_CONFLICT",
+    "pass": true
+  },
+  {
+    "scenario": "self edit",
+    "expected": [
+      200
+    ],
+    "actual": 200,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "patch exact replay",
+    "expected": [
+      200
+    ],
+    "actual": 200,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "delete",
+    "expected": [
+      204
+    ],
+    "actual": 204,
+    "errorCode": null,
+    "pass": true
+  },
+  {
+    "scenario": "delete exact replay",
+    "expected": [
+      204
+    ],
+    "actual": 204,
+    "errorCode": null,
+    "pass": true
+  }
+]

@@ -42,9 +42,9 @@ function parseError(value: unknown): ApiError | undefined {
   if (obj.fieldErrors && typeof obj.fieldErrors === 'object') {
     for (const [key, val] of Object.entries(obj.fieldErrors)) if (typeof val === 'string') fields[key] = val;
   }
-  return { code: typeof obj.code === 'string' ? obj.code : '', message: typeof obj.message === 'string' ? obj.message : '', requestId: typeof obj.requestId === 'string' ? obj.requestId : '', fieldErrors: fields };
+  return { code: typeof obj.code === 'string' ? obj.code : '', message: typeof obj.message === 'string' ? obj.message : '', requestId: typeof obj.requestId === 'string' ? obj.requestId : '', fieldErrors: fields, ...(obj.details !== undefined ? { details: obj.details } : {}) };
 }
-export async function apiRequest(path: string, options: RequestInit = {}, authenticated = true): Promise<unknown> {
+export async function apiResponse(path: string, options: RequestInit = {}, authenticated = true): Promise<Response> {
   const token = authenticated ? memoryToken : null;
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body) headers.set('Content-Type', 'application/json');
@@ -53,6 +53,10 @@ export async function apiRequest(path: string, options: RequestInit = {}, authen
   try { response = await fetch(`${BASE_URL}${path}`, { ...options, headers }); }
   catch { throw new HttpClientError(0, 'Không thể kết nối máy chủ. Vui lòng thử lại.'); }
   if (response.status === 401 && token) unauthorizedHandler?.(token);
+  return response;
+}
+export async function apiRequest(path: string, options: RequestInit = {}, authenticated = true): Promise<unknown> {
+  const response = await apiResponse(path, options, authenticated);
   if (response.status === 204 && response.ok) return undefined;
   const payload: unknown = (response.headers.get('content-type') || '').includes('application/json') ? await response.json().catch(() => null) : null;
   if (!response.ok) {

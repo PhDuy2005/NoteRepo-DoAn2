@@ -1,0 +1,102 @@
+{
+  "passed": 17,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "Browser register/login/profile default and live API 112h",
+      "status": "PASS",
+      "detail": "Synthetic USER created through UI; real MySQL API; profile persisted 23:00–07:00."
+    },
+    {
+      "name": "24-hour seven-day grid, sleep overlays and axis",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Create weekly block through browser and API",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Conflict warning can be cancelled without write",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Confirm conflict keeps both records and union totals 109h",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Update and persist 24:00–06:00; recompute week to 123h",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "One-off overlapping sleep subtracts awake portion only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Edit block retains adjacent interval semantics",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Quick mark busy full day, then archive",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Week navigation, one-off date scope, reload persistence",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Two-tab stale write rejected while draft remains",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Second account sees own empty 112h week",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Held real 409 from prior account does not reopen dialog after account switch",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Lost post-commit response exposes same-key retry and persists one block",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Mobile layout horizontally scrolls 24h week grid",
+      "status": "PASS",
+      "detail": "{\"client\":356,\"scroll\":940,\"left\":0}"
+    },
+    {
+      "name": "Calendar route remains separate from availability view",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Browser console has no page errors",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "conflict-confirmation.png",
+    "retry-confirmed-write.png",
+    "sleep-defaults.png",
+    "sleep-preferences-24-06.png",
+    "weekly-grid-account-b.png",
+    "weekly-grid-after-conflict.png",
+    "weekly-grid-empty-desktop.png",
+    "weekly-grid-mobile.png",
+    "weekly-grid-quick-mark.png"
+  ]
+}

@@ -9,7 +9,7 @@ vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
 vi.mock('@/services/profileApi', () => ({ profileApi: { get: mocks.get, create: mocks.create, update: mocks.update } }));
 vi.mock('@/stores/authStore', async () => { const { reactive } = await import('vue'); return { useAuthStore: () => reactive(mocks.auth) }; });
 vi.mock('@/stores/planStore', () => ({ usePlanStore: () => ({ profile: { fullName: 'MOCK SECRET' }, setProfile: vi.fn() }) }));
-const profile = { fullName: 'An', studentCode: null, major: null, notes: null, timezone: 'Asia/Ho_Chi_Minh', targetSessionMinutes: 60, maxDailyMinutes: 61, preferredPeriod: 'ANY', inputVersion: 1, createdAt: '2026', updatedAt: '2026' };
+const profile = { fullName: 'An', studentCode: null, major: null, notes: null, timezone: 'Asia/Ho_Chi_Minh', targetSessionMinutes: 60, maxDailyMinutes: 61, preferredPeriod: 'ANY', sleepStartMinute: 1380, wakeMinute: 420, hasSleepPreferences: true, inputVersion: 1, createdAt: '2026', updatedAt: '2026' };
 const failure = (status: number, code: string, fieldErrors: Record<string, string> = {}) => new HttpClientError(status, 'error', { code, message: 'error', requestId: '', fieldErrors });
 const inputs = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('input');
 const deferred = <T,>() => { let resolve!: (value: T) => void; let reject!: (value: unknown) => void; const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail; }); return { promise, resolve, reject }; };
@@ -22,7 +22,7 @@ describe('profile API integration', () => {
     expect(w.text()).not.toContain('MOCK SECRET');
     expect((inputs(w)[0]!.element as HTMLInputElement).value).toBe('An');
     await w.get('form').trigger('submit'); await flushPromises();
-    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ maxDailyMinutes: 61, preferredPeriod: 'ANY' }), 1);
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ maxDailyMinutes: 61, preferredPeriod: 'ANY', sleepStartMinute: 1380, wakeMinute: 420 }), 1);
   });
   it('retries an uncertain create with the same idempotency key and blocks duplicates', async () => {
     mocks.get.mockRejectedValue(failure(404, 'PROFILE_REQUIRED'));
@@ -105,5 +105,23 @@ describe('profile API integration', () => {
   it('shows server field errors', async () => {
     mocks.get.mockResolvedValue(profile); mocks.update.mockRejectedValue(failure(400, 'VALIDATION_FAILED', { major: 'Chuyên ngành không hợp lệ' }));
     const w = mount(ProfileView); await flushPromises(); await w.get('form').trigger('submit'); await flushPromises(); expect(w.text()).toContain('Chuyên ngành không hợp lệ');
+  });
+  it('accepts exactly six hours from 24:00 to 06:00 and serializes minute values', async () => {
+    mocks.get.mockResolvedValue(profile); mocks.update.mockResolvedValue({ ...profile, inputVersion: 2, sleepStartMinute: 1440, wakeMinute: 360 });
+    const w = mount(ProfileView); await flushPromises();
+    await inputs(w)[5]!.setValue('24:00'); await inputs(w)[6]!.setValue('06:00');
+    expect(w.text()).toContain('6 giờ 0 phút');
+    await w.get('form').trigger('submit'); await flushPromises();
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ sleepStartMinute: 1440, wakeMinute: 360 }), 1);
+  });
+  it.each([
+    ['24:01', '06:00'], ['24:00', '05:59'], ['bad', '07:00'], ['', '07:00'],
+  ])('rejects invalid sleep range %s–%s before sending', async (start, wake) => {
+    mocks.get.mockResolvedValue(profile);
+    const w = mount(ProfileView); await flushPromises();
+    await inputs(w)[5]!.setValue(start); await inputs(w)[6]!.setValue(wake);
+    await w.get('form').trigger('submit');
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(w.text()).toContain('Giờ');
   });
 });

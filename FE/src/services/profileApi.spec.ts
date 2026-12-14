@@ -4,7 +4,7 @@ import { profileApi, type ProfileInput } from './profileApi';
 
 const request: ProfileInput = {
   fullName: 'Nguyen An', studentCode: null, major: 'Computer Science', notes: null,
-  timezone: 'Asia/Ho_Chi_Minh', targetSessionMinutes: 60, maxDailyMinutes: 240, preferredPeriod: 'ANY',
+  timezone: 'Asia/Ho_Chi_Minh', targetSessionMinutes: 60, maxDailyMinutes: 240, preferredPeriod: 'ANY', sleepStartMinute: 1380, wakeMinute: 420,
 };
 const response = {
   ...request, inputVersion: 4, createdAt: '2026-12-14T00:00:00.123456Z', updatedAt: '2026-12-14T00:01:00.123456Z',
@@ -49,6 +49,12 @@ describe('profile transport', () => {
     vi.stubGlobal('fetch', fetcher);
     await expect(profileApi.get()).resolves.toMatchObject({ studentCode: null, major: null, notes: null });
     await expect(profileApi.get()).rejects.toThrow('Phản hồi hồ sơ không hợp lệ.');
+  });
+
+  it('accepts a legacy W1 receipt without sleep preferences and supplies defaults for display', async () => {
+    const { sleepStartMinute: _start, wakeMinute: _wake, ...legacy } = response;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok(legacy)));
+    await expect(profileApi.get()).resolves.toMatchObject({ sleepStartMinute: 1380, wakeMinute: 420, hasSleepPreferences: false });
   });
 
   it.each(['PROFILE_REQUIRED', 'PROFILE_EXISTS', 'STALE_INPUT', 'IDEMPOTENCY_CONFLICT', 'VALIDATION_FAILED'])(

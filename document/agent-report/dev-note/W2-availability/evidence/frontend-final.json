@@ -1,0 +1,13 @@
+{
+  "directory": "FE",
+  "commands": [
+    "npm.cmd run type-check",
+    "npm.cmd test -- --run",
+    "npm.cmd run build"
+  ],
+  "status": "PASS",
+  "testFiles": "18 passed",
+  "tests": "91 passed",
+  "build": "vite v6.4.6; 156 modules transformed; built successfully",
+  "note": "Final run after UI07 exact-range label change. npm ci was run earlier; existing advisories are documented in the test report."
+}

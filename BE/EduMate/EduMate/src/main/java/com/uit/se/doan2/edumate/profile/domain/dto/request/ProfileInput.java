@@ -14,7 +14,7 @@ import com.uit.se.doan2.edumate.profile.domain.ProfileValues;
 public abstract class ProfileInput {
     private static final String ZONE = "Asia/Ho_Chi_Minh";
     private static final Set<String> FIELDS = Set.of("fullName", "studentCode", "major", "notes", "timezone",
-            "targetSessionMinutes", "maxDailyMinutes", "preferredPeriod");
+            "targetSessionMinutes", "maxDailyMinutes", "preferredPeriod", "sleepStartMinute", "wakeMinute");
     private final Map<String, Object> fields;
 
     protected ProfileInput(Map<String, Object> fields) {
@@ -52,7 +52,16 @@ public abstract class ProfileInput {
         if (!Set.of("MORNING", "AFTERNOON", "EVENING", "ANY").contains(period)) {
             throw invalidField("preferredPeriod");
         }
-        return new ProfileValues(name, code, major, notes, zone, target, max, period);
+        int sleep = number("sleepStartMinute", base.sleepStartMinute(), 0, 1440);
+        int wake = number("wakeMinute", base.wakeMinute(), 0, 1439);
+        if (!validSleep(sleep, wake)) {
+            throw invalidField("sleepStartMinute");
+        }
+        return new ProfileValues(name, code, major, notes, zone, target, max, period, sleep, wake);
+    }
+
+    private boolean validSleep(int sleep, int wake) {
+        return wake < sleep && 1440 - sleep + wake >= 360;
     }
 
     private String string(String field, String fallback, int max, boolean nullable) {

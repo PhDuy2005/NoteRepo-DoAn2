@@ -39,7 +39,13 @@ public class CommandReceipt {
     protected CommandReceipt() { }
 
     public CommandReceipt(long ownerId, String operation, String key, String hash, String responseJson) {
-        if (ownerId <= 0 || !validText(operation, 64) || !validText(key, 128)
+        this(ownerId, operation, key, hash, (short) 201, responseJson);
+    }
+
+    public CommandReceipt(long ownerId, String operation, String key, String hash, short status,
+            String responseJson) {
+        if (!validStatus(status) || ownerId <= 0 || !validText(operation, 64)
+                || !validText(key, 128)
                 || hash == null || !hash.matches("[0-9a-f]{64}") || !validText(responseJson, Integer.MAX_VALUE)) {
             throw new IllegalArgumentException("Invalid command receipt");
         }
@@ -47,8 +53,12 @@ public class CommandReceipt {
         this.operation = operation;
         this.idempotencyKey = key;
         this.requestHash = hash;
-        this.responseStatus = 201;
+        this.responseStatus = status;
         this.responseJson = responseJson;
+    }
+
+    private static boolean validStatus(short status) {
+        return status == 200 || status == 201 || status == 204;
     }
 
     private static boolean validText(String text, int maxLength) {
@@ -62,6 +72,10 @@ public class CommandReceipt {
 
     public String requestHash() {
         return requestHash;
+    }
+
+    public short responseStatus() {
+        return responseStatus;
     }
 
     public String responseJson() {

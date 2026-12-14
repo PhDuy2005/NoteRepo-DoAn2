@@ -1,0 +1,26 @@
+{
+  "passed": 5,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "Mobile context user registration, login, profile create",
+      "status": "PASS"
+    },
+    {
+      "name": "Invalid 24:00–05:59 shows validation and leaves stored profile unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "Sleep preference remains after logout/login",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh 390px viewport: menu closed, grid scrolls horizontally",
+      "status": "PASS"
+    },
+    {
+      "name": "Quick half-day mark persists through API and subtracts 12h",
+      "status": "PASS"
+    }
+  ]
+}
