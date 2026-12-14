@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { BaseButton, BaseSelect, BaseTextField, BaseTextarea, FeedbackBanner } from '@/components/ui';
 import { isMockMode } from '@/config/runtimeMode';
 import { HttpClientError } from '@/services/httpClient';
@@ -10,8 +10,22 @@ import type { Daypart } from '@/types/study';
 
 const planStore = usePlanStore();
 const auth = useAuthStore();
-const blank = () => ({ fullName: '', studentCode: '', major: '', notes: '', target: '60', hours: '4', period: 'ANY' as Period });
+const blank = () => ({ fullName: '', studentCode: '', major: '', notes: '', target: '60', hours: '4', period: 'ANY' as Period, sleepStart: '23:00', wake: '07:00' });
+function minuteLabel(minute: number): string { return minute === 1440 ? '24:00' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`; }
+function parseClock(value: string, endOfDay = false): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const hours = Number(match[1]), minutes = Number(match[2]);
+  if (endOfDay && hours === 24 && minutes === 0) return 1440;
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
 const form = ref(blank());
+const sleepDurationLabel = computed(() => {
+  const start = parseClock(form.value.sleepStart, true), wake = parseClock(form.value.wake);
+  if (start === null || wake === null || wake >= start) return '—';
+  const total = 1440 - start + wake;
+  return `${Math.floor(total / 60)} giờ ${total % 60} phút`;
+});
 const saved = ref(false);
 const loading = ref(false);
 const ready = ref(false);
@@ -26,7 +40,7 @@ let generation = 0;
 let disposed = false;
 function valid(g: number) { return !disposed && generation === g; }
 function populate(p: Profile) {
-  form.value = { fullName: p.fullName, studentCode: p.studentCode ?? '', major: p.major ?? '', notes: p.notes ?? '', target: String(p.targetSessionMinutes), hours: String(p.maxDailyMinutes / 60), period: p.preferredPeriod };
+  form.value = { fullName: p.fullName, studentCode: p.studentCode ?? '', major: p.major ?? '', notes: p.notes ?? '', target: String(p.targetSessionMinutes), hours: String(p.maxDailyMinutes / 60), period: p.preferredPeriod, sleepStart: minuteLabel(p.sleepStartMinute), wake: minuteLabel(p.wakeMinute) };
 }
 function showError(err: unknown) {
   const serverFields = err instanceof HttpClientError ? err.apiError?.fieldErrors || {} : {};
@@ -53,7 +67,7 @@ watch(() => [auth.token, auth.user?.id, auth.isAuthenticated] as const, () => {
   generation++; current.value = null; conflict.value = null; conflictRequired.value = false; pending = null; saved.value = false; fields.value = {}; errorMsg.value = ''; saving.value = false; loading.value = false;
   if (isMockMode) {
     const p = planStore.profile;
-    form.value = { fullName: p.fullName, studentCode: p.studentCode ?? '', major: p.major, notes: p.bioNote, target: String(p.targetSessionMinutes), hours: String(p.maxHoursPerDay), period: p.preferredDaypart.toUpperCase() as Period };
+    form.value = { ...blank(), fullName: p.fullName, studentCode: p.studentCode ?? '', major: p.major, notes: p.bioNote, target: String(p.targetSessionMinutes), hours: String(p.maxHoursPerDay), period: p.preferredDaypart.toUpperCase() as Period };
     ready.value = true;
   } else {
     form.value = blank(); ready.value = false;
@@ -71,12 +85,18 @@ async function handleSave() {
   if (!Number.isInteger(target) || target < 30 || target > 120) fields.value.targetSessionMinutes = 'Thời lượng phiên phải là số nguyên từ 30 đến 120 phút.';
   const rounded = Math.round(minutes);
   if (!Number.isFinite(minutes) || Math.abs(minutes - rounded) > 1e-9 || rounded < 60 || rounded > 720) fields.value.maxDailyMinutes = 'Số giờ phải từ 1 đến 12 và tương ứng số phút nguyên.';
+  const sleepStartMinute = parseClock(form.value.sleepStart, true), wakeMinute = parseClock(form.value.wake);
+  const startValue = sleepStartMinute ?? -1, wakeValue = wakeMinute ?? -1;
+  const sleepDuration = 1440 - startValue + wakeValue;
+  if (sleepStartMinute === null) fields.value.sleepStartMinute = 'Nhập giờ hợp lệ từ 00:00 đến 24:00.';
+  if (wakeMinute === null) fields.value.wakeMinute = 'Nhập giờ hợp lệ từ 00:00 đến 23:59.';
+  if (!fields.value.sleepStartMinute && !fields.value.wakeMinute && (wakeValue >= startValue || sleepDuration < 360)) fields.value.sleepStartMinute = 'Giờ ngủ cần kéo dài ít nhất 6 tiếng qua nửa đêm.';
   if (Object.keys(fields.value).length) return;
   if (isMockMode) {
     saved.value = planStore.setProfile({ fullName: form.value.fullName, studentCode: form.value.studentCode, major: form.value.major, bioNote: form.value.notes, targetSessionMinutes: target, maxHoursPerDay: rounded / 60, preferredDaypart: form.value.period.toLowerCase() as Daypart });
     return;
   }
-  const input: ProfileInput = { fullName: form.value.fullName, studentCode: form.value.studentCode || null, major: form.value.major || null, notes: form.value.notes || null, timezone: 'Asia/Ho_Chi_Minh', targetSessionMinutes: target, maxDailyMinutes: rounded, preferredPeriod: form.value.period };
+  const input: ProfileInput = { fullName: form.value.fullName, studentCode: form.value.studentCode || null, major: form.value.major || null, notes: form.value.notes || null, timezone: 'Asia/Ho_Chi_Minh', targetSessionMinutes: target, maxDailyMinutes: rounded, preferredPeriod: form.value.period, sleepStartMinute: startValue, wakeMinute: wakeValue };
   const g = generation; saving.value = true;
   try {
     let result: Profile;
@@ -87,6 +107,8 @@ async function handleSave() {
       pending ??= { body, key: crypto.randomUUID() };
       result = await profileApi.create(input, pending.key);
     }
+    if (!valid(g)) return;
+    if (!result.hasSleepPreferences) result = await profileApi.get();
     if (!valid(g)) return;
     current.value = result; pending = null; populate(result); saved.value = true;
   } catch (err) {
@@ -129,6 +151,11 @@ async function handleSave() {
         <BaseSelect v-model="form.period" :disabled="saving" label="Khung giờ học ưa thích" :options="[{ value: 'ANY', label: 'Bất kỳ' }, { value: 'MORNING', label: 'Buổi sáng' }, { value: 'AFTERNOON', label: 'Buổi chiều' }, { value: 'EVENING', label: 'Buổi tối' }]" />
       </div>
       <BaseTextarea v-model="form.notes" :disabled="saving" label="Ghi chú thói quen học tập (không bắt buộc)" :error="fields.notes" />
+      <div v-if="!isMockMode" class="sf-form-grid">
+        <BaseTextField v-model="form.sleepStart" :disabled="saving" type="text" inputmode="numeric" pattern="^(?:[01]?\d|2[0-3]):[0-5]\d|24:00$" label="Giờ đi ngủ" hint="Mặc định 23:00. Có thể chọn 24:00 (nửa đêm). Dùng định dạng HH:mm." :error="fields.sleepStartMinute" required />
+        <BaseTextField v-model="form.wake" :disabled="saving" type="text" inputmode="numeric" pattern="^(?:[01]?\d|2[0-3]):[0-5]\d$" label="Giờ thức dậy" hint="Mặc định 07:00. Dùng định dạng HH:mm." :error="fields.wakeMinute" required />
+        <p>Thời lượng ngủ: {{ sleepDurationLabel }} (tối thiểu 6 tiếng).</p>
+      </div>
       <p v-if="fields.preferredPeriod || fields.timezone" role="alert">{{ fields.preferredPeriod || fields.timezone }}</p>
       <div class="sf-form-actions"><BaseButton type="submit" :loading="saving" :disabled="loading || saving || conflictRequired">Lưu thay đổi</BaseButton></div>
     </form>

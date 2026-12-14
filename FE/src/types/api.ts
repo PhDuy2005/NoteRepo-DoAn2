@@ -3,6 +3,7 @@ export interface ApiError {
   message: string;
   requestId: string;
   fieldErrors: Record<string, string>;
+  details?: unknown;
 }
 
 export interface PageResponse<T> {
