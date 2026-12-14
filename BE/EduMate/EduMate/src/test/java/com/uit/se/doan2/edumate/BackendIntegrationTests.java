@@ -205,7 +205,7 @@ class BackendIntegrationTests {
 
     @Test
     void invalidPasswordsAndDuplicateNormalizationAreRejected() throws Exception {
-        for (String password : List.of("short", "ç•Œ".repeat(25))) {
+        for (String password : List.of("short", "ÃƒÂ§Ã¢â‚¬Â¢Ã…â€™".repeat(25))) {
             Map<String, Object> body = registration("invalid_password");
             body.put(PASSWORD_FIELD, password);
             body.put("confirmPassword", password);
@@ -442,12 +442,13 @@ class BackendIntegrationTests {
         String a = login("profile_a");
         String b = login("profile_b");
         String url = "/api/v1/profile";
+        String createKey = "create-a";
         String body = "{\"fullName\":\"Student A\",\"studentCode\":\"123\",\"major\":\"CS\"}";
         mvc.perform(get(url)).andExpect(status().isUnauthorized());
         mvc.perform(get(url).header(AUTHORIZATION, BEARER + a))
                 .andExpect(status().isNotFound()).andExpect(jsonPath(ERROR_CODE).value("PROFILE_REQUIRED"));
         MvcResult created = mvc.perform(post(url).header(AUTHORIZATION, BEARER + a)
-                .header(IDEMPOTENCY_KEY, "create-a").contentType(MediaType.APPLICATION_JSON).content(body))
+                .header(IDEMPOTENCY_KEY, createKey).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.inputVersion").value(0))
                 .andExpect(jsonPath("$.preferredPeriod").value("ANY")).andReturn();
         mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-0\"")
@@ -455,13 +456,33 @@ class BackendIntegrationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.inputVersion").value(1))
                 .andExpect(jsonPath("$.major").doesNotExist()).andExpect(jsonPath("$.studentCode").value("123"));
         MvcResult replay = mvc.perform(post(url).header(AUTHORIZATION, BEARER + a)
-                .header(IDEMPOTENCY_KEY, "create-a").contentType(MediaType.APPLICATION_JSON).content(body))
+                .header(IDEMPOTENCY_KEY, createKey).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn();
         assertThat(mapper.readTree(replay.getResponse().getContentAsString()))
                 .isEqualTo(mapper.readTree(created.getResponse().getContentAsString()));
-        mvc.perform(post(url).header(AUTHORIZATION, BEARER + a).header(IDEMPOTENCY_KEY, "create-a")
+        mvc.perform(post(url).header(AUTHORIZATION, BEARER + a).header(IDEMPOTENCY_KEY, createKey)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Changed\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath(ERROR_CODE).value("IDEMPOTENCY_CONFLICT"));
+        for (String changed : List.of(
+                "{\"fullName\":\"Student A\",\"studentCode\":\"123\",\"major\":\"CS\",\"notes\":null}",
+                "{\"fullName\":\"Student A\",\"studentCode\":\"123\",\"major\":\"CS\","
+                        + "\"targetSessionMinutes\":60}")) {
+            mvc.perform(post(url).header(AUTHORIZATION, BEARER + a).header(IDEMPOTENCY_KEY, createKey)
+                    .contentType(MediaType.APPLICATION_JSON).content(changed))
+                    .andExpect(status().isConflict()).andExpect(jsonPath(ERROR_CODE).value("IDEMPOTENCY_CONFLICT"));
+        }
+        mvc.perform(post(url).header(AUTHORIZATION, BEARER + a).header(IDEMPOTENCY_KEY, createKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"major\":\"CS\",\"studentCode\":\"123\",\"fullName\":\"Student A\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-1\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":1}"))
+                .andExpect(status().isBadRequest());
+        for (String invalid : List.of("60.0", "\"60\"", "null", "4294967356")) {
+            mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-1\"")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"targetSessionMinutes\":" + invalid + "}"))
+                    .andExpect(status().isBadRequest());
+        }
         mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"notes\":\"x\"}")).andExpect(status().isPreconditionRequired());
         mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "invalid")

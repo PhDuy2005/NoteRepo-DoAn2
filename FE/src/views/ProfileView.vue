@@ -62,7 +62,7 @@ watch(() => [auth.token, auth.user?.id, auth.isAuthenticated] as const, () => {
 }, { immediate: true, flush: 'sync' });
 onUnmounted(() => { disposed = true; generation++; });
 const periodLabel = (period: Period) => ({ ANY: 'Bất kỳ', MORNING: 'Buổi sáng', AFTERNOON: 'Buổi chiều', EVENING: 'Buổi tối' })[period];
-function acceptVersion() { if (conflict.value) { current.value = conflict.value; conflict.value = null; conflictRequired.value = false; pending = null; errorMsg.value = ''; } }
+function acceptVersion() { if (saving.value || loading.value) return; if (conflict.value) { current.value = conflict.value; conflict.value = null; conflictRequired.value = false; pending = null; errorMsg.value = ''; } }
 async function handleSave() {
   if (!ready.value || saving.value || loading.value || conflictRequired.value) return;
   saved.value = false; errorMsg.value = ''; fields.value = {};
@@ -116,21 +116,21 @@ async function handleSave() {
       <p>Họ tên: {{ conflict.fullName }} · MSSV: {{ conflict.studentCode || '—' }} · Chuyên ngành: {{ conflict.major || '—' }}</p>
       <p>Ghi chú: {{ conflict.notes || '—' }}</p>
       <p>Phiên: {{ conflict.targetSessionMinutes }} phút · Tối đa: {{ conflict.maxDailyMinutes }} phút/ngày · Khung giờ: {{ periodLabel(conflict.preferredPeriod) }}</p>
-      <BaseButton type="button" variant="secondary" @click="acceptVersion">Đã đối chiếu, giữ nội dung đang nhập</BaseButton>
+      <BaseButton type="button" variant="secondary" :disabled="saving || loading" @click="acceptVersion">Đã đối chiếu, giữ nội dung đang nhập</BaseButton>
     </div>
     <form v-if="ready" class="sf-card sf-card-body sf-profile-form" @submit.prevent="handleSave">
       <h2 class="sf-section-title">Thông tin cá nhân &amp; tham số lập lịch (FR-PROFILE-001/002)</h2>
       <div class="sf-form-grid">
-        <BaseTextField v-model="form.fullName" label="Họ và tên" :error="fields.fullName" required />
-        <BaseTextField v-model="form.studentCode" label="Mã số sinh viên (không bắt buộc)" :error="fields.studentCode" />
-        <BaseTextField v-model="form.major" label="Chuyên ngành (không bắt buộc)" :error="fields.major" />
-        <BaseTextField v-model="form.target" type="number" min="30" max="120" step="1" label="Thời lượng phiên học mong muốn (30–120 phút)" :error="fields.targetSessionMinutes" required />
-        <BaseTextField v-model="form.hours" type="number" min="1" max="12" step="any" label="Số giờ học tối đa / ngày (1–12 giờ)" hint="Thời lượng phải tương ứng số phút nguyên." :error="fields.maxDailyMinutes" required />
-        <BaseSelect v-model="form.period" label="Khung giờ học ưa thích" :options="[{ value: 'ANY', label: 'Bất kỳ' }, { value: 'MORNING', label: 'Buổi sáng' }, { value: 'AFTERNOON', label: 'Buổi chiều' }, { value: 'EVENING', label: 'Buổi tối' }]" />
+        <BaseTextField v-model="form.fullName" :disabled="saving" label="Họ và tên" :error="fields.fullName" required />
+        <BaseTextField v-model="form.studentCode" :disabled="saving" label="Mã số sinh viên (không bắt buộc)" :error="fields.studentCode" />
+        <BaseTextField v-model="form.major" :disabled="saving" label="Chuyên ngành (không bắt buộc)" :error="fields.major" />
+        <BaseTextField v-model="form.target" :disabled="saving" type="number" min="30" max="120" step="1" label="Thời lượng phiên học mong muốn (30–120 phút)" :error="fields.targetSessionMinutes" required />
+        <BaseTextField v-model="form.hours" :disabled="saving" type="number" min="1" max="12" step="any" label="Số giờ học tối đa / ngày (1–12 giờ)" hint="Thời lượng phải tương ứng số phút nguyên." :error="fields.maxDailyMinutes" required />
+        <BaseSelect v-model="form.period" :disabled="saving" label="Khung giờ học ưa thích" :options="[{ value: 'ANY', label: 'Bất kỳ' }, { value: 'MORNING', label: 'Buổi sáng' }, { value: 'AFTERNOON', label: 'Buổi chiều' }, { value: 'EVENING', label: 'Buổi tối' }]" />
       </div>
-      <BaseTextarea v-model="form.notes" label="Ghi chú thói quen học tập (không bắt buộc)" :error="fields.notes" />
+      <BaseTextarea v-model="form.notes" :disabled="saving" label="Ghi chú thói quen học tập (không bắt buộc)" :error="fields.notes" />
       <p v-if="fields.preferredPeriod || fields.timezone" role="alert">{{ fields.preferredPeriod || fields.timezone }}</p>
-      <div class="sf-form-actions"><BaseButton type="submit" :loading="saving" :disabled="loading || conflictRequired">Lưu thay đổi</BaseButton></div>
+      <div class="sf-form-actions"><BaseButton type="submit" :loading="saving" :disabled="loading || saving || conflictRequired">Lưu thay đổi</BaseButton></div>
     </form>
   </div>
 </template>

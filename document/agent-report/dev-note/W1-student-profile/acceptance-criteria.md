@@ -4,11 +4,14 @@ Acceptance criteria gốc và nội dung chi tiết: [W1 dev-plan AC](../../dev-
 
 | Gate | Trạng thái hiện tại |
 |---|---|
-| Database query/persistence methods được khai báo trên repository interfaces; service không query trực tiếp | Source review PASS sau refactor; backend/MySQL verification PASS theo suite hiện hành. |
-| Backend checks, API ownership/version/replay/concurrency | PASS trên repository implementation; xem current run trong Test Report. |
-| V2→V3 migration với tài khoản legacy | PASS sau refactor trong isolated schema; xem Test Report. |
+| Repository interfaces sở hữu query và persistence methods | PASS, source scan và MySQL trên bản cuối. |
+| Authentication/ownership và validation | PASS, gồm 401/JWT, USER/ADMIN, payload owner, defaults, giới hạn và PATCH null/omission. |
+| Version, concurrency, idempotency và atomicity | PASS, gồm POST cùng/khác key, PATCH cùng version, replay snapshot cũ và đọc lại sau lỗi. |
+| Fresh migration và V2→V3 với tài khoản legacy | PASS, MySQL cô lập 8.0.45, Flyway và schema validation. |
 | W0 datasource override-negative guard | PASS (historical targeted run), sentinel được giữ; độc lập với repository-interface refactor. |
-| FE checks và browser core flow/field validation | PASS trên runtime snapshot trước backend refactor; chưa phải browser E2E xác minh post-refactor backend. Late response end-to-end chưa chứng minh (browser navigation hủy request). |
+| FE và browser | PASS, 65 test và 10/10 kịch bản browser trên bản cuối. GET cũ của B đến sau khi đã chuyển sang A trong cùng SPA, nội dung A giữ đúng. |
+| Deep link đăng ký W0 | FAIL trên cả baseline và bản cuối. Luồng đăng ký qua link login PASS. Theo dõi riêng. |
+| Audit runtime/dev tooling | Runtime PASS với 0 phát hiện. Full audit FAIL do 10 mục dev tooling, theo dõi riêng. |
 | User acceptance implementation W1 | **PENDING** user review. |
 
-Statuses refer only to the cited execution snapshot. Do not infer that a passing pre-refactor suite validates current backend code.
+Xem [Test Report](test-plan-report.md) để đối chiếu lệnh, artifacts và phạm vi runtime.

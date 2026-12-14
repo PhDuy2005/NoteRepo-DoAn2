@@ -1,4 +1,4 @@
-package com.uit.se.doan2.edumate.profile;
+package com.uit.se.doan2.edumate.profile.domain.entity;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -38,7 +38,11 @@ public class CommandReceipt {
 
     protected CommandReceipt() { }
 
-    CommandReceipt(long ownerId, String operation, String key, String hash, String responseJson) {
+    public CommandReceipt(long ownerId, String operation, String key, String hash, String responseJson) {
+        if (ownerId <= 0 || !validText(operation, 64) || !validText(key, 128)
+                || hash == null || !hash.matches("[0-9a-f]{64}") || !validText(responseJson, Integer.MAX_VALUE)) {
+            throw new IllegalArgumentException("Invalid command receipt");
+        }
         this.ownerId = ownerId;
         this.operation = operation;
         this.idempotencyKey = key;
@@ -47,16 +51,20 @@ public class CommandReceipt {
         this.responseJson = responseJson;
     }
 
+    private static boolean validText(String text, int maxLength) {
+        return text != null && !text.isBlank() && text.length() <= maxLength;
+    }
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
-    String requestHash() {
+    public String requestHash() {
         return requestHash;
     }
 
-    String responseJson() {
+    public String responseJson() {
         return responseJson;
     }
 }

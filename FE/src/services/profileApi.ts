@@ -15,8 +15,20 @@ function parse(value: unknown): Profile {
       typeof p.createdAt !== 'string' || typeof p.updatedAt !== 'string') throw new HttpClientError(200, 'Phản hồi hồ sơ không hợp lệ.');
   return p as unknown as Profile;
 }
+function serializeInput(input: ProfileInput): string {
+  return JSON.stringify({
+    fullName: input.fullName,
+    studentCode: input.studentCode,
+    major: input.major,
+    notes: input.notes,
+    timezone: input.timezone,
+    targetSessionMinutes: input.targetSessionMinutes,
+    maxDailyMinutes: input.maxDailyMinutes,
+    preferredPeriod: input.preferredPeriod,
+  });
+}
 export const profileApi = {
   async get() { return parse(await apiRequest('/profile')); },
-  async create(input: ProfileInput, key: string) { return parse(await apiRequest('/profile', { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify(input) })); },
-  async update(input: ProfileInput, version: number) { return parse(await apiRequest('/profile', { method: 'PATCH', headers: { 'If-Match': `"input-${version}"` }, body: JSON.stringify(input) })); },
+  async create(input: ProfileInput, key: string) { return parse(await apiRequest('/profile', { method: 'POST', headers: { 'Idempotency-Key': key }, body: serializeInput(input) })); },
+  async update(input: ProfileInput, version: number) { return parse(await apiRequest('/profile', { method: 'PATCH', headers: { 'If-Match': `"input-${version}"` }, body: serializeInput(input) })); },
 };
