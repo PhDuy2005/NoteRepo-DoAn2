@@ -1,0 +1,81 @@
+[
+  {
+    "scenario": "register",
+    "expectedStatus": 201,
+    "actualStatus": 201,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "login",
+    "expectedStatus": 200,
+    "actualStatus": 200,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "create profile",
+    "expectedStatus": 201,
+    "actualStatus": 201,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "one-off create",
+    "expectedStatus": 201,
+    "actualStatus": 201,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "one-off same date overlap",
+    "expectedStatus": 409,
+    "actualStatus": 409,
+    "code": "BUSY_CONFLICT",
+    "pass": true
+  },
+  {
+    "scenario": "one-off different date no conflict",
+    "expectedStatus": 201,
+    "actualStatus": 201,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "weekly create",
+    "expectedStatus": 201,
+    "actualStatus": 201,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "weekly overlap",
+    "expectedStatus": 409,
+    "actualStatus": 409,
+    "code": "BUSY_CONFLICT",
+    "pass": true
+  },
+  {
+    "scenario": "weekly adjacent",
+    "expectedStatus": 201,
+    "actualStatus": 201,
+    "code": null,
+    "pass": true
+  },
+  {
+    "scenario": "concurrent same version W2 writes",
+    "expectedStatuses": [
+      201,
+      409
+    ],
+    "actualStatuses": [
+      201,
+      409
+    ],
+    "versionBefore": 4,
+    "versionAfter": 5,
+    "countBefore": 4,
+    "countAfter": 5,
+    "pass": true
+  }
+]

@@ -1,6 +1,8 @@
 # W2 — Kế hoạch quản lý lịch bận và tính thời gian rảnh
 
-**Ngày lập** 2026-12-14 · **Baseline** `main@cc2360b` · **Trạng thái** Đã chốt W2-01 đến W2-04 trong phạm vi kế hoạch, chưa triển khai · **Kiểm thử triển khai** NOT RUN
+**Ngày lập** 2026-12-14 · **Baseline** `main@cc2360b` · **Trạng thái kế hoạch** Đã chốt W2-01 đến W2-04 · **Kết quả triển khai** Xem dev-note W2
+
+Kết quả triển khai và QA hiện hành được ghi riêng trong [dev-note W2](../dev-note/W2-availability.md); kế hoạch dưới đây giữ vai trò scope và test plan.
 
 Theo [roadmap W2](../../approved-application-docs/system-design/06-implementation-roadmap.md), sinh viên đã có hồ sơ sẽ quản lý khung bận lặp hằng tuần hoặc theo ngày tại `/availability`, xử lý cảnh báo trùng và xem các khoảng rảnh cùng tổng giờ rảnh tuần. W2 cung cấp dữ liệu cho W5. Sinh lịch, sửa phiên học và tái lập lịch nằm ngoài phạm vi.
 

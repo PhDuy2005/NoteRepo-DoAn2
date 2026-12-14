@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "V3 legacy login after V4",
+    "V1-V4 Flyway upgrade and Hibernate validation",
+    "W1 receipt replay status/body compatibility (legacy body retained)",
+    "legacy profile persisted with 23:00-07:00 V4 defaults"
+  ],
+  "replayStatus": 201,
+  "currentSleepDefaults": [
+    1380,
+    420
+  ]
+}

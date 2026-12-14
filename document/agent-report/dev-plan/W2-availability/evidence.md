@@ -24,4 +24,4 @@
 - [BackendIntegrationTests](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/BackendIntegrationTests.java) có ca W1 về quyền sở hữu, phát lại và ghi đồng thời. `cleanIsolatedDatabase` kiểm tra kết nối thực trước khi dọn dữ liệu. Giữ bước bảo vệ này và dọn bảng con V4 theo thứ tự khóa ngoại trước khi xóa hồ sơ hoặc tài khoản.
 - [planStore.spec](../../../../FE/src/stores/__tests__/planStore.spec.ts) và [WeeklyCalendarView.spec](../../../../FE/src/views/WeeklyCalendarView.spec.ts) kiểm tra khi lịch bận đổi trong lúc xử lý đề xuất hoặc xung đột. Các ca này chưa chứng minh lưu lịch UC-02 qua API, tính khoảng rảnh phía server hay ghi audit trong giao dịch.
 
-Chưa chạy ứng dụng hoặc bộ kiểm thử W2 trong bước lập kế hoạch. Kết quả lịch sử W1 nằm tại [Test Report W1](../../dev-note/W1-student-profile/test-plan-report.md).
+Kết quả triển khai W2 sau baseline được lưu trong [Dev-note Evidence](../../dev-note/W2-availability/evidence.md) và [Dev-note Test Report](../../dev-note/W2-availability/test-plan-report.md). Kết quả lịch sử W1 nằm tại [Test Report W1](../../dev-note/W1-student-profile/test-plan-report.md).

@@ -27,4 +27,4 @@ Các lệnh và kịch bản dưới đây dự kiến chạy sau triển khai. 
 
 ## Test Report
 
-**NOT RUN** — Chưa chạy kiểm thử triển khai W2. Khi có kết quả, ghi trong dev-note W2 theo từng ID và từng lớp với SHA, môi trường, lệnh thực tế, dữ liệu đầu vào, kỳ vọng, kết quả, PASS/FAIL/NOT RUN, bằng chứng và lý do nếu bị chặn.
+**Kết quả triển khai:** [Dev-note W2 Test Report](../../dev-note/W2-availability/test-plan-report.md). Kế hoạch này vẫn giữ các kịch bản kỳ vọng; dev-note là nguồn kết quả thực thi và evidence.

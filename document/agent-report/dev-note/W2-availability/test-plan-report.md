@@ -1,0 +1,53 @@
+# Test Plan and Report — W2
+
+[Index](../W2-availability.md) · [Plan test cases](../../dev-plan/W2-availability/test-plan-report.md) · [Evidence](evidence.md)
+
+## Test Plan
+
+Planned scenarios remain in the [dev-plan T01–T08](../../dev-plan/W2-availability/test-plan-report.md#kịch-bản-và-kết-quả-kỳ-vọng). The actual report below records executed commands and distinct harness totals; API suites may cover overlapping behaviors and are not deduplicated into one unique-case count.
+
+## Test Report
+
+**Backend — PASS.** From `BE/EduMate/EduMate`, ran `& "$env:TEMP\edumate-w2-isolated\run-test.ps1" --no-daemon clean check bootJar`. Final: `BUILD SUCCESSFUL`, 110 JUnit (64 unit, 46 integration), no failures/errors/skips; Checkstyle, PMD, JaCoCo and bootJar passed. JaCoCo line coverage 823/901 (91.34%), branch 446/615 (72.52%). An earlier run exposed F-W2-BE01; after test-only correction, final gate passed. Explicit Spring binding names and `@Repository` declarations were checked in source.
+
+**Frontend — PASS.** In `FE`, ran `npm.cmd ci`, then the final post-UI07 chain `npm.cmd run type-check`, `npm.cmd test -- --run`, and `npm.cmd run build`; 18 files / 91 tests passed, build successful. The UI07 focused run was 9/9 plus type-check. See [final FE summary](evidence/frontend-final.json). `npm ci` reported existing dependency advisories (8 moderate, 2 critical); dependency files were not changed.
+
+**Migration/constraints — PASS.** Blank schema reached V1–V4 and healthy service (blank migration used pre-final jar; V4 SQL unchanged). Final jar upgraded a V3 schema containing a profile and legacy receipt; data survived and the old receipt replayed. Nine direct MySQL rejection cases passed, covering sleep bounds, busy range and recurrence shape, owner FK, and composite audit FK. Each invalid insert/update was isolated in a transaction and rolled back. See [migration](evidence/legacy-upgrade-result.json) and [constraints](evidence/database-constraint-results.json).
+
+**HTTP — PASS.** Independent harnesses on the isolated app: 12/12 API checks, 33/33 supplemental validation/idempotency checks, 10/10 overlap/concurrency checks, and 5/5 audit immutability steps. These are separate harness totals, not unique scenarios. Together they exercise T03–T06/T08; dedicated DB assertions for rollback/concurrency are supplied by the backend integration suite, not by the supplemental HTTP harnesses.
+
+**Browser — PASS.** Playwright against real Vite + API: 17/17 main checks and 5/5 fresh mobile/validation checks. Covered registration/login, sleep defaults and edit/relogin, grid, CRUD, conflict cancel/confirm, totals, quick marking, week navigation, account isolation, stale tab, held 409 after account switch, committed-write lost response and same-key retry, mobile horizontal scroll, and Calendar route. No page errors. Screenshots and sanitized result JSON are linked in [Evidence](evidence.md).
+
+### Executed runtime harnesses
+
+All scripts and logs below remained under `%TEMP%\edumate-w2-isolated`; no credentials are embedded in the report. The sanitized result artifacts are linked above.
+
+| Layer | Executed command / steps | Result |
+|---|---|---|
+| Main browser | `node %TEMP%\edumate-w2-isolated\browser-e2e.cjs` against Vite `http://127.0.0.1:15173` and API `http://127.0.0.1:18781/api/v1` | 17/17 PASS |
+| Mobile/validation browser | `node %TEMP%\edumate-w2-isolated\mobile-validation.cjs` in fresh 390px Chrome context | 5/5 PASS |
+| Independent API | `node %TEMP%\edumate-w2-isolated\api-matrix.cjs` against isolated API | 12/12 PASS |
+| Supplemental API | `python %TEMP%\edumate-w2-isolated\supplemental-api.py` against same isolated app/schema | 33/33 PASS |
+| Overlap/concurrency API | `python %TEMP%\edumate-w2-isolated\supplemental-concurrency.py` against same isolated app/schema | 10/10 PASS |
+| Audit snapshot API | `node %TEMP%\edumate-w2-isolated\audit-immutability.cjs` | 5/5 steps PASS; snapshot unchanged after PATCH and DELETE |
+| Legacy migration | `node %TEMP%\edumate-w2-isolated\legacy-upgrade-check.mjs` plus V3 fixture registration/receipt seed and final-app restart | V3→V4 PASS, legacy receipt replay PASS |
+| Direct DB constraints | `java --class-path <mysql-connector-j-9.6.0.jar> %TEMP%\edumate-w2-isolated\ConstraintFollowup.java` using temporary environment credentials | 9/9 expected CHECK/FK rejections PASS, all rolled back |
+
+### T01–T08 mapping
+
+| ID | Result | Evidence / limit |
+|---|---|---|
+| T01 | PASS | Unit plus API/browser totals: defaults 112h, initial busy arithmetic 110h next week/108h after Monday overlap; confirmed overlap retains both. |
+| T02 | PASS | Unit and API boundary/adjacency/full-day coverage. |
+| T03 | PASS | Supplemental HTTP malformed/null/type/bounds/week/auth cases; owner isolation also browser checked. |
+| T04 | PASS | HTTP overlap matrix, changed/stale confirmation fingerprints, self-edit, and audit immutability check. |
+| T05 | PASS | Integration rollback/concurrency plus HTTP missing headers, replay/body/version and concurrent same-version write. |
+| T06 | PASS | Blank/V3 migrations, repository/service boundary and all nine targeted direct DB rejection cases passed. |
+| T07 | PASS | Real browser CRUD, dialogs, mobile, week/account changes, retry and route regression. |
+| T08 | PASS | Default/one-field sleep patch, invalid sleep variants, relogin and recalculation; wrong type and constraints checked. |
+
+### User E2E checklist
+
+**PASS:** A/B login and ownership; initial sleep/profile values; 24-hour week grid; weekly CRUD; one-off date scope; conflict cancel/confirm; totals and overlap union; sleep update/restore; week navigation; whole-day and half-day quick mark/archive; mobile scroll; validation error and unchanged profile; relogin persistence; stale-tab draft preservation; held 409 after account switch; lost-response same-key retry; Calendar route regression; legacy receipt replay via API; zero browser page errors. See the linked browser results and selected screenshots. Browser evidence does not replace DB rollback evidence or prove every listed HTTP input independently; those layers are identified above.
+
+All planned T01–T08 scenarios have evidence recorded. Approval of D-13 retention policy remains outside the test matrix and open in the decision register.

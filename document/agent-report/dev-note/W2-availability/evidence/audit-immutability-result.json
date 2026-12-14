@@ -1,0 +1,17 @@
+{
+  "passed": 5,
+  "failed": 0,
+  "checks": [
+    "register/login synthetic owner",
+    "profile create",
+    "confirmed overlap created; audit snapshot captured",
+    "audit JSON unchanged after patch",
+    "audit JSON unchanged after archive delete"
+  ],
+  "owner": 33,
+  "blockId": 78,
+  "auditSnapshotStableAcross": [
+    "PATCH",
+    "DELETE archive"
+  ]
+}

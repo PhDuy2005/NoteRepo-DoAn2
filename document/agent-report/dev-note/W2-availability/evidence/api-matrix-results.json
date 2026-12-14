@@ -1,0 +1,54 @@
+{
+  "checks": [
+    {
+      "name": "register/login two synthetic users",
+      "status": "PASS"
+    },
+    {
+      "name": "profile defaults and receipt replay",
+      "status": "PASS"
+    },
+    {
+      "name": "weekStart named query + empty week 112 hours",
+      "status": "PASS"
+    },
+    {
+      "name": "invalid 24:00–05:59 leaves profile/version unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "valid 24:00–06:00 produces 126 empty-week hours",
+      "status": "PASS"
+    },
+    {
+      "name": "null sleep PATCH rejected without version change",
+      "status": "PASS"
+    },
+    {
+      "name": "busy 05:00–07:00 with sleep 24:00–06:00 gives 125 hours",
+      "status": "PASS"
+    },
+    {
+      "name": "weekly/one-off warning returns details and does not write",
+      "status": "PASS"
+    },
+    {
+      "name": "confirmed overlap replays after version advances; same key different payload is rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "delete requires If-Match and rejects stale version",
+      "status": "PASS"
+    },
+    {
+      "name": "owner-scoped list and mutation do not expose other account blocks",
+      "status": "PASS"
+    },
+    {
+      "name": "unauthorized blocks endpoint returns 401",
+      "status": "PASS"
+    }
+  ],
+  "passed": 12,
+  "failed": 0
+}
