@@ -1,0 +1,14 @@
+﻿{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-EduMateApplication<EduMate>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.uit.se.doan2.edumate.EduMateApplication",
+            "projectName": "EduMate",
+            "args": "",
+            "envFile": "${workspaceFolder}/BE/EduMate/EduMate/.env"
+        }
+    ]
+}

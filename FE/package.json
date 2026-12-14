@@ -12,7 +12,11 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fullcalendar/vue3": "^7.1.5",
+    "@vuepic/vue-datepicker": "^14.1.0",
+    "date-fns": "^4.4.0",
     "pinia": "^3.0.1",
+    "temporal-polyfill": "^1.0.9",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
   },
