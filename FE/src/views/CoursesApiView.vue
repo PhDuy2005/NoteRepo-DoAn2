@@ -11,6 +11,7 @@ import CourseForm, {
 import { useCoursesStore } from "@/stores/coursesStore";
 import { useAuthStore } from "@/stores/authStore";
 import type { Course, CourseInput, CoursePatch } from "@/services/coursesApi";
+import { coursesApi } from "@/services/coursesApi";
 
 const store = useCoursesStore();
 const auth = useAuthStore();
@@ -23,6 +24,7 @@ const empty = (): CourseDraft => ({
 const draft = ref<CourseDraft>(empty());
 const editing = ref<number | null>(null);
 const baseline = ref<CourseInput | null>(null);
+const baselineVersion = ref<number | null>(null);
 const conflicts = ref<Partial<Record<keyof CourseInput, { mine: string | null; server: string | null }>>>({});
 const rebaseBlocked = ref(false);
 const fields: (keyof CourseInput)[] = ["name", "code", "instructor", "color"];
@@ -38,6 +40,9 @@ function courseInput(course: Course): CourseInput {
 }
 const formError = ref("");
 let viewEpoch = 0;
+let editEpoch = 0;
+let rebaseEpoch = 0;
+const rebasing = ref(false);
 watch(
   () => [auth.token, auth.user?.id, auth.isAuthenticated] as const,
   () => {
@@ -45,6 +50,10 @@ watch(
     draft.value = empty();
     editing.value = null;
     baseline.value = null;
+    baselineVersion.value = null;
+    editEpoch++;
+    rebaseEpoch++;
+    rebasing.value = false;
     conflicts.value = {};
     rebaseBlocked.value = false;
     formError.value = "";
@@ -56,8 +65,12 @@ onUnmounted(() => {
   viewEpoch++;
 });
 function edit(course: Course) {
+  editEpoch++;
+  rebaseEpoch++;
+  rebasing.value = false;
   editing.value = course.id;
   baseline.value = courseInput(course);
+  baselineVersion.value = store.inputVersion;
   conflicts.value = {};
   rebaseBlocked.value = false;
   draft.value = {
@@ -69,8 +82,12 @@ function edit(course: Course) {
   formError.value = "";
 }
 function clear() {
+  editEpoch++;
+  rebaseEpoch++;
+  rebasing.value = false;
   editing.value = null;
   baseline.value = null;
+  baselineVersion.value = null;
   conflicts.value = {};
   rebaseBlocked.value = false;
   draft.value = empty();
@@ -104,42 +121,65 @@ async function submit() {
     if (!Object.keys(patch).length) { clear(); return; }
   }
   if (
-    (await store.save(
-      editing.value === null ? current : patch,
-      editing.value,
-    )) &&
+    (await (editing.value === null
+      ? store.save(current, null)
+      : store.save(patch, editing.value, baselineVersion.value))) &&
     g === viewEpoch
-  )
+  ) {
     clear();
+  } else if (g === viewEpoch && editing.value !== null && store.errorCode === "STALE_INPUT") {
+    await reload();
+  }
 }
 async function reload() {
   const g = viewEpoch;
+  const editGeneration = editEpoch;
+  const requestGeneration = ++rebaseEpoch;
   const old = baseline.value;
   const mine = normalized(draft.value);
+  const previousConflicts = { ...conflicts.value };
   const id = editing.value;
-  await store.load();
-  if (g !== viewEpoch || id === null || !old) return;
-  const latest = store.data?.items.find((course) => course.id === id && !course.archivedAt);
-  if (store.stale || !latest) {
+  if (id !== null && old) {
     rebaseBlocked.value = true;
-    formError.value = "Không thể đối chiếu môn học mới nhất hoặc môn đã được lưu trữ. Hãy tải lại trước khi lưu.";
-    return;
+    rebasing.value = true;
   }
-  const server = courseInput(latest);
-  const merged = { ...server };
-  const nextConflicts: typeof conflicts.value = {};
-  for (const field of fields) {
-    if (mine[field] !== old[field]) {
-      Object.assign(merged, { [field]: mine[field] });
-      if (server[field] !== old[field] && server[field] !== mine[field])
-        nextConflicts[field] = { mine: mine[field], server: server[field] };
+  try {
+    await store.load();
+    if (g !== viewEpoch || editGeneration !== editEpoch || requestGeneration !== rebaseEpoch || id === null || !old) return;
+    let result: Awaited<ReturnType<typeof coursesApi.detail>>;
+    try {
+      result = await coursesApi.detail(id);
+    } catch {
+      if (g !== viewEpoch || editGeneration !== editEpoch || requestGeneration !== rebaseEpoch) return;
+      rebaseBlocked.value = true;
+      formError.value = "Không thể đối chiếu môn học mới nhất hoặc môn đã được lưu trữ. Hãy tải lại trước khi lưu.";
+      return;
     }
+    if (g !== viewEpoch || editGeneration !== editEpoch || requestGeneration !== rebaseEpoch) return;
+    if (result.value.id !== id || result.value.archivedAt) {
+      rebaseBlocked.value = true;
+      formError.value = "Không thể đối chiếu môn học mới nhất hoặc môn đã được lưu trữ. Hãy tải lại trước khi lưu.";
+      return;
+    }
+    const server = courseInput(result.value);
+    const merged = { ...server };
+    const nextConflicts: typeof conflicts.value = {};
+    for (const field of fields) {
+      if (mine[field] !== old[field]) {
+        Object.assign(merged, { [field]: mine[field] });
+        if ((server[field] !== old[field] || previousConflicts[field]) && server[field] !== mine[field])
+          nextConflicts[field] = { mine: mine[field], server: server[field] };
+      }
+    }
+    baseline.value = server;
+    baselineVersion.value = result.inputVersion;
+    draft.value = asDraft(merged);
+    conflicts.value = nextConflicts;
+    rebaseBlocked.value = false;
+    formError.value = "";
+  } finally {
+    if (requestGeneration === rebaseEpoch) rebasing.value = false;
   }
-  baseline.value = server;
-  draft.value = asDraft(merged);
-  conflicts.value = nextConflicts;
-  rebaseBlocked.value = false;
-  formError.value = "";
 }
 function resolveConflict(field: keyof CourseInput, choice: "mine" | "server") {
   const conflict = conflicts.value[field];
@@ -151,7 +191,9 @@ function resolveConflict(field: keyof CourseInput, choice: "mine" | "server") {
 }
 async function retry() {
   const g = viewEpoch;
-  if ((await store.retry()) && g === viewEpoch) clear();
+  const pendingSave = store.pendingKind === "save";
+  if ((await store.retry()) && g === viewEpoch && pendingSave) clear();
+  else if (g === viewEpoch && editing.value !== null && store.errorCode === "STALE_INPUT") await reload();
 }
 </script>
 
@@ -196,14 +238,14 @@ async function retry() {
       >
     </div>
     <div v-if="rebaseBlocked && !store.stale" class="sf-card sf-card-body" role="alert">
-      Không tìm thấy môn học trong danh sách mới nhất. Không thể lưu thay đổi.
-      <BaseButton @click="reload">Tải lại</BaseButton>
+      Không thể đọc môn học mới nhất hoặc môn đã được lưu trữ. Không thể lưu thay đổi.
+      <BaseButton :disabled="rebasing" @click="reload">Tải lại</BaseButton>
       <BaseButton @click="clear">Hủy sửa</BaseButton>
     </div>
     <div v-for="(conflict, field) in conflicts" :key="field" class="sf-card sf-card-body" role="alert">
       <p>{{ labels[field] }} đã thay đổi ở cả hai nơi. Chọn giá trị trước khi lưu:</p>
-      <BaseButton @click="resolveConflict(field, 'mine')">Giữ của tôi: {{ conflict?.mine ?? '(trống)' }}</BaseButton>
-      <BaseButton @click="resolveConflict(field, 'server')">Dùng bản mới: {{ conflict?.server ?? '(trống)' }}</BaseButton>
+      <BaseButton :disabled="rebasing" @click="resolveConflict(field, 'mine')">Giữ của tôi: {{ conflict?.mine ?? '(trống)' }}</BaseButton>
+      <BaseButton :disabled="rebasing" @click="resolveConflict(field, 'server')">Dùng bản mới: {{ conflict?.server ?? '(trống)' }}</BaseButton>
     </div>
     <CourseForm
       v-model="draft"

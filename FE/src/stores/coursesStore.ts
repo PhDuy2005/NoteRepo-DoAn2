@@ -41,6 +41,7 @@ export const useCoursesStore = defineStore("courses", () => {
   const stale = ref(true);
   const retryable = ref(false);
   const preview = ref<Impact | null>(null);
+  const pendingKind = ref<"save" | "archive" | null>(null);
   let epoch = 0;
   let loadId = 0;
   let pending: Command | null = null;
@@ -58,6 +59,7 @@ export const useCoursesStore = defineStore("courses", () => {
     retryable.value = false;
     preview.value = null;
     pending = null;
+    pendingKind.value = null;
   }
   watch(
     () => [auth.token, auth.user?.id, auth.isAuthenticated] as const,
@@ -93,7 +95,7 @@ export const useCoursesStore = defineStore("courses", () => {
       if (g === epoch && id === loadId) loading.value = false;
     }
   }
-  async function execute(command: Command, retry = false): Promise<boolean> {
+  async function execute(command: Command, retry = false, kind: "save" | "archive" | null = null): Promise<boolean> {
     if (
       working.value ||
       loading.value ||
@@ -109,6 +111,7 @@ export const useCoursesStore = defineStore("courses", () => {
       await command();
       if (g !== epoch) return false;
       pending = null;
+      pendingKind.value = null;
       preview.value = null;
       stale.value = true;
       await load();
@@ -123,10 +126,12 @@ export const useCoursesStore = defineStore("courses", () => {
       const rejected = status >= 400 && status < 500;
       if (!rejected) {
         pending = command;
+        pendingKind.value = kind;
         retryable.value = true;
         preview.value = null;
       } else {
         pending = null;
+        pendingKind.value = null;
       }
       errorCode.value =
         e instanceof HttpClientError ? e.apiError?.code || "" : "";
@@ -144,15 +149,16 @@ export const useCoursesStore = defineStore("courses", () => {
       if (g === epoch) working.value = false;
     }
   }
-  function save(input: CourseInput | CoursePatch, id: number | null) {
+  function save(input: CourseInput | CoursePatch, id: number | null, expectedVersion?: number | null) {
+    if (id !== null && (expectedVersion === null || expectedVersion === undefined))
+      return Promise.resolve(false);
     const key = crypto.randomUUID(),
-      version = inputVersion.value,
       body = { ...input };
     return execute(() =>
       id === null
         ? coursesApi.create(body as CourseInput, key)
-        : coursesApi.update(id, body, key, version ?? -1),
-    );
+        : coursesApi.update(id, body, key, expectedVersion!),
+    false, "save");
   }
   async function loadImpact(id: number) {
     if (working.value || loading.value || pending || stale.value) return;
@@ -189,11 +195,11 @@ export const useCoursesStore = defineStore("courses", () => {
         key,
         snapshot.inputVersion,
       ),
-    );
+    false, "archive");
   }
   function retry() {
     return pending && retryable.value
-      ? execute(pending, true)
+      ? execute(pending, true, pendingKind.value)
       : Promise.resolve(false);
   }
   return {
@@ -207,6 +213,7 @@ export const useCoursesStore = defineStore("courses", () => {
     stale,
     retryable,
     preview,
+    pendingKind,
     load,
     save,
     loadImpact,

@@ -31,24 +31,24 @@ describe('courses store', () => {
  it('localizes archived course rejection', async () => {
   const store = useCoursesStore(); await store.load();
   m.update.mockRejectedValueOnce(new HttpClientError(409, 'COURSE_ARCHIVED', { code: 'COURSE_ARCHIVED', message: '', requestId: '', fieldErrors: {} }));
-  await store.save(input, 1);
+  await store.save(input, 1, 3);
   expect(store.error).toBe('Môn học đã được lưu trữ. Hãy tải lại danh sách.');
  });
  it('retries the identical uncertain command and reloads after success', async () => {
   const store = useCoursesStore(); await store.load(); m.update.mockRejectedValueOnce(new HttpClientError(0, 'offline')).mockResolvedValueOnce({ value: row, inputVersion: 4 });
-  expect(await store.save(input, 1)).toBe(false); expect(store.retryable).toBe(true); expect(await store.save({ ...input, name: 'Khác' }, 1)).toBe(false);
+  expect(await store.save(input, 1, 3)).toBe(false); expect(store.retryable).toBe(true); expect(await store.save({ ...input, name: 'Khác' }, 1, 3)).toBe(false);
   expect(await store.retry()).toBe(true); expect(m.update.mock.calls[0]).toEqual(m.update.mock.calls[1]); expect(m.update.mock.calls[0]?.[3]).toBe(3); expect(m.list).toHaveBeenCalledTimes(2);
  });
  it('requires reload after stale without retrying the rejected command', async () => {
   const store = useCoursesStore(); await store.load(); m.update.mockRejectedValueOnce(new HttpClientError(409, 'stale', { code: 'STALE_INPUT', message: '', requestId: '', fieldErrors: {} }));
-  expect(await store.save(input, 1)).toBe(false); expect(store.stale).toBe(true); expect(store.retryable).toBe(false); expect(await store.save(input, 1)).toBe(false); await store.load(); expect(store.stale).toBe(false);
+  expect(await store.save(input, 1, 3)).toBe(false); expect(store.stale).toBe(true); expect(store.retryable).toBe(false); expect(await store.save(input, 1, 3)).toBe(false); await store.load(); expect(store.stale).toBe(false);
  });
  it('creates a new command and version after stale reload', async () => {
   const store = useCoursesStore(); await store.load();
   m.update.mockRejectedValueOnce(new HttpClientError(409, 'stale', { code: 'STALE_INPUT', message: '', requestId: '', fieldErrors: {} })).mockResolvedValueOnce({ value: row, inputVersion: 5 });
-  await store.save({ name: 'Mới' }, 1);
+  await store.save({ name: 'Mới' }, 1, 3);
   m.list.mockResolvedValueOnce({ ...result(), inputVersion: 4 }); await store.load();
-  await store.save({ name: 'Mới' }, 1);
+  await store.save({ name: 'Mới' }, 1, 4);
   expect(m.update.mock.calls[0][2]).not.toBe(m.update.mock.calls[1][2]);
   expect(m.update.mock.calls[0][3]).toBe(3); expect(m.update.mock.calls[1][3]).toBe(4);
  });
