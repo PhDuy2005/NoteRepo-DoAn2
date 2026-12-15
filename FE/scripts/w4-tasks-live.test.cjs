@@ -12,6 +12,14 @@ const ui = process.env.W4_TEST_UI || "http://127.0.0.1:15174";
 const password = process.env.W4_TEST_PASSWORD;
 const run = randomUUID().slice(0, 8);
 const out = path.join(os.tmpdir(), "w4-live-" + run);
+function readEnvelope(envelope, status) {
+  assert.equal(typeof envelope.statusCode, "number", "response must use RestResponse envelope");
+  assert.equal(envelope.statusCode, status, "RestResponse statusCode must match HTTP status");
+  assert.ok(Object.hasOwn(envelope, "data"), "RestResponse must include data");
+  if (status >= 200 && status < 300) assert.equal(envelope.error, null, "successful response must not contain error");
+  else assert.ok(envelope.error, "failed response must contain error details");
+  return envelope.data;
+}
 async function request(path, body, token, status = 200) {
   const res = await fetch(api + path, {
     method: body ? "POST" : "GET",
@@ -28,7 +36,7 @@ async function request(path, body, token, status = 200) {
     redirect: "error",
   });
   assert.equal(res.status, status, path + " returned " + res.status);
-  return res.json();
+  return readEnvelope(await res.json(), res.status);
 }
 async function account(suffix) {
   const username = "w4_" + run + "_" + suffix;
@@ -288,7 +296,7 @@ test("W4 real tasks and course impact, stale tabs, isolation on late delivery", 
   const response = await delivered;
   assert.equal(await response.finished(), null);
   assert.ok(
-    (await response.json()).items.some(
+    readEnvelope(await response.json(), response.status()).items.some(
       (t) => t.title === "Đã hoàn tất mô phỏng",
     ),
   );

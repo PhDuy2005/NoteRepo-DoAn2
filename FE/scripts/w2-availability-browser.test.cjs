@@ -31,12 +31,24 @@ async function request(path, { method = 'GET', token, body, key, version, status
   return response;
 }
 
+async function readEnvelope(response) {
+  const envelope = await response.json();
+  assert.equal(typeof envelope.statusCode, 'number', 'response must use RestResponse envelope');
+  const status = typeof response.status === 'function' ? response.status() : response.status;
+  assert.equal(envelope.statusCode, status, 'RestResponse statusCode must match HTTP status');
+  assert.ok(Object.hasOwn(envelope, 'data'), 'RestResponse must include data');
+  const ok = typeof response.ok === 'function' ? response.ok() : response.ok;
+  if (ok) assert.equal(envelope.error, null, 'successful response must not contain error');
+  else assert.ok(envelope.error, 'failed response must contain error details');
+  return envelope;
+}
+
 async function account(suffix) {
   const username = 'w2_' + testScope + '_' + suffix;
   const password = 'W2!' + randomUUID();
   await request('/auth/register', { method: 'POST', body: { username, password, confirmPassword: password }, status: 201 });
   const login = await request('/auth/login', { method: 'POST', body: { username, password } });
-  const token = (await login.json()).accessToken;
+  const token = (await readEnvelope(login)).data.accessToken;
   const body = { fullName: 'Nguyễn Minh An (mô phỏng)' };
   const key = randomUUID();
   await request('/profile', { method: 'POST', token, body, key, status: 201 });
@@ -148,7 +160,7 @@ test('R01/R03/R04/R13 · replay committed POST, PATCH and DELETE after response 
     assert.deepEqual(attempts[0], attempts[1]);
     const persisted = await readBlocks(user.token, weekStart);
     assert.equal(persisted.headers.get('x-input-version'), String(index + 1));
-    assert.deepEqual((await persisted.json()).map(item => item.title), method === 'DELETE' ? [] : [title]);
+    assert.deepEqual((await readEnvelope(persisted)).data.map(item => item.title), method === 'DELETE' ? [] : [title]);
   }
 });
 
@@ -164,7 +176,7 @@ test('R05 · real BUSY_CONFLICT on retry requires explicit confirmation with a n
     if (route.request().method() !== 'POST') return route.continue();
     attempts.push(command(route.request()));
     const response = await route.fetch();
-    replies.push({ status: response.status(), data: await response.json() });
+    replies.push({ status: response.status(), data: await readEnvelope(response) });
     if (attempts.length === 1) return route.abort('failed');
     await route.fulfill({ response });
   });
@@ -175,7 +187,7 @@ test('R05 · real BUSY_CONFLICT on retry requires explicit confirmation with a n
   await dialog.waitFor();
   assert.match(await dialog.locator('li').innerText(), /09:00–10:00/);
   assert.deepEqual(replies.map(reply => reply.status), [409, 409]);
-  assert.equal(replies[1].data.code, 'BUSY_CONFLICT');
+  assert.equal(replies[1].data.error.code, 'BUSY_CONFLICT');
   assert.deepEqual(attempts[0], attempts[1]);
   assert.equal((await readBlocks(user.token, weekStart)).headers.get('x-input-version'), '1');
   await dialog.getByRole('button', { name: 'Xác nhận giữ cả hai' }).click();
@@ -187,7 +199,7 @@ test('R05 · real BUSY_CONFLICT on retry requires explicit confirmation with a n
   assert.equal(await busySummary.locator('strong').innerText(), '1 giờ');
   assert.deepEqual(replies.map(reply => reply.status), [409, 409, 201]);
   assert.notEqual(attempts[2].key, attempts[1].key);
-  assert.equal(JSON.parse(attempts[2].body).confirmationFingerprint, replies[1].data.details.confirmationFingerprint);
+  assert.equal(JSON.parse(attempts[2].body).confirmationFingerprint, replies[1].data.error.details.confirmationFingerprint);
   assert.equal((await readBlocks(user.token, weekStart)).headers.get('x-input-version'), '2');
 });
 
@@ -252,7 +264,7 @@ test('R10/R11 · Quick Mark revision preserves 00:00–24:00 and an existing edi
   assert.equal(await form(page).getByRole('button', { name: 'Lưu thay đổi' }).count(), 1);
   const persisted = await readBlocks(user.token, weekStart);
   assert.equal(persisted.headers.get('x-input-version'), '1');
-  assert.deepEqual((await persisted.json()).map(item => item.title), ['Existing editable block']);
+  assert.deepEqual((await readEnvelope(persisted)).data.map(item => item.title), ['Existing editable block']);
 });
 
 test('R12/W1 · account switch clears pending recovery and the new account can replay its W1 profile receipt', async t => {
@@ -277,9 +289,9 @@ test('R12/W1 · account switch clears pending recovery and the new account can r
   assert.equal(await form(page).getByLabel('Tên hoạt động').inputValue(), '');
   assert.equal(await form(page).getByLabel('Tên hoạt động').isDisabled(), false);
   await page.keyboard.press('Escape');
-  assert.deepEqual(await (await readBlocks(other.token, weekStart)).json(), []);
+  assert.deepEqual((await readEnvelope(await readBlocks(other.token, weekStart))).data, []);
   const replay = await request('/profile', { method: 'POST', token: other.token, ...other.profileCommand, status: 201 });
-  assert.equal((await replay.json()).inputVersion, 0);
+  assert.equal((await readEnvelope(replay)).data.inputVersion, 0);
   await page.locator('a[href="/profile"]').click();
   await page.getByLabel('Giờ đi ngủ').waitFor();
   assert.equal(await page.getByLabel('Giờ đi ngủ').inputValue(), '23:00');
