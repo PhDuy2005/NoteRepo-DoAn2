@@ -4,6 +4,8 @@
 
 **Trạng thái: IMPLEMENTED / LOCAL VERIFICATION COMPLETE**, với T07 bổ sung **DEFERRED BY OWNER / NOT RUN**. W4-01–07 và implementation được owner duyệt; goal được tiếp tục sau checkpoint tạm dừng. Đây là kết quả thực thi/kiểm chứng cục bộ, không thay owner acceptance, CI hoặc nghiệm thu các module tương lai. **Chưa commit/push.**
 
+**Follow-up code changes:** two FE review findings and the task drawer/detail interaction have since been implemented after the recorded final gate. Their FE regression, type-check, build, and browser verification are **NOT RUN**; see [follow-up evidence](W4-tasks/test-plan-report.md#follow-up-source-changes-after-the-recorded-final-gate). The historical gate results below do not verify these later edits.
+
 1. [Root Requirements](W4-tasks/requirements.md)
 2. [Detail Design và thay đổi](W4-tasks/detail-design.md)
 3. [Evidence và source manifest](W4-tasks/evidence.md)

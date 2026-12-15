@@ -101,8 +101,8 @@ const headers = (key: string, version?: number) => ({
   ...(version === undefined ? {} : { "If-Match": `"input-${version}"` }),
 });
 export const coursesApi = {
-  list(page: number, size = 20) {
-    return request(`?page=${page}&size=${size}&archived=false`, {}, (x) => {
+  list(page: number, size = 20, archived = false) {
+    return request(`?page=${page}&size=${size}&archived=${archived}`, {}, (x) => {
       if (
         !object(x) ||
         !Array.isArray(x.items) ||

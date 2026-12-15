@@ -73,8 +73,9 @@ function onInput(event: Event) {
     </label>
 
     <div :class="['sf-field__controls', { 'sf-field__controls--integrated': pickerMode === 'time', 'sf-field__controls--disabled': disabled, 'sf-field__controls--error': error }]"><input
+      v-if="!pickerKind || pickerMode === 'time'"
       :id="inputId"
-      :type="type"
+      :type="pickerMode === 'time' ? 'text' : type"
       :value="modelValue"
       :placeholder="placeholder"
       :required="required"
@@ -92,17 +93,21 @@ function onInput(event: Event) {
       v-if="pickerKind"
       :model-value="pickerValue"
       :model-type="pickerPattern"
+      :format="pickerKind === 'datetime-local' ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy'"
+      :input-attrs="{ id: inputId, required, autocomplete: autocomplete || 'off', state: !error }"
+      :text-input="pickerMode !== 'time'"
+      :flow="pickerKind === 'datetime-local' ? { steps: ['calendar', 'time'] } : undefined"
       :time-picker="pickerKind === 'time'"
-      :auto-apply="pickerMode === 'time'"
+      :auto-apply="Boolean(pickerKind)"
       :time-config="{ enableTimePicker: pickerKind === 'datetime-local' || pickerKind === 'time', is24: true }"
       :disabled="disabled"
       :locale="vi"
       :aria-labels="pickerAria"
       :week-start="1"
-      :action-row="{ showNow: false, showSelect: pickerMode !== 'time', showCancel: pickerMode !== 'time', selectBtnLabel: 'Chọn', cancelBtnLabel: 'Hủy' }"
+      :action-row="{ showNow: false, showSelect: false, showCancel: false }"
       @update:model-value="emit('update:modelValue', typeof $event === 'string' ? $event : '')"
     >
-      <template #trigger>
+      <template v-if="pickerMode === 'time'" #trigger>
         <button type="button" class="sf-field__picker" :disabled="disabled" :aria-label="`Chọn ${label || (pickerKind === 'time' ? 'giờ' : 'ngày')}`"><svg v-if="pickerMode === 'time'" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg><template v-else>{{ pickerKind === 'time' ? 'Chọn giờ' : 'Chọn ngày' }}</template></button>
       </template>
     </VueDatePicker></div>
@@ -125,7 +130,22 @@ function onInput(event: Event) {
 
 .sf-field__controls { display: flex; gap: var(--space-2); align-items: center; }
 .sf-field__controls > .sf-field__input { min-width: 0; flex: 1 1 auto; }
-.sf-field__controls > :deep(.dp--main) { flex: 0 0 auto; }
+.sf-field__controls > :deep(.dp--main) { flex: 1 1 auto; min-width: 0; }
+.sf-field__controls > :deep(.dp__input) {
+  width: 100%;
+  min-height: 38px;
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font: inherit;
+}
+.sf-field__controls > :deep(.dp__input:focus) {
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
+}
+.sf-field__controls > :deep(.dp__input_icon) { color: var(--text-secondary); }
+.sf-field__controls--integrated > :deep(.dp--main) { flex: 0 0 auto; }
+.sf-field__controls--error > :deep(.dp__input) { border-color: var(--border-danger); }
 .sf-field__picker { white-space: nowrap; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--text-primary); min-height: 38px; padding: 0 var(--space-2); cursor: pointer; }
 .sf-field__picker:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .sf-field__picker:disabled { cursor: not-allowed; color: var(--text-muted); background: var(--bg-subtle); }

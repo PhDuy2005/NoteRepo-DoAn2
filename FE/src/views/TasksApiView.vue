@@ -10,6 +10,8 @@ import {
   ConfirmationDialog,
 } from "@/components/ui";
 import TaskForm from "@/components/domain/TaskForm.vue";
+import TaskFormDrawer from "@/components/domain/TaskFormDrawer.vue";
+import TaskDetailPopover from "@/components/domain/TaskDetailPopover.vue";
 import {
   draftFromTask,
   taskTypes,
@@ -25,7 +27,7 @@ const draft = ref<TaskDraft | null>(null),
   baseline = ref<Task | null>(null);
 const completing = ref<Task | null>(null);
 const notice = ref("");
-const conflict = ref(false);
+const conflicts = ref<Record<string, { mine: string; server: string }>>({});
 const retrySummary = computed(() => {
   const cmd = store.pending?.command;
   if (!cmd) return "";
@@ -61,11 +63,25 @@ const statuses = [
 ];
 const courseOptions = computed(() => [
   { value: "", label: "Tất cả môn" },
-  ...store.courses.map((c) => ({ value: String(c.id), label: c.name })),
+  ...store.courseCatalog.map((c) => ({
+    value: String(c.id),
+    label: c.archivedAt ? `${c.name} (đã lưu trữ)` : c.name,
+  })),
 ]);
 const courseNames = computed(
-  () => new Map(store.courses.map((c) => [c.id, c.name])),
+  () => new Map(store.courseCatalog.map((c) => [
+    c.id,
+    c.archivedAt ? `${c.name} (đã lưu trữ)` : c.name,
+  ])),
 );
+const conflictLabels: Record<string, string> = {
+  title: "Tên công việc",
+  courseId: "Môn học",
+  type: "Phân loại",
+  deadlineAt: "Hạn chót",
+  estimatedHours: "Thời gian ước lượng",
+  importance: "Mức độ quan trọng",
+};
 const busy = computed(() => store.working || store.loading || !!store.pending);
 const locked = computed(
   () => busy.value || store.stale || store.version === null,
@@ -92,7 +108,26 @@ function cancel() {
   draft.value = null;
   baseline.value = null;
   notice.value = "";
-  conflict.value = false;
+  conflicts.value = {};
+}
+function conflictValue(field: string, value: string) {
+  if (field === "courseId")
+    return courseNames.value.get(Number(value)) ?? value;
+  if (field === "type")
+    return taskTypes.find((type) => type.value === value)?.label ?? value;
+  return value || "(trống)";
+}
+function resolveConflict(field: string, choice: "mine" | "server") {
+  const draftField = field as keyof TaskDraft;
+  const conflict = conflicts.value[field];
+  if (!conflict || !draft.value) return;
+  draft.value = { ...draft.value, [draftField]: conflict[choice] };
+  const remaining = { ...conflicts.value };
+  delete remaining[field];
+  conflicts.value = remaining;
+}
+function closeDetail() {
+  store.detail = null;
 }
 watch(
   () => [auth.token, auth.user?.id, auth.isAuthenticated],
@@ -123,34 +158,44 @@ function apply() {
 }
 function begin(task?: Task) {
   notice.value = "";
+  store.detail = null;
   baseline.value = task ?? null;
   draft.value = draftFromTask(task);
 }
 async function refresh() {
   const before = baseline.value;
+  const previousConflicts = { ...conflicts.value };
   if (!(await store.load(page.value, store.query, before?.id))) return;
   if (!before || !draft.value || !store.detail) return;
+  const latestTask = store.detail;
   const previous = draftFromTask(before),
-    latest = draftFromTask(store.detail);
+    latest = draftFromTask(latestTask);
   const edited = draft.value;
   const merged = { ...latest };
   let estimateReset = false;
-  conflict.value = false;
+  conflicts.value = {};
   for (const field of Object.keys(previous) as (keyof TaskDraft)[]) {
     if (field === "originalDeadlineAt" || edited[field] === previous[field])
       continue;
     if (
       field === "estimatedHours" &&
-      store.detail.remainingMinutes !== store.detail.estimatedMinutes
+      latestTask.remainingMinutes !== latestTask.estimatedMinutes
     ) {
       estimateReset = true;
       continue;
     }
-    if (previous[field] !== latest[field] && edited[field] !== latest[field])
-      conflict.value = true;
+    if (
+      (previous[field] !== latest[field] || previousConflicts[field]) &&
+      edited[field] !== latest[field]
+    )
+      conflicts.value[field] = {
+        mine: edited[field],
+        server: latest[field],
+      };
     merged[field] = edited[field];
   }
-  baseline.value = store.detail;
+  baseline.value = latestTask;
+  store.detail = null;
   draft.value = merged;
   notice.value = estimateReset
     ? "Đã ghi nhận tiến độ nên ước lượng được đặt lại theo bản hiện tại."
@@ -164,7 +209,7 @@ async function run(command?: TaskCommand) {
   completing.value = null;
 }
 function save(input: TaskInput) {
-  if (locked.value || conflict.value) return;
+  if (locked.value || Object.keys(conflicts.value).length) return;
   const old = baseline.value;
   if (!old) return run({ kind: "create", input });
   const changes = Object.fromEntries(
@@ -230,38 +275,42 @@ function duration(minutes: number) {
       Bạn cần một môn đang học để tạo công việc.
       <RouterLink to="/courses">Thêm môn học</RouterLink>
     </p>
-    <section v-if="draft" class="panel stack">
-      <h3>{{ baseline ? "Sửa công việc" : "Tạo công việc" }}</h3>
+    <TaskFormDrawer
+      :open="!!draft"
+      :title="baseline ? 'Sửa công việc' : 'Tạo công việc'"
+      :busy="busy"
+      @close="cancel"
+    >
       <p
         v-if="baseline && (baseline.archivedAt || baseline.completedAt)"
         role="alert"
       >
         Công việc này đã kết thúc hoặc được lưu trữ. Hãy đóng bản nháp.
       </p>
-      <div v-if="conflict && baseline" class="stack" role="alert">
-        <p>
-          Cùng một trường đã được sửa ở cả hai nơi. So sánh bản nháp với bản
-          hiện tại bên dưới.
-        </p>
+      <div
+        v-for="(conflict, field) in conflicts"
+        :key="field"
+        class="panel stack"
+        role="alert"
+      >
+        <p>{{ conflictLabels[field] }} đã đổi ở cả hai nơi. Chọn giá trị muốn giữ:</p>
         <div class="actions">
-          <BaseButton @click="conflict = false">Giữ bản nháp</BaseButton>
-          <BaseButton
-            variant="secondary"
-            @click="
-              draft = draftFromTask(baseline);
-              conflict = false;
-            "
-            >Dùng bản hiện tại</BaseButton
-          >
+          <BaseButton @click="resolveConflict(field, 'mine')">
+            Giữ của tôi: {{ conflictValue(field, conflict.mine) }}
+          </BaseButton>
+          <BaseButton variant="secondary" @click="resolveConflict(field, 'server')">
+            Dùng bản hiện tại: {{ conflictValue(field, conflict.server) }}
+          </BaseButton>
         </div>
       </div>
       <TaskForm
+        v-if="draft"
         :key="baseline?.id ?? 'new'"
         v-model="draft"
         :courses="store.courses"
         :busy="
           locked ||
-          conflict ||
+          Object.keys(conflicts).length > 0 ||
           !!baseline?.archivedAt ||
           !!baseline?.completedAt
         "
@@ -280,8 +329,8 @@ function duration(minutes: number) {
         @click="cancel"
         >Đóng bản nháp</BaseButton
       >
-    </section>
-    <form v-else-if="store.data" class="filters panel" @submit.prevent="apply">
+    </TaskFormDrawer>
+    <form v-if="store.data" class="filters panel" @submit.prevent="apply">
       <BaseSelect
         v-model="filter.courseId"
         label="Môn học"
@@ -327,7 +376,7 @@ function duration(minutes: number) {
         description="Thử thay đổi bộ lọc hoặc tạo công việc mới."
       />
       <article
-        v-for="item in store.detail ? [store.detail] : store.data.items"
+        v-for="item in store.data.items"
         :key="item.id"
         class="panel stack"
       >
@@ -349,47 +398,17 @@ function duration(minutes: number) {
         <p v-if="item.status === 'OVERDUE' && !item.archivedAt" class="warning">
           Cần cập nhật hạn chót để có thể xếp lịch.
         </p>
-        <div v-if="!draft" class="actions">
+        <div class="actions">
           <BaseButton
-            v-if="!store.detail"
             variant="secondary"
             :disabled="locked"
             @click="store.load(page, store.query, item.id)"
             >Chi tiết</BaseButton
           >
-          <template v-else>
-            <BaseButton
-              variant="secondary"
-              :disabled="busy"
-              @click="store.load(page)"
-              >Về danh sách</BaseButton
-            >
-            <template v-if="!item.archivedAt">
-              <BaseButton
-                v-if="!item.completedAt"
-                variant="secondary"
-                :disabled="locked"
-                @click="begin(item)"
-                >Sửa</BaseButton
-              >
-              <BaseButton
-                v-if="!item.completedAt"
-                :disabled="locked"
-                @click="completing = item"
-                >Hoàn thành</BaseButton
-              >
-              <BaseButton
-                variant="danger"
-                :disabled="locked"
-                @click="inspectArchive($event, item.id)"
-                >Lưu trữ</BaseButton
-              >
-            </template>
-          </template>
         </div>
       </article>
       <nav
-        v-if="!draft && !store.detail && store.data.totalPages > 1"
+        v-if="store.data.totalPages > 1"
         class="actions"
         aria-label="Phân trang công việc"
       >
@@ -408,6 +427,19 @@ function duration(minutes: number) {
         >
       </nav>
     </template>
+    <TaskDetailPopover
+      :open="!!store.detail"
+      :task="store.detail"
+      :course-name="courseNames.get(store.detail?.courseId ?? -1) ?? 'Môn đã lưu trữ'"
+      :type-label="taskTypes.find((type) => type.value === store.detail?.type)?.label ?? ''"
+      :deadline-text="store.detail ? deadline.format(new Date(store.detail.deadlineAt)) : ''"
+      :duration-text="store.detail ? `${duration(store.detail.remainingMinutes)} / ${duration(store.detail.estimatedMinutes)}` : ''"
+      :busy="locked"
+      @close="closeDetail"
+      @edit="begin"
+      @complete="completing = $event"
+      @archive="inspectArchive"
+    />
     <ConfirmationDialog
       :open="!!completing"
       title="Hoàn thành công việc?"

@@ -1,8 +1,22 @@
 # Test Plan / Test Report
 
+## Follow-up source changes after the recorded final gate
+
+The FE changes made after the original final gate include the task form drawer/detail popup, the single date-time picker flow, per-field conflict resolution, and separate active/all course catalogs. `TaskController` also received explicit MVC parameter names. These changes are not covered by the historical FE 183-test/type-check/build or browser evidence below.
+
+| Check | Result | Evidence |
+|---|---|---|
+| `git diff --check` | PASS | Ran after the follow-up edits; no whitespace errors. |
+| `npm.cmd test -- --maxWorkers=2` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
+| `npm.cmd run type-check` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
+| `npm.cmd run build` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
+| `node --test scripts/w4-tasks-live.test.cjs` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
+
+Re-run the FE regression, type-check, build and live browser flow before treating the earlier final-gate status as applicable to this updated source.
+
 ## Kết luận hiện hành — local verification complete
 
-Final backend gate **PASS** với terminal BUILD SUCCESSFUL;142 total/0 failures/0 errors/1 skipped upgrade. Dedicated V5→V6 upgrade có availability **PASS** riêng trên MySQL8.0.45. FE183/183/type/build/token PASS. Final browser **PASS3/3**, run `f1c8e9a3`, không đổi source sau gate (manifest37 files được root rehash đối chiếu PASS). T07 chưa chạy **DEFERRED BY OWNER / NOT RUN**, CI/MySQL8.4 NOT RUN. Các resume/pause/failure entries phía dưới là lịch sử, không phải trạng thái mới nhất.
+Original final backend gate **PASS** với terminal BUILD SUCCESSFUL;142 total/0 failures/0 errors/1 skipped upgrade. Dedicated V5→V6 upgrade có availability **PASS** riêng trên MySQL8.0.45. FE183/183/type/build/token PASS. Original final browser **PASS3/3**, run `f1c8e9a3`; source matched the gate at that time (manifest37 files được root rehash đối chiếu PASS). Follow-up source changes and their current verification state are recorded above. T07 chưa chạy **DEFERRED BY OWNER / NOT RUN**, CI/MySQL8.4 NOT RUN. Các resume/pause/failure entries phía dưới là lịch sử, không phải trạng thái mới nhất.
 
 Final real browser command: `node --test scripts/w4-tasks-live.test.cjs`, cwd `FE`, environment `NODE_PATH` tới Playwright npm-cache đã có; `W2_TEST_CHROME=C:/Program Files/Google/Chrome/Application/chrome.exe`; `W4_TEST_API=http://127.0.0.1:18084/api/v1`; `W4_TEST_UI=http://127.0.0.1:15174`; fixture password sinh tạm qua environment, không lưu vào báo cáo. Vite `VITE_STUDYFLOW_MODE=api`, `VITE_API_BASE_URL=/api/v1`, `npm.cmd run dev -- --host 127.0.0.1 --port 15174 --strictPort`.
 

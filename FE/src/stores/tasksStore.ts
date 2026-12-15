@@ -43,6 +43,7 @@ export const useTasksStore = defineStore("tasks", () => {
   const auth = useAuthStore();
   const data = ref<PageResponse<Task> | null>(null);
   const courses = ref<Course[]>([]);
+  const courseCatalog = ref<Course[]>([]);
   const version = ref<number | null>(null);
   const query = ref<TaskQuery>({ archived: false });
   const detail = ref<Task | null>(null);
@@ -58,6 +59,7 @@ export const useTasksStore = defineStore("tasks", () => {
     generation++;
     data.value = null;
     courses.value = [];
+    courseCatalog.value = [];
     version.value = null;
     query.value = { archived: false };
     detail.value = null;
@@ -111,18 +113,20 @@ export const useTasksStore = defineStore("tasks", () => {
         if (id !== generation) return false;
       }
       const catalog: Course[] = [];
-      // Fetch one page at a time. Never combine data from different owner versions.
-      let pages = 1;
-      for (let i = 0; i < pages; i++) {
-        const current = await coursesApi.list(i, 100);
-        if (id !== generation) return false;
-        if (
-          current.inputVersion !== result.inputVersion ||
-          current.value.page !== i
-        )
-          throw new HttpClientError(409, "");
-        if (i === 0) pages = current.value.totalPages;
-        catalog.push(...current.value.items.filter((c) => !c.archivedAt));
+      // Load both catalogs at the task snapshot so history can resolve archived courses.
+      for (const archived of [false, true]) {
+        let pages = 1;
+        for (let i = 0; i < pages; i++) {
+          const current = await coursesApi.list(i, 100, archived);
+          if (id !== generation) return false;
+          if (
+            current.inputVersion !== result.inputVersion ||
+            current.value.page !== i
+          )
+            throw new HttpClientError(409, "");
+          if (i === 0) pages = current.value.totalPages;
+          catalog.push(...current.value.items);
+        }
       }
       if (selectedId !== undefined) {
         const selected = await tasksApi.detail(selectedId);
@@ -132,7 +136,11 @@ export const useTasksStore = defineStore("tasks", () => {
         detail.value = selected.value;
       }
       data.value = result.value;
-      courses.value = catalog;
+      const uniqueCatalog = [
+        ...new Map(catalog.map((course) => [course.id, course])).values(),
+      ];
+      courseCatalog.value = uniqueCatalog;
+      courses.value = uniqueCatalog.filter((course) => !course.archivedAt);
       version.value = result.inputVersion;
       return true;
     } catch (e) {
@@ -214,6 +222,7 @@ export const useTasksStore = defineStore("tasks", () => {
   return {
     data,
     courses,
+    courseCatalog,
     version,
     query,
     detail,

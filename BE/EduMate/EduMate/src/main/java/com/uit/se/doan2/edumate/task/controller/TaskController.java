@@ -34,26 +34,26 @@ public class TaskController {
   @GetMapping
   public ResponseEntity<Object> list(
       @AuthenticationPrincipal CurrentUser user,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size,
-      @RequestParam(defaultValue = "false") boolean archived,
-      @RequestParam(required = false) Long courseId,
-      @RequestParam(required = false) String status,
-      @RequestParam(required = false) Instant deadlineFrom,
-      @RequestParam(required = false) Instant deadlineTo) {
+      @RequestParam(name = "page", defaultValue = "0") int page,
+      @RequestParam(name = "size", defaultValue = "20") int size,
+      @RequestParam(name = "archived", defaultValue = "false") boolean archived,
+      @RequestParam(name = "courseId", required = false) Long courseId,
+      @RequestParam(name = "status", required = false) String status,
+      @RequestParam(name = "deadlineFrom", required = false) Instant deadlineFrom,
+      @RequestParam(name = "deadlineTo", required = false) Instant deadlineTo) {
     return response(
         service.list(user.id(), page, size, archived, courseId, status, deadlineFrom, deadlineTo));
   }
 
   @GetMapping("/{id}")
   public ResponseEntity<Object> get(
-      @AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+      @AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id) {
     return response(service.get(user.id(), id));
   }
 
   @GetMapping("/{id}/archive-impact")
   public ResponseEntity<Object> impact(
-      @AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+      @AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id) {
     return response(service.impact(user.id(), id));
   }
 
@@ -69,7 +69,7 @@ public class TaskController {
   @PatchMapping("/{id}")
   public ResponseEntity<Object> patch(
       @AuthenticationPrincipal CurrentUser user,
-      @PathVariable long id,
+      @PathVariable("id") long id,
       @RequestHeader(value = "If-Match", required = false) String match,
       @RequestHeader(value = "Idempotency-Key", required = false) String key,
       @RequestBody Map<String, Object> body) {
@@ -79,7 +79,7 @@ public class TaskController {
   @PostMapping("/{id}/complete")
   public ResponseEntity<Object> complete(
       @AuthenticationPrincipal CurrentUser user,
-      @PathVariable long id,
+      @PathVariable("id") long id,
       @RequestHeader(value = "If-Match", required = false) String match,
       @RequestHeader(value = "Idempotency-Key", required = false) String key,
       @RequestBody Map<String, Object> body) {
@@ -89,7 +89,7 @@ public class TaskController {
   @PostMapping("/{id}/archive")
   public ResponseEntity<Object> archive(
       @AuthenticationPrincipal CurrentUser user,
-      @PathVariable long id,
+      @PathVariable("id") long id,
       @RequestHeader(value = "If-Match", required = false) String match,
       @RequestHeader(value = "Idempotency-Key", required = false) String key,
       @RequestBody Map<String, Object> body) {
