@@ -12,6 +12,15 @@
 | AC06 | PASS · Preview, hủy, xác nhận, replay và giữ bản ghi trong API và browser cuối. |
 | AC07 | PASS · V1–V5 trên schema trống, nâng V4 có fixture. Rà source chỉ thấy truy vấn runtime W3 trong repository. |
 | AC08 | PASS · Browser cuối kiểm hai banner tiếng Việt, cách ly tài khoản và hồi quy mock. Vitest kiểm trực tiếp phản hồi muộn khi đổi danh tính. Browser chưa quan sát được phản hồi đó tới UI sau điều hướng. |
-| AC09 | Chờ W4 và các mốc lịch. T08 chưa chạy. |
+| AC09 | **NOT VERIFIED / pending W4–W9** · Policy D-09 đã approved; chờ provider Task/Session và real workflow/evidence theo các milestone. T08 real integration chưa chạy. Test doubles không đủ để PASS. |
+
+### Finding Archive Impact
+
+| Gate | Trạng thái hiện tại |
+|---|---|
+| AI01 lifecycle/fail closed/rollback contract | **PASS ở mức contract W3** · `ProviderCourseArchiveImpactReaderTest` và MySQL Course API rollback/replay tests trong full copy gate; không khẳng định module Task/Session thật. |
+| AI02 provider thật, owner isolation | **NOT RUN**; Task/Session chưa tích hợp. |
+| AI03 mutation lock/version/confirmation concurrency | **NOT RUN** với database/provider thật; test double không đủ. |
+| AI04 archive linked entity/history theo D-09 | **NOT RUN**; policy đã approved, chờ module và real integration evidence. |
 
 Chủ dự án chưa xác nhận nghiệm thu triển khai.

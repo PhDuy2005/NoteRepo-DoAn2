@@ -2,7 +2,7 @@
 
 [Chỉ mục W3](../W3-courses.md) · [Thiết kế](detail-design.md)
 
-Đối chiếu tĩnh tại `261cc33` ngày 2026-12-15. Các ghi nhận dưới đây chỉ mô tả checkout hiện tại.
+Đối chiếu tĩnh baseline tại `261cc33` ngày 2026-12-15. Các ghi nhận dưới đây mô tả baseline trước triển khai W3. Finding archive impact bổ sung sau baseline được ghi ở [Evidence của dev-note](../../dev-note/W3-courses/evidence.md#finding-archive-impact).
 
 | Bằng chứng | Hệ quả cho W3 |
 |---|---|
@@ -13,3 +13,7 @@
 | [academicStore](../../../../FE/src/stores/academicStore.ts) sinh UUID tại máy và kiểm tra courseId khi thêm task. [planStore](../../../../FE/src/stores/planStore.ts) dùng cùng danh sách cho lịch mẫu. | Tránh thay danh sách mẫu bằng một trang kết quả thật khiến liên kết task bị mất. |
 
 Xem [Test Plan](test-plan-report.md) để biết các kiểm tra dự kiến và [Test Report của dev-note](../../dev-note/W3-courses/test-plan-report.md#test-report) để xem bằng chứng thực thi.
+
+## Finding Archive Impact — baseline và ranh giới
+
+Finding đầu vào mô tả `SchemaCheckedCourseArchiveImpactReader` đọc `information_schema.tables`: không thấy bảng thì trả danh sách rỗng, thấy bảng liên quan thì trả 503 `ARCHIVE_IMPACT_UNAVAILABLE`. Đây là baseline trước sửa, không phải thiết kế đích; metadata không chứng minh impact thật. D-09 đã được owner phê duyệt ngày 2026-12-15 trong [quyết định chi tiết](../../../approved-application-docs/system-design/decisions/D-09-archive-impact-and-completion-rate.md); implementation evidence còn pending. Kế hoạch không suy ra chính sách ngoài decision được duyệt.

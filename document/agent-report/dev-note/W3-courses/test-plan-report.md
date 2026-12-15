@@ -68,3 +68,75 @@ QA nâng V4 nguyên bản **PASS** trên schema riêng `127.0.0.1:23309/edumate_
 | T06 | PASS | Preview chỉ đọc, hủy trong browser, xác nhận thiếu/sai/cũ, archive, lịch sử, receipt và replay. |
 | T07 | PASS | 128 Vitest và browser 9/9 trên JAR sau refactor. Cách ly tài khoản qua browser và bỏ phản hồi cũ qua Vitest. Browser chưa quan sát được sự kiện nhận phản hồi cũ sau điều hướng. Hồi quy dữ liệu mẫu có test riêng. |
 | T08 | NOT RUN | Chờ task và phiên lịch thật. |
+
+## Báo cáo finding Archive Impact — 11 mục
+
+### 1. Tóm tắt
+
+Source đã bỏ cách quyết định tác động bằng metadata bảng và thay bằng provider `TASK`/`SESSION` có vòng đời cấu hình tường minh. Kiểm thử đích PASS 12/12 và quality gate toàn bộ trên bản sao PASS 126/126; 92 file có mã băm trùng khớp trước/sau. Lệnh `clean` tại checkout FAIL vì JAR bị tiến trình khác khóa; bản sao đã được kiểm tra độ tương đương bằng hash. Provider trong test là test double; tích hợp Task/Session thật, AC09 và T08 vẫn NOT RUN.
+
+### 2. Nguyên nhân gốc
+
+`SchemaCheckedCourseArchiveImpactReader` trả danh sách rỗng khi metadata không thấy bảng và 503 khi có bảng. Metadata chỉ cho biết schema, không xác định record, owner, hay đầy đủ impact; sau migration W4, cả course không có dependency cũng có thể bị 503.
+
+### 3. Giải pháp và lý do kiến trúc
+
+`CourseArchiveImpactReader` tổng hợp `CourseArchiveDependencyProvider` theo module. `NOT_IMPLEMENTED` biểu thị module chưa được phát hành; `INTEGRATED` đòi đúng một provider và lần đọc đầy đủ thành công. Danh sách rỗng chỉ hợp lệ sau lần đọc thành công. Ngoại lệ, kết quả null/không hợp lệ, cấu hình/provider thiếu, trùng, thừa hoặc trạng thái sai đều fail closed với 503 `ARCHIVE_IMPACT_UNAVAILABLE`. Cổng này giữ CourseService, khóa owner, fingerprint và transaction hiện hữu, đồng thời tránh để Course truy cập repository của module khác. Provider chỉ đọc, không tự thực thi cascade.
+
+### 4. Phương án đã cân nhắc
+
+| Phương án | Hệ quả |
+|---|---|
+| Kiểm metadata bảng | Không xác định được record/owner/impact; schema mới có thể chặn diện rộng. Finding gốc loại phương án này. |
+| Luôn trả danh sách rỗng | Có thể âm thầm archive khi có dependency thật, phá vỡ fail-safe. |
+| Course đọc trực tiếp repository Task/Session | Ghép chặt module, vượt ranh giới kiến trúc và buộc triển khai module tương lai trong W3. |
+| Provider theo module và lifecycle tường minh | Chọn làm hợp đồng tích hợp; danh sách rỗng chỉ từ lần đọc thành công, còn trạng thái unavailable thì fail closed. Tách contract khỏi chính sách xử lý task/session. |
+
+### 5. Files đã đổi
+
+Trong working tree implementation đã xóa `SchemaCheckedCourseArchiveImpactReader.java` và `CourseArchiveImpactRepository.java`; thêm `CourseArchiveDependencyProvider.java`, `ProviderCourseArchiveImpactReader.java`; sửa `application.yml` và `CourseApiIntegrationTest.java`; thêm `ProviderCourseArchiveImpactReaderTest.java` và `CourseProviderIntegrationTest.java`. Các đường dẫn và mục đích được liệt kê ở [Evidence](evidence.md#finding-archive-impact). Báo cáo này không gồm các thay đổi approved docs có trước và không liên quan.
+
+### 6. Luồng Archive Impact
+
+Preview kiểm tra owner/course, sau đó đọc provider trong transaction của request và tạo fingerprint theo impact. Confirm kiểm receipt/idempotency và các precondition, đọc lại impact, so fingerprint/trạng thái blocked, rồi archive và ghi version/receipt nguyên tử. Replay trả kết quả cũ. Provider lỗi hoặc kết quả không xác định trả 503; impact stale, thay đổi hoặc bị chặn thì không archive. Khi có session thật, workflow phải tạo và apply revision được sinh viên xác nhận trước khi bật provider theo D-09.
+
+### 7. Contract tích hợp module tương lai
+
+Provider nhận `(ownerId, courseId)`, trả `Dependencies`, dùng repository có điều kiện owner và tham gia transaction của lệnh gọi. Mọi mutation dependency phải khóa StudentProfile cùng owner trước khi sửa, tăng `inputVersion` trong cùng transaction, và khi gán course phải kiểm tra course còn hoạt động, thuộc cùng owner. Provider tính lại impact theo thời điểm ở mỗi lần đọc, đồng thời báo `blocked` nếu workflow thực chưa thể xử lý an toàn. D-09 chi tiết được owner duyệt ngày 2026-12-15: [quy tắc archive, atomicity, completion rate và các cổng W4–W9](../../../approved-application-docs/system-design/decisions/D-09-archive-impact-and-completion-rate.md).
+
+### 8. Kết quả regression tests
+
+**PASS 12/12 targeted** theo `BE/EduMate/EduMate/build/qa-archive-impact-evidence/targeted.log`, checkout có commit nền `w3@68da9fe` và working-tree source hiện tại: `CourseApiIntegrationTest` 5, `IsolatedTestDatasourceTest` 3, `ProviderCourseArchiveImpactReaderTest` 4; 0 fail/error/skip. Lệnh: `./gradlew.bat --no-daemon test --tests '*ProviderCourseArchiveImpactReaderTest' --tests '*CourseApiIntegrationTest' --tests '*IsolatedTestDatasourceTest'`. MySQL 8.0.45 riêng loopback `127.0.0.1:23317/edumate_test`; credential lấy từ local environment.
+
+Provider Spring integration test dùng `TestTaskProvider` double và không phải Task module thật. Checkout XML bị lượt `clean` xóa một phần; targeted counts ở trên được chốt từ test XML trước clean và build log.
+
+#### Ma trận finding AI-T01–AI-T10
+
+Các mã AI-T01–AI-T10 là ma trận riêng của finding theo yêu cầu gốc; không thay thế hay đổi trạng thái T01–T08 W3 ở phần trên.
+
+| ID | Trạng thái | Bằng chứng và giới hạn |
+|---|---|---|
+| AI-T01 · Course không dependency | **PASS** | Preview/archive thành công trong cấu hình W3 hiện tại không tích hợp module. |
+| AI-T02 · Provider giả trả impact | **PASS** | `CourseProviderIntegrationTest` dùng `TestTaskProvider` để trả danh sách giả và kiểm preview. |
+| AI-T03 · Owner isolation | **PASS contract / NOT RUN real cross-module** | Contract truyền owner/course và test API với provider giả; chưa có Task/Session entity/provider thật để chứng minh cách ly owner liên module. |
+| AI-T04 · Impact đổi sau preview | **PASS contract / NOT RUN real race** | Test double đổi impact để từ chối fingerprint cũ; chưa kiểm mutation lock/version và cạnh tranh DB với provider thật. |
+| AI-T05 · Provider lỗi | **PASS** | Lỗi provider trả `ARCHIVE_IMPACT_UNAVAILABLE`; kiểm không có archive khi impact unavailable. |
+| AI-T06 · Replay lệnh archive | **PASS** | MySQL API test xác nhận replay trả receipt cũ, không gọi lại impact reader và không tăng thêm version/receipt. |
+| AI-T07 · Integrated provider trả rỗng | **PASS với test double** | Cấu hình integrated và provider giả trả empty vẫn cho archive. Không chứng minh module thật. |
+| AI-T08 · Module chưa implement | **PASS ở contract W3** | `NOT_IMPLEMENTED` không cần provider; không phải bằng chứng hoàn thành AC09/T08. |
+| AI-T09 · Cấu hình/kết quả sai | **PASS** | Contract test kiểm trạng thái sai, provider thiếu/trùng, lỗi provider và dữ liệu null/không hợp lệ đều fail closed 503. |
+| AI-T10 · Rollback khi archive lỗi | **PASS** | MySQL API test làm impact reader lỗi ở lần đọc trong confirm và xác nhận course/version/receipt rollback. Reader là double; không thử rollback entity Task/Session thật. |
+
+**Chưa chạy riêng:** provider trả `blocked=true` trong khi fingerprint vẫn hợp lệ và không thay đổi. Ca hiện có cùng lúc đổi `blocked` và impact, nên không cô lập được hành vi từ chối chỉ do `blocked`.
+
+### 9. Full backend quality gate
+
+Tại checkout, `./gradlew.bat --no-daemon clean check bootJar` **FAIL** ở `:clean` do `build/libs/EduMate-0.0.1-SNAPSHOT.jar` bị process khác khóa; không dừng process. Log `BE/EduMate/EduMate/build/qa-archive-impact-evidence/full-gate.log`. Trên bản sao kiểm chứng source, cùng lệnh **PASS**: 126 tests, 0 fail/error/skip; 13 task, Checkstyle main/test, PMD main/test, JaCoCo và bootJar PASS. Log `copy-final-gate.log`, XML `test-results/`, reports `reports/` trong thư mục evidence này. 92 file source/test/resource/wrapper/config có SHA-256 khớp trước và sau (`manifest-final-before.sha256`, `manifest-final-after.sha256`). Test cases gồm CourseProviderIntegrationTest 1, CourseApiIntegrationTest 5, ProviderCourseArchiveImpactReaderTest 4, IsolatedTestDatasourceTest 3. Bản sao dùng MySQL 8.0.45 riêng tại `127.0.0.1:23317/edumate_test`; database đã shutdown, datadir và password đã xóa sau khi chạy. Các compile BOM và Checkstyle/PMD failures ban đầu đã được sửa; lịch sử failure vẫn được giữ trong log.
+
+### 10. Giới hạn và gate bắt buộc còn lại
+
+Không có Task/Session provider production thật hoặc real linked entity tests. Transaction/owner isolation/race guarantee của module tương lai chưa được chứng minh bằng double. MySQL tests kiểm transaction rollback Course/version/receipt qua mocked impact reader; không chứng minh archive task/session và revision apply thực. Full gate 126 test trên bản sao PASS với 92 hash match; local checkout gate vẫn fail ở `:clean` do file lock. AC09/T08 **NOT RUN** cho real integration, dù D-09 đã approved. Bắt buộc W4 task entities, W5 real session/history, W6 atomic archive+revision Apply, W8 completion summary semantics, W9 replan stability theo decision detail.
+
+### 11. Kết luận
+
+**RESOLVED — phạm vi finding W3.** Kiểm tra schema đã được thay bằng lifecycle provider tường minh; kiểm thử contract/rollback đạt; backend quality gate đầy đủ PASS trên bản sao tương ứng, với 92 file hash trùng khớp. `clean` tại checkout bị chặn do khóa file và đã được ghi rõ. AC09/T08 **PENDING / NOT RUN** cho đến khi có bằng chứng tích hợp Task/Session thật theo các milestone; D-09 được duyệt không có nghĩa runtime đã triển khai policy.

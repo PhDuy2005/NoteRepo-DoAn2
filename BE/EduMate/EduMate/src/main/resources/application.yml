@@ -54,3 +54,8 @@ app:
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+edumate:
+  course:
+    archive-impact:
+      task: NOT_IMPLEMENTED
+      session: NOT_IMPLEMENTED

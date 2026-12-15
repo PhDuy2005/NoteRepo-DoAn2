@@ -11,3 +11,7 @@
 | R5 | [Roadmap W3–W4](../../../approved-application-docs/system-design/06-implementation-roadmap.md), [mô hình miền](../../../approved-application-docs/system-design/02-domain-model.md) | W3 làm phần môn học và xem trước tác động. W4 hoàn tất xử lý task liên kết. Dời thay đổi phiên học, bản nháp và lịch đang dùng đến mốc có các thực thể này. |
 
 UC-03 chỉ yêu cầu sinh viên đã vào ứng dụng. Ràng buộc có hồ sơ xuất phát từ thiết kế khóa W1. FR nói đến học kỳ nhưng mô hình Course chưa có khóa học kỳ. Chủ dự án đã chốt cách xử lý trong [W3-01 đến W3-03](minor-adr.md).
+
+### Ranh giới finding Archive Impact
+
+Yêu cầu finding được giao ngày 2026-12-15: thay kiểm tra bảng tồn tại bằng contract tích hợp explicit, hỗ trợ provider theo owner, phân biệt module chưa triển khai / đọc thành công không có dependency / tích hợp nhưng unavailable, fail-safe và giữ consistency/idempotency hiện có. Không triển khai Task/Session trong W3, không tự chốt business rules mở của D-09. Tài liệu giao việc không sửa approved requirements. Acceptance liên module nằm ở AI01–AI04 và các gate W4 trong [Detail Design](detail-design.md#hợp-đồng-tích-hợp-archive-impact-và-cổng-w4).
