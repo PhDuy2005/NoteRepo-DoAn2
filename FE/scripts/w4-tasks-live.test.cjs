@@ -12,14 +12,7 @@ const ui = process.env.W4_TEST_UI || "http://127.0.0.1:15174";
 const password = process.env.W4_TEST_PASSWORD;
 const run = randomUUID().slice(0, 8);
 const out = path.join(os.tmpdir(), "w4-live-" + run);
-function readEnvelope(envelope, status) {
-  assert.equal(typeof envelope.statusCode, "number", "response must use RestResponse envelope");
-  assert.equal(envelope.statusCode, status, "RestResponse statusCode must match HTTP status");
-  assert.ok(Object.hasOwn(envelope, "data"), "RestResponse must include data");
-  if (status >= 200 && status < 300) assert.equal(envelope.error, null, "successful response must not contain error");
-  else assert.ok(envelope.error, "failed response must contain error details");
-  return envelope.data;
-}
+const { readEnvelope } = require("./rest-envelope.cjs");
 async function request(path, body, token, status = 200) {
   const res = await fetch(api + path, {
     method: body ? "POST" : "GET",
@@ -36,7 +29,7 @@ async function request(path, body, token, status = 200) {
     redirect: "error",
   });
   assert.equal(res.status, status, path + " returned " + res.status);
-  return readEnvelope(await res.json(), res.status);
+  return (await readEnvelope(res)).data;
 }
 async function account(suffix) {
   const username = "w4_" + run + "_" + suffix;
@@ -80,10 +73,27 @@ async function create(page, courseId, title) {
   await form.getByLabel(/Tên công việc/).fill(title);
   await form.locator("select").first().selectOption(String(courseId));
   await form.locator("select").last().selectOption("PROJECT");
-  await form.locator("input[type=datetime-local]").fill("2099-02-03T09:30");
+  const deadlineInput = form.locator(".sf-field").filter({ hasText: /H\u1ea1n ch\u00f3t/ }).locator("input");
+  await deadlineInput.fill("03/02/2099 09:30");
+  await deadlineInput.blur();
+  // Blur does not commit this picker; select the date and time in its UI.
+  await deadlineInput.click();
+  await page.locator("[data-test-id=year-toggle-overlay-0]:visible").click();
+  const year = page.getByRole("option", { name: "2099", exact: true });
+  await year.scrollIntoViewIfNeeded();
+  await year.locator(".dp--overlay-cell").click();
+  await year.waitFor({ state: "hidden" });
+  await page.locator("[data-test-id=month-toggle-overlay-0]:visible").click();
   await form.getByLabel(/Thời gian ước lượng/).fill("1,5");
   await form.getByLabel(/Mức độ quan trọng/).fill("4,7");
+  const createdResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/tasks" && response.request().method() === "POST",
+  );
   await form.locator("button[type=submit]").click();
+  const response = await createdResponse;
+  assert.equal(response.status(), 201);
+  const created = await readEnvelope(response);
+  assert.equal(new Date(created.data.deadlineAt).toISOString(), "2099-02-03T02:30:00.000Z");
   await page.getByRole("heading", { name: title, exact: true }).waitFor();
 }
 test("W4 real tasks and course impact, stale tabs, isolation on late delivery", async (t) => {
@@ -157,6 +167,9 @@ test("W4 real tasks and course impact, stale tabs, isolation on late delivery", 
     const headers = Object.fromEntries(
       Object.entries(req.headers()).filter(([k]) =>
         [
+          "origin",
+          "access-control-request-method",
+          "access-control-request-headers",
           "authorization",
           "if-match",
           "content-type",
@@ -192,7 +205,7 @@ test("W4 real tasks and course impact, stale tabs, isolation on late delivery", 
       body,
       headers: Object.fromEntries(
         [...res.headers].filter(([k]) =>
-          ["content-type", "x-input-version", "etag"].includes(k),
+          ["content-type", "x-input-version", "etag", "access-control-allow-origin", "access-control-allow-credentials", "access-control-allow-methods", "access-control-allow-headers", "access-control-expose-headers", "vary"].includes(k),
         ),
       ),
     });
@@ -204,15 +217,16 @@ test("W4 real tasks and course impact, stale tabs, isolation on late delivery", 
     page.screenshot({ path: path.join(out, name + ".png"), fullPage: true });
   const row = (title) => page.locator("article").filter({ hasText: title });
   const detail = (title) => button(row(title), "Chi tiết").click();
-  const dialog = page.getByRole("dialog");
+  const detailDialog = page.getByRole("dialog", { name: /^Chi ti\u1ebft c\u00f4ng vi\u1ec7c:/ });
+  const confirmationDialog = page.getByRole("dialog", { name: /^(Ho\u00e0n th\u00e0nh c\u00f4ng vi\u1ec7c\?|L\u01b0u tr\u1eef c\u00f4ng vi\u1ec7c\?|X\u00e1c nh\u1eadn l\u01b0u tr\u1eef m\u00f4n h\u1ecdc)$/ });
   const confirm = async (name) => {
-    await button(page, name).click();
-    await dialog.waitFor();
+    await button(detailDialog, name).click();
+    await confirmationDialog.waitFor();
     await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
-    await button(page, name).click();
-    await button(dialog, name).click();
-    await dialog.waitFor({ state: "hidden" });
+    await confirmationDialog.waitFor({ state: "hidden" });
+    await button(detailDialog, name).click();
+    await button(confirmationDialog, name).click();
+    await confirmationDialog.waitFor({ state: "hidden" });
     await page.locator(".filters").waitFor();
   };
   await page.goto(ui + "/tasks");
@@ -255,7 +269,7 @@ test("W4 real tasks and course impact, stale tabs, isolation on late delivery", 
     "Lưu trữ",
   );
   await archive.click();
-  const preview = dialog.locator(".linked-tasks");
+  const preview = confirmationDialog.locator(".linked-tasks");
   await preview.waitFor();
   assert.equal(await preview.locator("li").count(), 3);
   assert.match(await preview.innerText(), /Đã hoàn thành/);
@@ -296,7 +310,7 @@ test("W4 real tasks and course impact, stale tabs, isolation on late delivery", 
   const response = await delivered;
   assert.equal(await response.finished(), null);
   assert.ok(
-    readEnvelope(await response.json(), response.status()).items.some(
+    (await readEnvelope(response)).data.items.some(
       (t) => t.title === "Đã hoàn tất mô phỏng",
     ),
   );

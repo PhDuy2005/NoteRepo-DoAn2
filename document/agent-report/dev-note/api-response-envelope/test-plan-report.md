@@ -6,6 +6,18 @@ Planned BE checks, response matrix, FE suite/build, and authenticated runtime fl
 
 ## Test report
 
+### P2 real Chrome regression — 2026-12-16
+
+Baseline HEAD `5d271b2cdf82cd61378676cff070f87ec629d898` on `w4`; browser scripts and shared helper were modified in the working tree. BE ran from that revision against isolated MySQL 8.4 (`127.0.0.1:13317/app_test`), FE ran in API mode at `127.0.0.1:15173`, BE at `127.0.0.1:18781`, with synthetic accounts and Chrome 158.0.8127.108. No credentials or tokens were recorded. From `FE`, set `W2_TEST_CHROME` to the local Chrome executable; for W4 set `W4_TEST_API=http://127.0.0.1:18781/api/v1`, `W4_TEST_UI=http://127.0.0.1:15173`, and an ephemeral `W4_TEST_PASSWORD`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| `node --test scripts/w2-availability-browser.test.cjs` | PASS: 6 passed, 0 failed, 0 skipped | Run `e5625d50`: replay, conflict, recovery, draft, account switch and calendar scenarios. |
+| `node --test scripts/w4-tasks-live.test.cjs` | FAIL: 0 passed, 1 failed, 0 skipped | Run `21962916`: after typing `03/02/2099 09:30` and blur, selecting year 2099 through the picker, click on the month toggle times out because `.dp--overlay-row` intercepts pointer events. POST and its deadline assertion were not reached. The fallback is incomplete; picker interaction versus UI overlay behavior needs further diagnosis. |
+| W4 downstream scenarios | NOT RUN | Completion/archive confirmation, stale tab, retry and account switch were not reached in this run. Do not infer success or an overlay defect in those flows. |
+
+The first attempts failed at fixture setup because BE was restarted for CORS configuration; later W4 run `67e5a750` reached the form but timed out waiting for POST after typed input and blur. No backend contract, `httpClient.ts`, or UI source was changed. P2 remains open until both complete suites pass on real Chrome.
+
 Commands ran from the stated module directory.
 
 | Check | Result | Exact command and evidence |

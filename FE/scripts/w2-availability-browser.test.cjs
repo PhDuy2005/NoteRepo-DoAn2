@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { after, before, test } = require('node:test');
 const { chromium } = require('playwright-core');
+const { readEnvelope } = require('./rest-envelope.cjs');
 
 const ui = process.env.W2_TEST_UI || 'http://127.0.0.1:15173';
 const api = process.env.W2_TEST_API || 'http://127.0.0.1:18781/api/v1';
@@ -28,19 +29,8 @@ async function request(path, { method = 'GET', token, body, key, version, status
     body: body ? JSON.stringify(body) : undefined,
   });
   assert.equal(response.status, status, method + ' ' + path);
+  await readEnvelope(response.clone());
   return response;
-}
-
-async function readEnvelope(response) {
-  const envelope = await response.json();
-  assert.equal(typeof envelope.statusCode, 'number', 'response must use RestResponse envelope');
-  const status = typeof response.status === 'function' ? response.status() : response.status;
-  assert.equal(envelope.statusCode, status, 'RestResponse statusCode must match HTTP status');
-  assert.ok(Object.hasOwn(envelope, 'data'), 'RestResponse must include data');
-  const ok = typeof response.ok === 'function' ? response.ok() : response.ok;
-  if (ok) assert.equal(envelope.error, null, 'successful response must not contain error');
-  else assert.ok(envelope.error, 'failed response must contain error details');
-  return envelope;
 }
 
 async function account(suffix) {
@@ -75,6 +65,7 @@ function retry(page) { return page.getByRole('button', { name: 'Thử lại thao
 function form(page) { return page.locator('.availability-drawer form'); }
 function block(page, title) { return page.locator('.avail-busy').filter({ hasText: title }); }
 function week(page) { return page.locator('[data-week-start]').getAttribute('data-week-start'); }
+function displayedDate(isoDate) { const [year, month, day] = isoDate.split('-'); return `${month}/${day}/${year}`; }
 async function openForm(page) {
   await page.getByRole('button', { name: /Thêm khung bận/ }).click();
   await form(page).waitFor();
@@ -120,6 +111,7 @@ test('R01/R03/R04/R13 · replay committed POST, PATCH and DELETE after response 
       attempts.push(command(route.request()));
       const response = await route.fetch();
       statuses.push(response.status());
+      await readEnvelope(response);
       if (attempts.length === 1) return route.abort('failed');
       await route.fulfill({ response });
     };
@@ -218,6 +210,7 @@ test('R02/R08/R09 · fail a reload and a replay, then recover a committed write 
     if (attempts.length === 2) return route.abort('failed');
     const response = await route.fetch();
     persistedStatuses.push(response.status());
+    await readEnvelope(response);
     if (attempts.length === 1) return route.abort('failed');
     await route.fulfill({ response });
   });
@@ -256,7 +249,7 @@ test('R10/R11 · Quick Mark revision preserves 00:00–24:00 and an existing edi
   await form(page).getByRole('button', { name: 'Thêm khung bận', exact: true }).waitFor();
   assert.equal(await form(page).getByLabel('Tên hoạt động').inputValue(), 'Bận cả ngày');
   assert.equal(await form(page).locator('input[value=ONE_OFF]').isChecked(), true);
-  assert.equal(await form(page).locator('input[type="date"]').inputValue(), weekStart);
+  assert.equal(await form(page).locator('.sf-field').filter({ has: page.locator('label', { hasText: /^Ng\u00e0y/ }) }).locator('input').inputValue(), displayedDate(weekStart));
   assert.equal(await form(page).getByRole('textbox', { name: /^Bắt đầu/ }).inputValue(), '00:00');
   assert.equal(await form(page).getByRole('textbox', { name: /^Kết thúc/ }).inputValue(), '24:00');
   await page.getByRole('button', { name: 'Khôi phục bản nháp trước' }).click();
@@ -349,6 +342,6 @@ test('Calendar selection, week navigation, list and mobile day view', async t =>
   await form(page).waitFor();
   const tuesday = new Date(monday + 'T12:00:00Z');
   tuesday.setUTCDate(tuesday.getUTCDate() + 1);
-  assert.equal(await form(page).locator('input[type=date]').inputValue(), tuesday.toISOString().slice(0, 10));
+  assert.equal(await form(page).locator('.sf-field').filter({ has: page.locator('label', { hasText: /^Ng\u00e0y/ }) }).locator('input').inputValue(), displayedDate(tuesday.toISOString().slice(0, 10)));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 });
