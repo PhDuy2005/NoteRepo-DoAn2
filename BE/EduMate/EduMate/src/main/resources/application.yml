@@ -57,5 +57,5 @@ app:
 edumate:
   course:
     archive-impact:
-      task: NOT_IMPLEMENTED
+      task: INTEGRATED
       session: NOT_IMPLEMENTED

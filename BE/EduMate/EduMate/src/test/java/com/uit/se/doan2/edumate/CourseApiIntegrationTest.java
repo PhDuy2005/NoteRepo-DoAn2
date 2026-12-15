@@ -3,7 +3,6 @@ package com.uit.se.doan2.edumate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
@@ -18,7 +17,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +65,7 @@ class CourseApiIntegrationTest {
     @Autowired private Environment environment;
     @MockitoSpyBean private CommandReceiptRepository receipts;
     @MockitoSpyBean private CourseArchiveImpactReader impactReader;
+    @MockitoSpyBean private com.uit.se.doan2.edumate.course.service.CourseTaskArchiveCommand taskArchive;
 
     @BeforeEach
     void verifyEffectiveIsolatedDatasource() throws Exception {
@@ -258,19 +257,13 @@ class CourseApiIntegrationTest {
                 .andExpect(status().isOk()).andReturn();
         String fingerprint = mapper.readTree(preview.getResponse().getContentAsString())
                 .path("confirmationFingerprint").asText();
-        AtomicInteger reads = new AtomicInteger();
         try {
-            doAnswer(invocation -> {
-                if (reads.incrementAndGet() == 2) {
-                    throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "ARCHIVE_IMPACT_UNAVAILABLE", "unavailable");
-                }
-                return new CourseArchiveImpactReader.Dependencies(List.of(), List.of(), List.of(), false);
-            }).when(impactReader).read(anyLong(), anyLong());
+            doThrow(new AppException(HttpStatus.SERVICE_UNAVAILABLE, "ARCHIVE_IMPACT_UNAVAILABLE", "unavailable"))
+                    .when(taskArchive).archiveUnfinished(anyLong(), anyLong(), any());
             mvc.perform(post(COURSES + "/" + id + ARCHIVE).header(AUTH, token).header(KEY, "rollback-archive")
                     .header(MATCH, INPUT_ONE).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"confirm\":true,\"confirmationFingerprint\":\"" + fingerprint + "\"}"))
                     .andExpect(status().isServiceUnavailable());
-            assertThat(reads.get()).isEqualTo(2);
             assertThat(jdbc.queryForObject("SELECT archived_at FROM course WHERE id = ?", java.sql.Timestamp.class, id))
                     .isNull();
             assertThat(jdbc.queryForObject("SELECT input_version FROM student_profile WHERE user_id = "
@@ -278,7 +271,7 @@ class CourseApiIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM command_receipt WHERE operation = 'COURSE_ARCHIVE' "
                     + "AND owner_id = (SELECT owner_id FROM course WHERE id = ?)", Long.class, id)).isZero();
         } finally {
-            reset(impactReader);
+            reset(taskArchive);
         }
     }
 

@@ -1,0 +1,20 @@
+CREATE TABLE academic_task (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_id BIGINT NOT NULL,
+    course_id BIGINT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    type VARCHAR(16) NOT NULL,
+    deadline_at DATETIME(6) NOT NULL,
+    estimated_minutes INT NOT NULL,
+    remaining_minutes INT NOT NULL,
+    importance_tenths TINYINT NOT NULL,
+    completed_at DATETIME(6),
+    archived_at DATETIME(6),
+    CONSTRAINT fk_task_course FOREIGN KEY (owner_id, course_id) REFERENCES course(owner_id, id),
+    CONSTRAINT uk_task_owner_id UNIQUE (owner_id, id),
+    CONSTRAINT ck_task_effort CHECK (estimated_minutes > 0 AND remaining_minutes >= 0),
+    CONSTRAINT ck_task_importance CHECK (importance_tenths BETWEEN 10 AND 50),
+    CONSTRAINT ck_task_complete CHECK ((completed_at IS NULL AND remaining_minutes > 0) OR (completed_at IS NOT NULL AND remaining_minutes = 0)),
+    INDEX ix_task_owner_archive_deadline (owner_id, archived_at, completed_at, deadline_at, importance_tenths, id),
+    INDEX ix_task_owner_course (owner_id, course_id)
+) ENGINE=InnoDB;

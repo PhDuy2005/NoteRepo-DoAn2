@@ -32,7 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.uit.se.doan2.edumate.course.service.CourseArchiveDependencyProvider;
 import com.uit.se.doan2.edumate.course.service.CourseArchiveImpactReader.Dependencies;
 
-@SpringBootTest(properties = "edumate.course.archive-impact.task=INTEGRATED")
+@SpringBootTest(properties = "edumate.course.archive-impact.session=INTEGRATED")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(CourseProviderIntegrationTest.Configuration.class)
@@ -111,7 +111,7 @@ class CourseProviderIntegrationTest {
     static class TestTaskProvider implements CourseArchiveDependencyProvider {
         @Override
         public Module module() {
-            return Module.TASK;
+            return Module.SESSION;
         }
 
         @Override

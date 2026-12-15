@@ -350,6 +350,15 @@ async function retry() {
           việc bị ảnh hưởng: {{ store.preview.affectedTaskIds.length }} · Phiên
           bị ảnh hưởng: {{ store.preview.affectedSessionIds.length }}
         </p>
+        <ul v-if="store.preview.linkedTasks?.length" class="linked-tasks">
+          <li v-for="task in store.preview.linkedTasks" :key="task.id">
+            <strong>{{ task.title }}</strong> —
+            {{ store.preview.affectedTaskIds.includes(task.id)
+              ? "Chưa hoàn thành, sẽ lưu trữ cùng môn học"
+              : task.archivedAt ? "Đã lưu trữ, giữ nguyên lịch sử"
+              : "Đã hoàn thành, giữ nguyên công việc" }}
+          </li>
+        </ul>
         <p v-if="store.preview.blocked" role="alert">
           Hiện không thể lưu trữ môn học này.
         </p></template
@@ -358,6 +367,12 @@ async function retry() {
   </div>
 </template>
 <style scoped>
+.linked-tasks {
+  overflow-wrap: anywhere;
+  padding-inline-start: var(--space-4);
+  max-height: 32vh;
+  overflow-y: auto;
+}
 .courses-page {
   display: flex;
   flex-direction: column;

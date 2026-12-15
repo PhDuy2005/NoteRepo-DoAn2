@@ -52,7 +52,7 @@ const navGroups = computed<NavGroup[]>(() => [
     id: 'manage',
     label: 'Quản lý học tập',
     items: [
-      { id: 'tasks', label: 'Công việc', to: '/tasks', icon: 'tasks', badge: planStore.tasks.length },
+      { id: 'tasks', label: 'Công việc', to: '/tasks', icon: 'tasks', ...(isMockMode ? { badge: planStore.tasks.length } : {}) },
       { id: 'courses', label: 'Môn học', to: '/courses', icon: 'book' },
       { id: 'availability', label: 'Thời gian rảnh', to: '/availability', icon: 'clock' },
       { id: 'progress', label: 'Tiến độ', to: '/progress', icon: 'chart' },
@@ -100,7 +100,7 @@ async function handleLogout() {
       <p role="status">Chế độ mô phỏng: dữ liệu chỉ dùng để minh họa.</p>
       <RouterView />
     </template>
-    <RouterView v-else-if="route.name === 'profile' || route.name === 'availability' || route.name === 'courses'" />
+    <RouterView v-else-if="route.name === 'profile' || route.name === 'availability' || route.name === 'courses' || route.name === 'tasks'" />
     <StateView v-else state="empty" title="Chức năng lập kế hoạch chưa khả dụng" description="API dữ liệu học tập chưa được tích hợp." />
   </AppShell>
 </template>
