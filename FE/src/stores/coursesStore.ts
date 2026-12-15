@@ -9,6 +9,7 @@ import {
 } from "@/services/coursesApi";
 import { HttpClientError } from "@/services/httpClient";
 import { useAuthStore } from "@/stores/authStore";
+import { tasksApi, type Task } from "@/services/tasksApi";
 import type { PageResponse } from "@/types/api";
 
 type Command = () => Promise<unknown>;
@@ -40,7 +41,7 @@ export const useCoursesStore = defineStore("courses", () => {
   const errorCode = ref("");
   const stale = ref(true);
   const retryable = ref(false);
-  const preview = ref<Impact | null>(null);
+  const preview = ref<(Impact & { linkedTasks: Task[] }) | null>(null);
   const pendingKind = ref<"save" | "archive" | null>(null);
   let epoch = 0;
   let loadId = 0;
@@ -172,7 +173,29 @@ export const useCoursesStore = defineStore("courses", () => {
       if (g === epoch) {
         if (result.value.inputVersion !== result.inputVersion)
           throw new Error("Phiên bản tác động không hợp lệ.");
-        preview.value = result.value;
+        const ids = new Set(result.value.linkedTaskIds);
+        const linkedTasks: Task[] = [];
+        // Resolve the preview in pages at one input version, including prior archives.
+        for (const archived of [false, true]) {
+          let pages = 1;
+          for (let page = 0; page < pages && ids.size; page++) {
+            const batch = await tasksApi.list(page, { courseId: id, archived });
+            if (g !== epoch) return;
+            if (batch.inputVersion !== result.inputVersion)
+              throw new Error("Danh sách công việc đã thay đổi.");
+            if (!page) pages = batch.value.totalPages;
+            for (const task of batch.value.items) {
+              if (task.courseId === id && ids.delete(task.id)) linkedTasks.push(task);
+            }
+          }
+        }
+        const affected = new Set(result.value.affectedTaskIds);
+        const unfinished = linkedTasks.filter(task => !task.archivedAt && !task.completedAt);
+        if (ids.size || linkedTasks.length !== result.value.linkedTaskIds.length ||
+            affected.size !== result.value.affectedTaskIds.length ||
+            unfinished.length !== affected.size || unfinished.some(task => !affected.has(task.id)))
+          throw new Error("Tác động lưu trữ không nhất quán.");
+        preview.value = { ...result.value, linkedTasks };
       }
     } catch (e) {
       if (g === epoch) {

@@ -3,6 +3,7 @@ package com.uit.se.doan2.edumate.course.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -33,34 +34,71 @@ public class CourseService {
     private final CommandReceiptRepository receipts;
     private final CourseArchiveImpactReader impactReader;
     private final ObjectMapper mapper;
+    private final CourseTaskArchiveCommand taskArchive;
+    private final Clock clock;
 
-    public CourseService(StudentProfileRepository profiles, CourseRepository courses,
-            CommandReceiptRepository receipts, CourseArchiveImpactReader impactReader, ObjectMapper mapper) {
+    public CourseService(
+            StudentProfileRepository profiles,
+            CourseRepository courses,
+            CommandReceiptRepository receipts,
+            CourseArchiveImpactReader impactReader,
+            ObjectMapper mapper,
+            CourseTaskArchiveCommand taskArchive,
+            Clock clock) {
         this.profiles = profiles;
         this.courses = courses;
         this.receipts = receipts;
         this.impactReader = impactReader;
         this.mapper = mapper;
+        this.taskArchive = taskArchive;
+        this.clock = clock;
     }
 
-    public record CourseDto(long id, String name, String code, String instructor, String color, Instant archivedAt) { }
-    public record Result(int status, long version, Object body) { }
-    public record ArchiveImpact(long courseId, long inputVersion, List<Long> linkedTaskIds,
-            List<Long> affectedTaskIds, List<Long> affectedSessionIds, boolean blocked,
-            String confirmationFingerprint) { }
-    public record ArchiveResult(CourseDto course, ArchiveImpact impact) { }
-    private record Stored(long version, CourseDto course, ArchiveImpact impact) { }
+    public record CourseDto(
+            long id,
+            String name,
+            String code,
+            String instructor,
+            String color,
+            Instant archivedAt) {}
+
+    public record Result(int status, long version, Object body) {}
+
+    public record ArchiveImpact(
+            long courseId,
+            long inputVersion,
+            List<Long> linkedTaskIds,
+            List<Long> affectedTaskIds,
+            List<Long> affectedSessionIds,
+            boolean blocked,
+            String confirmationFingerprint) {}
+
+    public record ArchiveResult(CourseDto course, ArchiveImpact impact) {}
+
+    private record Stored(long version, CourseDto course, ArchiveImpact impact) {}
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Result list(long owner, int page, int size, boolean archived) {
         StudentProfile profile = profile(owner);
         if (page < 0 || size < 1 || size > 100) {
-            throw invalid(Map.of("page", "Must be non-negative", "size", "Must be between 1 and 100"));
+            throw invalid(
+                    Map.of("page", "Must be non-negative", "size", "Must be between 1 and 100"));
         }
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
-        var found = archived ? courses.findByOwnerIdAndArchivedAtIsNotNull(owner, pageable)
-                : courses.findByOwnerIdAndArchivedAtIsNull(owner, pageable);
-        return new Result(200, profile.getInputVersion(), new PageResponse<>(found.getContent().stream()
-                .map(this::view).toList(), page, size, found.getTotalElements(), found.getTotalPages()));
+        var pageable =
+                PageRequest.of(page, size, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        var found =
+                archived
+                        ? courses.findByOwnerIdAndArchivedAtIsNotNull(owner, pageable)
+                        : courses.findByOwnerIdAndArchivedAtIsNull(owner, pageable);
+        return new Result(
+                200,
+                profile.getInputVersion(),
+                new PageResponse<>(
+                        found.getContent().stream().map(this::view).toList(),
+                        page,
+                        size,
+                        found.getTotalElements(),
+                        found.getTotalPages()));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -74,7 +112,8 @@ public class CourseService {
     public Result archiveImpact(long owner, long id) {
         StudentProfile profile = profile(owner);
         Course course = course(owner, id);
-        return new Result(200, profile.getInputVersion(), impact(owner, course, profile.getInputVersion()));
+        return new Result(
+                200, profile.getInputVersion(), impact(owner, course, profile.getInputVersion()));
     }
 
     @Transactional
@@ -88,8 +127,14 @@ public class CourseService {
         if (replay != null) {
             return replay;
         }
-        Course saved = courses.saveAndFlush(new Course(owner, input.name(), input.code(), input.instructor(),
-                input.color()));
+        Course saved =
+                courses.saveAndFlush(
+                        new Course(
+                                owner,
+                                input.name(),
+                                input.code(),
+                                input.instructor(),
+                                input.color()));
         profile.bumpInputVersion();
         return finish(owner, operation, key, hash, profile, saved, true, null);
     }
@@ -102,8 +147,14 @@ public class CourseService {
         StudentProfile profile = lockProfile(owner);
         Course course = course(owner, id);
         String operation = "COURSE_PATCH";
-        String hash = digest("PATCH /api/v1/courses/" + id + "\n" + match + "\n"
-                + mapper.writeValueAsString(canonicalFields));
+        String hash =
+                digest(
+                        "PATCH /api/v1/courses/"
+                                + id
+                                + "\n"
+                                + match
+                                + "\n"
+                                + mapper.writeValueAsString(canonicalFields));
         Result replay = replay(owner, operation, key, hash);
         if (replay != null) {
             return replay;
@@ -112,7 +163,8 @@ public class CourseService {
         if (course.getArchivedAt() != null) {
             throw error(HttpStatus.CONFLICT, "COURSE_ARCHIVED");
         }
-        course.update(value(canonicalFields, CourseInputValidator.NAME, course.getName()),
+        course.update(
+                value(canonicalFields, CourseInputValidator.NAME, course.getName()),
                 value(canonicalFields, CourseInputValidator.CODE, course.getCode()),
                 value(canonicalFields, CourseInputValidator.INSTRUCTOR, course.getInstructor()),
                 value(canonicalFields, CourseInputValidator.COLOR, course.getColor()));
@@ -128,40 +180,79 @@ public class CourseService {
         StudentProfile profile = lockProfile(owner);
         Course course = course(owner, id);
         String operation = "COURSE_ARCHIVE";
-        String hash = digest("POST /api/v1/courses/" + id + "/archive\n" + match + "\n"
-                + mapper.writeValueAsString(command));
+        String hash =
+                digest(
+                        "POST /api/v1/courses/"
+                                + id
+                                + "/archive\n"
+                                + match
+                                + "\n"
+                                + mapper.writeValueAsString(command));
         Result replay = replay(owner, operation, key, hash);
         if (replay != null) {
             return replay;
         }
-        return archiveNew(owner, id, expected, profile, course, operation, key, hash,
+        return archiveNew(
+                owner,
+                id,
+                expected,
+                profile,
+                course,
+                operation,
+                key,
+                hash,
                 command.confirmationFingerprint());
     }
 
-    private Result archiveNew(long owner, long id, Long expected, StudentProfile profile, Course course,
-            String operation, String key, String hash, String fingerprint) {
+    private Result archiveNew(
+            long owner,
+            long id,
+            Long expected,
+            StudentProfile profile,
+            Course course,
+            String operation,
+            String key,
+            String hash,
+            String fingerprint) {
         checkVersion(profile, expected);
         if (course.getArchivedAt() != null) {
             throw error(HttpStatus.CONFLICT, "COURSE_ARCHIVED");
         }
         ArchiveImpact current = impact(owner, course, profile.getInputVersion());
         if (current.blocked() || !fingerprint.equals(current.confirmationFingerprint())) {
-            throw new AppException(HttpStatus.CONFLICT, "ARCHIVE_CONFIRMATION_REQUIRED",
+            throw new AppException(
+                    HttpStatus.CONFLICT,
+                    "ARCHIVE_CONFIRMATION_REQUIRED",
                     Map.of("impact", current));
         }
+        taskArchive.archiveUnfinished(owner, id, clock.instant());
         course.archive();
         profile.bumpInputVersion();
-        ArchiveImpact archivedImpact = impact(owner, course, profile.getInputVersion());
+        ArchiveImpact archivedImpact = current;
         return finish(owner, operation, key, hash, profile, course, false, archivedImpact);
     }
 
-    private Result finish(long owner, String operation, String key, String hash, StudentProfile profile,
-            Course course, boolean create, ArchiveImpact impact) {
+    private Result finish(
+            long owner,
+            String operation,
+            String key,
+            String hash,
+            StudentProfile profile,
+            Course course,
+            boolean create,
+            ArchiveImpact impact) {
         CourseDto dto = view(course);
         int status = create ? 201 : 200;
         if (key != null) {
-            receipts.save(new CommandReceipt(owner, operation, key, hash, (short) status,
-                    mapper.writeValueAsString(new Stored(profile.getInputVersion(), dto, impact))));
+            receipts.save(
+                    new CommandReceipt(
+                            owner,
+                            operation,
+                            key,
+                            hash,
+                            (short) status,
+                            mapper.writeValueAsString(
+                                    new Stored(profile.getInputVersion(), dto, impact))));
         }
         Object body = impact == null ? dto : new ArchiveResult(dto, impact);
         return new Result(status, profile.getInputVersion(), body);
@@ -177,8 +268,10 @@ public class CourseService {
             throw error(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT");
         }
         Stored stored = mapper.readValue(receipt.responseJson(), Stored.class);
-        Object response = stored.impact() == null ? stored.course()
-                : new ArchiveResult(stored.course(), stored.impact());
+        Object response =
+                stored.impact() == null
+                        ? stored.course()
+                        : new ArchiveResult(stored.course(), stored.impact());
         return new Result(receipt.responseStatus(), stored.version(), response);
     }
 
@@ -187,14 +280,30 @@ public class CourseService {
         List<Long> linked = dependencies.linkedTaskIds().stream().sorted().toList();
         List<Long> affectedTasks = dependencies.affectedTaskIds().stream().sorted().toList();
         List<Long> affectedSessions = dependencies.affectedSessionIds().stream().sorted().toList();
-        String fingerprint = digest(mapper.writeValueAsString(List.of(owner, course.getId(), version,
-                linked, affectedTasks, affectedSessions, dependencies.blocked())));
-        return new ArchiveImpact(course.getId(), version, linked, affectedTasks, affectedSessions,
-                dependencies.blocked(), fingerprint);
+        String fingerprint =
+                digest(
+                        mapper.writeValueAsString(
+                                List.of(
+                                        owner,
+                                        course.getId(),
+                                        version,
+                                        linked,
+                                        affectedTasks,
+                                        affectedSessions,
+                                        dependencies.blocked())));
+        return new ArchiveImpact(
+                course.getId(),
+                version,
+                linked,
+                affectedTasks,
+                affectedSessions,
+                dependencies.blocked(),
+                fingerprint);
     }
 
     private StudentProfile profile(long owner) {
-        return profiles.findById(owner).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "PROFILE_REQUIRED"));
+        return profiles.findById(owner)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "PROFILE_REQUIRED"));
     }
 
     private StudentProfile lockProfile(long owner) {
@@ -211,8 +320,13 @@ public class CourseService {
     }
 
     private CourseDto view(Course course) {
-        return new CourseDto(course.getId(), course.getName(), course.getCode(), course.getInstructor(),
-                course.getColor(), course.getArchivedAt());
+        return new CourseDto(
+                course.getId(),
+                course.getName(),
+                course.getCode(),
+                course.getInstructor(),
+                course.getColor(),
+                course.getArchivedAt());
     }
 
     private void checkVersion(StudentProfile profile, Long expected) {
@@ -237,7 +351,10 @@ public class CourseService {
 
     private void validateKey(String key) {
         if (key == null || key.isBlank() || key.length() > 128 || !key.matches("[!-~]+")) {
-            throw invalid(Map.of("Idempotency-Key", "Required printable ASCII key, up to 128 characters"));
+            throw invalid(
+                    Map.of(
+                            "Idempotency-Key",
+                            "Required printable ASCII key, up to 128 characters"));
         }
     }
 
@@ -247,15 +364,18 @@ public class CourseService {
 
     private String digest(String value) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(
+                            MessageDigest.getInstance("SHA-256")
+                                    .digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }
     }
 
     private AppException invalid(Map<String, String> fields) {
-        return new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", fields);
+        return new AppException(
+                HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", fields);
     }
 
     private AppException error(HttpStatus status, String code) {

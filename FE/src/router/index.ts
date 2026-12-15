@@ -32,7 +32,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/tasks',
     name: 'tasks',
     component: () => import('@/views/TasksView.vue'),
-    meta: { requiresAuth: true, title: 'Quản lý công việc', subtitle: 'Danh sách academic task, deadline, ước lượng và Remaining Effort' },
+    meta: { requiresAuth: true, title: 'Quản lý công việc', subtitle: 'Theo dõi hạn chót, thời gian ước lượng và thời gian còn lại' },
   },
   {
     path: '/courses',

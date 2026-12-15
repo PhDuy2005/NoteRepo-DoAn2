@@ -1,4 +1,4 @@
-﻿import { apiResponse, HttpClientError } from "./httpClient";
+﻿import { apiJson, HttpClientError } from "./httpClient";
 import type { PageResponse } from "@/types/api";
 
 export interface Course {
@@ -71,23 +71,7 @@ async function request<T>(
   options: RequestInit,
   parse: (x: unknown) => T,
 ): Promise<Versioned<T>> {
-  const response = await apiResponse(`/courses${path}`, options);
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const data = object(body) ? body : {};
-    throw new HttpClientError(
-      response.status,
-      typeof data.message === "string"
-        ? data.message
-        : "Không thể thực hiện yêu cầu.",
-      {
-        code: typeof data.code === "string" ? data.code : "",
-        message: typeof data.message === "string" ? data.message : "",
-        requestId: typeof data.requestId === "string" ? data.requestId : "",
-        fieldErrors: {},
-      },
-    );
-  }
+  const { response, data: body } = await apiJson(`/courses${path}`, options);
   const raw = response.headers.get("X-Input-Version");
   if (!raw || !/^\d+$/.test(raw) || !integer(Number(raw)))
     throw new HttpClientError(
@@ -101,8 +85,8 @@ const headers = (key: string, version?: number) => ({
   ...(version === undefined ? {} : { "If-Match": `"input-${version}"` }),
 });
 export const coursesApi = {
-  list(page: number, size = 20) {
-    return request(`?page=${page}&size=${size}&archived=false`, {}, (x) => {
+  list(page: number, size = 20, archived = false) {
+    return request(`?page=${page}&size=${size}&archived=${archived}`, {}, (x) => {
       if (
         !object(x) ||
         !Array.isArray(x.items) ||

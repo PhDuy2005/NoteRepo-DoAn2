@@ -3,7 +3,9 @@ import { coursesApi } from './coursesApi';
 import { setRequestToken } from './httpClient';
 const course = { id: 5, name: 'Môn', code: null, instructor: null, color: '#4765BC', archivedAt: null };
 const impact = { courseId: 5, inputVersion: 7, linkedTaskIds: [], affectedTaskIds: [], affectedSessionIds: [], blocked: false, confirmationFingerprint: 'fp' };
-const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'X-Input-Version': '7', 'Content-Type': 'application/json' } });
+const response = (value: unknown, status = 200) => new Response(JSON.stringify(status >= 400
+  ? { statusCode: status, error: value, message: (value as { message?: string })?.message ?? 'Request failed', data: null }
+  : { statusCode: status, error: null, message: 'Thành công', data: value }), { status, headers: { 'X-Input-Version': '7', 'Content-Type': 'application/json' } });
 describe('courses API', () => {
  afterEach(() => { vi.unstubAllGlobals(); setRequestToken(null); });
  it('uses list paging and parses nullable fields', async () => {

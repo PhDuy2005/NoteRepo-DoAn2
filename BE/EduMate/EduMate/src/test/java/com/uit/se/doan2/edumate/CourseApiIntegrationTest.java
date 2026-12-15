@@ -3,7 +3,6 @@ package com.uit.se.doan2.edumate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
@@ -18,7 +17,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,13 +45,14 @@ import com.uit.se.doan2.edumate.profile.repository.CommandReceiptRepository;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class CourseApiIntegrationTest {
+    private static final String DATA_FIELD = "data";
     private static final String INPUT_ONE = "\"input-1\"";
     private static final String ARCHIVE = "/archive";
     private static final String AUTH = "Authorization";
     private static final String KEY = "Idempotency-Key";
     private static final String MATCH = "If-Match";
     private static final String INPUT_VERSION_HEADER = "X-Input-Version";
-    private static final String CODE_ERROR_PATH = "$.code";
+    private static final String CODE_ERROR_PATH = "$.error.code";
     private static final String COURSES = "/api/v1/courses";
     private static final String PROFILE = "/api/v1/profile";
     private static final String PASSWORD = "course-test-password-123";
@@ -67,6 +66,7 @@ class CourseApiIntegrationTest {
     @Autowired private Environment environment;
     @MockitoSpyBean private CommandReceiptRepository receipts;
     @MockitoSpyBean private CourseArchiveImpactReader impactReader;
+    @MockitoSpyBean private com.uit.se.doan2.edumate.course.service.CourseTaskArchiveCommand taskArchive;
 
     @BeforeEach
     void verifyEffectiveIsolatedDatasource() throws Exception {
@@ -95,17 +95,17 @@ class CourseApiIntegrationTest {
         profile(a);
         profile(b);
         mvc.perform(get(COURSES).header(AUTH, a)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.page").value(0))
-                .andExpect(jsonPath("$.size").value(20)).andExpect(header().string(INPUT_VERSION_HEADER, "0"));
+                .andExpect(jsonPath("$.data.items").isArray()).andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(20)).andExpect(header().string(INPUT_VERSION_HEADER, "0"));
         MvcResult created = mvc.perform(post(COURSES).header(AUTH, a).header(KEY, "course-create")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"  Môn W3  \","
                         + "\"code\":\"    \",\"instructor\":null,\"color\":\"#4765BC\"}"))
                 .andExpect(status().isCreated()).andExpect(header().string(INPUT_VERSION_HEADER, "1"))
-                .andExpect(jsonPath("$.name").value("Môn W3"))
-                .andExpect(jsonPath(CODE_ERROR_PATH).value(org.hamcrest.Matchers.nullValue())).andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+                .andExpect(jsonPath("$.data.name").value("Môn W3"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.nullValue())).andReturn();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         mvc.perform(get(COURSES + "/" + id).header(AUTH, a)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(id));
+                .andExpect(jsonPath("$.data.id").value(id));
         mvc.perform(get(COURSES + "/" + id).header(AUTH, b)).andExpect(status().isNotFound())
                 .andExpect(jsonPath(CODE_ERROR_PATH).value("RESOURCE_NOT_FOUND"));
         mvc.perform(get(COURSES + "?page=0&size=0").header(AUTH, a)).andExpect(status().isBadRequest());
@@ -119,13 +119,13 @@ class CourseApiIntegrationTest {
                 .andExpect(status().isOk()).andExpect(header().string(INPUT_VERSION_HEADER, "2")).andReturn();
         assertThat(patchReplay.getResponse().getContentAsString()).contains("CS101");
         mvc.perform(get(COURSES + "/" + id + "/archive-impact").header(AUTH, a)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.linkedTaskIds").isEmpty())
-                .andExpect(jsonPath("$.affectedTaskIds").isEmpty())
-                .andExpect(jsonPath("$.affectedSessionIds").isEmpty())
-                .andExpect(jsonPath("$.blocked").value(false));
+                .andExpect(jsonPath("$.data.linkedTaskIds").isEmpty())
+                .andExpect(jsonPath("$.data.affectedTaskIds").isEmpty())
+                .andExpect(jsonPath("$.data.affectedSessionIds").isEmpty())
+                .andExpect(jsonPath("$.data.blocked").value(false));
         MvcResult preview = mvc.perform(get(COURSES + "/" + id + "/archive-impact").header(AUTH, a)).andReturn();
         String fingerprint = mapper.readTree(preview.getResponse().getContentAsString())
-                .path("confirmationFingerprint").asText();
+                .path(DATA_FIELD).path("confirmationFingerprint").asText();
         mvc.perform(post(COURSES + "/" + id + ARCHIVE).header(AUTH, a).header(KEY, "missing-confirm")
                 .header(MATCH, "\"input-2\"").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"confirm\":false}"))
@@ -136,16 +136,16 @@ class CourseApiIntegrationTest {
                 .header(KEY, "course-archive").header(MATCH, "\"input-2\"")
                 .contentType(MediaType.APPLICATION_JSON).content(archive))
                 .andExpect(status().isOk()).andExpect(header().string(INPUT_VERSION_HEADER, "3"))
-                .andExpect(jsonPath("$.course.archivedAt").isNotEmpty()).andReturn();
+                .andExpect(jsonPath("$.data.course.archivedAt").isNotEmpty()).andReturn();
         MvcResult replay = mvc.perform(post(COURSES + "/" + id + ARCHIVE).header(AUTH, a)
                 .header(KEY, "course-archive").header(MATCH, "\"input-2\"")
                 .contentType(MediaType.APPLICATION_JSON).content(archive)).andExpect(status().isOk()).andReturn();
         assertThat(replay.getResponse().getContentAsString())
                     .isEqualTo(archived.getResponse().getContentAsString());
         mvc.perform(get(COURSES).header(AUTH, a)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(0));
+                .andExpect(jsonPath("$.data.totalElements").value(0));
         mvc.perform(get(COURSES + "?archived=true").header(AUTH, a)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].id").value(id));
+                .andExpect(jsonPath("$.data.items[0].id").value(id));
     }
 
     @Test
@@ -164,7 +164,7 @@ class CourseApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Course\",\"color\":\"#123456\"}"))
                 .andExpect(status().isCreated()).andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         mvc.perform(patch(COURSES + "/" + id).header(AUTH, token).header(KEY, "stale")
                 .header(MATCH, "\"input-0\"").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Changed\"}"))
@@ -173,7 +173,7 @@ class CourseApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Changed\"}"))
                 .andExpect(status().isPreconditionRequired());
         mvc.perform(get(COURSES + "/" + id).header(AUTH, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Course"));
+                .andExpect(jsonPath("$.data.name").value("Course"));
         assertThat(jdbc.queryForObject("SELECT input_version FROM student_profile WHERE user_id = "
                 + "(SELECT owner_id FROM course WHERE id = " + id + ")", Long.class)).isEqualTo(1L);
     }
@@ -192,9 +192,9 @@ class CourseApiIntegrationTest {
             reset(receipts);
         }
         mvc.perform(get(COURSES).header(AUTH, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(0));
+                .andExpect(jsonPath("$.data.totalElements").value(0));
         mvc.perform(get(PROFILE).header(AUTH, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.inputVersion").value(0));
+                .andExpect(jsonPath("$.data.inputVersion").value(0));
     }
 
     @Test
@@ -204,14 +204,14 @@ class CourseApiIntegrationTest {
         MvcResult created = mvc.perform(post(COURSES).header(AUTH, token).header(KEY, "impact-create")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Impact\",\"color\":\"#4765BC\"}"))
                 .andExpect(status().isCreated()).andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         try {
             doReturn(new CourseArchiveImpactReader.Dependencies(List.of(11L), List.of(11L), List.of(), false))
                     .when(impactReader).read(anyLong(), anyLong());
             MvcResult preview = mvc.perform(get(COURSES + "/" + id + "/archive-impact").header(AUTH, token))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.linkedTaskIds[0]").value(11)).andReturn();
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.linkedTaskIds[0]").value(11)).andReturn();
             String fingerprint = mapper.readTree(preview.getResponse().getContentAsString())
-                    .path("confirmationFingerprint").asText();
+                    .path(DATA_FIELD).path("confirmationFingerprint").asText();
             String body = "{\"confirm\":true,\"confirmationFingerprint\":\"" + fingerprint + "\"}";
             doReturn(new CourseArchiveImpactReader.Dependencies(List.of(11L), List.of(11L), List.of(), true))
                     .when(impactReader).read(anyLong(), anyLong());
@@ -253,24 +253,18 @@ class CourseApiIntegrationTest {
         MvcResult created = mvc.perform(post(COURSES).header(AUTH, token).header(KEY, "rollback-create")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Rollback\",\"color\":\"#4765BC\"}"))
                 .andExpect(status().isCreated()).andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         MvcResult preview = mvc.perform(get(COURSES + "/" + id + "/archive-impact").header(AUTH, token))
                 .andExpect(status().isOk()).andReturn();
         String fingerprint = mapper.readTree(preview.getResponse().getContentAsString())
-                .path("confirmationFingerprint").asText();
-        AtomicInteger reads = new AtomicInteger();
+                .path(DATA_FIELD).path("confirmationFingerprint").asText();
         try {
-            doAnswer(invocation -> {
-                if (reads.incrementAndGet() == 2) {
-                    throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "ARCHIVE_IMPACT_UNAVAILABLE", "unavailable");
-                }
-                return new CourseArchiveImpactReader.Dependencies(List.of(), List.of(), List.of(), false);
-            }).when(impactReader).read(anyLong(), anyLong());
+            doThrow(new AppException(HttpStatus.SERVICE_UNAVAILABLE, "ARCHIVE_IMPACT_UNAVAILABLE", "unavailable"))
+                    .when(taskArchive).archiveUnfinished(anyLong(), anyLong(), any());
             mvc.perform(post(COURSES + "/" + id + ARCHIVE).header(AUTH, token).header(KEY, "rollback-archive")
                     .header(MATCH, INPUT_ONE).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"confirm\":true,\"confirmationFingerprint\":\"" + fingerprint + "\"}"))
                     .andExpect(status().isServiceUnavailable());
-            assertThat(reads.get()).isEqualTo(2);
             assertThat(jdbc.queryForObject("SELECT archived_at FROM course WHERE id = ?", java.sql.Timestamp.class, id))
                     .isNull();
             assertThat(jdbc.queryForObject("SELECT input_version FROM student_profile WHERE user_id = "
@@ -278,7 +272,7 @@ class CourseApiIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM command_receipt WHERE operation = 'COURSE_ARCHIVE' "
                     + "AND owner_id = (SELECT owner_id FROM course WHERE id = ?)", Long.class, id)).isZero();
         } finally {
-            reset(impactReader);
+            reset(taskArchive);
         }
     }
 
@@ -290,7 +284,9 @@ class CourseApiIntegrationTest {
         MvcResult login = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("username", name, "password", PASSWORD))))
                 .andExpect(status().isOk()).andReturn();
-        return "Bearer " + mapper.readTree(login.getResponse().getContentAsString()).path("accessToken").asText();
+        String accessToken = mapper.readTree(login.getResponse().getContentAsString())
+                .path(DATA_FIELD).path("accessToken").asText();
+        return "Bearer " + accessToken;
     }
 
     private void profile(String token) throws Exception {

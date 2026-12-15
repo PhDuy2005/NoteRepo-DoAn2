@@ -3,7 +3,9 @@ import { AvailabilityConflictError, availabilityApi } from './availabilityApi';
 import { setRequestToken } from './httpClient';
 
 const response = (value: unknown, headers: Record<string, string> = { 'X-Input-Version': '12', 'content-type': 'application/json' }, status = 200) =>
-  new Response(status === 204 ? null : JSON.stringify(value), { status, headers });
+  new Response(status === 204 ? null : JSON.stringify(status >= 400
+    ? { statusCode: status, error: value, message: (value as { message?: string })?.message ?? 'Request failed', data: null }
+    : { statusCode: status, error: null, message: 'Thành công', data: value }), { status, headers });
 const input = { title: 'Lớp học', kind: 'WEEKLY' as const, weekday: 1, localDate: null, startMinute: 540, endMinute: 600 };
 
 describe('availability API', () => {

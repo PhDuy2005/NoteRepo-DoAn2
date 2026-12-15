@@ -17,6 +17,8 @@ description: Tạo, tách, tái sử dụng hoặc refactor component Vue 3 và 
 
 Tìm các nơi đang dùng component trước khi sửa props hoặc CSS dùng chung. Chỉ mở rộng component chung khi các nơi sử dụng có cùng ngữ nghĩa. Nếu thay đổi chỉ dành cho một màn hình, ưu tiên slot, variant có sẵn hoặc component nghiệp vụ. Theo cách import và tổ chức test của các file gần nhất.
 
+Khi một màn hình có cả thao tác tạo/sửa và xem chi tiết bản ghi, tham khảo pattern Availability: form mở trong drawer trượt từ bên phải (`AvailabilityFormDrawer.vue`), chi tiết mở trong popup riêng (`AvailabilityDetailPopover.vue`). Giữ danh sách phía sau drawer/popup và giữ focus, Escape, nút đóng, click backdrop theo component tương ứng; không đặt form tạo hoặc nội dung chi tiết dài trực tiếp trong thẻ danh sách.
+
 ## Hợp đồng và tương tác
 
 - Dùng Vue SFC với `<script setup lang="ts">`, props và emits có kiểu. Với model dạng object, emit bản mới qua `update:modelValue`. Nếu cần bản nháp riêng, xác định rõ lúc mở, đổi bản ghi, hủy, đóng tạm và lưu. Tránh reset khi cha render lại. Không để dữ liệu của tài khoản trước xuất hiện sau khi chuyển tài khoản.

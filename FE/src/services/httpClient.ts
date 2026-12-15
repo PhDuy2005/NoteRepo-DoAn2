@@ -55,14 +55,34 @@ export async function apiResponse(path: string, options: RequestInit = {}, authe
   if (response.status === 401 && token) unauthorizedHandler?.(token);
   return response;
 }
-export async function apiRequest(path: string, options: RequestInit = {}, authenticated = true): Promise<unknown> {
+type ApiEnvelope = { statusCode: number; error: unknown; message: string; data: unknown };
+function isEnvelope(value: unknown): value is ApiEnvelope {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return Number.isInteger(v.statusCode) && Object.prototype.hasOwnProperty.call(v, 'error') && typeof v.message === 'string' && Object.prototype.hasOwnProperty.call(v, 'data');
+}
+async function readJson(response: Response): Promise<unknown> {
+  if (response.status === 204 || response.status === 205 || response.status === 304) return undefined;
+  if (!(response.headers.get('content-type') || '').toLowerCase().includes('json')) return undefined;
+  try { return await response.json(); } catch { return undefined; }
+}
+export async function apiJson(path: string, options: RequestInit = {}, authenticated = true): Promise<{ response: Response; data: unknown }> {
   const response = await apiResponse(path, options, authenticated);
-  if (response.status === 204 && response.ok) return undefined;
-  const payload: unknown = (response.headers.get('content-type') || '').includes('application/json') ? await response.json().catch(() => null) : null;
+  if (response.status === 204 && response.ok) return { response, data: undefined };
+  const payload = await readJson(response);
+  const wrapped = isEnvelope(payload) ? payload : undefined;
+  if (wrapped && wrapped.statusCode !== response.status)
+    throw new HttpClientError(response.status, 'Mã trạng thái phản hồi không khớp.', parseError(wrapped.error));
   if (!response.ok) {
-    const error = parseError(payload);
-    throw new HttpClientError(response.status, error?.message || `Yêu cầu thất bại (${response.status})`, error);
+    const error = parseError(wrapped?.error ?? payload);
+    throw new HttpClientError(response.status, wrapped?.message || error?.message || `Yêu cầu thất bại (${response.status})`, error);
   }
-  if (payload === null) throw new HttpClientError(response.status, 'Phản hồi máy chủ không hợp lệ.');
-  return payload;
+  if (payload === undefined) throw new HttpClientError(response.status, 'Phản hồi máy chủ không hợp lệ.');
+  if (isEnvelope(payload)) {
+    return { response, data: payload.data };
+  }
+  return { response, data: payload };
+}
+export async function apiRequest(path: string, options: RequestInit = {}, authenticated = true): Promise<unknown> {
+  return (await apiJson(path, options, authenticated)).data;
 }

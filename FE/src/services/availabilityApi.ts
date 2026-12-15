@@ -1,4 +1,4 @@
-import { apiResponse, HttpClientError } from './httpClient';
+import { apiJson, HttpClientError } from './httpClient';
 
 export type BusyBlockKind = 'WEEKLY' | 'ONE_OFF';
 export interface BusyBlock {
@@ -51,16 +51,13 @@ function parseConflict(error: HttpClientError): AvailabilityConflictError | null
 }
 async function request<T>(path: string, init: RequestInit, parse: (value: unknown) => T): Promise<Versioned<T>> {
   const headers = new Headers(init.headers);
-  const response = await apiResponse(`/availability${path}`, { ...init, headers });
-  const payload = response.status === 204 ? undefined : await response.json().catch(() => null) as unknown;
-  if (!response.ok) {
-    const body = object(payload) ? payload : {};
-    const err = new HttpClientError(response.status, typeof body.message === 'string' ? body.message : `Yêu cầu thất bại (${response.status})`, {
-      code: typeof body.code === 'string' ? body.code : '', message: typeof body.message === 'string' ? body.message : '',
-      requestId: typeof body.requestId === 'string' ? body.requestId : '', fieldErrors: {}, ...(body.details !== undefined ? { details: body.details } : {}),
-    });
-    const conflict = parseConflict(err); throw conflict || err;
+  let result: Awaited<ReturnType<typeof apiJson>>;
+  try { result = await apiJson(`/availability${path}`, { ...init, headers }); }
+  catch (error) {
+    if (error instanceof HttpClientError) throw parseConflict(error) || error;
+    throw error;
   }
+  const { response, data: payload } = result;
   const versionNumber = version(response);
   return { value: parse(payload), inputVersion: versionNumber };
 }

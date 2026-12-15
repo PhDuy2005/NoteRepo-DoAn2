@@ -2,7 +2,27 @@
 
 [Entry point](00-SYSTEM-DESIGN.md) · [Domain](02-domain-model.md) · [Database](03-database-design.md)
 
-All paths below are relative to `/api/v1`. Keep existing seven auth/user endpoints unchanged. Protected routes accept Bearer JWT, derive owner from `CurrentUser.id`, never client-supplied owner. USER domain role; ADMIN account role does not grant student-data access. Direct DTO success; errors `{code,message,requestId,fieldErrors}` matching existing API. No entities, hashes, private prompts, or other owner IDs in response. All timestamps RFC3339 offset/UTC, local week date ISO Monday, time minutes-of-day integers. JSON strict unknown fields rejected. IDs positive numeric (FE treats as safe numeric within MVP; use string serialization if beyond JS safe range, decide before API freeze). Pagination `{items,page,size,totalElements,totalPages}` (verify current PageResponse names before generated OpenAPI); zero-based, 1..100. `If-Match: "<revisionId>"` required on plan mutation; 428 if missing, 409 `STALE_REVISION` if obsolete (documented application convention). Owner input mutations serialize under lock, profile update uses inputVersion optimistic field; course/task/busy update/delete use returned owner inputVersion in command body or `If-Match: "input-<n>"` (choose header uniformly, proposed header). GET returns `X-Input-Version` on domain reads; expose via CORS if cross-origin. All mutating POSTs support/require `Idempotency-Key` as noted; normalize hash of method/resource/body/precondition. Replay successful response for same request, 409 for same key changed payload. Check-in additionally permanently unique. No API accepts role escalation or LLM direct writes.
+All paths below are relative to `/api/v1`. Keep existing seven auth/user endpoints unchanged. Protected routes accept Bearer JWT, derive owner from `CurrentUser.id`, never client-supplied owner. USER domain role; ADMIN account role does not grant student-data access. Every REST JSON response under `/api/v1/**` uses the common envelope below; this includes auth/user routes. No entities, hashes, private prompts, or other owner IDs in response. All timestamps RFC3339 offset/UTC, local week date ISO Monday, time minutes-of-day integers. JSON strict unknown fields rejected. IDs positive numeric (FE treats as safe numeric within MVP; use string serialization if beyond JS safe range, decide before API freeze). Pagination `{items,page,size,totalElements,totalPages}` (verify current PageResponse names before generated OpenAPI); zero-based, 1..100. `If-Match: "<revisionId>"` required on plan mutation; 428 if missing, 409 `STALE_REVISION` if obsolete (documented application convention). Owner input mutations serialize under lock, profile update uses inputVersion optimistic field; course/task/busy update/delete use returned owner inputVersion in command body or `If-Match: "input-<n>"` (choose header uniformly, proposed header). GET returns `X-Input-Version` on domain reads; expose via CORS if cross-origin. All mutating POSTs support/require `Idempotency-Key` as noted; normalize hash of method/resource/body/precondition. Replay successful response for same request, 409 for same key changed payload. Check-in additionally permanently unique. No API accepts role escalation or LLM direct writes.
+
+## Common REST JSON response envelope
+
+Every JSON response for a REST request under `/api/v1/**` uses exactly these four outer fields, including explicit null values. `statusCode` equals the actual HTTP status. Preserve the existing values and structure of error `code`, `requestId`, `fieldErrors`, and `details`; successful `data` retains its endpoint DTO shape, including pagination.
+
+Success example (HTTP 200):
+
+```json
+{"statusCode":200,"error":null,"message":"Thành công","data":{"id":42}}
+```
+
+Error example (HTTP 409):
+
+```json
+{"statusCode":409,"error":{"code":"STALE_INPUT","requestId":"req-123","fieldErrors":{},"details":{}},"message":"Dữ liệu đã thay đổi","data":null}
+```
+
+Apply automatically to in-scope REST JSON; endpoints do not opt in individually. This does not wrap an already enveloped response. Exclude responses outside REST JSON and preserve redirects, HEAD, 204/205/304, Actuator, OpenAPI, attachments/files, SSE and text. Do not emit a body where HTTP forbids one. Preserve status and existing headers, including `X-Input-Version`, `Location`, `Cache-Control`, request ID and security headers. JSON media types with `+json` must follow the envelope; JSON serialized through alternate converters must be brought into the common contract without wrapping ordinary text or strings incorrectly.
+
+Failures emitted by MVC exception handlers and security/filter writers share one mapping from the existing API error to the envelope. Review 401/403 and CORS responses outside MVC and `/error` fallback using the original request URI so API errors retain the contract. The implementation and generated OpenAPI must be contract tested.
 
 ## Resource matrix
 
@@ -92,7 +112,7 @@ COMPLETED derives actual from scheduled duration; MISSED derives 0; optional rea
 | HTTP | code / condition |
 |---|---|
 | 400 | VALIDATION_FAILED, invalid local week, type, time, effort, importance |
-| 401/403 | UNAUTHENTICATED / ACCESS_DENIED, existing envelope |
+| 401/403 | UNAUTHENTICATED / ACCESS_DENIED, common response envelope |
 | 404 | RESOURCE_NOT_FOUND (including foreign ownership), PROFILE_REQUIRED |
 | 409 | STALE_INPUT, STALE_REVISION, BUSY_CONFLICT, ARCHIVE_CONFIRMATION_REQUIRED, RUN_IN_PROGRESS, CHECK_IN_EXISTS, REPLAN_REQUIRED, IDEMPOTENCY_CONFLICT, PROTECTED_SESSION |
 | 422 | NO_ELIGIBLE_TASKS, INVALID_PLAN, PINNED_CONFLICT, INVALID_SESSION, INCOMPATIBLE_TASK_STATE |
@@ -100,4 +120,4 @@ COMPLETED derives actual from scheduled duration; MISSED derives 0; optional rea
 | 429 | RATE_LIMITED |
 | 503 | SERVICE_UNAVAILABLE (e.g. queue saturation before accepting run); retry guidance |
 
-`fieldErrors` remains Map<String,String> baseline; structured conflict details require backward-compatible extension `details` object (D-10); never stuff JSON into message. Preserve requestId header and error envelope. OpenAPI spec generated/contract tested during implementation; this document is design, not generated OpenAPI. Add negative authorization and stale-state tests for each endpoint.
+`fieldErrors` remains Map<String,String> baseline; structured conflict details require backward-compatible extension `details` object (D-10); never stuff JSON into message. Preserve requestId header and common response envelope. OpenAPI spec generated/contract tested during implementation; this document is design, not generated OpenAPI. Add negative authorization and stale-state tests for each endpoint.
