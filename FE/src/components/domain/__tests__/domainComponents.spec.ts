@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
+import FullCalendar from '@fullcalendar/vue3';
 import {
   AiExplanationPanel,
   ConflictAlertDialog,
@@ -55,18 +56,22 @@ describe('StudyFlow Domain Components', () => {
     expect(wrapper.text()).toContain('Đã lên lịch');
   });
 
-  it('renders WeekCalendar with busy slots, study blocks, and overload badge', () => {
+  it('renders WeekCalendar with busy slots, study blocks, and overload badge', async () => {
     const wrapper = mount(WeekCalendar, {
       props: {
         sessions: [sampleSession],
+        weekStart: '2026-10-12',
         busySlots: sampleBusy,
         availableMinutes: 60,
         allocatedMinutes: 90,
       },
     });
-    expect(wrapper.text()).toContain('Thực tập doanh nghiệp (Bận)');
-    expect(wrapper.text()).toContain('[SE347] Hoàn thiện Prototype Đồ án');
-    expect(wrapper.text()).toContain('Quá tải quỹ thời gian');
+    const calendar = wrapper.findComponent(FullCalendar);
+    const events = calendar.props('options')?.events as Array<{ start: string; extendedProps: { session?: StudySession } }>;
+    expect(events).toHaveLength(2);
+    expect(events[0]?.start).toBe('2026-10-14T13:30');
+    expect(events[1]?.extendedProps.session).toEqual(sampleSession);
+    expect(wrapper.findComponent({ name: 'StatusBadge' }).exists()).toBe(true);
   });
 
   it('validates partial minutes in SessionCheckInDialog', async () => {

@@ -86,3 +86,32 @@ All planned T01–T08 scenarios have evidence recorded. Approval of D-13 retenti
 | R13 | 01/02 | AC07 | PASS. Store and view prevent duplicate retry. Chrome double-click and MySQL row, version and receipt counts corroborate single application. |
 
 The changed-fingerprint and stale-retry UI branches have automated view coverage. The new live browser suite exercises a real stable-fingerprint 409 and representative recovery paths. See [review evidence](evidence/review-regressions.md) for reproducibility, the observed database state and remaining verification limits.
+
+### Calendar-first UI verification · 2026-12-15
+
+The API-backed `/availability` screen now opens on the weekly calendar. The mock route retains its existing form. The following checks used a local development server and synthetic accounts. They do not change the approval status of W2.
+
+**Chrome — PASS**. Run `337c76e5` passed all six scenarios with the local API. From the repository root, the PowerShell command was
+
+```powershell
+$env:NODE_PATH="$env:TEMP\edumate-w2-isolated\pw\node_modules"
+$env:W2_TEST_CHROME='C:\Program Files\Google\Chrome\Application\chrome.exe'
+$env:W2_TEST_UI='http://localhost:5173'
+$env:W2_TEST_API='http://localhost:8080/api/v1'
+node --test FE/scripts/w2-availability-browser.test.cjs
+```
+
+| Browser scenario | Result | Evidence |
+| --- | --- | --- |
+| POST, PATCH and DELETE after lost responses | PASS | Each replay reused the command and version. The API returned the expected saved titles and versions. |
+| Conflicting write on retry | PASS | Explicit confirmation used a new key. Two coincident one-hour cards occupied separate lanes and counted as one busy hour. |
+| Read failure after a replay | PASS | Reload recovered the committed result without a fourth write. |
+| Quick mark during an unsaved edit | PASS | Revision showed 00:00–24:00 and restored the parked edit without changing the saved record. |
+| Account switch | PASS | The second account started with empty data and no previous pending command. |
+| Calendar interactions | PASS | Reversed drag selected 09:00–10:00. Week navigation, list view, Today, 375 px day selection and touch input worked. Computed top and bottom borders were 2 px or more, and adjacent cards in the fixture had a 4 px gap within browser rounding. |
+
+**Visual review — PASS**. Local Chrome fixture `f296c590` rendered three consecutive weekly blocks from 08:00 to 11:00. See the [desktop calendar](evidence/browser/availability-adjacent-1366.png) and [mobile calendar](evidence/browser/availability-adjacent-375.png). Intervals under 15 minutes use narrower borders and reduced spacing to fit the time scale. The list view preserves exact times. Physical mobile devices and other browser engines were **NOT RUN**.
+
+**Earlier failures**. Run `1681ddae` failed five scenarios because an open drawer blocked recovery actions or lacked a reachable draft restore action. The revised screen closes blocking overlays on uncertain writes and places restore inside the drawer. Intermediate Vue runs failed while selectors still targeted the removed inline form. Intermediate type checks also caught unsupported array methods and test helper types.
+
+**Frontend gates — PASS**. In `FE`, `npm.cmd run type-check` and `npm.cmd run build` succeeded. A concurrent `npm.cmd test` run had three 5-second timeouts in authStore, appShell and apiAppShell. A standalone rerun of `npm.cmd test` passed all 146 tests in 25 files, including 21 AvailabilityView regressions. The backend suite was **NOT RUN** for this frontend change.

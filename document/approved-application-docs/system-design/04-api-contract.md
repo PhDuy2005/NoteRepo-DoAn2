@@ -20,7 +20,7 @@ All paths below are relative to `/api/v1`. Keep existing seven auth/user endpoin
 | 03 | POST /courses | name, code?, instructor?, color → 201 |
 | 03 | GET /courses/{id} | 200 course |
 | 03 | PATCH /courses/{id} | input If-Match → 200 |
-| 03 | GET /courses/{id}/archive-impact | affected task/session IDs + confirmation fingerprint |
+| 03 | GET /courses/{id}/archive-impact | all linked completed/unfinished task IDs, affected session IDs + confirmation fingerprint; every archive command requires explicit confirmation |
 | 03 | POST /courses/{id}/archive | input If-Match + confirmation → 200 impact/result |
 | 04 | GET /tasks | courseId,status,deadline range,page,size → page |
 | 04 | POST /tasks | TaskCreateRequest → 201 |
@@ -85,7 +85,7 @@ Session input `{taskId,startAt,endAt,pinned}`; PATCH subset; pin-only update fol
 {"outcome":"PARTIALLY_COMPLETED","actualMinutes":25,"note":"Hoàn thành một phần"}
 ```
 
-COMPLETED derives actual from scheduled duration; MISSED derives 0; optional reason; reject conflicting actual values. Partial positive < scheduled duration; remaining estimate field from UC-08 is unresolved D-04 (separate optional `reportedRemainingMinutes` proposal, not consumed until owner approves semantics). Active revision only, start ≤ now, reject edits/re-check-in conflicting with committed record. A retry for same existing check-in returns original response even if active revision changed since commit. Progress response `{plannedMinutes,actualMinutes,completedCount,eligibleSessionCount,completionRate,missedCount,replanSuggested}`: denominator current active plan logical sessions that have started (proposed D-09), actual counts unique check-ins for week including historical records; no double counts across revisions, define zero denominator null.
+COMPLETED derives actual from scheduled duration; MISSED derives 0; optional reason; reject conflicting actual values. Partial positive < scheduled duration; remaining estimate field from UC-08 is unresolved D-04 (separate optional `reportedRemainingMinutes` proposal, not consumed until owner approves semantics). Active revision only, start ≤ now, reject edits/re-check-in conflicting with committed record. A retry for same existing check-in returns original response even if active revision changed since commit. Progress response `{plannedMinutes,actualMinutes,completedCount,eligibleSessionCount,completionRate,missedCount,replanSuggested}`. **Approved D-09:** for the requested week, numerator is unique eligible logical sessions with COMPLETED check-ins; denominator is committed logical sessions with `endAt <= asOf`, including completed, partial, missed and unreported past allocations. Exclude future and ongoing sessions (even early-completed check-ins until scheduled end); deduplicate by logical session and use the allocation snapshot from the revision ACTIVE at session start. Partial actual minutes are separate; unreported past does not create a MISSED record. A finalized weekly summary persists its snapshot and ledger version and is not recomputed from the latest active plan. Zero denominator returns null. Late/corrected check-ins require a separately approved explicit versioned restatement; D-04 remains unchanged. See [D-09](decisions/D-09-archive-impact-and-completion-rate.md).
 
 ## Error and status dictionary
 

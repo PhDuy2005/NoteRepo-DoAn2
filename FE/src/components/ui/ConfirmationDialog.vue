@@ -15,6 +15,7 @@ const props = withDefaults(
     requireAcknowledgement?: boolean;
     acknowledgementText?: string;
     loading?: boolean;
+    confirmDisabled?: boolean;
   }>(),
   {
     confirmLabel: 'Xác nhận',
@@ -89,7 +90,7 @@ const { dialog, onKeydown } = useDialogFocus(() => {
           <BaseButton
             :variant="variant"
             :loading="loading"
-            :disabled="requireAcknowledgement && !acknowledged"
+            :disabled="confirmDisabled || (requireAcknowledgement && !acknowledged)"
             @click="emit('confirm')"
           >
             {{ confirmLabel }}

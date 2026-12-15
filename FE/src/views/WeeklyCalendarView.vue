@@ -173,6 +173,7 @@ function handleCheckInSubmit(payload: {
     <WeekCalendar
       v-if="viewMode === 'grid'"
       :sessions="visibleSessions"
+      :week-start="weekStart"
       :busy-slots="planStore.busySlots"
       :allocated-minutes="allocatedMinutes"
       @select-session="handleSelectSession"

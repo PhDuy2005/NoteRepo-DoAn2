@@ -43,8 +43,8 @@ async function account(suffix) {
   return { token, username, password, profileCommand: { body, key } };
 }
 
-async function open(t, user) {
-  const context = await browser.newContext();
+async function open(t, user, options = {}) {
+  const context = await browser.newContext(options);
   t.after(() => context.close());
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -60,17 +60,27 @@ async function open(t, user) {
 }
 
 function retry(page) { return page.getByRole('button', { name: 'Thử lại thao tác đã gửi' }); }
-function form(page) { return page.locator('.avail-form'); }
-function block(page, title) { return page.locator('.avail-block').filter({ hasText: title }); }
-function week(page) { return page.locator('.avail-quick select option').first().getAttribute('value'); }
+function form(page) { return page.locator('.availability-drawer form'); }
+function block(page, title) { return page.locator('.avail-busy').filter({ hasText: title }); }
+function week(page) { return page.locator('[data-week-start]').getAttribute('data-week-start'); }
+async function openForm(page) {
+  await page.getByRole('button', { name: /Thêm khung bận/ }).click();
+  await form(page).waitFor();
+}
+
+async function editBlock(page, title) {
+  await block(page, title).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Sửa|Chỉnh sửa/ }).click();
+}
 function readBlocks(token, weekStart) {
   return request('/availability/blocks?weekStart=' + weekStart, { token });
 }
 
 async function submit(page, title, start = '09:00', end = '10:00') {
+  await openForm(page);
   await form(page).getByLabel('Tên hoạt động').fill(title);
-  await form(page).getByLabel('Bắt đầu (HH:mm)').fill(start);
-  await form(page).getByLabel('Kết thúc (HH:mm)').fill(end);
+  await form(page).getByRole('textbox', { name: /^Bắt đầu/ }).fill(start);
+  await form(page).getByRole('textbox', { name: /^Kết thúc/ }).fill(end);
   await form(page).getByRole('button', { name: 'Thêm khung bận', exact: true }).click();
 }
 
@@ -104,14 +114,15 @@ test('R01/R03/R04/R13 · replay committed POST, PATCH and DELETE after response 
     await page.route(blocksUrl, intercept);
     if (method === 'POST') await submit(page, title);
     if (method === 'PATCH') {
-      await block(page, title).getByRole('button', { name: 'Sửa', exact: true }).click();
+      await editBlock(page, title);
       title += ' revised';
       await form(page).getByLabel('Tên hoạt động').fill(title);
       await form(page).getByRole('button', { name: 'Lưu thay đổi' }).click();
     }
     if (method === 'DELETE') {
-      page.once('dialog', dialog => dialog.accept());
-      await block(page, title).getByRole('button', { name: 'Xóa', exact: true }).click();
+      await block(page, title).click();
+      await page.getByRole('dialog').getByRole('button', { name: /Xóa/ }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: /Xóa/ }).click();
     }
     await retry(page).waitFor();
     if (method === 'POST') {
@@ -169,6 +180,11 @@ test('R05 · real BUSY_CONFLICT on retry requires explicit confirmation with a n
   assert.equal((await readBlocks(user.token, weekStart)).headers.get('x-input-version'), '1');
   await dialog.getByRole('button', { name: 'Xác nhận giữ cả hai' }).click();
   await block(page, 'Conflict from retry').waitFor();
+  const left = await block(page, 'Existing meeting').boundingBox();
+  const right = await block(page, 'Conflict from retry').boundingBox();
+  assert.ok(left.x + left.width <= right.x || right.x + right.width <= left.x);
+  const busySummary = page.locator('.availability-summary article').filter({ hasText: 'Thời gian bận' });
+  assert.equal(await busySummary.locator('strong').innerText(), '1 giờ');
   assert.deepEqual(replies.map(reply => reply.status), [409, 409, 201]);
   assert.notEqual(attempts[2].key, attempts[1].key);
   assert.equal(JSON.parse(attempts[2].body).confirmationFingerprint, replies[1].data.details.confirmationFingerprint);
@@ -218,17 +234,19 @@ test('R10/R11 · Quick Mark revision preserves 00:00–24:00 and an existing edi
   const page = await open(t, user);
   const weekStart = await week(page);
   await submit(page, 'Existing editable block');
-  await block(page, 'Existing editable block').getByRole('button', { name: 'Sửa', exact: true }).click();
+  await editBlock(page, 'Existing editable block');
   await form(page).getByLabel('Tên hoạt động').fill('Unsaved edit');
-  await page.getByRole('button', { name: 'Cả ngày', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('.day-menu-trigger').first().click();
+  await page.getByText(/bận cả ngày/i).first().click();
   const dialog = page.getByRole('dialog', { name: 'Khung giờ bị trùng' });
   await dialog.getByRole('button', { name: 'Sửa lại' }).click();
   await form(page).getByRole('button', { name: 'Thêm khung bận', exact: true }).waitFor();
   assert.equal(await form(page).getByLabel('Tên hoạt động').inputValue(), 'Bận cả ngày');
-  assert.equal(await form(page).getByLabel('Lặp lại').inputValue(), 'ONE_OFF');
+  assert.equal(await form(page).locator('input[value=ONE_OFF]').isChecked(), true);
   assert.equal(await form(page).locator('input[type="date"]').inputValue(), weekStart);
-  assert.equal(await form(page).getByLabel('Bắt đầu (HH:mm)').inputValue(), '00:00');
-  assert.equal(await form(page).getByLabel('Kết thúc (HH:mm)').inputValue(), '24:00');
+  assert.equal(await form(page).getByRole('textbox', { name: /^Bắt đầu/ }).inputValue(), '00:00');
+  assert.equal(await form(page).getByRole('textbox', { name: /^Kết thúc/ }).inputValue(), '24:00');
   await page.getByRole('button', { name: 'Khôi phục bản nháp trước' }).click();
   assert.equal(await form(page).getByLabel('Tên hoạt động').inputValue(), 'Unsaved edit');
   assert.equal(await form(page).getByRole('button', { name: 'Lưu thay đổi' }).count(), 1);
@@ -253,14 +271,72 @@ test('R12/W1 · account switch clears pending recovery and the new account can r
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await page.locator('a[href="/availability"]').click();
   await page.locator('.avail-calendar').waitFor();
-  assert.equal(await page.locator('.avail-block').count(), 0);
+  assert.equal(await page.locator('.avail-busy').count(), 0);
   assert.equal(await retry(page).count(), 0);
+  await openForm(page);
   assert.equal(await form(page).getByLabel('Tên hoạt động').inputValue(), '');
   assert.equal(await form(page).getByLabel('Tên hoạt động').isDisabled(), false);
+  await page.keyboard.press('Escape');
   assert.deepEqual(await (await readBlocks(other.token, weekStart)).json(), []);
   const replay = await request('/profile', { method: 'POST', token: other.token, ...other.profileCommand, status: 201 });
   assert.equal((await replay.json()).inputVersion, 0);
   await page.locator('a[href="/profile"]').click();
   await page.getByLabel('Giờ đi ngủ').waitFor();
   assert.equal(await page.getByLabel('Giờ đi ngủ').inputValue(), '23:00');
+});
+
+test('Calendar selection, week navigation, list and mobile day view', async t => {
+  const page = await open(t, await account('calendar'), { hasTouch: true, viewport: { width: 1366, height: 900 } });
+  const monday = await week(page);
+  await page.getByRole('button', { name: 'Tuần sau' }).click();
+  await page.locator('[data-week-start]:not([data-week-start="' + monday + '"]) .avail-free').first().waitFor();
+  await page.getByRole('button', { name: 'Hôm nay' }).click();
+  await page.locator('[data-week-start="' + monday + '"] .avail-free').first().waitFor();
+  const track = page.locator('.avail-day-track').first();
+  await page.waitForFunction(() => document.querySelector('.avail-calendar-scroll')?.scrollTop === 264);
+  const box = await track.boundingBox();
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + box.height * 10 / 24);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + box.height * 9 / 24, { steps: 12 });
+  await page.mouse.up();
+  assert.equal(await form(page).getByRole('textbox', { name: /^Bắt đầu/ }).inputValue(), '09:00');
+  assert.equal(await form(page).getByRole('textbox', { name: /^Kết thúc/ }).inputValue(), '10:00');
+  await form(page).getByLabel('Tên hoạt động').fill('Thực hành CSDL');
+  await form(page).getByRole('button', { name: 'Thêm khung bận' }).click();
+  await block(page, 'Thực hành CSDL').waitFor();
+  const cards = page.locator('.avail-busy, .avail-free, .avail-sleep');
+  const borders = await cards.evaluateAll(elements => elements.map(element => {
+    const style = getComputedStyle(element);
+    return [style.borderTopWidth, style.borderBottomWidth, style.borderTopColor, style.borderBottomColor];
+  }));
+  for (const [top, bottom, topColor, bottomColor] of borders) {
+    assert.ok(parseFloat(top) >= 2 && parseFloat(bottom) >= 2, 'Calendar cards need both horizontal borders');
+    assert.ok([topColor, bottomColor].every(color => color !== 'rgba(0, 0, 0, 0)'));
+  }
+  const dayCards = await track.locator('.avail-free, .avail-busy, .avail-sleep').evaluateAll(elements =>
+    elements.map(element => element.getBoundingClientRect()).sort((a, b) => a.top - b.top)
+      .map(({ top, bottom }) => ({ top, bottom })));
+  assert.ok(dayCards.length >= 5);
+  for (let i = 1; i < dayCards.length; i++) {
+    assert.ok(dayCards[i].top - dayCards[i - 1].bottom >= 3.9, 'Adjacent cards need a visible gap');
+  }
+  await page.getByRole('button', { name: 'Danh sách', exact: true }).click();
+  await page.locator('.week-list').getByText('Thực hành CSDL', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Tuần', exact: true }).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator('.day-picker button').first().click();
+  await block(page, 'Thực hành CSDL').waitFor();
+  assert.equal(await page.locator('.avail-day-track:visible').count(), 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.locator('.day-picker button').nth(1).click();
+  await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
+  assert.equal(await page.locator('.day-picker .is-today').getAttribute('aria-pressed'), 'true');
+  await page.locator('.day-picker button').nth(1).click();
+  await page.locator('.avail-free:visible').first().tap();
+  await form(page).waitFor();
+  const tuesday = new Date(monday + 'T12:00:00Z');
+  tuesday.setUTCDate(tuesday.getUTCDate() + 1);
+  assert.equal(await form(page).locator('input[type=date]').inputValue(), tuesday.toISOString().slice(0, 10));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 });

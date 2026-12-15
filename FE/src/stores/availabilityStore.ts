@@ -42,6 +42,7 @@ export const useAvailabilityStore = defineStore('availability', () => {
   const pendingCommand = ref<MutationContext | null>(null);
   const retryOutcome = ref<{ context: MutationContext; conflict?: AvailabilityConflictError; refreshFailed?: boolean; rejection?: boolean } | null>(null);
   const savedDraft = ref<AvailabilityFormDraft | null>(null);
+  const closedDraft = ref<AvailabilityFormDraft | null>(null);
   let viewEpoch = 0;
   function enterView() { viewEpoch++; }
   function leaveView() { viewEpoch++; }
@@ -51,7 +52,7 @@ export const useAvailabilityStore = defineStore('availability', () => {
 
   function reset(seed?: { busySlots: BusySlot[]; exceptions: AvailabilityException[] }) {
     generation++; requestId++; activeWeek = null; pending = null; pendingCommand.value = null; retryOutcome.value = null; savedDraft.value = null;
-    blocks.value = []; slots.value = null; inputVersion.value = null; loading.value = false; stale.value = false; error.value = null; errorCode.value = null; pendingMutation.value = false; retryableMutation.value = false;
+    blocks.value = []; slots.value = null; inputVersion.value = null; loading.value = false; stale.value = false; error.value = null; errorCode.value = null; pendingMutation.value = false; retryableMutation.value = false; closedDraft.value = null;
     busySlots.value = seed?.busySlots ?? []; exceptions.value = seed?.exceptions ?? [];
   }
   watch(() => [auth.token, auth.user?.id, auth.isAuthenticated] as const, () => { if (!isMockMode) reset(); }, { flush: 'sync' });
@@ -141,5 +142,5 @@ export const useAvailabilityStore = defineStore('availability', () => {
     if (!isMockMode || !localWeekday(exception.date) || !exception.label.trim() || (!exception.allDayUnavailable && !validRange(exception.startTime, exception.endTime))) return false;
     exceptions.value.push({ ...exception, id: crypto.randomUUID() }); return true;
   }
-  return { busySlots, exceptions, blocks, slots, inputVersion, loading, stale, error, errorCode, pendingMutation, retryableMutation, pendingCommand, retryOutcome, savedDraft, enterView, leaveView, reset, addBusySlot, addException, loadWeek, retryLoad, createBlock, updateBlock, deleteBlock, retryMutation, cancelConflict };
+  return { busySlots, exceptions, blocks, slots, inputVersion, loading, stale, error, errorCode, pendingMutation, retryableMutation, pendingCommand, retryOutcome, savedDraft, closedDraft, enterView, leaveView, reset, addBusySlot, addException, loadWeek, retryLoad, createBlock, updateBlock, deleteBlock, retryMutation, cancelConflict };
 });

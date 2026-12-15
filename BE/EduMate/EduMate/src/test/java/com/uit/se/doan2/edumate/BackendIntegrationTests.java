@@ -119,6 +119,7 @@ class BackendIntegrationTests {
             assertEffectiveDatasourceIsIsolated(connection);
             deleteIfTableExists(connection, "manual_override_audit");
             deleteIfTableExists(connection, "busy_block");
+            deleteIfTableExists(connection, "course");
             deleteIfTableExists(connection, "command_receipt");
             deleteIfTableExists(connection, "student_profile");
             try (var statement = connection.createStatement()) {
@@ -182,7 +183,7 @@ class BackendIntegrationTests {
         assertThat(context.containsBean("adminBootstrapService")).isFalse();
         assertThat(context.containsBean("bootstrapRunner")).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(4);
+                Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT code FROM app_role ORDER BY code", String.class))
                 .containsExactly("ADMIN", "USER");
         JsonNode user = register("  Mixed.User  ");
