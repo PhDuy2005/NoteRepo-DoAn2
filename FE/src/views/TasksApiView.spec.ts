@@ -43,9 +43,11 @@ const list = (items: unknown[], page = 0, totalPages = 1) => ({
   totalPages,
 });
 const response = (data: unknown, status = 200, version = 3) =>
-  new Response(JSON.stringify(data), {
+  new Response(JSON.stringify(status >= 400
+    ? { statusCode: status, error: data, message: (data as { message?: string })?.message ?? "Request failed", data: null }
+    : { statusCode: status, error: null, message: "Thành công", data }), {
     status,
-    headers: { "X-Input-Version": String(version) },
+    headers: { "X-Input-Version": String(version), "Content-Type": "application/json" },
   });
 const fetcher = vi.fn();
 function open() {
@@ -234,13 +236,14 @@ describe("API mode task screen", () => {
     fetcher
       .mockResolvedValueOnce(response(list([latest]), 200, 4))
       .mockResolvedValueOnce(response(list([course]), 200, 4))
+      .mockResolvedValueOnce(response(list([]), 200, 4))
       .mockResolvedValueOnce(response(latest, 200, 4));
     await click("Tải lại");
     expect(w.text()).toContain("ước lượng được đặt lại");
     expect(
       w.get(".task-form button[type=submit]").attributes("disabled"),
     ).toBeDefined();
-    await click("Giữ bản nháp");
+    await click("Giữ của tôi: Tên mới");
     expect(
       (w.findAll(".task-form input")[2]!.element as HTMLInputElement).value,
     ).toBe("1:31");
@@ -262,6 +265,7 @@ describe("API mode task screen", () => {
   it("keeps history available without active courses", async () => {
     fetcher
       .mockResolvedValueOnce(response(list([task])))
+      .mockResolvedValueOnce(response(list([])))
       .mockResolvedValueOnce(response(list([])));
     const wrapper = open();
     await flushPromises();
@@ -292,6 +296,7 @@ describe("API mode task screen", () => {
     fetcher
       .mockResolvedValueOnce(response(list([current]), 200, 4))
       .mockResolvedValueOnce(response(list([course]), 200, 4))
+      .mockResolvedValueOnce(response(list([]), 200, 4))
       .mockResolvedValueOnce(response(current, 200, 4));
     await click("Tải lại");
     fetcher.mockResolvedValueOnce(response(current, 200, 5));

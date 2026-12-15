@@ -9,7 +9,7 @@ const request: ProfileInput = {
 const response = {
   ...request, inputVersion: 4, createdAt: '2026-12-14T00:00:00.123456Z', updatedAt: '2026-12-14T00:01:00.123456Z',
 };
-const ok = (payload: unknown = response) => new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
+const ok = (payload: unknown = response) => new Response(JSON.stringify({ statusCode: 200, error: null, message: 'Thành công', data: payload }), { status: 200, headers: { 'content-type': 'application/json' } });
 
 describe('profile transport', () => {
   afterEach(() => { vi.unstubAllGlobals(); setRequestToken(null); });
@@ -60,7 +60,7 @@ describe('profile transport', () => {
   it.each(['PROFILE_REQUIRED', 'PROFILE_EXISTS', 'STALE_INPUT', 'IDEMPOTENCY_CONFLICT', 'VALIDATION_FAILED'])(
     'preserves %s API errors for callers', async code => {
       const payload = { code, message: 'Profile error', requestId: 'req-1', fieldErrors: { fullName: 'Required' } };
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: code === 'PROFILE_REQUIRED' ? 404 : code === 'VALIDATION_FAILED' ? 400 : 409, error: payload, message: payload.message, data: null }), {
         status: code === 'PROFILE_REQUIRED' ? 404 : code === 'VALIDATION_FAILED' ? 400 : 409,
         headers: { 'content-type': 'application/json' },
       })));

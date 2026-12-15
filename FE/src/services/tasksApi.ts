@@ -1,4 +1,4 @@
-import { apiResponse, HttpClientError } from "./httpClient";
+import { apiJson, HttpClientError } from "./httpClient";
 import type { PageResponse } from "@/types/api";
 import type { Versioned } from "./coursesApi";
 
@@ -79,21 +79,7 @@ async function request<T>(
   parse: (x: unknown) => T,
   options: RequestInit = {},
 ): Promise<Versioned<T>> {
-  const res = await apiResponse("/tasks" + path, options);
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = record(data) ? data : {};
-    throw new HttpClientError(res.status, "Yêu cầu công việc thất bại.", {
-      code: typeof err.code === "string" ? err.code : "",
-      message: "",
-      requestId: typeof err.requestId === "string" ? err.requestId : "",
-      fieldErrors: record(err.fieldErrors)
-        ? Object.fromEntries(
-            Object.keys(err.fieldErrors).map((k) => [k, "Không hợp lệ"]),
-          )
-        : {},
-    });
-  }
+  const { response: res, data } = await apiJson("/tasks" + path, options);
   const raw = res.headers.get("X-Input-Version");
   if (!raw || !/^\d+$/.test(raw) || !integer(Number(raw))) invalid();
   return { value: parse(data), inputVersion: Number(raw) };

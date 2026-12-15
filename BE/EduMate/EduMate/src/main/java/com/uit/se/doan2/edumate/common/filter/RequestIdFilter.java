@@ -17,12 +17,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestIdFilter extends OncePerRequestFilter {
     public static final String REQUEST_ID = "requestId";
+    public static final String ORIGINAL_REQUEST_URI = RequestIdFilter.class.getName() + ".originalRequestUri";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String requestId = UUID.randomUUID().toString();
         request.setAttribute(REQUEST_ID, requestId);
+        if (request.getAttribute(ORIGINAL_REQUEST_URI) == null) {
+            request.setAttribute(ORIGINAL_REQUEST_URI, request.getRequestURI());
+        }
         response.setHeader("X-Request-Id", requestId);
         if (request.getRequestURI().startsWith(request.getContextPath() + "/api/v1/auth")) {
             response.setHeader("Cache-Control", "no-store");

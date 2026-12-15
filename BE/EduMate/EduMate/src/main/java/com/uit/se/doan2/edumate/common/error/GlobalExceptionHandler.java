@@ -20,6 +20,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.uit.se.doan2.edumate.common.dto.RestResponse;
 import com.uit.se.doan2.edumate.common.filter.RequestIdFilter;
 
 @RestControllerAdvice
@@ -33,9 +34,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (exception.getDetails() != null) {
             HttpHeaders headers = new HttpHeaders();
             headers.setCacheControl("no-store");
-            return new ResponseEntity<>(new ApiError(exception.getCode(), exception.getMessage(),
+            ApiError apiError = new ApiError(exception.getCode(), exception.getMessage(),
                     (String) request.getAttribute(RequestIdFilter.REQUEST_ID), exception.getFieldErrors(),
-                    exception.getDetails()), headers, exception.getStatus());
+                    exception.getDetails());
+            return new ResponseEntity<>(RestResponse.failure(exception.getStatus().value(), apiError), headers,
+                    exception.getStatus());
         }
         return error(exception.getStatus(), exception.getCode(), exception.getMessage(), request,
                 exception.getFieldErrors());
@@ -108,8 +111,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (status.value() == HttpStatus.UNAUTHORIZED.value()) {
             headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }
-        ApiError body = new ApiError(code, message,
+        ApiError apiError = new ApiError(code, message,
                 (String) request.getAttribute(RequestIdFilter.REQUEST_ID), fields);
+        RestResponse<Void> body = RestResponse.failure(status.value(), apiError);
         return new ResponseEntity<>(body, headers, status);
     }
 }

@@ -82,15 +82,15 @@ class AvailabilityApiIntegrationTest {
         MvcResult created = mvc.perform(post(URL).header(AUTHORIZATION, a).header(IDEMPOTENCY_KEY, "first")
                 .header(IF_MATCH, VERSION_ZERO).contentType(MediaType.APPLICATION_JSON).content(first))
                 .andExpect(status().isCreated()).andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
         String overlap = "{\"title\":\"Kh?c\",\"kind\":\"ONE_OFF\",\"localDate\":\"2027-01-04\","
                 + "\"startMinute\":600,\"endMinute\":720}";
         MvcResult conflict = mvc.perform(post(URL).header(AUTHORIZATION, a).header(IDEMPOTENCY_KEY, "warning")
                 .header(IF_MATCH, VERSION_ONE).contentType(MediaType.APPLICATION_JSON).content(overlap))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BUSY_CONFLICT"))
-                .andExpect(jsonPath("$.details.conflicts[0].id").value(id)).andReturn();
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("BUSY_CONFLICT"))
+                .andExpect(jsonPath("$.error.details.conflicts[0].id").value(id)).andReturn();
         String fp = mapper.readTree(conflict.getResponse().getContentAsString())
-                .path("details").path("confirmationFingerprint").asText();
+                .path("error").path("details").path("confirmationFingerprint").asText();
         String confirmed = overlap.substring(0, overlap.length() - 1)
                 + ",\"confirmBusyOverlap\":true,\"confirmationFingerprint\":\"" + fp + "\"}";
         mvc.perform(post(URL).header(AUTHORIZATION, a).header(IDEMPOTENCY_KEY, "confirmed")
@@ -107,8 +107,8 @@ class AvailabilityApiIntegrationTest {
         mvc.perform(delete(URL + "/" + id).header(AUTHORIZATION, a).header(IDEMPOTENCY_KEY, "delete")
                 .header(IF_MATCH, "\"input-2\"")).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/availability/slots?weekStart=2027-01-04").header(AUTHORIZATION, a))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.availableMinutes").value(6600))
-                .andExpect(jsonPath("$.sleepStartMinute").value(1380));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.availableMinutes").value(6600))
+                .andExpect(jsonPath("$.data.sleepStartMinute").value(1380));
     }
 
     @Test
@@ -136,7 +136,7 @@ class AvailabilityApiIntegrationTest {
                     .anyMatch(code -> code == 200 || code == 201);
         }
         mvc.perform(get(PROFILE).header(AUTHORIZATION, token))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.inputVersion").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.inputVersion").value(1));
     }
 
     @Test
@@ -152,7 +152,7 @@ class AvailabilityApiIntegrationTest {
                 .header(IF_MATCH, VERSION_ONE).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict()).andReturn();
         String fp = mapper.readTree(warning.getResponse().getContentAsString())
-                .path("details").path("confirmationFingerprint").asText();
+                .path("error").path("details").path("confirmationFingerprint").asText();
         String confirmed = body.substring(0, body.length() - 1)
                 + ",\"confirmBusyOverlap\":true,\"confirmationFingerprint\":\"" + fp + "\"}";
         int receiptsBefore = countReceipts();
@@ -169,9 +169,9 @@ class AvailabilityApiIntegrationTest {
         assertThat(countReceipts()).isEqualTo(receiptsBefore);
         assertThat(countAudits()).isEqualTo(auditsBefore);
         mvc.perform(get(URL).header(AUTHORIZATION, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.data.length()").value(1));
         mvc.perform(get(PROFILE).header(AUTHORIZATION, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.inputVersion").value(1));
+                .andExpect(jsonPath("$.data.inputVersion").value(1));
     }
 
     @Test
@@ -187,7 +187,7 @@ class AvailabilityApiIntegrationTest {
                 .header(IF_MATCH, VERSION_ONE).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict()).andReturn();
         String fp = mapper.readTree(warning.getResponse().getContentAsString())
-                .path("details").path("confirmationFingerprint").asText();
+                .path("error").path("details").path("confirmationFingerprint").asText();
         String confirmed = body.substring(0, body.length() - 1)
                 + ",\"confirmBusyOverlap\":true,\"confirmationFingerprint\":\"" + fp + "\"}";
         int receiptsBefore = countReceipts();
@@ -203,9 +203,9 @@ class AvailabilityApiIntegrationTest {
         assertThat(countReceipts()).isEqualTo(receiptsBefore);
         assertThat(countAudits()).isEqualTo(auditsBefore);
         mvc.perform(get(URL).header(AUTHORIZATION, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.data.length()").value(1));
         mvc.perform(get(PROFILE).header(AUTHORIZATION, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.inputVersion").value(1));
+                .andExpect(jsonPath("$.data.inputVersion").value(1));
     }
 
     private int countReceipts() {
@@ -224,7 +224,9 @@ class AvailabilityApiIntegrationTest {
         MvcResult result = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("username", name, "password", PASSWORD))))
                 .andExpect(status().isOk()).andReturn();
-        return "Bearer " + mapper.readTree(result.getResponse().getContentAsString()).path("accessToken").asText();
+        String accessToken = mapper.readTree(result.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+        return "Bearer " + accessToken;
     }
     private void profile(String token) throws Exception {
         mvc.perform(post(PROFILE).header(AUTHORIZATION, token).header(IDEMPOTENCY_KEY, "profile")

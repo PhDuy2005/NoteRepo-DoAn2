@@ -70,34 +70,34 @@ class CourseProviderIntegrationTest {
                 .content(mapper.writeValueAsString(Map.of("username", username, "password", PASSWORD))))
                 .andExpect(status().isOk()).andReturn();
         String token = "Bearer " + mapper.readTree(login.getResponse().getContentAsString())
-                .path("accessToken").asText();
+                .path("data").path("accessToken").asText();
         mvc.perform(post("/api/v1/profile").header(AUTH, token).header("Idempotency-Key", "profile")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Provider test\"}"))
                 .andExpect(status().isCreated());
         var created = mvc.perform(post(COURSES).header(AUTH, token).header("Idempotency-Key", "course")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Course\",\"color\":\"#4765BC\"}"))
                 .andExpect(status().isCreated()).andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
         String url = COURSES + "/" + id + "/archive-impact";
         mvc.perform(get(url).header(AUTH, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.linkedTaskIds").isEmpty());
+                .andExpect(jsonPath("$.data.linkedTaskIds").isEmpty());
         doReturn(new Dependencies(List.of(77L), List.of(77L), List.of(), false))
                 .when(provider).read(anyLong(), anyLong());
         mvc.perform(get(url).header(AUTH, token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.linkedTaskIds[0]").value(77));
+                .andExpect(jsonPath("$.data.linkedTaskIds[0]").value(77));
         doThrow(new IllegalStateException("unavailable")).when(provider).read(anyLong(), anyLong());
         mvc.perform(get(url).header(AUTH, token)).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("ARCHIVE_IMPACT_UNAVAILABLE"));
+                .andExpect(jsonPath("$.error.code").value("ARCHIVE_IMPACT_UNAVAILABLE"));
         doReturn(new Dependencies(List.of(), List.of(), List.of(), false))
                 .when(provider).read(anyLong(), anyLong());
         var preview = mvc.perform(get(url).header(AUTH, token)).andExpect(status().isOk()).andReturn();
         String fingerprint = mapper.readTree(preview.getResponse().getContentAsString())
-                .path("confirmationFingerprint").asText();
+                .path("data").path("confirmationFingerprint").asText();
         mvc.perform(post(COURSES + "/" + id + "/archive").header(AUTH, token)
                 .header("Idempotency-Key", "archive").header("If-Match", "\"input-1\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"confirm\":true,\"confirmationFingerprint\":\"" + fingerprint + "\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.course.archivedAt").isNotEmpty());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.course.archivedAt").isNotEmpty());
     }
 
     @TestConfiguration

@@ -32,6 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class TaskApiIntegrationTest {
+    private static final String DATA_FIELD = "data";
     private static final String COURSES = "/api/v1/courses";
     private static final String COURSE_PATH = "/api/v1/courses/";
     private static final String KEY = "Idempotency-Key";
@@ -110,7 +111,7 @@ class TaskApiIntegrationTest {
         String token =
                 "Bearer "
                         + mapper.readTree(result.getResponse().getContentAsString())
-                                .path("accessToken")
+                                .path(DATA_FIELD).path("accessToken")
                                 .asText();
         mvc.perform(
                         post("/api/v1/profile")
@@ -137,7 +138,7 @@ class TaskApiIntegrationTest {
                         .andExpect(status().isCreated())
                         .andReturn();
         long courseId =
-                mapper.readTree(course.getResponse().getContentAsString()).path("id").asLong();
+                mapper.readTree(course.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         String body =
                 COURSE_JSON
                         + courseId
@@ -152,9 +153,9 @@ class TaskApiIntegrationTest {
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(body))
                         .andExpect(status().isCreated())
-                        .andExpect(jsonPath("$.remainingMinutes").value(90))
+                        .andExpect(jsonPath("$.data.remainingMinutes").value(90))
                         .andReturn();
-        long id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         mvc.perform(
                         post(TASKS)
                                 .header(AUTH, a)
@@ -163,7 +164,7 @@ class TaskApiIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(id));
+                .andExpect(jsonPath("$.data.id").value(id));
         mvc.perform(get(TASK_PATH + id).header(AUTH, b))
                 .andExpect(status().isNotFound());
         mvc.perform(
@@ -179,11 +180,11 @@ class TaskApiIntegrationTest {
                                 get(COURSE_PATH + courseId + "/archive-impact")
                                         .header(AUTH, a))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.affectedTaskIds[0]").value(id))
+                        .andExpect(jsonPath("$.data.affectedTaskIds[0]").value(id))
                         .andReturn();
         String fingerprint =
                 mapper.readTree(impact.getResponse().getContentAsString())
-                        .path("confirmationFingerprint")
+                        .path(DATA_FIELD).path("confirmationFingerprint")
                         .asText();
         mvc.perform(
                         post(COURSE_PATH + courseId + "/archive")
@@ -196,11 +197,11 @@ class TaskApiIntegrationTest {
                                                 + fingerprint
                                                 + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.impact.affectedTaskIds[0]").value(id));
+                .andExpect(jsonPath("$.data.impact.affectedTaskIds[0]").value(id));
         mvc.perform(get(TASK_PATH + id).header(AUTH, a))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.remainingMinutes").value(90))
-                .andExpect(jsonPath("$.archivedAt").isNotEmpty());
+                .andExpect(jsonPath("$.data.remainingMinutes").value(90))
+                .andExpect(jsonPath("$.data.archivedAt").isNotEmpty());
     }
 
     @Test
@@ -216,7 +217,7 @@ class TaskApiIntegrationTest {
                         .andExpect(status().isCreated())
                         .andReturn();
         long courseId =
-                mapper.readTree(course.getResponse().getContentAsString()).path("id").asLong();
+                mapper.readTree(course.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         String base =
                 COURSE_JSON
                         + courseId
@@ -248,7 +249,7 @@ class TaskApiIntegrationTest {
                                         .content(base + "3.5}"))
                         .andExpect(status().isCreated())
                         .andReturn();
-        long id = mapper.readTree(task.getResponse().getContentAsString()).path("id").asLong();
+        long id = mapper.readTree(task.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         mvc.perform(
                         post(TASK_PATH + id + "/complete")
                                 .header(AUTH, token)
@@ -257,8 +258,8 @@ class TaskApiIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.remainingMinutes").value(0));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.remainingMinutes").value(0));
         mvc.perform(
                         post(TASK_PATH + id + "/complete")
                                 .header(AUTH, token)
@@ -267,7 +268,7 @@ class TaskApiIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("COMPLETED"));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
         var preview =
                 mvc.perform(
                                 get(TASK_PATH + id + "/archive-impact")
@@ -276,7 +277,7 @@ class TaskApiIntegrationTest {
                         .andReturn();
         String fingerprint =
                 mapper.readTree(preview.getResponse().getContentAsString())
-                        .path("confirmationFingerprint")
+                        .path(DATA_FIELD).path("confirmationFingerprint")
                         .asText();
         String payload = "{\"confirmationFingerprint\":\"" + fingerprint + "\"}";
         for (int n = 0; n < 2; n++) {
@@ -288,7 +289,7 @@ class TaskApiIntegrationTest {
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content(payload))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.archivedAt").isNotEmpty());
+                    .andExpect(jsonPath("$.data.archivedAt").isNotEmpty());
         }
     }
 
@@ -305,7 +306,7 @@ class TaskApiIntegrationTest {
                         .andExpect(status().isCreated())
                         .andReturn();
         long courseId =
-                mapper.readTree(course.getResponse().getContentAsString()).path("id").asLong();
+                mapper.readTree(course.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         String body =
                 COURSE_JSON
                         + courseId
@@ -365,7 +366,7 @@ class TaskApiIntegrationTest {
                         .andExpect(status().isCreated())
                         .andReturn();
         long courseId =
-                mapper.readTree(course.getResponse().getContentAsString()).path("id").asLong();
+                mapper.readTree(course.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         String body =
                 COURSE_JSON
                         + courseId
@@ -382,7 +383,7 @@ class TaskApiIntegrationTest {
                         .andExpect(status().isCreated())
                         .andReturn();
         long taskId =
-                mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+                mapper.readTree(created.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         var preview =
                 mvc.perform(
                                 get(COURSE_PATH + courseId + "/archive-impact")
@@ -391,7 +392,7 @@ class TaskApiIntegrationTest {
                         .andReturn();
         String fingerprint =
                 mapper.readTree(preview.getResponse().getContentAsString())
-                        .path("confirmationFingerprint")
+                        .path(DATA_FIELD).path("confirmationFingerprint")
                         .asText();
         org.mockito.Mockito.doThrow(new IllegalStateException("injected receipt failure"))
                 .when(receipts)
@@ -413,7 +414,7 @@ class TaskApiIntegrationTest {
         }
         mvc.perform(get(COURSE_PATH + courseId).header(AUTH, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.archivedAt").isEmpty())
+                .andExpect(jsonPath("$.data.archivedAt").isEmpty())
                 .andExpect(
                         org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                                 .string("X-Input-Version", "2"));
@@ -422,8 +423,8 @@ class TaskApiIntegrationTest {
                         + "(SELECT owner_id FROM course WHERE id = ?)", Long.class, courseId)).isZero();
         mvc.perform(get(TASK_PATH + taskId).header(AUTH, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.archivedAt").isEmpty())
-                .andExpect(jsonPath("$.remainingMinutes").value(60));
+                .andExpect(jsonPath("$.data.archivedAt").isEmpty())
+                .andExpect(jsonPath("$.data.remainingMinutes").value(60));
     }
 
     @Test
@@ -447,8 +448,8 @@ class TaskApiIntegrationTest {
                                         .content("{\"name\":\"Target\",\"color\":\"#4765BC\"}"))
                         .andExpect(status().isCreated())
                         .andReturn();
-        long a = mapper.readTree(first.getResponse().getContentAsString()).path("id").asLong();
-        long b = mapper.readTree(second.getResponse().getContentAsString()).path("id").asLong();
+        long a = mapper.readTree(first.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
+        long b = mapper.readTree(second.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         String body =
                 COURSE_JSON
                         + a
@@ -464,7 +465,7 @@ class TaskApiIntegrationTest {
                                         .content(body))
                         .andExpect(status().isCreated())
                         .andReturn();
-        long taskId = mapper.readTree(task.getResponse().getContentAsString()).path("id").asLong();
+        long taskId = mapper.readTree(task.getResponse().getContentAsString()).path(DATA_FIELD).path("id").asLong();
         var preview =
                 mvc.perform(
                                 get(COURSE_PATH + a + "/archive-impact")
@@ -473,7 +474,7 @@ class TaskApiIntegrationTest {
                         .andReturn();
         String fingerprint =
                 mapper.readTree(preview.getResponse().getContentAsString())
-                        .path("confirmationFingerprint")
+                        .path(DATA_FIELD).path("confirmationFingerprint")
                         .asText();
         var gate = new java.util.concurrent.CountDownLatch(1);
         var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
@@ -522,14 +523,14 @@ class TaskApiIntegrationTest {
                             .andReturn();
             var json = mapper.readTree(actual.getResponse().getContentAsString());
             if (moveStatus == 200) {
-                org.assertj.core.api.Assertions.assertThat(json.path("courseId").asLong())
+                org.assertj.core.api.Assertions.assertThat(json.path(DATA_FIELD).path("courseId").asLong())
                         .isEqualTo(b);
-                org.assertj.core.api.Assertions.assertThat(json.path("archivedAt").isNull())
+                org.assertj.core.api.Assertions.assertThat(json.path(DATA_FIELD).path("archivedAt").isNull())
                         .isTrue();
             } else {
-                org.assertj.core.api.Assertions.assertThat(json.path("courseId").asLong())
+                org.assertj.core.api.Assertions.assertThat(json.path(DATA_FIELD).path("courseId").asLong())
                         .isEqualTo(a);
-                org.assertj.core.api.Assertions.assertThat(json.path("archivedAt").isNull())
+                org.assertj.core.api.Assertions.assertThat(json.path(DATA_FIELD).path("archivedAt").isNull())
                         .isFalse();
             }
         } finally {

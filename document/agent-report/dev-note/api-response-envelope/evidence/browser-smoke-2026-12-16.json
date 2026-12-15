@@ -1,0 +1,22 @@
+{
+  "runId": "api-envelope-20261216-0005",
+  "result": "PASS",
+  "environment": {
+    "frontend": "http://localhost:5174",
+    "backend": "http://localhost:18081",
+    "database": "edumate_test",
+    "browser": "system Chrome, headless",
+    "harness": "inline Playwright node -e; no reusable script was saved"
+  },
+  "scenarios": [
+    { "name": "register simulated user", "httpStatus": 201, "statusCode": 201 },
+    { "name": "login simulated user", "httpStatus": 200, "statusCode": 200 },
+    { "name": "create simulated profile", "httpStatus": 201, "statusCode": 201 },
+    { "name": "create simulated course", "httpStatus": 201, "statusCode": 201 },
+    { "name": "list tasks", "httpStatus": 200, "statusCode": 200, "inputVersionHeader": "1" },
+    { "name": "create simulated task", "httpStatus": 201, "statusCode": 201 },
+    { "name": "edit task in FE", "httpStatus": 200, "statusCode": 200, "editedTitleVisible": true }
+  ],
+  "fixtures": "All records used a simulated account and [SIM] course/task titles. No credentials or tokens are included.",
+  "services": "Isolated frontend and backend were stopped after the flow."
+}

@@ -68,7 +68,7 @@ class BackendIntegrationTests {
     private static final String AUTH = "/api/v1/auth";
     private static final String USERNAME = "username";
     private static final String REGISTER = "/register";
-    private static final String ERROR_CODE = "$.code";
+    private static final String ERROR_CODE = "$.error.code";
     private static final String PASSWORD_FIELD = "password";
     private static final String SESSION_USER = "session_user";
     private static final String ACCOUNT = "/account";
@@ -246,7 +246,7 @@ class BackendIntegrationTests {
         assertThat(signed.getJWTClaimsSet().getAudience()).containsExactly("edumate-test-api");
         assertThat(signed.getJWTClaimsSet().getClaims()).doesNotContainKeys("roles", PASSWORD_FIELD, "passwordHash");
         mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + first))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value(SESSION_USER))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value(SESSION_USER))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().doesNotExist("Set-Cookie"));
         mvc.perform(post(AUTH + "/logout").header(AUTHORIZATION, BEARER + first))
@@ -268,7 +268,7 @@ class BackendIntegrationTests {
                     .content(mapper.writeValueAsString(Map.of(USERNAME, username, PASSWORD_FIELD, PASSWORD))))
                     .andExpect(status().isUnauthorized()).andReturn();
             JsonNode error = mapper.readTree(result.getResponse().getContentAsString());
-            errors.add(error.path("code").asText() + error.path("message").asText());
+            errors.add(error.path("error").path("code").asText() + error.path("message").asText());
         }
         assertThat(errors.getFirst()).isEqualTo(errors.getLast());
         mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
@@ -354,14 +354,14 @@ class BackendIntegrationTests {
         String adminToken = login("administrator");
         String userToken = login(MANAGED_USER);
         mvc.perform(get(USERS).header(AUTHORIZATION, BEARER + adminToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.items[0].id").value(adminId));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value(adminId));
         for (String query : List.of("?page=-1", "?size=0", "?size=101", "?page=bad")) {
             mvc.perform(get(USERS + query).header(AUTHORIZATION, BEARER + adminToken))
                     .andExpect(status().isBadRequest());
         }
         mvc.perform(get(USERS + "/" + userId).header(AUTHORIZATION, BEARER + adminToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value(MANAGED_USER));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value(MANAGED_USER));
         mvc.perform(get(USERS + "/999999").header(AUTHORIZATION, BEARER + adminToken))
                 .andExpect(status().isNotFound());
         setStatus(adminToken, adminId, false, 403);
@@ -418,7 +418,7 @@ class BackendIntegrationTests {
                 .andExpect(status().isMethodNotAllowed()).andExpect(header().exists("Allow"))
                 .andExpect(jsonPath(ERROR_CODE).value("METHOD_NOT_ALLOWED"));
         mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON).content("{"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors").isMap());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.fieldErrors").isMap());
         mvc.perform(post(AUTH + REGISTER).contentType(MediaType.TEXT_PLAIN).content("invalid"))
                 .andExpect(status().isUnsupportedMediaType());
         MvcResult result = mvc.perform(get(AUTH + ACCOUNT).header("X-Request-Id", "untrusted"))
@@ -426,7 +426,7 @@ class BackendIntegrationTests {
                 .andExpect(jsonPath(ERROR_CODE).value("UNAUTHENTICATED")).andReturn();
         String requestId = result.getResponse().getHeader("X-Request-Id");
         assertThat(UUID.fromString(requestId)).isNotNull();
-        assertThat(mapper.readTree(result.getResponse().getContentAsString()).path("requestId").asText())
+        assertThat(mapper.readTree(result.getResponse().getContentAsString()).path("error").path("requestId").asText())
                 .isEqualTo(requestId);
         mvc.perform(options(AUTH + LOGIN).header("Origin", "https://client.example.test")
                 .header("Access-Control-Request-Method", "POST")
@@ -453,12 +453,13 @@ class BackendIntegrationTests {
                 .andExpect(status().isNotFound()).andExpect(jsonPath(ERROR_CODE).value("PROFILE_REQUIRED"));
         MvcResult created = mvc.perform(post(url).header(AUTHORIZATION, BEARER + a)
                 .header(IDEMPOTENCY_KEY, createKey).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.inputVersion").value(0))
-                .andExpect(jsonPath("$.preferredPeriod").value("ANY")).andReturn();
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.inputVersion").value(0))
+                .andExpect(jsonPath("$.data.preferredPeriod").value("ANY")).andReturn();
         mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-0\"")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"major\":null}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.inputVersion").value(1))
-                .andExpect(jsonPath("$.major").doesNotExist()).andExpect(jsonPath("$.studentCode").value("123"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.inputVersion").value(1))
+                .andExpect(jsonPath("$.data.major").doesNotExist())
+                .andExpect(jsonPath("$.data.studentCode").value("123"));
         MvcResult replay = mvc.perform(post(url).header(AUTHORIZATION, BEARER + a)
                 .header(IDEMPOTENCY_KEY, createKey).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn();
@@ -497,7 +498,8 @@ class BackendIntegrationTests {
                 .andExpect(status().isConflict()).andExpect(jsonPath(ERROR_CODE).value("STALE_INPUT"));
         mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-1\"")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"targetSessionMinutes\":29}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.targetSessionMinutes").exists());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors.targetSessionMinutes").exists());
         mvc.perform(patch(url).header(AUTHORIZATION, BEARER + a).header(IF_MATCH, "\"input-1\"")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"ownerId\":1}"))
                 .andExpect(status().isBadRequest());
@@ -529,9 +531,9 @@ class BackendIntegrationTests {
                     .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
         }
         mvc.perform(get(url).header(AUTHORIZATION, BEARER + token))
-                .andExpect(jsonPath("$.inputVersion").value(2))
-                .andExpect(jsonPath("$.targetSessionMinutes").value(120))
-                .andExpect(jsonPath("$.maxDailyMinutes").value(720));
+                .andExpect(jsonPath("$.data.inputVersion").value(2))
+                .andExpect(jsonPath("$.data.targetSessionMinutes").value(120))
+                .andExpect(jsonPath("$.data.maxDailyMinutes").value(720));
     }
 
     @Test
@@ -573,7 +575,7 @@ class BackendIntegrationTests {
             assertThat(List.of(left.get(), right.get())).containsExactlyInAnyOrder(200, 409);
         }
         mvc.perform(get(url).header(AUTHORIZATION, BEARER + token))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.inputVersion").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.inputVersion").value(1));
     }
 
     private long administrator(String username) {
@@ -588,7 +590,7 @@ class BackendIntegrationTests {
         MvcResult result = mvc.perform(post(AUTH + REGISTER).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(registration(username))))
                 .andExpect(status().isCreated()).andReturn();
-        return mapper.readTree(result.getResponse().getContentAsString());
+        return mapper.readTree(result.getResponse().getContentAsString()).path("data");
     }
 
     private Map<String, Object> registration(String username) {
@@ -602,9 +604,9 @@ class BackendIntegrationTests {
     private String login(String username) throws Exception {
         MvcResult result = mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of(USERNAME, username, PASSWORD_FIELD, PASSWORD))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").value(900)).andReturn();
-        return mapper.readTree(result.getResponse().getContentAsString()).path("accessToken").asText();
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.data.expiresIn").value(900)).andReturn();
+        return mapper.readTree(result.getResponse().getContentAsString()).path("data").path("accessToken").asText();
     }
 
     private void assertUnauthenticated(String token) throws Exception {

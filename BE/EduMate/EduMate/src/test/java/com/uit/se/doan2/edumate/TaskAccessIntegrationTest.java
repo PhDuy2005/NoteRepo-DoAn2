@@ -79,7 +79,9 @@ class TaskAccessIntegrationTest {
         var result = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(Map.of("username", username, "password", PASSWORD))))
                 .andExpect(status().isOk()).andReturn();
-        return "Bearer " + mapper.readTree(result.getResponse().getContentAsString()).path("accessToken").asText();
+        String accessToken = mapper.readTree(result.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+        return "Bearer " + accessToken;
     }
 
     private String user() throws Exception {
@@ -96,7 +98,7 @@ class TaskAccessIntegrationTest {
                         .header(KEY, key).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Simulated mathematics\",\"color\":\"#4765BC\"}"))
                 .andExpect(status().isCreated()).andReturn();
-        return mapper.readTree(result.getResponse().getContentAsString()).path("id").asLong();
+        return mapper.readTree(result.getResponse().getContentAsString()).path("data").path("id").asLong();
     }
 
     private long create(String token, long courseId, int version, String key, String deadline) throws Exception {
@@ -107,7 +109,7 @@ class TaskAccessIntegrationTest {
                         .header(MATCH, "\"input-" + version + "\"")
                         .header(KEY, key).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn();
-        return mapper.readTree(result.getResponse().getContentAsString()).path("id").asLong();
+        return mapper.readTree(result.getResponse().getContentAsString()).path("data").path("id").asLong();
     }
 
     @Test
@@ -116,7 +118,7 @@ class TaskAccessIntegrationTest {
         String username = register();
         String token = login(username);
         mvc.perform(get(TASKS).header(AUTH, token))
-                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROFILE_REQUIRED"));
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("PROFILE_REQUIRED"));
         jdbc.update("DELETE ur FROM user_role ur JOIN app_user u ON u.id = ur.user_id WHERE u.username = ?", username);
         jdbc.update("INSERT INTO user_role (user_id, role_id) SELECT u.id, r.id FROM app_user u "
                 + "JOIN app_role r ON r.code = 'ADMIN' WHERE u.username = ?", username);
@@ -145,8 +147,9 @@ class TaskAccessIntegrationTest {
         mvc.perform(patch("/api/v1/tasks/" + id).header(AUTH, owner)
                         .header(MATCH, "\"input-2\"").header(KEY, "valid-patch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Revised exercise\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Revised exercise"))
-                .andExpect(jsonPath("$.estimatedMinutes").value(60)).andExpect(jsonPath("$.courseId").value(courseId));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("Revised exercise"))
+                .andExpect(jsonPath("$.data.estimatedMinutes").value(60))
+                .andExpect(jsonPath("$.data.courseId").value(courseId));
     }
 
     @Test
@@ -164,14 +167,14 @@ class TaskAccessIntegrationTest {
         mvc.perform(get(TASKS).header(AUTH, token).param("courseId", Long.toString(first))
                         .param("status", "COMPLETED").param("deadlineFrom", "2099-01-01T00:00:00Z")
                         .param("deadlineTo", "2099-01-02T00:00:00Z"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(b));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(b));
         for (int page = 0; page < 2; page++) {
             mvc.perform(get(TASKS).header(AUTH, token)
                             .param("courseId", Long.toString(first)).param("size", "1")
                             .param("page", Integer.toString(page)))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
-                    .andExpect(jsonPath("$.items[0].id").value(page == 0 ? a : b));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(2))
+                    .andExpect(jsonPath("$.data.items[0].id").value(page == 0 ? a : b));
         }
     }
 }

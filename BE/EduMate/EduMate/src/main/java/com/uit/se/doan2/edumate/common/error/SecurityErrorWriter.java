@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+import com.uit.se.doan2.edumate.common.dto.RestResponse;
 import com.uit.se.doan2.edumate.common.filter.RequestIdFilter;
 
 @Component
@@ -31,6 +32,6 @@ public class SecurityErrorWriter {
         }
         ApiError error = new ApiError(code, message,
                 (String) request.getAttribute(RequestIdFilter.REQUEST_ID), Map.of());
-        mapper.writeValue(response.getOutputStream(), error);
+        mapper.writeValue(response.getOutputStream(), RestResponse.failure(status.value(), error));
     }
 }
