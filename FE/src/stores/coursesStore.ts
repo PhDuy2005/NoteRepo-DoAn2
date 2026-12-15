@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import {
   coursesApi,
   type CourseInput,
+  type CoursePatch,
   type Course,
   type Impact,
 } from "@/services/coursesApi";
@@ -132,6 +133,7 @@ export const useCoursesStore = defineStore("courses", () => {
       error.value = messageFor(e, "Không thể lưu môn học. Hãy kiểm tra và thử lại.");
       if (
         errorCode.value === "STALE_INPUT" ||
+        errorCode.value === "COURSE_ARCHIVED" ||
         errorCode.value === "ARCHIVE_CONFIRMATION_REQUIRED"
       ) {
         stale.value = true;
@@ -142,13 +144,13 @@ export const useCoursesStore = defineStore("courses", () => {
       if (g === epoch) working.value = false;
     }
   }
-  function save(input: CourseInput, id: number | null) {
+  function save(input: CourseInput | CoursePatch, id: number | null) {
     const key = crypto.randomUUID(),
       version = inputVersion.value,
       body = { ...input };
     return execute(() =>
       id === null
-        ? coursesApi.create(body, key)
+        ? coursesApi.create(body as CourseInput, key)
         : coursesApi.update(id, body, key, version ?? -1),
     );
   }

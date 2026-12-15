@@ -20,9 +20,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -35,6 +37,7 @@ import com.uit.se.doan2.edumate.profile.repository.CommandReceiptRepository;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class CourseApiIntegrationTest {
     private static final String AUTH = "Authorization";
     private static final String KEY = "Idempotency-Key";
@@ -51,23 +54,22 @@ class CourseApiIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private Environment environment;
     @MockitoSpyBean private CommandReceiptRepository receipts;
 
     @BeforeEach
     void verifyEffectiveIsolatedDatasource() throws Exception {
         try (var connection = jdbc.getDataSource().getConnection()) {
-            String effectiveUrl = connection.getMetaData().getURL();
-            if (!effectiveUrl.matches("jdbc:mysql://127\\.0\\.0\\.1:23307/edumate_test(\\?.*)?")) {
-                throw new IllegalStateException("Refusing course fixture use outside the dedicated W3 database");
-            }
+            IsolatedTestDatasource.verify(System.getenv("DB_URL"),
+                    environment.getProperty("spring.datasource.url"),
+                    connection.getMetaData().getURL(), connection.getCatalog());
         }
     }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         String url = System.getenv("DB_URL");
-        if (url == null || !url.matches("jdbc:mysql://(127\\.0\\.0\\.1|localhost):[0-9]+/"
-                + "(app_test|edumate_test)(\\?.*)?")) {
+        if (!IsolatedTestDatasource.isAllowed(url)) {
             throw new IllegalStateException("Expected isolated local test database");
         }
         registry.add("app.jwt.secret-base64", () -> Base64.getEncoder().encodeToString(JWT_KEY));

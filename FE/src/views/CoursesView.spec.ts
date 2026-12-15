@@ -17,6 +17,47 @@ describe('CoursesView', () => {
   const w = mountView(); await w.findAll('input')[0].setValue('Giữ nội dung'); m.store.save.mockImplementation(async () => { m.store.stale = true; m.store.error = 'Đã thay đổi'; return false; });
   await w.get('form').trigger('submit'); await flushPromises(); expect((w.findAll('input')[0].element as HTMLInputElement).value).toBe('Giữ nội dung'); expect(w.text()).toContain('Tải lại');
  });
+ it('rebases unchanged fields after stale and sends only the edited name', async () => {
+  m.store.data.items = [{ ...row, code: 'OLD' }];
+  const w = mountView(); await w.findAll('button').find(b => b.text() === 'Sửa')!.trigger('click');
+  await w.findAll('input')[0].setValue('Tên mới');
+  m.store.save.mockImplementationOnce(async () => { m.store.stale = true; return false; });
+  await w.get('form').trigger('submit'); await flushPromises();
+  m.store.load.mockImplementationOnce(async () => { m.store.data = { items: [{ ...row, code: 'NEW' }], totalPages: 1 }; m.store.stale = false; });
+  await w.findAll('button').find(b => b.text() === 'Tải lại')!.trigger('click'); await flushPromises();
+  expect((w.findAll('input')[1].element as HTMLInputElement).value).toBe('NEW');
+  await w.get('form').trigger('submit'); await flushPromises();
+  expect(m.store.save).toHaveBeenLastCalledWith({ name: 'Tên mới' }, 1);
+ });
+ it('requires a choice when both changed the same field', async () => {
+  const w = mountView(); await w.findAll('button').find(b => b.text() === 'Sửa')!.trigger('click');
+  await w.findAll('input')[0].setValue('Tên của tôi');
+  m.store.save.mockImplementationOnce(async () => { m.store.stale = true; return false; });
+  await w.get('form').trigger('submit'); await flushPromises();
+  m.store.load.mockImplementationOnce(async () => { m.store.data = { items: [{ ...row, name: 'Tên máy chủ' }], totalPages: 1 }; m.store.stale = false; });
+  await w.findAll('button').find(b => b.text() === 'Tải lại')!.trigger('click'); await flushPromises();
+  expect(w.text()).toContain('đã thay đổi ở cả hai nơi');
+  await w.get('form').trigger('submit'); expect(m.store.save).toHaveBeenCalledTimes(1);
+  await w.findAll('button').find(b => b.text().includes('Giữ của tôi'))!.trigger('click');
+  await w.get('form').trigger('submit'); await flushPromises();
+  expect(m.store.save).toHaveBeenLastCalledWith({ name: 'Tên của tôi' }, 1);
+ });
+ it('sends null for a cleared optional field', async () => {
+  m.store.data.items = [{ ...row, code: 'OLD' }];
+  const w = mountView(); await w.findAll('button').find(b => b.text() === 'Sửa')!.trigger('click');
+  await w.findAll('input')[1].setValue(''); await w.get('form').trigger('submit'); await flushPromises();
+  expect(m.store.save).toHaveBeenCalledWith({ code: null }, 1);
+ });
+ it('blocks saving when the reloaded course is absent', async () => {
+  const w = mountView(); await w.findAll('button').find(b => b.text() === 'Sửa')!.trigger('click');
+  await w.findAll('input')[0].setValue('Tên mới');
+  m.store.save.mockImplementationOnce(async () => { m.store.stale = true; return false; });
+  await w.get('form').trigger('submit'); await flushPromises();
+  m.store.load.mockImplementationOnce(async () => { m.store.data = { items: [], totalPages: 1 }; m.store.stale = false; });
+  await w.findAll('button').find(b => b.text() === 'Tải lại')!.trigger('click'); await flushPromises();
+  await w.get('form').trigger('submit'); expect(m.store.save).toHaveBeenCalledTimes(1);
+  expect(w.text()).toContain('Không thể lưu thay đổi');
+ });
  it('starts archive preview without issuing archive and offers profile guidance', async () => {
   const w = mountView(); const button = w.findAll('button').find(b => b.text() === 'Lưu trữ'); await button!.trigger('click'); expect(m.store.loadImpact).toHaveBeenCalledWith(1); expect(m.store.archive).not.toHaveBeenCalled();
   m.store.errorCode = 'PROFILE_REQUIRED'; await flushPromises(); expect(w.text()).toContain('Đi tới hồ sơ');

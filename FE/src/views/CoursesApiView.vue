@@ -10,7 +10,7 @@ import CourseForm, {
 } from "@/components/domain/CourseForm.vue";
 import { useCoursesStore } from "@/stores/coursesStore";
 import { useAuthStore } from "@/stores/authStore";
-import type { Course } from "@/services/coursesApi";
+import type { Course, CourseInput, CoursePatch } from "@/services/coursesApi";
 
 const store = useCoursesStore();
 const auth = useAuthStore();
@@ -22,6 +22,20 @@ const empty = (): CourseDraft => ({
 });
 const draft = ref<CourseDraft>(empty());
 const editing = ref<number | null>(null);
+const baseline = ref<CourseInput | null>(null);
+const conflicts = ref<Partial<Record<keyof CourseInput, { mine: string | null; server: string | null }>>>({});
+const rebaseBlocked = ref(false);
+const fields: (keyof CourseInput)[] = ["name", "code", "instructor", "color"];
+const labels: Record<keyof CourseInput, string> = { name: "Tên môn học", code: "Mã môn học", instructor: "Giảng viên", color: "Màu" };
+function normalized(value: CourseDraft): CourseInput {
+  return { name: value.name.trim(), code: value.code.trim() || null, instructor: value.instructor.trim() || null, color: value.color.trim() };
+}
+function asDraft(value: CourseInput): CourseDraft {
+  return { ...value, code: value.code ?? "", instructor: value.instructor ?? "" };
+}
+function courseInput(course: Course): CourseInput {
+  return { name: course.name, code: course.code, instructor: course.instructor, color: course.color };
+}
 const formError = ref("");
 let viewEpoch = 0;
 watch(
@@ -30,6 +44,9 @@ watch(
     viewEpoch++;
     draft.value = empty();
     editing.value = null;
+    baseline.value = null;
+    conflicts.value = {};
+    rebaseBlocked.value = false;
     formError.value = "";
     if (auth.token && auth.isAuthenticated) void store.load(0);
   },
@@ -40,6 +57,9 @@ onUnmounted(() => {
 });
 function edit(course: Course) {
   editing.value = course.id;
+  baseline.value = courseInput(course);
+  conflicts.value = {};
+  rebaseBlocked.value = false;
   draft.value = {
     name: course.name,
     code: course.code ?? "",
@@ -50,10 +70,14 @@ function edit(course: Course) {
 }
 function clear() {
   editing.value = null;
+  baseline.value = null;
+  conflicts.value = {};
+  rebaseBlocked.value = false;
   draft.value = empty();
   formError.value = "";
 }
 async function submit() {
+  if (rebaseBlocked.value || Object.keys(conflicts.value).length || store.stale || store.retryable) return;
   const name = draft.value.name.trim(),
     code = draft.value.code.trim(),
     instructor = draft.value.instructor.trim(),
@@ -71,14 +95,59 @@ async function submit() {
   }
   formError.value = "";
   const g = viewEpoch;
+  const current = normalized(draft.value);
+  const patch: CoursePatch = {};
+  if (editing.value !== null && baseline.value) {
+    for (const field of fields) {
+      if (current[field] !== baseline.value[field]) Object.assign(patch, { [field]: current[field] });
+    }
+    if (!Object.keys(patch).length) { clear(); return; }
+  }
   if (
     (await store.save(
-      { name, code: code || null, instructor: instructor || null, color },
+      editing.value === null ? current : patch,
       editing.value,
     )) &&
     g === viewEpoch
   )
     clear();
+}
+async function reload() {
+  const g = viewEpoch;
+  const old = baseline.value;
+  const mine = normalized(draft.value);
+  const id = editing.value;
+  await store.load();
+  if (g !== viewEpoch || id === null || !old) return;
+  const latest = store.data?.items.find((course) => course.id === id && !course.archivedAt);
+  if (store.stale || !latest) {
+    rebaseBlocked.value = true;
+    formError.value = "Không thể đối chiếu môn học mới nhất hoặc môn đã được lưu trữ. Hãy tải lại trước khi lưu.";
+    return;
+  }
+  const server = courseInput(latest);
+  const merged = { ...server };
+  const nextConflicts: typeof conflicts.value = {};
+  for (const field of fields) {
+    if (mine[field] !== old[field]) {
+      Object.assign(merged, { [field]: mine[field] });
+      if (server[field] !== old[field] && server[field] !== mine[field])
+        nextConflicts[field] = { mine: mine[field], server: server[field] };
+    }
+  }
+  baseline.value = server;
+  draft.value = asDraft(merged);
+  conflicts.value = nextConflicts;
+  rebaseBlocked.value = false;
+  formError.value = "";
+}
+function resolveConflict(field: keyof CourseInput, choice: "mine" | "server") {
+  const conflict = conflicts.value[field];
+  if (!conflict) return;
+  draft.value = { ...draft.value, [field]: conflict[choice] ?? "" };
+  const remaining = { ...conflicts.value };
+  delete remaining[field];
+  conflicts.value = remaining;
 }
 async function retry() {
   const g = viewEpoch;
@@ -122,16 +191,26 @@ async function retry() {
       class="sf-card sf-card-body"
     >
       <p>Hãy tải lại và xem lại dữ liệu trước khi tiếp tục.</p>
-      <BaseButton :disabled="store.working" @click="store.load()"
+      <BaseButton :disabled="store.working" @click="reload"
         >Tải lại</BaseButton
       >
+    </div>
+    <div v-if="rebaseBlocked && !store.stale" class="sf-card sf-card-body" role="alert">
+      Không tìm thấy môn học trong danh sách mới nhất. Không thể lưu thay đổi.
+      <BaseButton @click="reload">Tải lại</BaseButton>
+      <BaseButton @click="clear">Hủy sửa</BaseButton>
+    </div>
+    <div v-for="(conflict, field) in conflicts" :key="field" class="sf-card sf-card-body" role="alert">
+      <p>{{ labels[field] }} đã thay đổi ở cả hai nơi. Chọn giá trị trước khi lưu:</p>
+      <BaseButton @click="resolveConflict(field, 'mine')">Giữ của tôi: {{ conflict?.mine ?? '(trống)' }}</BaseButton>
+      <BaseButton @click="resolveConflict(field, 'server')">Dùng bản mới: {{ conflict?.server ?? '(trống)' }}</BaseButton>
     </div>
     <CourseForm
       v-model="draft"
       :editing="editing !== null"
       :error="formError"
       :disabled="
-        store.loading || store.working || store.stale || store.retryable
+        store.loading || store.working || store.stale || store.retryable || rebaseBlocked || Object.keys(conflicts).length > 0
       "
       @submit="submit"
       @cancel="clear"

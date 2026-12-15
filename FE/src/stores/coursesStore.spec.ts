@@ -43,6 +43,15 @@ describe('courses store', () => {
   const store = useCoursesStore(); await store.load(); m.update.mockRejectedValueOnce(new HttpClientError(409, 'stale', { code: 'STALE_INPUT', message: '', requestId: '', fieldErrors: {} }));
   expect(await store.save(input, 1)).toBe(false); expect(store.stale).toBe(true); expect(store.retryable).toBe(false); expect(await store.save(input, 1)).toBe(false); await store.load(); expect(store.stale).toBe(false);
  });
+ it('creates a new command and version after stale reload', async () => {
+  const store = useCoursesStore(); await store.load();
+  m.update.mockRejectedValueOnce(new HttpClientError(409, 'stale', { code: 'STALE_INPUT', message: '', requestId: '', fieldErrors: {} })).mockResolvedValueOnce({ value: row, inputVersion: 5 });
+  await store.save({ name: 'Mới' }, 1);
+  m.list.mockResolvedValueOnce({ ...result(), inputVersion: 4 }); await store.load();
+  await store.save({ name: 'Mới' }, 1);
+  expect(m.update.mock.calls[0][2]).not.toBe(m.update.mock.calls[1][2]);
+  expect(m.update.mock.calls[0][3]).toBe(3); expect(m.update.mock.calls[1][3]).toBe(4);
+ });
  it('cancels preview without writing and confirms with preview version', async () => {
   const store = useCoursesStore(); await store.load(); m.impact.mockResolvedValue({ value: preview, inputVersion: 3 }); await store.loadImpact(1); expect(m.archive).not.toHaveBeenCalled(); store.preview = null; expect(m.archive).not.toHaveBeenCalled();
   await store.loadImpact(1); m.archive.mockResolvedValue({ value: {}, inputVersion: 4 }); await store.archive(); expect(m.archive).toHaveBeenCalledWith(1, 'abc', expect.any(String), 3);

@@ -15,6 +15,7 @@ export interface CourseInput {
   instructor: string | null;
   color: string;
 }
+export type CoursePatch = Partial<CourseInput>;
 export interface Impact {
   courseId: number;
   inputVersion: number;
@@ -124,7 +125,7 @@ export const coursesApi = {
       course,
     );
   },
-  update(id: number, input: CourseInput, key: string, version: number) {
+  update(id: number, input: CoursePatch, key: string, version: number) {
     return request(
       `/${id}`,
       {

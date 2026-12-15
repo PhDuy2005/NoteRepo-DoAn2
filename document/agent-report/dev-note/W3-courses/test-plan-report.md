@@ -8,6 +8,25 @@ Phạm vi và kết quả mong đợi nằm trong [kế hoạch kiểm thử](..
 
 ## Test Report
 
+### Hai finding P1 — kiểm tra ngày 2026-12-15
+
+**Phạm vi và phiên bản:** nhánh `w3`, HEAD `619eb95` (Availability redesign), commit Courses ngay trước là `3629a6f`; kiểm tra trên working tree có sửa P1, chưa commit. Các kết quả lịch sử bên dưới không phải kết quả chạy lại trên working tree này. CI GitHub Actions trên commit cuối **NOT RUN / chưa xác minh**; không suy ra CI xanh từ kiểm thử local. AC09/T08 vẫn chờ W4.
+
+| Kiểm tra | Kết quả và bằng chứng |
+|---|---|
+| FE hồi quy trước sửa | **FAIL như kỳ vọng** `npm.cmd test -- --run src/views/CoursesView.spec.ts` tại `FE`: 1/4 ca lỗi, mong mã `NEW` nhưng nhận `OLD`. |
+| FE hồi quy sau sửa | **PASS** `npm.cmd test -- --run src/views/CoursesView.spec.ts src/stores/coursesStore.spec.ts`: 17/17 ca; `npm.cmd run type-check` cũng PASS. |
+| FE cài đặt tại checkout | **FAIL** `npm.cmd ci` tại `FE`: Windows EPERM khi xóa `node_modules/@esbuild/win32-x64/esbuild.exe`, tiến trình esbuild đang sử dụng file. Không dừng tiến trình có sẵn. |
+| FE bản sao working tree | **PASS** `npm.cmd ci`, `npm.cmd run type-check`, `npm.cmd run build` tại bản sao `.w3-p1-fe-verification`; SHA-256 của toàn bộ file FE được Git theo dõi khớp working tree. `npm ci` báo 8 moderate và 2 critical trong audit. Bản sao đã được xóa sau kiểm tra. |
+| FE test mặc định | **FAIL** `npm.cmd test` trên bản sao: lần đầu 148/151 PASS, ba ca điều hướng timeout 5 giây khi chạy đồng thời type-check và build; chạy lại riêng 150/151 PASS, ca redirect trong `authStore.spec.ts` vẫn timeout. |
+| FE test giới hạn worker | **PASS** `npm.cmd test -- --maxWorkers=2` trên cùng bản sao: 151/151 ca, 25 file. Đây là kết quả với tham số khác, không thay thế kết quả thất bại của lệnh mặc định. |
+| Backend test đích | **PASS** `.\gradlew.bat --no-daemon test --tests com.uit.se.doan2.edumate.CourseApiIntegrationTest --tests com.uit.se.doan2.edumate.IsolatedTestDatasourceTest`, 6 ca trên MySQL cô lập. Kiểm tra ghi đè datasource production trước bản bổ sung cuối bị chặn khi khởi tạo context; test initializer sau đó kiểm các override Flyway và Hikari. Unit kiểm URL cổng 3306; chưa chạy MySQL thực ở cổng 3306. |
+| Backend full gate tại checkout | **FAIL** `.\gradlew.bat --no-daemon clean check bootJar`: `:clean` không xóa được `build/libs/EduMate-0.0.1-SNAPSHOT.jar` đang được giữ bởi tiến trình khác. Không dừng tiến trình đó. |
+| Backend bản sao, các lượt đầu | **FAIL** cùng lệnh tại `.w3-p1-be-verification`: lượt đầu có 2 lỗi thứ tự import `checkstyleTest`; sau khi sửa, lượt tiếp theo có 1 lỗi `pmdTest` CloseResource. Đã sửa và kiểm tra lại các task tương ứng. |
+| Backend full gate bản sao sau sửa | **PASS** `.\gradlew.bat --no-daemon clean check bootJar`, exit 0, 13 task. JUnit **PASS** 119 ca, 0 lỗi, 0 bỏ qua; Checkstyle main/test **PASS**; PMD main/test **PASS**; `jacocoTestReport` **PASS**; `bootJar` **PASS**. SHA-256 của toàn bộ 82 file dưới `src`, gồm test chưa tracked, khớp working tree. JaCoCo ở đây là task tạo báo cáo, không khẳng định có ngưỡng coverage riêng. |
+
+Môi trường: Windows, Java 21, Node 22.22.2; MySQL 8.0.45 riêng tại `127.0.0.1:23307/edumate_test`, tài khoản chỉ có quyền schema test, mật khẩu lấy từ môi trường. Các kết quả backend sau bản sửa cuối được ghi riêng bên dưới.
+
 Working tree W3 trên `feat/w2-availability@261cc33`, Java 21, MySQL 8.0.45 và Node 22. Kết quả từng môi trường được ghi riêng.
 
 | Lượt | Kết quả |
