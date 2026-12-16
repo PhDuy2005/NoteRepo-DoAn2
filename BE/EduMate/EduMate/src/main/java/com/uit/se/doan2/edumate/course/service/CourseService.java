@@ -108,9 +108,9 @@ public class CourseService {
         return new Result(200, profile.getInputVersion(), view(course));
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Result archiveImpact(long owner, long id) {
-        StudentProfile profile = profile(owner);
+        StudentProfile profile = lockProfile(owner);
         Course course = course(owner, id);
         return new Result(
                 200, profile.getInputVersion(), impact(owner, course, profile.getInputVersion()));

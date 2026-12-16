@@ -73,10 +73,17 @@ public class ProviderCourseArchiveImpactReader implements CourseArchiveImpactRea
         if ("NOT_IMPLEMENTED".equals(state) && provider == null) {
             return null;
         }
-        if (!"INTEGRATED".equals(state) || provider == null) {
+        if (isReadOnlySession(state, module, provider)) {
+            return provider;
+        }
+        if (!"INTEGRATED".equals(state) || provider == null || !provider.supportsIntegratedArchive()) {
             throw unavailable();
         }
         return provider;
+    }
+
+    private boolean isReadOnlySession(String state, Module module, CourseArchiveDependencyProvider provider) {
+        return "READ_ONLY".equals(state) && module == Module.SESSION && provider != null;
     }
 
     private boolean valid(List<Long> ids) {

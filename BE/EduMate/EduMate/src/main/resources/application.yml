@@ -58,4 +58,4 @@ edumate:
   course:
     archive-impact:
       task: INTEGRATED
-      session: NOT_IMPLEMENTED
+      session: READ_ONLY

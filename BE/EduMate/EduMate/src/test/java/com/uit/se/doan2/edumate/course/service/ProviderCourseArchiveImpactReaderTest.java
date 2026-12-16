@@ -18,6 +18,24 @@ class ProviderCourseArchiveImpactReaderTest {
     private static final Dependencies EMPTY = new Dependencies(List.of(), List.of(), List.of(), false);
 
     @Test
+    void readOnlySessionIsReadButCannotBeEnabledAsIntegrated() {
+        CourseArchiveDependencyProvider session = new CourseArchiveDependencyProvider() {
+            @Override public Module module() {
+                return Module.SESSION;
+            }
+            @Override public boolean supportsIntegratedArchive() {
+                return false;
+            }
+            @Override public Dependencies read(long owner, long course) {
+                return new Dependencies(List.of(), List.of(), List.of(42L), true);
+            }
+        };
+        assertThat(reader(List.of(session), NOT_IMPLEMENTED, "READ_ONLY").read(1, 2).blocked()).isTrue();
+        assertUnavailable(reader(List.of(session), NOT_IMPLEMENTED, INTEGRATED));
+        assertUnavailable(reader(List.of(), NOT_IMPLEMENTED, "READ_ONLY"));
+    }
+
+    @Test
     void explicitUnimplementedAndIntegratedEmptyRemainAvailable() {
         assertThat(reader(List.of(), NOT_IMPLEMENTED, NOT_IMPLEMENTED).read(1, 2)).isEqualTo(EMPTY);
         assertThat(reader(List.of(provider(Module.TASK, EMPTY)), INTEGRATED, NOT_IMPLEMENTED)

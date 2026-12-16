@@ -20,5 +20,10 @@ public interface CourseArchiveDependencyProvider {
 
     Module module();
 
+    /** True only when the module's complete archive workflow is implemented. */
+    default boolean supportsIntegratedArchive() {
+        return true;
+    }
+
     CourseArchiveImpactReader.Dependencies read(long ownerId, long courseId);
 }
