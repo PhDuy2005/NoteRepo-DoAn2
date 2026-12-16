@@ -1,0 +1,72 @@
+package com.uit.se.doan2.edumate.planning.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+
+import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
+import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
+import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
+import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
+import com.uit.se.doan2.edumate.planning.repository.PlanWarningRepository;
+import com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository;
+import com.uit.se.doan2.edumate.profile.domain.entity.StudentProfile;
+import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
+
+class PlanningQueryServiceTest {
+  @Test
+  void diffUsesStableIdentityAndActiveRevisionIsNotStale() {
+    var plans = mock(WeeklyStudyPlanRepository.class);
+    var revisions = mock(PlanRevisionRepository.class);
+    var sessions = mock(PlanSessionRepository.class);
+    var warnings = mock(PlanWarningRepository.class);
+    var profiles = mock(StudentProfileRepository.class);
+    var profile = mock(StudentProfile.class);
+    var plan = mock(WeeklyStudyPlan.class);
+    var revision = mock(PlanRevision.class);
+    when(profiles.findById(1L)).thenReturn(Optional.of(profile));
+    when(profile.getInputVersion()).thenReturn(5L);
+    when(plans.findByOwnerIdAndId(1L, 2L)).thenReturn(Optional.of(plan));
+    when(plan.getWeekStart()).thenReturn(LocalDate.of(2026, 12, 14));
+    when(revisions.findByOwnerIdAndPlanIdAndId(1L, 2L, 4L)).thenReturn(Optional.of(revision));
+    when(revision.getState()).thenReturn("ACTIVE");
+    when(revision.getInputVersion()).thenReturn(4L);
+    when(revision.getBaseActiveRevisionId()).thenReturn(3L);
+    PlanSession oldMove = allocation(10, 50, "2026-12-14T09:00:00Z");
+    PlanSession newMove = allocation(10, 50, "2026-12-14T10:00:00Z");
+    PlanSession oldTask = allocation(11, 51, "2026-12-14T11:00:00Z");
+    PlanSession newTask = allocation(11, 52, "2026-12-14T11:00:00Z");
+    when(sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(1L, 2L, 3L))
+        .thenReturn(List.of(oldMove, oldTask));
+    when(sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(1L, 2L, 4L))
+        .thenReturn(List.of(newMove, newTask));
+    var service =
+        new PlanningQueryService(
+            plans, revisions, sessions, warnings, profiles, new ObjectMapper());
+    var result = (PlanningQueryService.Revision) service.revision(1, 2, 4).body();
+    assertThat(result.stale()).isFalse();
+    assertThat(result.diff().moved()).containsExactly(10L);
+    assertThat(result.diff().added()).containsExactly(11L);
+    assertThat(result.diff().removed()).containsExactly(11L);
+    assertThat(result.diff().unchanged()).isEmpty();
+  }
+
+  private PlanSession allocation(long id, long task, String start) {
+    var value = mock(PlanSession.class);
+    when(value.getId()).thenReturn(id + 100);
+    when(value.getLogicalSessionId()).thenReturn(id);
+    when(value.getTaskId()).thenReturn(task);
+    when(value.getStartAt()).thenReturn(Instant.parse(start));
+    when(value.getEndAt()).thenReturn(Instant.parse(start).plusSeconds(1800));
+    return value;
+  }
+}

@@ -40,4 +40,6 @@ and (:status is null or (:status = 'COMPLETED' and t.completedAt is not null)
       Pageable pageable);
 
   List<AcademicTask> findByOwnerIdAndCourseId(Long ownerId, Long courseId);
+
+  List<AcademicTask> findByOwnerIdAndArchivedAtIsNullAndCompletedAtIsNull(Long ownerId);
 }

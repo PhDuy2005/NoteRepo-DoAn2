@@ -16,10 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -29,13 +26,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-import com.uit.se.doan2.edumate.course.service.CourseArchiveDependencyProvider;
 import com.uit.se.doan2.edumate.course.service.CourseArchiveImpactReader.Dependencies;
+import com.uit.se.doan2.edumate.planning.service.SessionCourseArchiveAdapter;
 
-@SpringBootTest(properties = "edumate.course.archive-impact.session=INTEGRATED")
+@SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(CourseProviderIntegrationTest.Configuration.class)
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class CourseProviderIntegrationTest {
     private static final String PASSWORD = "course-test-password-123";
@@ -47,7 +43,7 @@ class CourseProviderIntegrationTest {
     }
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
-    @MockitoSpyBean private TestTaskProvider provider;
+    @MockitoSpyBean private SessionCourseArchiveAdapter provider;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -100,23 +96,4 @@ class CourseProviderIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.course.archivedAt").isNotEmpty());
     }
 
-    @TestConfiguration
-    static class Configuration {
-        @Bean
-        TestTaskProvider taskProvider() {
-            return new TestTaskProvider();
-        }
-    }
-
-    static class TestTaskProvider implements CourseArchiveDependencyProvider {
-        @Override
-        public Module module() {
-            return Module.SESSION;
-        }
-
-        @Override
-        public Dependencies read(long ownerId, long courseId) {
-            return new Dependencies(List.of(), List.of(), List.of(), false);
-        }
-    }
 }
