@@ -75,3 +75,41 @@ From `BE/EduMate/EduMate`:
 - **FAIL** first run: 17 tests, one protected fixture failed the priority check; PMD reported cyclomatic complexity 11. The helper and fixture were adjusted.
 - **FAIL** second run: 18 tests, one failure in the same priority fixture; Checkstyle and PMD PASS. The final fixture sets remaining demand to 60 because checked-in allocations are excluded from the remaining allocation total.
 - **NOT RUN** full `check bootJar`, database integration, browser and Generate/Apply workflow after the fixes. The full gate above is historical and does not verify the modified tree.
+
+
+### Latest clean gate 2026-12-16
+
+- **PASS** `clean check bootJar`, exit 0, 3m 13s: 181 tests, 180 passed, zero failures/errors, one skipped. W5 migration, query and snapshot integration tests passed. Checkstyle, PMD, JaCoCo and bootJar passed. Log: `BE/EduMate/EduMate/build/w5-stable-gate.log`; XML: `build/test-results/test/`.
+- **NOT RUN** W4 upgrade test: `W4_UPGRADE_DB_URL` was unset; it requires its own empty catalog. Browser and Generate/Apply integration remain outside this gate.
+- **FAIL, expected red**: the two exact regression methods `anyPreferenceDoesNotSplitFeasibleHour` and `morningPreferenceDoesNotSplitFeasibleHour` failed assertions on the pre-fix fallback, two tests / two failures. Evidence: `build/w5-exact-red.log` and `build/w5-exact-red.xml`. The restored implementation passed the targeted green run.
+- An earlier full run overlapped a temporary baseline file swap and is invalid evidence; a separate baseline attempt with a BOM failed compilation and is not behavioral evidence. Neither is used for the result above.
+
+The following is the full gate command executed from `BE/EduMate/EduMate`. It loads the ignored local env file without printing secrets, overrides the two URLs for the isolated container, and writes output to a local log:
+
+```powershell
+@'
+import os, subprocess
+from pathlib import Path
+for line in Path('.env.w5-verification').read_text(encoding='utf-8').splitlines():
+    if line and not line.startswith('#') and '=' in line:
+        key, value = line.split('=', 1)
+        os.environ[key] = value
+os.environ['DB_URL'] = 'jdbc:mysql://127.0.0.1:13376/edumate_test'
+os.environ['W5_UPGRADE_DB_URL'] = 'jdbc:mysql://127.0.0.1:13376/app_test'
+os.environ.pop('W4_UPGRADE_DB_URL', None)
+with open(os.path.join(os.environ['TEMP'], 'edumate-w5-stable-gate.log'), 'w', encoding='utf-8') as log:
+    result = subprocess.run(['cmd.exe', '/d', '/c', 'gradlew.bat', '--no-daemon', '--continue', 'clean', 'check', 'bootJar'], stdout=log, stderr=subprocess.STDOUT)
+raise SystemExit(result.returncode)
+'@ | python -
+```
+
+The container was created using `docker run --detach --name edumate-w5-gate-20261216 --publish 127.0.0.1:13376:3306 --env-file .env.w5-verification mysql:8.4`. Before the valid gate, only this new container's `app_test` and `edumate_test` databases were dropped and recreated empty, with privileges granted to the test user. It was stopped with `docker stop edumate-w5-gate-20261216` after the run.
+
+Exact red and green commands, from the backend root:
+
+```powershell
+.\gradlew.bat --no-daemon test --tests '*PlanningFallbackRegressionTest.anyPreferenceDoesNotSplitFeasibleHour' --tests '*PlanningFallbackRegressionTest.morningPreferenceDoesNotSplitFeasibleHour'
+.\gradlew.bat --no-daemon test --tests '*planning.engine.*' --tests '*PlanningQueryServiceTest' --tests '*PlanningSnapshotServiceTest'
+```
+
+For red, the fallback source was temporarily replaced with its bytes from `git show HEAD:BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/engine/PlanningFallback.java`; the working implementation was backed up and restored byte-for-byte in a `finally` block. Red exited 1 with both assertions failing. After restoration, green exited 0 with 21 tests passed and none skipped.

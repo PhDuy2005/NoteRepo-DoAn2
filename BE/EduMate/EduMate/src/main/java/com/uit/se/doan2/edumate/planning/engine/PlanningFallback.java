@@ -28,24 +28,50 @@ final class PlanningFallback {
                 - PlanningEngine.totals(s, allocations).getOrDefault(task.id(), 0);
         for (int day = 0; day < 7 && remaining >= 30; day++) {
             LocalDate date = s.weekStart().plusDays(day);
-            List<Interval> free = new ArrayList<>(freeIntervals(s, allocations, date, task.deadline()));
-            free.sort(Comparator.comparingInt(interval -> preferenceRank(s.preferredPeriod(), interval.start())));
-            int dailyUsed = allocations.stream().filter(a -> a.start().toLocalDate().equals(date))
-                    .mapToInt(PlanningEngine::duration).sum();
-            int budget = Math.max(0, s.dailyCapMinutes() - dailyUsed);
+            List<Allocation> chronological = new ArrayList<>(allocations);
+            int chronologicalRemaining = allocateDay(s, task, chronological, date, remaining, false);
+            List<Allocation> preferred = new ArrayList<>(allocations);
+            int preferredRemaining = allocateDay(s, task, preferred, date, remaining, true);
+            List<Allocation> chosen = preferredRemaining <= chronologicalRemaining ? preferred : chronological;
+            remaining = Math.min(preferredRemaining, chronologicalRemaining);
+            allocations.clear();
+            allocations.addAll(chosen);
+        }
+    }
+
+    private static int allocateDay(PlanningSnapshot s, TaskDemand task, List<Allocation> allocations,
+            LocalDate date, int remaining, boolean preferred) {
+        List<Interval> free = new ArrayList<>(freeIntervals(s, allocations, date, task.deadline()));
+        if (preferred) {
+            List<Interval> candidates = new ArrayList<>();
             for (Interval interval : free) {
-                List<Interval> available = new ArrayList<>(List.of(interval));
-                for (Allocation existing : allocations) {
-                    available = subtract(available, existing.start().minusMinutes(15),
-                            existing.end().plusMinutes(15));
-                }
-                for (Interval part : available) {
-                    int[] updated = allocateInterval(s, task, allocations, part, remaining, budget);
-                    remaining = updated[0];
-                    budget = updated[1];
+                candidates.add(interval);
+                for (int hour : new int[] {5, 12, 18}) {
+                    LocalDateTime boundary = date.atTime(hour, 0);
+                    if (boundary.isAfter(interval.start()) && boundary.isBefore(interval.end())) {
+                        candidates.add(new Interval(boundary, interval.end()));
+                    }
                 }
             }
+            free = candidates;
+            free.sort(Comparator.comparingInt(interval -> preferenceRank(s.preferredPeriod(), interval.start())));
         }
+        int dailyUsed = allocations.stream().filter(a -> a.start().toLocalDate().equals(date))
+                .mapToInt(PlanningEngine::duration).sum();
+        int budget = Math.max(0, s.dailyCapMinutes() - dailyUsed);
+        for (Interval interval : free) {
+            List<Interval> available = new ArrayList<>(List.of(interval));
+            for (Allocation existing : allocations) {
+                available = subtract(available, existing.start().minusMinutes(15),
+                        existing.end().plusMinutes(15));
+            }
+            for (Interval part : available) {
+                int[] updated = allocateInterval(s, task, allocations, part, remaining, budget);
+                remaining = updated[0];
+                budget = updated[1];
+            }
+        }
+        return remaining;
     }
 
     private static int[] allocateInterval(PlanningSnapshot s, TaskDemand task, List<Allocation> allocations,
@@ -129,24 +155,7 @@ final class PlanningFallback {
         for (Allocation existing : allocations) {
             free = subtract(free, existing.start().minusMinutes(15), existing.end().plusMinutes(15));
         }
-        return splitAtPreferences(free, date);
-    }
-
-    private static List<Interval> splitAtPreferences(List<Interval> free, LocalDate date) {
-        List<Interval> result = new ArrayList<>();
-        for (Interval interval : free) {
-            LocalDateTime cursor = interval.start();
-            for (int hour : new int[] {5, 12, 18}) {
-                LocalDateTime boundary = date.atTime(hour, 0);
-                if (Duration.between(cursor, boundary).toMinutes() >= 30
-                        && Duration.between(boundary, interval.end()).toMinutes() >= 30) {
-                    result.add(new Interval(cursor, boundary));
-                    cursor = boundary;
-                }
-            }
-            result.add(new Interval(cursor, interval.end()));
-        }
-        return result;
+        return free;
     }
 
     private static List<Interval> subtract(List<Interval> input, LocalDateTime blockedStart, LocalDateTime blockedEnd) {

@@ -42,3 +42,10 @@ Sau kiểm chứng đã dừng container test bằng `docker stop edumate-w5-mys
 ## Finding fixes 2026-12-16
 
 Fallback subtracts newly created allocations before processing each interval, preserving the 15-minute break across preference boundaries. With free time 11:00-14:00, budget 120 and near/far demands 120/60, Generate returns 11:00-12:00 and 12:15-13:15 for the near task; validation rejects a 60/60 candidate. The validator rejects pinned or checkedIn flags unless the allocation matches a protected snapshot allocation in full. Tests also cover an altered allocation with the same ID and legitimate frozen allocations. Integrated Generate/Apply and database workflows were not verified in this check.
+
+
+## Latest fallback verification 2026-12-16
+
+The exact ANY and MORNING preference regressions both failed on the pre-fix fallback and passed on the restored implementation. A clean full gate ran with a separate MySQL 8.4.9 container on 127.0.0.1:13376 and freshly created edumate_test and app_test catalogs. The W5 V6-to-V7 upgrade test passed; the W4 upgrade test was skipped because its separate URL was not supplied. Fallback SHA-256 at the gate was `2fb57f42e0926b105031de14691d0899b16f1f5b0bbf7041637249c952648ea5`. The container was stopped after the run. See the test report for commands and limitations.
+
+The root cause was splitting free intervals at preference boundaries, which could prevent an otherwise feasible one-hour session. Free intervals now remain whole; preference boundaries supply additional candidate start times while retaining each interval end. Two deterministic greedy passes per task and day compare allocated minutes, using preference only to break equal-capacity ties.

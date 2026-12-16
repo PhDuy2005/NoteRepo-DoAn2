@@ -19,3 +19,6 @@ Sync 2026-12-16: `main` fast-forward `5ff2d6f`; tree khớp baseline `31223e5`, 
 
 
 Update 2026-12-16: Fixed the fallback interval boundary and trusted session flag findings; focused checks passed. The full gate above is historical and was not rerun after these fixes. See [Test Report](W5-planning-foundation/test-plan-report.md) and [Evidence](W5-planning-foundation/evidence.md).
+
+
+Update 2026-12-16, latest fallback fix: full clean gate PASS with 180 passed and one skipped W4 upgrade test. See [Test Report](W5-planning-foundation/test-plan-report.md) for current commands, red/green evidence and limits.
