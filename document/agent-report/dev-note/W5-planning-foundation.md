@@ -16,3 +16,6 @@ Gate cuối `./gradlew.bat --no-daemon --continue check bootJar` PASS, exit 0: *
 Generate/Apply, production draft write/pointer command, check-in ledger và UI tích hợp thuộc các milestone sau; xem giới hạn ID/persistence trong Detail Design. Không có quyết định owner mới còn chặn phần nền W5.
 
 Sync 2026-12-16: `main` fast-forward `5ff2d6f`; tree khớp baseline `31223e5`, tái sử dụng gate đã chạy, không chạy lại test. Owner cho phép commit và push tài liệu và code riêng lên nhánh `w5`.
+
+
+Update 2026-12-16: Fixed the fallback interval boundary and trusted session flag findings; focused checks passed. The full gate above is historical and was not rerun after these fixes. See [Test Report](W5-planning-foundation/test-plan-report.md) and [Evidence](W5-planning-foundation/evidence.md).

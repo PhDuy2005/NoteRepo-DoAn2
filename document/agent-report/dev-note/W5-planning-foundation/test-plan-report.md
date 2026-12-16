@@ -61,3 +61,17 @@ Lượt `build/w5-gate-retest.log`: 174 tests, 171 PASS, 2 FAIL, 1 SKIP. Query d
 | Generate/Apply/check-in | NOT RUN — ngoài W5 | W6/W8 |
 
 Không dùng report cũ trong `build/reports` làm bằng chứng cho lượt này. Kết quả cuối phải gắn với cây code sau các lần sửa.
+
+
+### Finding verification 2026-12-16
+
+From `BE/EduMate/EduMate`:
+
+```powershell
+.\gradlew.bat --no-daemon --continue test --tests "*PlanningEngineTest" --tests "*PlanningEngineTrustedFlagsTest" --tests "*PlanningFallbackRegressionTest" --tests "*PlanningQueryServiceTest" --tests "*PlanningSnapshotServiceTest" checkstyleMain checkstyleTest pmdMain pmdTest
+```
+
+- **PASS** final run, exit 0: 18 tests, 0 failures/errors/skips (12 existing engine, 3 trusted flags, 1 fallback regression, 2 service); Checkstyle and PMD main/test PASS. `git diff --check` at repository root PASS.
+- **FAIL** first run: 17 tests, one protected fixture failed the priority check; PMD reported cyclomatic complexity 11. The helper and fixture were adjusted.
+- **FAIL** second run: 18 tests, one failure in the same priority fixture; Checkstyle and PMD PASS. The final fixture sets remaining demand to 60 because checked-in allocations are excluded from the remaining allocation total.
+- **NOT RUN** full `check bootJar`, database integration, browser and Generate/Apply workflow after the fixes. The full gate above is historical and does not verify the modified tree.

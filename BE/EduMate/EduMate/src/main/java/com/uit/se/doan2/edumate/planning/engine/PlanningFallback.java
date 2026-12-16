@@ -34,9 +34,16 @@ final class PlanningFallback {
                     .mapToInt(PlanningEngine::duration).sum();
             int budget = Math.max(0, s.dailyCapMinutes() - dailyUsed);
             for (Interval interval : free) {
-                int[] updated = allocateInterval(s, task, allocations, interval, remaining, budget);
-                remaining = updated[0];
-                budget = updated[1];
+                List<Interval> available = new ArrayList<>(List.of(interval));
+                for (Allocation existing : allocations) {
+                    available = subtract(available, existing.start().minusMinutes(15),
+                            existing.end().plusMinutes(15));
+                }
+                for (Interval part : available) {
+                    int[] updated = allocateInterval(s, task, allocations, part, remaining, budget);
+                    remaining = updated[0];
+                    budget = updated[1];
+                }
             }
         }
     }

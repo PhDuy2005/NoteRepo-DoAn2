@@ -37,3 +37,8 @@ MySQL `mysql:8.4` trong container riêng `edumate-w5-mysql`, binding `127.0.0.1:
 Datasource initializer của repo kiểm DB_URL, Spring datasource đã resolve và metadata/catalog của kết nối thật trước khi Flyway/JPA/fixture hoạt động. Không dùng DB demo.
 
 Sau kiểm chứng đã dừng container test bằng `docker stop edumate-w5-mysql`; dữ liệu/report local được giữ để đối chiếu, không để MySQL kiểm thử tiếp tục chạy. Local env đã được `git check-ignore` xác nhận ignored. Kiểm tra liên kết Markdown tương đối trong toàn bộ note và các plan file đã sửa: không có link hỏng.
+
+
+## Finding fixes 2026-12-16
+
+Fallback subtracts newly created allocations before processing each interval, preserving the 15-minute break across preference boundaries. With free time 11:00-14:00, budget 120 and near/far demands 120/60, Generate returns 11:00-12:00 and 12:15-13:15 for the near task; validation rejects a 60/60 candidate. The validator rejects pinned or checkedIn flags unless the allocation matches a protected snapshot allocation in full. Tests also cover an altered allocation with the same ID and legitimate frozen allocations. Integrated Generate/Apply and database workflows were not verified in this check.

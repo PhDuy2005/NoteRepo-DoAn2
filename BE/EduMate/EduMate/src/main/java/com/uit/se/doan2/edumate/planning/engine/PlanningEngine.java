@@ -72,6 +72,7 @@ public final class PlanningEngine {
             if (!ids.add(allocation.id())) {
                 add(errors, "SNAPSHOT", "DUPLICATE_SESSION", allocation.id());
             }
+            checkTrustedFlags(s, allocation, errors);
             if (!historical(s, allocation)) {
                 checkAllocation(s, allocation, tasks.get(allocation.taskId()), errors);
             }
@@ -85,6 +86,12 @@ public final class PlanningEngine {
         checkDaily(s, candidate, errors);
         checkDemand(s, candidate, errors);
         return errors;
+    }
+
+    private static void checkTrustedFlags(PlanningSnapshot s, Allocation allocation, List<Finding> errors) {
+        if (!s.protectedAllocations().contains(allocation) && (allocation.pinned() || allocation.checkedIn())) {
+            add(errors, "SNAPSHOT", "UNTRUSTED_SESSION_FLAGS", allocation.id());
+        }
     }
 
     private static boolean historical(PlanningSnapshot s, Allocation a) {
