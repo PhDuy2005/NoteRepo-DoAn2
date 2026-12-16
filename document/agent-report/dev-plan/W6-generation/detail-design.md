@@ -23,3 +23,5 @@ D-09 integrated archive: impact xác nhận gắn course/task/session fingerprin
 
 FE dùng PlannerView/WeeklyCalendarView, BaseButton/BaseSelect/ConfirmationDialog/FeedbackBanner/StateView/StudySessionCard hiện có. Hiển thị active riêng draft, tổng demand/capacity/allocated/shortfall nhất quán, task không xếp kèm lý do. Stale yêu cầu refresh/generate; busy/apply lỗi giữ active. Wireframe là dữ liệu mô phỏng và đề xuất UX, không implementation evidence.
 
+
+Phạm vi provider: quyết định [W6-02](minor-adr.md) của owner ngày 2026-12-16 chọn OpenAI qua endpoint tương thích OpenAI và Ollama. Dự kiến cấu hình tích hợp cho cả hai; chi tiết cấu hình, model cụ thể, cách chọn hoặc chuyển provider vẫn để mở. Chưa kiểm chứng tích hợp runtime.

@@ -2,7 +2,7 @@
 
 **Trạng thái:** PROPOSED — bản thiết kế hoàn chỉnh để review, chưa được phê duyệt.  
 **Baseline:** [NoteRepo-DoAn2 @ e8aaea7](https://github.com/PhDuy2005/NoteRepo-DoAn2/tree/e8aaea780d756e2cd46721249620010870383158), `main`.  
-**Phạm vi:** MVP UC-01–UC-10; một sinh viên quản lý lịch học cá nhân; Java 21/Spring Boot 4/Gradle, Vue/TypeScript, MySQL, Spring AI và OpenAI qua 9router.
+**Phạm vi:** MVP UC-01–UC-10; một sinh viên quản lý lịch học cá nhân; Java 21/Spring Boot 4/Gradle, Vue/TypeScript, MySQL, Spring AI và OpenAI via an OpenAI-compatible endpoint and Ollama.
 
 ## 1. Đọc theo thứ tự
 

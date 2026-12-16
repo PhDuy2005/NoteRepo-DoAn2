@@ -4,7 +4,7 @@
 
 ## 1. Agent topology
 
-Preserve approved Profile Agent → Planning Agent → Review Agent and orchestrator (requirements §12). Replan is a mode of same pipeline, not a fourth independent planner. Explanation is a read-side module using facts from decisions, not a mandatory extra LLM call. Effort suggestion optionally uses isolated estimate adapter (D-11). Spring AI `ChatClient` adapters with explicit per-role prompt and structured response; actual model/provider/9router endpoint and authentication pending integration spike. Agents cannot invoke write tools, access DB, read JWTs, or change user data. No framework-specific multi-agent runtime needed beyond orchestration service and Spring AI.
+Preserve approved Profile Agent → Planning Agent → Review Agent and orchestrator (requirements §12). Replan is a mode of same pipeline, not a fourth independent planner. Explanation is a read-side module using facts from decisions, not a mandatory extra LLM call. Effort suggestion optionally uses isolated estimate adapter (D-11). Spring AI `ChatClient` adapters with explicit per-role prompt and structured response; OpenAI through an OpenAI-compatible endpoint and Ollama are the providers selected by the owner on 2026-12-16; specific models, endpoint configuration, authentication and provider selection or switching remain open pending integration spikes. Runtime integration has not yet been verified. Agents cannot invoke write tools, access DB, read JWTs, or change user data. No framework-specific multi-agent runtime needed beyond orchestration service and Spring AI.
 
 ```mermaid
 flowchart TD

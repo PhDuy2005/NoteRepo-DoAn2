@@ -1,8 +1,10 @@
 # W6 — Sinh, xem xét và áp dụng kế hoạch
 
-**Status: PROPOSED / CHỜ OWNER REVIEW.** Ngày 2026-12-16; baseline khảo sát `31223e5`, working tree ban đầu sạch. Yêu cầu lập plan và wireframe không cấp quyền triển khai, không duyệt phương án hay sửa approved requirements.
+**Status: OWNER APPROVED — KẾ HOẠCH.** Owner duyệt ngày 2026-12-16 sau khi review; baseline khảo sát `31223e5`, working tree ban đầu sạch. Các quyết định cụ thể còn OPEN trong ADR vẫn cần được giải quyết; việc duyệt plan không tự chọn phương án chưa được chỉ định hoặc xác nhận triển khai/nghiệm thu.
 
 DB worker, Profile–Planning–Review, draft review và explicit Apply, stale protection, overload và FE tích hợp thật.
+
+Quyết định của owner ngày 2026-12-16: hỗ trợ OpenAI qua endpoint tương thích OpenAI và Ollama; xem [W6-02](W6-generation/minor-adr.md) để biết các chi tiết còn mở.
 
 ## Chỉ mục
 

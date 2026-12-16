@@ -4,7 +4,7 @@
 
 | ID | Điều kiện | Planned evidence |
 |---|---|---|
-| W6-AC01 | UC05 có ba role AI thực; snapshot tối thiểu không PII, output strict untrusted | Fake-provider contract + real-model spike |
+| W6-AC01 | UC05 có ba role AI thực; snapshot tối thiểu không PII, output strict untrusted | Kiểm thử contract bằng fake provider và spike model thật riêng cho OpenAI qua endpoint tương thích OpenAI và Ollama |
 | W6-AC02 | Run durable, bounded queue/lease/recovery, late result không publish | Restart/CAS/deadline fault injection |
 | W6-AC03 | Chỉ validated fresh draft publish, active không đổi trước Apply | Integration và provider timeout/429/malformed fallback |
 | W6-AC04 | UC06 review/Apply/discard explicit; stale/race/replay an toàn | MySQL transactional tests, exact digest/precondition |

@@ -11,8 +11,8 @@ flowchart LR
   Student --> Vue[Vue SPA]
   Vue -->|HTTPS JSON Bearer JWT| BE[Spring Boot modular monolith]
   BE --> DB[(MySQL 8.4)]
-  BE -->|De-identified structured requests| Router[9router]
-  Router --> OpenAI[OpenAI model]
+  BE -->|De-identified structured requests| OpenAI[OpenAI-compatible endpoint]
+  BE -->|De-identified structured requests| Ollama[Ollama]
   BE --> Health[Actuator health / safe metrics]
 ```
 
@@ -97,4 +97,4 @@ Vue/TS + routing + typed API client; Pinia/Vite proposed, pending D-12. Screens 
 
 ## Deployment and security
 
-One Spring process + MySQL; static Vue via reverse proxy; same-origin `/api` in production, explicit dev CORS; HTTPS, request size/rate limits login/register/planning, DB network isolation/TLS where applicable, external secrets for JWT and 9router. Do not include keys/passwords in Git or agent prompts. Health no details; log requestId/runId/error code and timing, not sensitive payloads. User role only own domain objects; ADMIN account management does not imply access to student data. Authorization from authenticated principal, never body userId. Recovery: DB backups and restore rehearsal; persist revisions/check-ins before HTTP success, no in-memory-only state. CI existing quality gates, add domain tests; require review before merge (branch protection not verified).
+One Spring process + MySQL; static Vue via reverse proxy; same-origin `/api` in production, explicit dev CORS; HTTPS, request size/rate limits login/register/planning, DB network isolation/TLS where applicable, external secrets for JWT and provider authentication where required. Do not include keys/passwords in Git or agent prompts. Health no details; log requestId/runId/error code and timing, not sensitive payloads. User role only own domain objects; ADMIN account management does not imply access to student data. Authorization from authenticated principal, never body userId. Recovery: DB backups and restore rehearsal; persist revisions/check-ins before HTTP success, no in-memory-only state. CI existing quality gates, add domain tests; require review before merge (branch protection not verified).
