@@ -1,0 +1,74 @@
+﻿<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyFlow · Đề xuất W6</title>
+<style>
+body{margin:auto;max-width:1100px;padding:4vw;font:16px/1.55 system-ui;color:#1c2938;background:#f5f7fa}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #c4cdd8;padding-bottom:18px;color:#39529e}
+button,select,article,aside,section{font:inherit;border:1px solid #dde3ea;border-radius:10px;background:white;color:inherit;padding:12px}
+button,select,summary{cursor:pointer}button{background:#39529e;color:white;font-weight:600}
+button+button{background:white;color:#39529e}article{padding:3%;margin:20px 0}
+h1{font-size:clamp(24px,4vw,34px);margin-bottom:8px}
+aside{background:#eaf0ff;margin:16px 0}.risk{background:#fff1ef;color:#a02222}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:20px 0}
+section{padding:9px;font-size:14px}details{background:#eaf0ff;padding:8px;border-radius:6px;margin-top:12px}
+summary{color:#39529e;font-weight:600}strong{color:#2b7951}
+@media(max-width:950px){.grid{grid-template-columns:1fr}section{padding:12px}button{width:100%}}
+</style>
+<header><b>StudyFlow / Lập kế hoạch</b>
+<label>Đề xuất W6 · Mô phỏng
+<select id="scenario" onchange="show(this.value)">
+<option value="start">Bắt đầu</option><option value="run">Đang tạo</option>
+<option value="draft">Bản nháp</option><option value="fallback">AI gián đoạn</option>
+<option value="zero">Hết giờ rảnh</option><option value="empty">Thiếu công việc</option>
+<option value="error">Tạo thất bại</option><option value="stale">Dữ liệu đã đổi</option>
+<option value="active">Đang áp dụng</option></select></label></header>
+<h1>Kế hoạch học tập tuần</h1>
+<label>Tuần học <select id="week" onchange="show('start')"><option>14 – 20/12/2026</option><option>21 – 27/12/2026</option></select></label>
+<main id="panel" aria-live="polite"></main>
+<small>Dữ liệu minh họa · Chọn tình huống ở đầu trang để xem từng trạng thái. Không lưu thay đổi.</small>
+<script>
+let timer,source
+const button=(text,state)=>`<button onclick="show('${state}')">${text}</button>`
+function show(state){
+ clearTimeout(timer)
+ scenario.value=state
+ week.disabled=state==='run'
+ const messages={
+ start:'Đã thiết lập thời gian rảnh. Có 3 công việc cần xếp trong tuần.',
+ run:'Đang phân tích khối lượng, xếp lịch và kiểm tra các ràng buộc…',
+ empty:'Không có công việc đủ điều kiện. Kiểm tra danh sách công việc hoặc chọn tuần khác.',
+ zero:'Bản nháp trống · Không còn giờ rảnh. Chưa xếp được 4 giờ cho 3 công việc. Hãy kiểm tra thời gian rảnh.',
+ error:'Chưa tạo được bản nháp hợp lệ. Bạn có thể thử lại với tuần đã chọn.',
+ stale:'Dữ liệu đã thay đổi. Bản nháp cũ không thể áp dụng. Hãy tạo lại để kiểm tra lịch mới.'
+ }
+ if(messages[state]){
+ panel.innerHTML=`<article><h2>${messages[state]}</h2><p>Lịch đang áp dụng vẫn được giữ nguyên.</p>${['run','empty','zero'].includes(state)?'':button(state==='start'?'Tạo kế hoạch tuần':'Tạo lại kế hoạch','run')}</article>`
+ if(state==='run')timer=setTimeout(()=>show('draft'),1800)
+ return
+ }
+ const active=state==='active'
+ if(!active)source=state
+ const day=14+7*week.selectedIndex
+ const slots={
+ 0:['08:00–09:00','Ôn đại số','Ưu tiên vì sắp đến hạn vào thứ Ba.'],
+ 2:['14:00–15:00','Viết báo cáo','Còn một giờ trống trước hạn thứ Năm.'],
+ 4:['09:00–10:00','Làm bài tập SQL','Chỉ còn một giờ phù hợp trước hạn Chủ nhật.']
+ }
+ panel.innerHTML=`<article><nav><h2>${active?'Lịch đang áp dụng':'Duyệt bản nháp'}</h2>
+ <strong>${active?'Đã áp dụng':'Chưa thay đổi lịch hiện tại'}</strong></nav>
+ ${source==='fallback'?'<aside>AI tạm gián đoạn. Hệ thống đã dùng quy tắc xếp lịch và kiểm tra ràng buộc.</aside>':''}
+ <b>Cần 4 giờ · Có thể xếp 3 giờ · Đã xếp 3 giờ · 3 công việc</b>
+ <aside class="risk"><b>Quá tải · Thiếu 1 giờ</b><br>Làm bài tập SQL còn 1 giờ chưa xếp trước hạn 18:00 ngày ${day+6}/12. Các khung giờ phù hợp đã kín.</aside>
+ Chọn buổi học để xem lý do xếp lịch.
+ <div class="grid">${Array.from({length:7},(_,i)=>{
+ const s=slots[i]
+ return `<section><b>${i===6?'CN':'T'+(i+2)} · ${day+i}/12</b>${s?`<details><summary>${s[0]}<br>${s[1]}</summary>${s[2]}</details>`:'<br>—'}</section>`
+ }).join('')}</div>
+ <footer>${active?'Lịch tuần đã cập nhật.':button('Xác nhận áp dụng kế hoạch','active')+button('Chọn lại tuần và tạo lại','start')}</footer></article>`
+}
+show('start')
+</script>
+</html>
