@@ -15,3 +15,6 @@
 
 Điều tra dùng 3 agent Terra/Luna (không vượt cap 4), sau đó 1 6.3-Astra vẽ wireframe. Không đo DB, latency/provider hay kiểm chứng runtime. Không có dev-note W5/W6 ở giai đoạn lập plan.
 
+
+
+Current implementation and test results: [dev-note](../../dev-note/W6-generation/evidence.md).

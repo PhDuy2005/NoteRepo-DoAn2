@@ -23,3 +23,6 @@ Kiểm chứng provider dự kiến: cấu hình và kiểm thử riêng OpenAI 
 
 **NOT RUN — chưa chạy kiểm thử ứng dụng W6 hay benchmark trong lượt lập kế hoạch này.** Đây là trạng thái lịch sử của lượt lập kế hoạch, không kết luận W5 chưa triển khai hoặc phủ nhận kết quả W5; xem [dev-note W5](../../dev-note/W5-planning-foundation.md) để biết kết quả thực tế. Không có bằng chứng PASS runtime W6 trong lượt này. Khi triển khai tạo dev-note với PASS/FAIL/NOT RUN, exact commands, datasource guard, run IDs và evidence; liên kết từ đây và Evidence đến report đó. Không tạo dev-note placeholder.
 
+
+
+Current implementation and test results: [dev-note](../../dev-note/W6-generation/test-plan-report.md).
