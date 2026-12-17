@@ -6,15 +6,27 @@ import BaseTextField from './BaseTextField.vue';
 describe('BaseTextField date and time picker', () => {
   it('preserves the local date format when a picker selection is applied', async () => {
     const wrapper = mount(BaseTextField, { attachTo: document.body, props: { modelValue: '2026-12-14', type: 'date', label: 'Ngày', required: true } });
-    expect(wrapper.get('input[type="date"]').attributes('required')).toBeDefined();
+    expect(wrapper.get('input[role="combobox"]').attributes('required')).toBeDefined();
     expect(wrapper.getComponent(VueDatePicker).props('modelType')).toBe('yyyy-MM-dd');
-    await wrapper.get('button').trigger('click');
-    await flushPromises();
-    expect(wrapper.text()).toContain('Chọn');
-    expect(wrapper.text()).toContain('Hủy');
     wrapper.getComponent(VueDatePicker).vm.$emit('update:model-value', '2026-12-15');
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['2026-12-15']);
     wrapper.unmount();
+  });
+
+  it('keeps date bounds out of datetime and time picker configuration', async () => {
+    const wrapper = mount(BaseTextField, { props: { modelValue: '2026-12-14T10:00', type: 'datetime-local', min: '2026-12-14T09:00', max: '2026-12-14T18:00' } });
+    expect(wrapper.getComponent(VueDatePicker).props('minDate')).toBeUndefined();
+    expect(wrapper.getComponent(VueDatePicker).props('maxDate')).toBeUndefined();
+    await wrapper.setProps({ type: 'text', pickerMode: 'time', modelValue: '24:00', min: '08:00', max: '24:00' });
+    expect(wrapper.getComponent(VueDatePicker).props('minDate')).toBeUndefined();
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('24:00');
+  });
+
+  it.each(['date', 'datetime-local'] as const)('exposes the field label as the %s picker input name', (type) => {
+    const wrapper = mount(BaseTextField, { props: { modelValue: '', type, label: 'Deadline' } });
+    const input = wrapper.get('input[role="combobox"]');
+    expect(input.attributes('aria-label')).toBe('Deadline');
+    expect(wrapper.get('label').attributes('for')).toBe(input.attributes('id'));
   });
 
   it('preserves the 24:00 end boundary until the user chooses another time', async () => {
@@ -33,7 +45,7 @@ describe('BaseTextField date and time picker', () => {
   it('disables both input and picker together', () => {
     const wrapper = mount(BaseTextField, { props: { modelValue: '', type: 'date', label: 'Ngày', disabled: true } });
     expect(wrapper.get('input').attributes('disabled')).toBeDefined();
-    expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+    expect(wrapper.getComponent(VueDatePicker).props('disabled')).toBe(true);
   });
 
   it('accepts typed 24:00 and keeps the picker accessible by a named button', async () => {
@@ -101,8 +113,20 @@ describe('BaseTextField date and time picker', () => {
     const input = wrapper.get('input').element as HTMLInputElement;
     expect(input.validity.valueMissing).toBe(true);
     await wrapper.setProps({ modelValue: '2026-12-13' });
-    expect(input.validity.rangeUnderflow).toBe(true);
+    await flushPromises();
+    expect(input.validity.customError).toBe(true);
     await wrapper.setProps({ modelValue: '2026-12-22' });
-    expect(input.validity.rangeOverflow).toBe(true);
+    await flushPromises();
+    expect(input.validity.customError).toBe(true);
+    await wrapper.setProps({ modelValue: '2026-12-18' });
+    await flushPromises();
+    expect(input.validity.valid).toBe(true);
+    expect(wrapper.getComponent(VueDatePicker).props('minDate')).toBeInstanceOf(Date);
+    expect(wrapper.getComponent(VueDatePicker).props('maxDate')).toBeInstanceOf(Date);
+    await wrapper.setProps({ modelValue: '2026-12-13' });
+    await flushPromises();
+    await wrapper.setProps({ type: 'text' });
+    await flushPromises();
+    expect((wrapper.get('input').element as HTMLInputElement).validity.customError).toBe(false);
   });
 });

@@ -100,7 +100,7 @@ async function handleLogout() {
       <p role="status">Chế độ mô phỏng: dữ liệu chỉ dùng để minh họa.</p>
       <RouterView />
     </template>
-    <RouterView v-else-if="route.name === 'profile' || route.name === 'availability' || route.name === 'courses' || route.name === 'tasks'" />
+    <RouterView v-else-if="route.name === 'profile' || route.name === 'availability' || route.name === 'courses' || route.name === 'tasks' || route.name === 'planner' || route.name === 'calendar'" />
     <StateView v-else state="empty" title="Chức năng lập kế hoạch chưa khả dụng" description="API dữ liệu học tập chưa được tích hợp." />
   </AppShell>
 </template>

@@ -14,6 +14,8 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock('@/stores/planStore', () => ({ usePlanStore: () => store }));
+vi.mock('@/stores/authStore', () => ({ useAuthStore: () => ({ token: null, user: null, isAuthenticated: false }) }));
+vi.mock('@/config/runtimeMode', () => ({ isMockMode: true }));
 
 describe('PlannerView week generation', () => {
   beforeEach(() => {

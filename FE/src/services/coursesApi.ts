@@ -25,6 +25,9 @@ export interface Impact {
   blocked: boolean;
   confirmationFingerprint: string;
 }
+export interface ArchivePlanRevision { planId: number; weekStart: string; revisionId: number; baseActiveRevisionId: number | null }
+export interface ArchivePlanPreparation { courseId: number; inputVersion: number; confirmationFingerprint: string; revisions: ArchivePlanRevision[] }
+export interface ArchiveApplyReceipt { courseId: number; inputVersion: number; confirmationFingerprint: string; revisions: ArchivePlanRevision[]; [key: string]: unknown }
 export interface Versioned<T> {
   value: T;
   inputVersion: number;
@@ -34,6 +37,13 @@ function object(x: unknown): x is Record<string, unknown> {
 }
 function integer(x: unknown): x is number {
   return Number.isSafeInteger(x) && (x as number) >= 0;
+}
+function positiveId(x: unknown): x is number { return Number.isSafeInteger(x) && (x as number) > 0; }
+function nullableId(x: unknown): x is number | null { return x === null || positiveId(x); }
+function archiveRevisions(x: unknown): x is ArchivePlanRevision[] {
+  if (!Array.isArray(x) || !x.every(r => object(r) && positiveId(r.planId) && typeof r.weekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.weekStart) && positiveId(r.revisionId) && nullableId(r.baseActiveRevisionId))) return false;
+  const keys = x.map(r => `${r.planId}:${r.weekStart}`);
+  return new Set(keys).size === keys.length && new Set(x.map(r => r.revisionId)).size === x.length;
 }
 function course(x: unknown): Course {
   if (
@@ -140,5 +150,19 @@ export const coursesApi = {
         return { course: course(x.course), impact: impact(x.impact) };
       },
     );
+  },
+  prepareArchivePlans(id: number, fingerprint: string, version: number) {
+    return request(`/${id}/archive-plan-drafts`, { method: 'POST', headers: { 'If-Match': `"input-${version}"` }, body: JSON.stringify({ confirmationFingerprint: fingerprint }) }, x => {
+      if (!object(x) || x.courseId !== id || !integer(x.inputVersion) || x.inputVersion !== version || x.confirmationFingerprint !== fingerprint || !archiveRevisions(x.revisions)) throw new HttpClientError(200, 'Phản hồi bản nháp lưu trữ không hợp lệ.');
+      return x as unknown as ArchivePlanPreparation;
+    });
+  },
+  async archiveAndApply(id: number, prepared: ArchivePlanPreparation, key: string) {
+    const result = await request(`/${id}/archive-and-apply`, { method: 'POST', headers: headers(key, prepared.inputVersion), body: JSON.stringify({ confirmed: true, confirmationFingerprint: prepared.confirmationFingerprint, revisions: prepared.revisions }) }, x => {
+      if (!object(x) || x.courseId !== id || x.confirmationFingerprint !== prepared.confirmationFingerprint || !integer(x.inputVersion) || x.inputVersion < prepared.inputVersion || !archiveRevisions(x.revisions) || x.revisions.length !== prepared.revisions.length || !prepared.revisions.every(expected => (x.revisions as ArchivePlanRevision[]).some(actual => actual.planId === expected.planId && actual.weekStart === expected.weekStart && actual.revisionId === expected.revisionId && actual.baseActiveRevisionId === expected.baseActiveRevisionId))) throw new HttpClientError(200, 'Biên nhận lưu trữ và áp dụng không khớp với các tuần đã xác nhận.');
+      return x as unknown as ArchiveApplyReceipt;
+    });
+    if (result.value.inputVersion !== result.inputVersion) throw new HttpClientError(200, 'Phiên bản biên nhận không khớp.');
+    return result;
   },
 };

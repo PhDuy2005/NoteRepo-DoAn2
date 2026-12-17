@@ -9,9 +9,11 @@ const props = withDefaults(
   defineProps<{
     session: StudySession;
     compact?: boolean;
+    readOnly?: boolean;
   }>(),
   {
     compact: false,
+    readOnly: false,
   },
 );
 
@@ -69,7 +71,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
         <span>Xung đột lịch bận: {{ session.conflictReason || 'Trùng khung giờ bận cố định (đã ghi đè thủ công)' }}</span>
       </p>
 
-      <div v-if="!compact" class="sf-session-card__actions">
+      <div v-if="!compact && !readOnly" class="sf-session-card__actions">
         <BaseButton
           v-if="session.status !== 'draft'"
           size="sm"

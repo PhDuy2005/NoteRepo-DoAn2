@@ -1,0 +1,38 @@
+﻿import { afterEach, describe, expect, it, vi } from 'vitest';
+import { planningApi } from './planningApi';
+
+describe('planningApi', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('creates runs with the week and an opaque idempotency key', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 202, error: null, message: 'ok', data: { runId: 9, weekStart: '2026-12-14', status: 'QUEUED', revisionId: null, errorCode: null } }), { status: 202, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    expect(await planningApi.start('2026-12-14', 'stable-key')).toMatchObject({ runId: 9, status: 'QUEUED' });
+    const [, options] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(options.headers).get('Idempotency-Key')).toBe('stable-key');
+    expect(JSON.parse(String(options.body))).toEqual({ weekStart: '2026-12-14' });
+  });
+  it.each([
+    ['SUCCEEDED', null, null], ['SUCCEEDED', 2, 'ERROR'],
+    ['QUEUED', 2, null], ['RUNNING', 2, null], ['FAILED', 2, 'ERROR'], ['STALE', 2, null],
+  ])('rejects inconsistent run %s revision %s error %s', async (status, revisionId, errorCode) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: { runId: 9, weekStart: '2026-12-14', status, revisionId, errorCode } }), { status: 200, headers: { 'content-type': 'application/json' } })));
+    await expect(planningApi.run('9')).rejects.toThrow();
+  });
+  it('uses the quoted input version for apply and POSTs discard without a body', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: { planId: 2, revisionId: 7, inputVersion:13, appliedAt:'2026-12-16T10:00:00Z' } }), { status: 200, headers: { 'content-type': 'application/json' } })).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(planningApi.apply(2, 7, 12, 'apply-key')).resolves.toMatchObject({ planId:2, revisionId:7, inputVersion:13 });
+    await planningApi.discard(2, 7, 12);
+    expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('If-Match')).toBe('"input-12"');
+    expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('Idempotency-Key')).toBe('apply-key');
+    expect(fetcher.mock.calls[1]![0]).toBe('/api/v1/plans/2/revisions/7/discard');
+  });
+  it('reuses the same run idempotency key after an uncertain network failure', async () => {
+    const fetcher = vi.fn().mockRejectedValueOnce(new Error('connection lost')).mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 202, error: null, message: 'ok', data: { runId: 11, weekStart: '2026-12-14', status: 'QUEUED', revisionId: null, errorCode: null } }), { status: 202, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(planningApi.start('2026-12-14')).rejects.toThrow();
+    await planningApi.start('2026-12-14');
+    expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('Idempotency-Key')).toBe(new Headers(fetcher.mock.calls[1]![1]?.headers).get('Idempotency-Key'));
+  });
+});
+

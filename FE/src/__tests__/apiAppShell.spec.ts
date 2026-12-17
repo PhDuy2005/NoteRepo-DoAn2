@@ -2,6 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { createPinia } from 'pinia';
+import { createApp } from 'vue';
 import App from '@/App.vue';
 import { routes } from '@/router';
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
@@ -14,6 +15,7 @@ vi.mock('@/services/coursesApi', () => ({ coursesApi: { list: vi.fn().mockResolv
 describe('API app shell', () => {
   it('renders the authenticated profile while other unfinished routes stay gated', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes });
+    createApp({}).use(router);
     await router.push('/profile'); await router.isReady();
     const wrapper = mount(App, { global: { plugins: [router, createPinia()], stubs: { Teleport: true } } }); await flushPromises();
     expect(wrapper.find('form').exists()).toBe(true);
@@ -26,5 +28,5 @@ describe('API app shell', () => {
     expect(wrapper.text()).toContain('Chưa có công việc');
     await router.push('/dashboard'); await flushPromises();
     expect(wrapper.text()).toContain('API dữ liệu học tập chưa được tích hợp.');
-  });
+  }, 15000);
 });

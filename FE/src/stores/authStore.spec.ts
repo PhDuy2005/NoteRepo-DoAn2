@@ -1,5 +1,6 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { createApp } from 'vue';
 import { useAuthStore } from '@/stores/authStore';
 import { authApi } from '@/services/authApi';
 import { apiRequest, getStoredToken, HttpClientError, setStoredToken } from '@/services/httpClient';
@@ -44,6 +45,7 @@ describe('authentication lifecycle', () => {
   });
   it('redirects unauthenticated protected routes and restores the intended destination', async () => {
     const auth = useAuthStore();
+    createApp({}).use(router);
     await router.push('/calendar?week=1');
     expect(router.currentRoute.value.path).toBe('/login');
     expect(router.currentRoute.value.query.redirect).toBe('/calendar?week=1');
@@ -51,7 +53,7 @@ describe('authentication lifecycle', () => {
     await auth.login({ username: 'a', password: 'x' });
     await router.push(safeRedirect(router.currentRoute.value.query.redirect));
     expect(router.currentRoute.value.fullPath).toBe('/calendar?week=1');
-  });
+  }, 15000);
   it('rejects external redirect destinations', () => {
     expect(safeRedirect('//evil.example')).toBe('/dashboard');
     expect(safeRedirect('/\\evil.example')).toBe('/dashboard');

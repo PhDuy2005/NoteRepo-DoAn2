@@ -6,6 +6,8 @@ import type { StudySession } from '@/types/study';
 
 const mocks = vi.hoisted(() => ({ getStore: vi.fn() }));
 vi.mock('@/stores/planStore', () => ({ usePlanStore: mocks.getStore }));
+vi.mock('@/stores/authStore', () => ({ useAuthStore: () => ({ token: null, user: null, isAuthenticated: false }) }));
+vi.mock('@/config/runtimeMode', () => ({ isMockMode: true }));
 
 const session: StudySession = {
   id: 's1', taskId: 't1', courseId: 'c1', courseCode: 'C1', courseColor: '#000',

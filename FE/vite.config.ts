@@ -2,6 +2,8 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
+const apiProxyTarget = process.env.W6_API_PROXY_TARGET || 'http://localhost:8080';
+
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -13,12 +15,14 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
+        target: apiProxyTarget,
+        // Preserve the browser host so the backend sees the proxied request as same-origin.
+        changeOrigin: false,
       },
       '/actuator': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
+        target: apiProxyTarget,
+        // Preserve the browser host so the backend sees the proxied request as same-origin.
+        changeOrigin: false,
       },
     },
   },
