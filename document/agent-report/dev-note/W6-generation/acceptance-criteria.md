@@ -13,4 +13,23 @@
 | AC07 | PASS | Owner 401/foreign 404, envelope/status/If-Match, Location/no-store, replay and raw empty 204; bounded queue 429/Retry-After evidence and handler tests |
 | AC08 | PASS | Provider normal/overload/failure samples for both providers, canonical terminal/UI timings, versions/config/hash and persisted provenance. Small samples are exploratory, not broad NFR proof |
 
-Release Gate B: **PASS for W6 local scope**. No product AC is waived. Coverage combines unit, integration, source, HTTP and browser evidence at their stated scopes. W8 pin/check-in HTTP creation is unavailable; guarded integration fixtures verify those archive invariants. See the report for exact skips, fault-injection strategy and measurement limits.
+Historical pre-remediation assessment: Release Gate B was reported **PASS for W6 local scope**. Current remediation status is OPEN as recorded below. No product AC is waived. Coverage combines unit, integration, source, HTTP and browser evidence at their stated scopes. W8 pin/check-in HTTP creation is unavailable; guarded integration fixtures verify those archive invariants. See the report for exact skips, fault-injection strategy and measurement limits.
+
+## Post-review remediation acceptance - 2026-12-17
+
+Historical checkpoint before final independent review and full regression; see the current consolidated report. F01 and F05 lifecycle changes and F06 overflow validation have targeted passing checks; coverage and runtime acceptance are not yet complete. F02/F03 concurrency and F04 frontend changes require their own final evidence. Release Gate B is not closed by the intermediate test results.
+
+## Finding register - current remediation status
+
+| Finding | Verified cause | Change and test mapping | Status |
+|---|---|---|---|
+| F01 | Ordinary Apply changed the pointer without superseding the previous ACTIVE revision. | Apply now supersedes it within the existing transaction; `secondApplySupersedesFirstActiveRevision` checks three Applies, pointer, single ACTIVE and replay. Receipt-failure rollback is covered by the transaction suite. | PASS; full backend gate and applicable opt-ins passed. |
+| F02 | Receipt consistent read preceded the owner lock, allowing a stale MySQL snapshot. | Lock owner first; transaction tests force ordering for same/different payload and keys and failure rollback. | PASS; full backend gate and applicable opt-ins passed. |
+| F03 | Queue count could use a snapshot established before queue lock. | Current locking read under queue lock; tests force near-capacity contention, full/replay and worker interaction. | PASS; full backend gate and applicable opt-ins passed. |
+| F04 | Stale UI instructed an unavailable discard operation. | Disable actions, guide regeneration, refresh on conflict and handle refresh failure; component tests cover mock conflict, retry and regeneration. | PASS; FE gates and real browser/API scenarios passed. |
+| F05 | Worker discarded the replaced draft. | Domain supersede supports DRAFT and ACTIVE; worker supersedes previous draft. Tests cover replacement, stale/failed regeneration, archive-only guard and illegal transitions. | PASS; full backend gate and applicable opt-ins passed. |
+| F06 | Ordinary If-Match parsing did not catch numeric overflow; archive parser already caught it. | Map overflow to validation error; test malformed, missing, negative, leading zero, overflow and valid maximum/stale. | PASS; full backend gate and applicable opt-ins passed. |
+
+Independent review: transaction workstream reviewed lifecycle; lifecycle workstream reviewed frontend; frontend workstream independently reviewed backend production and concurrency tests. The coordinator reviewed evidence and status. Frontend refresh failure and weak test assertions found in review were addressed. Release Gate B remains OPEN due to the existing inconsistent runtime plan.
+
+Git checkpoint: branch `w6`, baseline `0f5d80b6bd2a7a1326a2c98f884fe78c3da19151`; no remediation commits. Changed source includes revision lifecycle, command/worker services, queue repository/service and PlannerView; test files include lifecycle, command, Apply concurrency, queue consistency and PlannerFallback. Dev-note index, acceptance, evidence, report and ADR were updated. The pre-existing untracked root `.gitignore` is preserved.

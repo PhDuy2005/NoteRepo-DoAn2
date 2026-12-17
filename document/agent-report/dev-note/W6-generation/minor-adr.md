@@ -15,3 +15,7 @@
 W6-01/03/04/05 implementation choices are selected under the authorized implementation scope and verified in the final report; historical plan proposals are not relabeled as new owner product approvals. W6-02/06 retain the direct owner decisions above. D-13 public deployment/retention remains outside local W6 completion.
 
 Fault coverage uses meaningful transaction boundaries: failures before/after task mutation and after receipt persistence/flush assert rollback of every affected course/task/revision/version/receipt, including both weeks and history/pins. Pure managed-entity mutations share that transaction; late persistence failure checks their full rollback rather than adding production-only test hooks after each assignment. Forced edit-first and archive-first DB lock waits complete the concurrency checks. This is a test-strategy adjustment, not a relaxation of atomicity or stale protection.
+
+## Remediation decision - 2026-12-17
+
+Decision: reuse the domain `supersede` transition for both a replaced DRAFT and a replaced ACTIVE revision. Explicit discard remains DRAFT to DISCARDED. Rationale: both are historical replacements under the approved lifecycle, while preserving separate explicit user intent. Illegal transitions remain rejected. This is an implementation choice, not an amendment to approved requirements.

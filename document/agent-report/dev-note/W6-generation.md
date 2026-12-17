@@ -1,6 +1,8 @@
 # W6 Generation - development note
 
-**COMPLETE - W6 technical gates and Release Gate B PASS, 2026-12-17.** Generate, strict three-role AI or validated fallback, explicit review/Apply/discard and confirmed multiweek archive are implemented and verified. See the [final report](W6-generation/test-plan-report.md#final-verification---2026-12-17) and [AC register](W6-generation/acceptance-criteria.md).
+**READY FOR OWNER REVIEW - Release Gate B remains OPEN.** Completion audit and fresh backend/frontend gates passed. Remediation gates and observed workflows passed; one pre-existing plan with multiple ACTIVE revisions requires owner review and an approved data disposition. See the [consolidated remediation report](W6-generation/test-plan-report.md#consolidated-remediation-report---2026-12-17). Earlier W6 gate results below are historical. Generate, strict three-role AI or validated fallback, explicit review/Apply/discard and confirmed multiweek archive are implemented and verified. See the [final report](W6-generation/test-plan-report.md#historical-final-verification---2026-12-17-before-remediation) and [AC register](W6-generation/acceptance-criteria.md).
+
+The following phase table records historical pre-remediation results.
 
 | Phase | Status | Evidence |
 |---|---|---|
