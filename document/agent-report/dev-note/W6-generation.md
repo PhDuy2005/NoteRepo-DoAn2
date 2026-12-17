@@ -11,7 +11,7 @@
 | E - FE | PASS | 210 tests, type-check/build, coordinator source/visual review, real browser workflows |
 | F - verification/handover | PASS | Final quality gates, source/artifact audit and recorded measurements |
 
-Work remains local and uncommitted on `w6`, based on `785186238ff428e66e0088e171b17c452e244803`. Approved requirements are unchanged. No implementation commit/push was performed. Public deployment/retention policy is outside this local verification; no additional owner environment input is needed for the verified setup.
+Published on `w6` in commits `3e3f458`, `f962315`, and `ba2ae07`, based on `785186238ff428e66e0088e171b17c452e244803`. Approved requirements are unchanged. Public deployment/retention policy is outside this local verification; no additional owner environment input is needed for the verified setup.
 
 - [Root Requirements](W6-generation/requirements.md)
 - [Detail Design](W6-generation/detail-design.md)
