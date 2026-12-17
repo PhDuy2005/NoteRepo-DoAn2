@@ -1,0 +1,229 @@
+package com.uit.se.doan2.edumate.planning.service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.util.HexFormat;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import com.uit.se.doan2.edumate.common.error.AppException;
+import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
+import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
+import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
+import com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository;
+import com.uit.se.doan2.edumate.profile.domain.entity.CommandReceipt;
+import com.uit.se.doan2.edumate.profile.repository.CommandReceiptRepository;
+import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
+
+@Service
+public class PlanningCommandService {
+    private static final String STALE_PLAN = "STALE_PLAN";
+
+    private static final String APPLY = "PLAN_APPLY", DISCARD = "PLAN_DISCARD";
+    private final WeeklyStudyPlanRepository plans;
+    private final PlanRevisionRepository revisions;
+    private final PlanSessionRepository sessions;
+    private final StudentProfileRepository profiles;
+    private final CommandReceiptRepository receipts;
+    private final Clock clock;
+    private final ObjectMapper mapper;
+    private final PlanningSnapshotService snapshots;
+
+    public PlanningCommandService(
+            WeeklyStudyPlanRepository plans,
+            PlanRevisionRepository revisions,
+            PlanSessionRepository sessions,
+            StudentProfileRepository profiles,
+            CommandReceiptRepository receipts,
+            Clock clock,
+            ObjectMapper mapper,
+            PlanningSnapshotService snapshots) {
+        this.plans = plans;
+        this.revisions = revisions;
+        this.sessions = sessions;
+        this.profiles = profiles;
+        this.receipts = receipts;
+        this.clock = clock;
+        this.mapper = mapper;
+        this.snapshots = snapshots;
+    }
+
+    public record Receipt(
+            long planId, long revisionId, long inputVersion, java.time.Instant appliedAt) {}
+
+    @Transactional
+    public Receipt apply(long owner, long planId, long revisionId, String match, String key) {
+        requireKey(key);
+        var hash = hash("apply|" + planId + "|" + revisionId + "|" + match);
+        var replay = replay(owner, APPLY, key, hash, Receipt.class);
+        if (replay != null) {
+            return replay;
+        }
+        var profile =
+                profiles.findByOwnerForUpdate(owner).orElseThrow(PlanningCommandService::missing);
+        long version = parse(match);
+        if (profile.getInputVersion() != version) {
+            throw conflict(STALE_PLAN);
+        }
+        var plan =
+                plans.findByOwnerIdAndIdForUpdate(owner, planId)
+                        .orElseThrow(PlanningCommandService::missing);
+        var rev =
+                revisions
+                        .findByOwnerIdAndPlanIdAndId(owner, planId, revisionId)
+                        .orElseThrow(PlanningCommandService::missing);
+        validateDraft(plan, rev, revisionId, version);
+        var live = snapshots.assemble(owner, plan.getWeekStart());
+        validateLive(live, plan, version);
+        var rows =
+                sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
+                        owner, planId, revisionId);
+        if (rows.isEmpty()) {
+            throw conflict("EMPTY_DRAFT");
+        }
+        var candidate =
+                rows.stream()
+                        .map(
+                                s ->
+                                        new Allocation(
+                                                s.getLogicalSessionId(),
+                                                s.getTaskId(),
+                                                java.time.LocalDateTime.ofInstant(
+                                                        s.getStartAt(), live.snapshot().zone()),
+                                                java.time.LocalDateTime.ofInstant(
+                                                        s.getEndAt(), live.snapshot().zone()),
+                                                s.isPinned(),
+                                                false))
+                        .toList();
+        var validation = PlanningEngine.validate(live.snapshot(), candidate);
+        if (!validation.valid()) {
+            throw conflict("PLAN_INVALID");
+        }
+        var now = clock.instant();
+        rev.apply(now);
+        plan.applyDraft(revisionId, now);
+        profile.bumpInputVersion();
+        var result = new Receipt(planId, revisionId, profile.getInputVersion(), now);
+        save(owner, APPLY, key, hash, (short) 200, result);
+        return result;
+    }
+
+    private void validateLive(
+            PlanningSnapshotService.Result live,
+            com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan plan, long version) {
+        if (live.inputVersion() != version
+                || !java.util.Objects.equals(
+                        live.baseActiveRevisionId(), plan.getActiveRevisionId())) {
+            throw conflict(STALE_PLAN);
+        }
+    }
+
+    private void validateDraft(
+            com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan plan,
+            com.uit.se.doan2.edumate.planning.domain.PlanRevision rev,
+            long revisionId, long version) {
+        if (!"DRAFT".equals(rev.getState())
+                || !java.util.Objects.equals(plan.getDraftRevisionId(), revisionId)) {
+            throw conflict("DRAFT_NOT_CURRENT");
+        }
+        if (isArchiveDraft(rev)) {
+            throw conflict("ARCHIVE_CONFIRMATION_REQUIRED");
+        }
+        if (rev.getInputVersion() != version
+                || !java.util.Objects.equals(
+                        rev.getBaseActiveRevisionId(), plan.getActiveRevisionId())) {
+            throw conflict(STALE_PLAN);
+        }
+    }
+
+    private boolean isArchiveDraft(com.uit.se.doan2.edumate.planning.domain.PlanRevision rev) {
+        return rev.getSummaryJson() != null
+                && rev.getSummaryJson().contains("\"archivePreparation\"");
+    }
+
+    @Transactional
+    public void discard(long owner, long planId, long revisionId, String match) {
+        var profile =
+                profiles.findByOwnerForUpdate(owner).orElseThrow(PlanningCommandService::missing);
+        long version = parse(match);
+        if (profile.getInputVersion() != version) {
+            throw conflict(STALE_PLAN);
+        }
+        var plan =
+                plans.findByOwnerIdAndIdForUpdate(owner, planId)
+                        .orElseThrow(PlanningCommandService::missing);
+        var rev =
+                revisions
+                        .findByOwnerIdAndPlanIdAndId(owner, planId, revisionId)
+                        .orElseThrow(PlanningCommandService::missing);
+        if (!"DRAFT".equals(rev.getState())
+                || !java.util.Objects.equals(plan.getDraftRevisionId(), revisionId)) {
+            throw conflict("DRAFT_NOT_CURRENT");
+        }
+        if (rev.getInputVersion() != version) {
+            throw conflict(STALE_PLAN);
+        }
+        rev.discard();
+        plan.clearDraft(revisionId, clock.instant());
+        profile.bumpInputVersion();
+    }
+
+    private <T> T replay(long owner, String op, String key, String hash, Class<T> type) {
+        var r = receipts.findByOwnerIdAndOperationAndIdempotencyKey(owner, op, key);
+        if (r.isEmpty()) {
+            return null;
+        }
+        if (!hash.equals(r.get().requestHash())) {
+            throw conflict("IDEMPOTENCY_CONFLICT");
+        }
+        return mapper.readValue(r.get().responseJson(), type);
+    }
+
+    private void save(long owner, String op, String key, String hash, short status, Object body) {
+        receipts.save(
+                new CommandReceipt(owner, op, key, hash, status, mapper.writeValueAsString(body)));
+    }
+
+    private static long parse(String h) {
+        if (h == null) {
+            throw new AppException(
+                    HttpStatus.PRECONDITION_REQUIRED, "PRECONDITION_REQUIRED", "If-Match required");
+        }
+        if (!h.matches("\\\"input-(0|[1-9][0-9]*)\\\"")) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid If-Match");
+        }
+        return Long.parseLong(h.substring(7, h.length() - 1));
+    }
+
+    private static void requireKey(String k) {
+        if (k == null || k.isBlank() || k.length() > 128) {
+            throw new AppException(
+                    HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid Idempotency-Key");
+        }
+    }
+
+    private static String hash(String s) {
+        try {
+            return HexFormat.of()
+                    .formatHex(
+                            MessageDigest.getInstance("SHA-256")
+                                    .digest(s.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static AppException missing() {
+        return new AppException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found");
+    }
+
+    private static AppException conflict(String code) {
+        return new AppException(HttpStatus.CONFLICT, code, Map.of("code", code));
+    }
+}

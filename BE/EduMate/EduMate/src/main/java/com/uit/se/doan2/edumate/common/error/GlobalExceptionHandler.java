@@ -108,6 +108,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         HttpHeaders headers = new HttpHeaders();
         headers.addAll(originalHeaders);
         headers.setCacheControl("no-store");
+        if (status.value() == 429 && "PLANNING_QUEUE_FULL".equals(code)) {
+            headers.set(HttpHeaders.RETRY_AFTER, "5");
+        }
         if (status.value() == HttpStatus.UNAUTHORIZED.value()) {
             headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }

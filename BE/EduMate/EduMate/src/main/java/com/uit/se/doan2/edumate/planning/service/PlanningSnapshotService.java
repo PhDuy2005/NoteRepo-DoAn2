@@ -36,9 +36,13 @@ public class PlanningSnapshotService {
     private final WeeklyStudyPlanRepository plans;
     private final Clock clock;
 
-    public PlanningSnapshotService(StudentProfileRepository profiles, BusyBlockRepository blocks,
-            AcademicTaskRepository tasks, PlanningSessionImpactRepository sessions,
-            WeeklyStudyPlanRepository plans, Clock clock) {
+    public PlanningSnapshotService(
+            StudentProfileRepository profiles,
+            BusyBlockRepository blocks,
+            AcademicTaskRepository tasks,
+            PlanningSessionImpactRepository sessions,
+            WeeklyStudyPlanRepository plans,
+            Clock clock) {
         this.profiles = profiles;
         this.blocks = blocks;
         this.tasks = tasks;
@@ -50,52 +54,136 @@ public class PlanningSnapshotService {
     /** The version and active allocations are read under the same owner lock as mutators. */
     @Transactional
     public Result assemble(long owner, LocalDate week) {
+        return assembleInternal(owner, week, java.util.Set.of(), java.util.Set.of(), true);
+    }
+
+    /** Capture an arbitrary impacted week with explicitly removed future course allocations. */
+    @Transactional
+    public Result assembleForArchive(
+            long owner,
+            LocalDate week,
+            java.util.Set<Long> removedAllocationIds,
+            java.util.Set<Long> archivedTaskIds) {
+        return assembleInternal(owner, week, removedAllocationIds, archivedTaskIds, false);
+    }
+
+    private Result assembleInternal(
+            long owner,
+            LocalDate week,
+            java.util.Set<Long> removedAllocationIds,
+            java.util.Set<Long> archivedTaskIds,
+            boolean restrictWeeks) {
         var p = profiles.findByOwnerForUpdate(owner).orElseThrow();
         ZoneId zone = ZoneId.of(p.getTimezone());
         Instant now = clock.instant();
         LocalDate current = LocalDate.ofInstant(now, zone).with(java.time.DayOfWeek.MONDAY);
-        if (!week.equals(current) && !week.equals(current.plusWeeks(1))) {
+        if (restrictWeeks && !week.equals(current) && !week.equals(current.plusWeeks(1))) {
             throw new IllegalArgumentException("Invalid week");
         }
-        var busy = blocks.findByOwnerIdAndArchivedAtIsNull(owner).stream().map(b ->
-                new AvailabilityEngine.BusyInterval(b.getWeekday() == null ? null : DayOfWeek.of(b.getWeekday()),
-                        b.getLocalDate(), b.getStartMinute(), b.getEndMinute())).toList();
-        var availability = AvailabilityEngine.calculate(week, zone, p.getSleepStartMinute(), p.getWakeMinute(),
-                p.getMaxDailyMinutes(), busy);
+        var busy =
+                blocks.findByOwnerIdAndArchivedAtIsNull(owner).stream()
+                        .map(
+                                b ->
+                                        new AvailabilityEngine.BusyInterval(
+                                                b.getWeekday() == null
+                                                        ? null
+                                                        : DayOfWeek.of(b.getWeekday()),
+                                                b.getLocalDate(),
+                                                b.getStartMinute(),
+                                                b.getEndMinute()))
+                        .toList();
+        var availability =
+                AvailabilityEngine.calculate(
+                        week,
+                        zone,
+                        p.getSleepStartMinute(),
+                        p.getWakeMinute(),
+                        p.getMaxDailyMinutes(),
+                        busy);
         List<Interval> unavailable = unavailable(availability);
-        var active = sessions.activeForOwner(owner);
+        var active =
+                sessions.activeForOwner(owner).stream()
+                        .filter(s -> !removedAllocationIds.contains(s.getId()))
+                        .toList();
         Map<Long, Integer> reservations = new HashMap<>();
         List<Allocation> protectedSessions = new ArrayList<>();
         classifySessions(active, week, zone, now, reservations, protectedSessions);
-        var demand = tasks.findByOwnerIdAndArchivedAtIsNullAndCompletedAtIsNull(owner).stream()
-                .map(t -> new TaskDemand(t.getId(), owner, LocalDateTime.ofInstant(t.getDeadlineAt(), zone),
-                        t.getImportanceTenths(), t.getRemainingMinutes(), reservations.getOrDefault(t.getId(), 0)))
-                .toList();
-        var snapshot = new PlanningSnapshot(owner, week, LocalDateTime.ofInstant(now, zone), zone, "W5-1",
-                p.getMaxDailyMinutes(),
-                p.getTargetSessionMinutes(), p.getPreferredPeriod(), unavailable, demand, protectedSessions);
-        Long baseRevision = plans.findByOwnerIdAndWeekStart(owner, week)
-                .map(plan -> plan.getActiveRevisionId()).orElse(null);
-        var activeInputs = active.stream().map(s -> new ActiveInput(s.getId(), s.getRevisionId(),
-                s.getLogicalSessionId(), s.getTaskId(), s.getStartAt(), s.getEndAt(), s.isPinned())).toList();
+        var demand =
+                tasks.findByOwnerIdAndArchivedAtIsNullAndCompletedAtIsNull(owner).stream()
+                        .filter(t -> !archivedTaskIds.contains(t.getId()))
+                        .map(
+                                t ->
+                                        new TaskDemand(
+                                                t.getId(),
+                                                owner,
+                                                LocalDateTime.ofInstant(t.getDeadlineAt(), zone),
+                                                t.getImportanceTenths(),
+                                                t.getRemainingMinutes(),
+                                                reservations.getOrDefault(t.getId(), 0)))
+                        .toList();
+        var snapshot =
+                new PlanningSnapshot(
+                        owner,
+                        week,
+                        LocalDateTime.ofInstant(now, zone),
+                        zone,
+                        "W5-1",
+                        p.getMaxDailyMinutes(),
+                        p.getTargetSessionMinutes(),
+                        p.getPreferredPeriod(),
+                        unavailable,
+                        demand,
+                        protectedSessions);
+        Long baseRevision =
+                plans.findByOwnerIdAndWeekStart(owner, week)
+                        .map(plan -> plan.getActiveRevisionId())
+                        .orElse(null);
+        var activeInputs =
+                active.stream()
+                        .map(
+                                s ->
+                                        new ActiveInput(
+                                                s.getId(),
+                                                s.getRevisionId(),
+                                                s.getLogicalSessionId(),
+                                                s.getTaskId(),
+                                                s.getStartAt(),
+                                                s.getEndAt(),
+                                                s.isPinned()))
+                        .toList();
         return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot);
     }
 
-    private static void classifySessions(List<PlanSession> active, LocalDate week, ZoneId zone, Instant now,
-            Map<Long, Integer> reservations, List<Allocation> protectedSessions) {
+    private static void classifySessions(
+            List<PlanSession> active,
+            LocalDate week,
+            ZoneId zone,
+            Instant now,
+            Map<Long, Integer> reservations,
+            List<Allocation> protectedSessions) {
         for (var s : active) {
             LocalDateTime start = LocalDateTime.ofInstant(s.getStartAt(), zone);
             LocalDateTime end = LocalDateTime.ofInstant(s.getEndAt(), zone);
-            boolean inWeek = !start.toLocalDate().isBefore(week) && start.toLocalDate().isBefore(week.plusWeeks(1));
+            boolean inWeek =
+                    !start.toLocalDate().isBefore(week)
+                            && start.toLocalDate().isBefore(week.plusWeeks(1));
             if (inWeek && (!s.getStartAt().isAfter(now) || s.isPinned())) {
-                protectedSessions.add(new Allocation(s.getLogicalSessionId(), s.getTaskId(), start, end,
-                        s.isPinned(), false));
+                protectedSessions.add(
+                        new Allocation(
+                                s.getLogicalSessionId(),
+                                s.getTaskId(),
+                                start,
+                                end,
+                                s.isPinned(),
+                                false));
             } else if (!inWeek && s.getEndAt().isAfter(now)) {
-                int minutes = Math.toIntExact(ChronoUnit.MINUTES.between(s.getStartAt(), s.getEndAt()));
+                int minutes =
+                        Math.toIntExact(ChronoUnit.MINUTES.between(s.getStartAt(), s.getEndAt()));
                 reservations.merge(s.getTaskId(), minutes, Math::addExact);
             }
         }
     }
+
     private static List<Interval> unavailable(AvailabilityEngine.WeekAvailability availability) {
         List<Interval> result = new ArrayList<>();
         for (var day : availability.days()) {
@@ -112,12 +200,25 @@ public class PlanningSnapshotService {
         }
         return result;
     }
+
     private static Interval interval(LocalDate date, int start, int end) {
-        return new Interval(date.atStartOfDay().plusMinutes(start), date.atStartOfDay().plusMinutes(end));
+        return new Interval(
+                date.atStartOfDay().plusMinutes(start), date.atStartOfDay().plusMinutes(end));
     }
-    public record ActiveInput(long allocationId, long revisionId, long logicalSessionId, long taskId,
-            Instant startAt, Instant endAt, boolean pinned) { }
-    public record Result(long inputVersion, Long baseActiveRevisionId, List<ActiveInput> activeInputs,
+
+    public record ActiveInput(
+            long allocationId,
+            long revisionId,
+            long logicalSessionId,
+            long taskId,
+            Instant startAt,
+            Instant endAt,
+            boolean pinned) {}
+
+    public record Result(
+            long inputVersion,
+            Long baseActiveRevisionId,
+            List<ActiveInput> activeInputs,
             PlanningSnapshot snapshot) {
         public Result {
             activeInputs = List.copyOf(activeInputs);

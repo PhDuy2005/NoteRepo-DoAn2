@@ -117,6 +117,17 @@ class BackendIntegrationTests {
         SecurityContextHolder.clearContext();
         try (Connection connection = jdbc.getDataSource().getConnection()) {
             assertEffectiveDatasourceIsIsolated(connection);
+            deleteIfTableExists(connection, "planning_run");
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("UPDATE weekly_study_plan SET active_revision_id=NULL, draft_revision_id=NULL");
+                statement.executeUpdate("UPDATE plan_session SET override_origin_allocation_id=NULL");
+                statement.executeUpdate("UPDATE plan_revision SET base_active_revision_id=NULL");
+            }
+            deleteIfTableExists(connection, "plan_warning");
+            deleteIfTableExists(connection, "plan_session");
+            deleteIfTableExists(connection, "study_session");
+            deleteIfTableExists(connection, "plan_revision");
+            deleteIfTableExists(connection, "weekly_study_plan");
             deleteIfTableExists(connection, "manual_override_audit");
             deleteIfTableExists(connection, "busy_block");
             deleteIfTableExists(connection, "academic_task");
@@ -184,7 +195,7 @@ class BackendIntegrationTests {
         assertThat(context.containsBean("adminBootstrapService")).isFalse();
         assertThat(context.containsBean("bootstrapRunner")).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(7);
+                Integer.class)).isEqualTo(8);
         assertThat(jdbc.queryForList("SELECT code FROM app_role ORDER BY code", String.class))
                 .containsExactly("ADMIN", "USER");
         JsonNode user = register("  Mixed.User  ");

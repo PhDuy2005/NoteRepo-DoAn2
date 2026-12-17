@@ -58,4 +58,7 @@ edumate:
   course:
     archive-impact:
       task: INTEGRATED
-      session: READ_ONLY
+      session: ${COURSE_ARCHIVE_SESSION_STATE:READ_ONLY}
+
+  planning:
+    archive-apply-enabled: ${PLANNING_ARCHIVE_APPLY_ENABLED:false}

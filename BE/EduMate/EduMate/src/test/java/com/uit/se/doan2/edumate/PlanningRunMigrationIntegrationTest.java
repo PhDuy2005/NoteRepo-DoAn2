@@ -1,0 +1,68 @@
+package com.uit.se.doan2.edumate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+
+class PlanningRunMigrationIntegrationTest {
+    @Test
+    void upgradesV7WithRowsAndEnforcesOwnerKeys() throws Exception {
+        String url = System.getenv("W6_UPGRADE_DB_URL");
+        Assumptions.assumeTrue(url != null, "Dedicated empty upgrade catalog not supplied");
+        String user = System.getenv("DB_USERNAME"), password = System.getenv("DB_PASSWORD");
+        if (!IsolatedTestDatasource.isAllowed(url) || !url.contains("/app_test")) {
+            throw new IllegalStateException("Unsafe");
+        }
+        try (var connection = DriverManager.getConnection(url, user, password);
+                var statement = connection.createStatement()) {
+            IsolatedTestDatasource.verify(
+                    url, url, connection.getMetaData().getURL(), connection.getCatalog());
+            try (var rows =
+                    statement.executeQuery(
+                            "SELECT COUNT(*) FROM information_schema.tables WHERE"
+                                    + " table_schema='app_test'")) {
+                rows.next();
+                if (rows.getInt(1) != 0) {
+                    throw new IllegalStateException("Upgrade catalog must be empty");
+                }
+            }
+        }
+        Flyway.configure().dataSource(url, user, password).target("7").load().migrate();
+        try (var c = DriverManager.getConnection(url, user, password);
+                var s = c.createStatement()) {
+            s.executeUpdate(
+                    "INSERT INTO app_user(id,username,password_hash,created_at,updated_at) VALUES"
+                            + " (99001,'w6_upgrade','x',NOW(),NOW())");
+            s.executeUpdate(
+                    "INSERT INTO"
+                        + " student_profile(user_id,full_name,zone_id,target_session_"
+                        + "minutes,max_daily_minutes,preferred_period,input_version,created_"
+                        + "at,updated_at)"
+                        + " VALUES (99001,'Test','UTC',60,180,'ANY',0,NOW(),NOW())");
+        }
+        Flyway.configure().dataSource(url, user, password).load().migrate();
+        try (var c = DriverManager.getConnection(url, user, password);
+                var s = c.createStatement()) {
+            try (var r = s.executeQuery("SELECT username FROM app_user WHERE id=99001")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(1)).isEqualTo("w6_upgrade");
+            }
+            String insert =
+                    "INSERT INTO"
+                        + " planning_run(owner_id,week_start,idempotency_key,status,deadline_at,created_at,updated_at)"
+                        + " VALUES (99001,'2026-12-14','same','QUEUED',NOW(),NOW(),NOW())";
+            s.executeUpdate(insert);
+            assertThatThrownBy(() -> s.executeUpdate(insert)).isInstanceOf(SQLException.class);
+            try (var r = s.executeQuery("SELECT COUNT(*) FROM planning_queue_lock WHERE id=1")) {
+                r.next();
+                assertThat(r.getInt(1)).isEqualTo(1);
+            }
+        }
+    }
+}
