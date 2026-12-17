@@ -110,8 +110,8 @@ public class PlanRevision {
     }
 
     public void supersede() {
-        if (!"ACTIVE".equals(state)) {
-            throw new IllegalStateException("Not active");
+        if (!"ACTIVE".equals(state) && !"DRAFT".equals(state)) {
+            throw new IllegalStateException("Not active or draft");
         }
         state = "SUPERSEDED";
     }

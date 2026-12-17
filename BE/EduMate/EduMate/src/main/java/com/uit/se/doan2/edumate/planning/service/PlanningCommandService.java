@@ -61,12 +61,12 @@ public class PlanningCommandService {
     public Receipt apply(long owner, long planId, long revisionId, String match, String key) {
         requireKey(key);
         var hash = hash("apply|" + planId + "|" + revisionId + "|" + match);
+        var profile =
+                profiles.findByOwnerForUpdate(owner).orElseThrow(PlanningCommandService::missing);
         var replay = replay(owner, APPLY, key, hash, Receipt.class);
         if (replay != null) {
             return replay;
         }
-        var profile =
-                profiles.findByOwnerForUpdate(owner).orElseThrow(PlanningCommandService::missing);
         long version = parse(match);
         if (profile.getInputVersion() != version) {
             throw conflict(STALE_PLAN);
@@ -106,6 +106,11 @@ public class PlanningCommandService {
             throw conflict("PLAN_INVALID");
         }
         var now = clock.instant();
+        if (plan.getActiveRevisionId() != null) {
+            revisions.findByOwnerIdAndPlanIdAndId(owner, planId, plan.getActiveRevisionId())
+                    .orElseThrow(PlanningCommandService::missing)
+                    .supersede();
+        }
         rev.apply(now);
         plan.applyDraft(revisionId, now);
         profile.bumpInputVersion();
@@ -198,7 +203,11 @@ public class PlanningCommandService {
         if (!h.matches("\\\"input-(0|[1-9][0-9]*)\\\"")) {
             throw new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid If-Match");
         }
-        return Long.parseLong(h.substring(7, h.length() - 1));
+        try {
+            return Long.parseLong(h.substring(7, h.length() - 1));
+        } catch (NumberFormatException ex) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid If-Match");
+        }
     }
 
     private static void requireKey(String k) {

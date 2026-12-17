@@ -118,7 +118,7 @@ public class PlanningWorkerTransactions {
         var plan =
                 existing.orElseGet(
                         () -> plans.saveAndFlush(new WeeklyStudyPlan(c.owner(), c.week(), now)));
-        discardPreviousDraft(c, plan);
+        supersedePreviousDraft(c, plan);
         var revision =
                 revisions.saveAndFlush(
                         PlanRevision.draft(
@@ -178,13 +178,13 @@ public class PlanningWorkerTransactions {
         }
     }
 
-    private void discardPreviousDraft(Claim c,
+    private void supersedePreviousDraft(Claim c,
             com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan plan) {
         if (plan.getDraftRevisionId() != null) {
             revisions
                     .findByOwnerIdAndPlanIdAndId(c.owner(), plan.getId(), plan.getDraftRevisionId())
                     .orElseThrow()
-                    .discard();
+                    .supersede();
         }
     }
 

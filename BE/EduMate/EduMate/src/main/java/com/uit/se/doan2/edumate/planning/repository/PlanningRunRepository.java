@@ -19,7 +19,10 @@ public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> 
 
     Optional<PlanningRun> findByOwnerIdAndIdempotencyKey(Long ownerId, String key);
 
-    long countByStatusIn(List<String> statuses);
+    @Query(
+            value = "SELECT id FROM planning_run WHERE status IN ('QUEUED', 'RUNNING') FOR UPDATE",
+            nativeQuery = true)
+    List<Long> lockActiveRunIds();
 
     @Modifying(flushAutomatically = true)
     @Query(

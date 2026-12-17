@@ -34,6 +34,12 @@ import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 @Transactional
 class PlanningCommandIntegrationTest {
+    private static final String SUPERSEDED = "SUPERSEDED";
+    private static final String RULE_BASED = "RULE_BASED";
+    private static final String DRAFT_QUERY = "select draft_revision_id from weekly_study_plan where id=?";
+    private static final String ACTIVE_QUERY = "select active_revision_id from weekly_study_plan where id=?";
+    private static final String STATE_QUERY = "select state from plan_revision where id=?";
+    private static final String SESSION_COUNT_QUERY = "select count(*) from plan_session where revision_id=?";
     private static final String INPUT_VERSION = "\"input-0\"";
 
     @Autowired JdbcTemplate jdbc;
@@ -97,7 +103,7 @@ class PlanningCommandIntegrationTest {
         var captured = worker.capture(claim);
         var fallback = PlanningEngine.generate(captured.inputs().snapshot());
         worker.publish(
-                claim, captured, new PlanningProvider.Result(fallback.allocations(), "RULE_BASED"));
+                claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
         em.flush();
         em.clear();
         long plan =
@@ -105,7 +111,7 @@ class PlanningCommandIntegrationTest {
                         "select id from weekly_study_plan where owner_id=?", Long.class, owner);
         long rev =
                 jdbc.queryForObject(
-                        "select draft_revision_id from weekly_study_plan where id=?",
+                        DRAFT_QUERY,
                         Long.class,
                         plan);
         return new Setup(owner, plan, rev);
@@ -119,7 +125,7 @@ class PlanningCommandIntegrationTest {
         em.clear();
         assertThat(
                         jdbc.queryForObject(
-                                "select active_revision_id from weekly_study_plan where id=?",
+                                ACTIVE_QUERY,
                                 Long.class,
                                 s.plan()))
                 .isEqualTo(s.revision());
@@ -144,6 +150,171 @@ class PlanningCommandIntegrationTest {
     }
 
     @Test
+    void replacingArchiveDraftStillRequiresExplicitApplyForNewDraft() {
+        var s = setup();
+        em.flush();
+        jdbc.update("update plan_revision set summary_json=? where id=?",
+                "{\"archivePreparation\":true}", s.revision());
+        em.clear();
+        assertThatThrownBy(() -> commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "archive"))
+                .isInstanceOf(AppException.class).hasMessageContaining("ARCHIVE_CONFIRMATION_REQUIRED");
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "replace-archive");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var fallback = PlanningEngine.generate(captured.inputs().snapshot());
+        worker.publish(claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
+        em.flush();
+        em.clear();
+        assertThat(jdbc.queryForObject(STATE_QUERY, String.class, s.revision()))
+                .isEqualTo(SUPERSEDED);
+        assertThat(jdbc.queryForObject(ACTIVE_QUERY,
+                Long.class, s.plan())).isNull();
+    }
+
+    @Test
+    void failedRegenerationPreservesCurrentDraft() {
+        var s = setup();
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "failed-regeneration");
+        var claim = worker.claim();
+        worker.fail(claim);
+        em.flush();
+        em.clear();
+        assertThat(jdbc.queryForObject(DRAFT_QUERY,
+                Long.class, s.plan())).isEqualTo(s.revision());
+        assertThat(jdbc.queryForObject(STATE_QUERY,
+                String.class, s.revision())).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void staleRegenerationPreservesCurrentDraft() {
+        var s = setup();
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "stale-regeneration");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var fallback = PlanningEngine.generate(captured.inputs().snapshot());
+        em.flush();
+        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", s.owner());
+        em.clear();
+        worker.publish(claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
+        em.flush();
+        em.clear();
+        assertThat(jdbc.queryForObject(DRAFT_QUERY,
+                Long.class, s.plan())).isEqualTo(s.revision());
+        assertThat(jdbc.queryForObject(STATE_QUERY,
+                String.class, s.revision())).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void versionHeaderValidationRejectsInvalidAndAcceptsBoundarySyntax() {
+        var s = setup();
+        for (String invalid : new String[] {"input-0", "\"input--1\"", "\"input-00\"",
+                "\"input-9223372036854775808\""}) {
+            assertThatThrownBy(() -> commands.discard(s.owner(), s.plan(), s.revision(), invalid))
+                    .isInstanceOf(AppException.class).hasMessageContaining("Invalid If-Match");
+        }
+        assertThatThrownBy(() -> commands.discard(s.owner(), s.plan(), s.revision(), null))
+                .isInstanceOf(AppException.class).hasMessageContaining("If-Match required");
+        assertThatThrownBy(() -> commands.discard(s.owner(), s.plan(), s.revision(),
+                        "\"input-9223372036854775807\""))
+                .isInstanceOf(AppException.class).hasMessageContaining("STALE_PLAN");
+    }
+
+    @Test
+    void secondApplySupersedesFirstActiveRevision() {
+        var s = setup();
+        long historicalRows = jdbc.queryForObject(
+                SESSION_COUNT_QUERY, Long.class, s.revision());
+        assertThat(historicalRows).isPositive();
+        var firstReceipt = commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "first-apply");
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "second-generate");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var fallback = PlanningEngine.generate(captured.inputs().snapshot());
+        worker.publish(claim, captured,
+                new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
+        em.flush();
+        em.clear();
+        long second = jdbc.queryForObject(
+                DRAFT_QUERY, Long.class, s.plan());
+        commands.apply(s.owner(), s.plan(), second, "\"input-1\"", "second-apply");
+        em.flush();
+        assertThat(jdbc.queryForObject(STATE_QUERY,
+                String.class, s.revision())).isEqualTo(SUPERSEDED);
+        assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY,
+                Long.class, s.revision())).isEqualTo(historicalRows);
+        assertThat(jdbc.queryForObject("select count(*) from plan_revision where plan_id=? and state='ACTIVE'",
+                Long.class, s.plan())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(ACTIVE_QUERY,
+                Long.class, s.plan())).isEqualTo(second);
+        assertThat(commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "first-apply"))
+                .isEqualTo(firstReceipt);
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "third-generate");
+        claim = worker.claim();
+        captured = worker.capture(claim);
+        fallback = PlanningEngine.generate(captured.inputs().snapshot());
+        worker.publish(claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
+        em.flush();
+        em.clear();
+        long third = jdbc.queryForObject(DRAFT_QUERY,
+                Long.class, s.plan());
+        commands.apply(s.owner(), s.plan(), third, "\"input-2\"", "third-apply");
+        em.flush();
+        assertThat(jdbc.queryForObject(STATE_QUERY, String.class, second))
+                .isEqualTo(SUPERSEDED);
+        assertThat(jdbc.queryForObject("select count(*) from plan_revision where plan_id=? and state='ACTIVE'",
+                Long.class, s.plan())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(ACTIVE_QUERY,
+                Long.class, s.plan())).isEqualTo(third);
+    }
+
+    @Test
+    void replacingAlreadyStaleDraftPreservesHistory() {
+        var s = setup();
+        em.flush();
+        long oldRows = jdbc.queryForObject(SESSION_COUNT_QUERY,
+                Long.class, s.revision());
+        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", s.owner());
+        em.clear();
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "replace-stale");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var fallback = PlanningEngine.generate(captured.inputs().snapshot());
+        worker.publish(claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
+        em.flush();
+        em.clear();
+        assertThat(jdbc.queryForObject(STATE_QUERY, String.class, s.revision())).isEqualTo(SUPERSEDED);
+        assertThat(jdbc.queryForObject(DRAFT_QUERY, Long.class, s.plan())).isNotEqualTo(s.revision());
+        assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY,
+                Long.class, s.revision())).isEqualTo(oldRows);
+    }
+
+    @Test
+    void replacementDraftSupersedesPreviousDraft() {
+        var s = setup();
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "generate-again");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var fallback = PlanningEngine.generate(captured.inputs().snapshot());
+        worker.publish(claim, captured,
+                new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
+        em.flush();
+        em.clear();
+        assertThat(jdbc.queryForObject(STATE_QUERY,
+                String.class, s.revision())).isEqualTo(SUPERSEDED);
+        assertThat(jdbc.queryForObject(DRAFT_QUERY,
+                Long.class, s.plan())).isNotEqualTo(s.revision());
+    }
+
+    @Test
+    void overflowVersionIsRejectedAsValidationFailure() {
+        var s = setup();
+        assertThatThrownBy(() -> commands.apply(s.owner(), s.plan(), s.revision(),
+                        "\"input-999999999999999999999999\"", "overflow"))
+                .isInstanceOf(AppException.class)
+                .hasMessageContaining("Invalid If-Match");
+    }
+
+    @Test
     void staleAndEmptyCandidatesRejectAndDiscardPreservesActive() {
         var s = setup();
         assertThatThrownBy(
@@ -163,13 +334,13 @@ class PlanningCommandIntegrationTest {
         em.flush();
         assertThat(
                         jdbc.queryForObject(
-                                "select active_revision_id from weekly_study_plan where id=?",
+                                ACTIVE_QUERY,
                                 Long.class,
                                 s.plan()))
                 .isNull();
         assertThat(
                         jdbc.queryForObject(
-                                "select state from plan_revision where id=?",
+                                STATE_QUERY,
                                 String.class,
                                 s.revision()))
                 .isEqualTo("DISCARDED");

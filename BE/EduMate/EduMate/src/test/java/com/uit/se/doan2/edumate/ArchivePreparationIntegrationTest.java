@@ -43,6 +43,9 @@ import com.uit.se.doan2.edumate.planning.service.PlanningCommandService;
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 @Transactional
 class ArchivePreparationIntegrationTest {
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+    private static final String ERROR_CODE = "$.error.code";
+    private static final String IF_MATCH = "If-Match";
     private static final String INSERT_INTO = "insert into";
     private static final String INPUT_VERSION = "\"input-0\"";
     private static final String CONFIRMATION_FINGERPRINT = "confirmationFingerprint";
@@ -616,18 +619,42 @@ class ArchivePreparationIntegrationTest {
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                                         "/api/v1/profile")
                                 .header(AUTHORIZATION, auth)
-                                .header("Idempotency-Key", "profile")
+                                .header(IDEMPOTENCY_KEY, "profile")
                                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                                 .content("{\"fullName\":\"Archive test\"}"))
                 .andExpect(
                         org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
                                 .isCreated());
+        String commandPath = "/api/v1/plans/1/revisions/1/apply";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(commandPath)
+                        .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "headers"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                        .isPreconditionRequired())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(ERROR_CODE)
+                        .value("PRECONDITION_REQUIRED"));
+        for (String invalid : List.of("input-1", "\"input--1\"", "\"input-01\"",
+                "\"input-9223372036854775808\"")) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(commandPath)
+                            .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "headers")
+                            .header(IF_MATCH, invalid))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                            .isBadRequest())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                            .jsonPath(ERROR_CODE)
+                            .value("VALIDATION_FAILED"));
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(commandPath)
+                        .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "headers")
+                        .header(IF_MATCH, "\"input-9223372036854775807\""))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(ERROR_CODE)
+                        .value("STALE_PLAN"));
         var created =
                 mvc.perform(
                                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                                         .post("/api/v1/courses")
                                         .header(AUTHORIZATION, auth)
-                                        .header("Idempotency-Key", "course")
+                                        .header(IDEMPOTENCY_KEY, "course")
                                         .contentType(
                                                 org.springframework.http.MediaType.APPLICATION_JSON)
                                         .content("{\"name\":\"Course\",\"color\":\"#4765BC\"}"))
@@ -662,7 +689,7 @@ class ArchivePreparationIntegrationTest {
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                                         base + "/archive-plan-drafts")
                                 .header(AUTHORIZATION, auth)
-                                .header("If-Match", "\"input-1\"")
+                                .header(IF_MATCH, "\"input-1\"")
                                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                                 .content(body))
                 .andExpect(
@@ -681,12 +708,38 @@ class ArchivePreparationIntegrationTest {
                                 fingerprint,
                                 "revisions",
                                 List.of()));
+        String archivePath = base + "/archive-and-apply";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(archivePath)
+                        .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "archive-headers")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(confirm))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                        .isPreconditionRequired())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath(ERROR_CODE).value("PRECONDITION_REQUIRED"));
+        for (String invalid : List.of("input-1", "\"input--1\"", "\"input-01\"",
+                "\"input-9223372036854775808\"")) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(archivePath)
+                            .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "archive-headers")
+                            .header(IF_MATCH, invalid)
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(confirm))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                            .isBadRequest())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                            .jsonPath(ERROR_CODE).value("VALIDATION_FAILED"));
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(archivePath)
+                        .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "archive-headers")
+                        .header(IF_MATCH, "\"input-9223372036854775807\"")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(confirm))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath(ERROR_CODE).value("ARCHIVE_IMPACT_STALE"));
         mvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                                         base + "/archive-and-apply")
                                 .header(AUTHORIZATION, auth)
-                                .header("If-Match", "\"input-1\"")
-                                .header("Idempotency-Key", "http-archive")
+                                .header(IF_MATCH, "\"input-1\"")
+                                .header(IDEMPOTENCY_KEY, "http-archive")
                                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                                 .content(confirm))
                 .andExpect(

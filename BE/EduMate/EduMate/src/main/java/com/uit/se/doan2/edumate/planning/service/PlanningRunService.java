@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -76,7 +75,7 @@ public class PlanningRunService {
                     "Only current or next week is supported");
         }
         runs.lockQueue();
-        if (runs.countByStatusIn(List.of("QUEUED", "RUNNING")) >= 100) {
+        if (runs.lockActiveRunIds().size() >= 100) {
             throw new AppException(
                     HttpStatus.TOO_MANY_REQUESTS, "PLANNING_QUEUE_FULL", "Planning queue is full");
         }
