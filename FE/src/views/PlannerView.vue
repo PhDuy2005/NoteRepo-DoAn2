@@ -80,6 +80,10 @@ async function refreshReal(week: string, epoch = viewEpoch) {
   planStore.activeSessions = mapAllocations(activeRevision.value);
 }
 function stopPolling() { if (pollTimer) clearTimeout(pollTimer); pollTimer = undefined; }
+async function refreshAfterConflict(epoch: number) {
+  try { await refreshReal(selectedWeek.value, epoch); }
+  catch { if (epoch === viewEpoch) { applyDialogOpen.value = false; realError.value = 'Không thể tải lại trạng thái tuần. Hãy tải lại rồi thử lại.'; plannerMode.value = 'error'; } }
+}
 async function poll(runId: string | number, epoch: number) {
   try { const run = await planningApi.run(String(runId)); if (epoch !== viewEpoch || monday(selectedWeek.value) !== run.weekStart) return;
     if (terminalRun(run.status)) { if (run.status === 'SUCCEEDED' && run.revisionId) { await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } else { realError.value = run.status === 'STALE' ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại và tạo bản nháp mới.' : run.errorCode === 'PLANNING_QUEUE_FULL' ? 'Hệ thống đang bận. Hãy đợi một chút rồi thử lại.' : 'Không thể tạo bản nháp. Hãy thử lại sau.'; plannerMode.value = 'error'; } realBusy.value = false; return; }
@@ -99,7 +103,7 @@ async function loadCatalogs(epoch: number) {
 }
 async function loadRealWeek() { const epoch = ++viewEpoch; stopPolling(); realError.value = ''; plannerMode.value = 'loading'; try { await loadCatalogs(epoch); if (epoch !== viewEpoch) return; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch { if (epoch === viewEpoch) { realError.value = 'Không thể tải dữ liệu học tập và kế hoạch tuần. Hãy tải lại rồi thử lại.'; plannerMode.value = 'error'; } } }
 watch(selectedWeek, () => { applyDialogOpen.value = false; applyTarget.value = ''; if (!isMockMode) { realBusy.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; void loadRealWeek(); } }, { flush: 'sync' });
-watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], () => { applyDialogOpen.value = false; applyTarget.value = ''; viewEpoch++; stopPolling(); catalogLoaded.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; if (!isMockMode) void loadRealWeek(); }, { flush: 'sync' });
+watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], () => { applyDialogOpen.value = false; applyTarget.value = ''; viewEpoch++; stopPolling(); realBusy.value = false; catalogLoaded.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; if (!isMockMode) void loadRealWeek(); }, { flush: 'sync' });
 onBeforeUnmount(() => { viewEpoch++; stopPolling(); });
 onMounted(() => { if (!isMockMode) void loadRealWeek(); });
 
@@ -139,11 +143,11 @@ function handleConfirmApply() {
     plannerMode.value = 'error';
   }
 }
-async function applyReal() { const d = draftRevision.value; const w = realWeek.value; if (!d || !w?.planId || !d.sessions.length) { applyDialogOpen.value = false; realError.value = d && !d.sessions.length ? 'Không thể áp dụng bản nháp rỗng. Hãy điều chỉnh dữ liệu rồi tạo lại.' : 'Bản nháp không còn khả dụng.'; return; }
+async function applyReal() { const d = draftRevision.value; const w = realWeek.value; if (!d || !w?.planId || !d.sessions.length || d.stale) { applyDialogOpen.value = false; realError.value = d?.stale ? 'Bản nháp đã cũ. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại.' : d && !d.sessions.length ? 'Không thể áp dụng bản nháp rỗng. Hãy điều chỉnh dữ liệu rồi tạo lại.' : 'Bản nháp không còn khả dụng.'; if (d?.stale) await refreshAfterConflict(viewEpoch); return; }
   if (d.summary.archivePreparation) { applyDialogOpen.value = false; realError.value = 'Bản nháp này chỉ được áp dụng cùng bước xác nhận lưu trữ môn học. Hãy tiếp tục trong mục Môn học.'; return; }
   if (d.weekStart !== monday(selectedWeek.value) || w.weekStart !== monday(selectedWeek.value)) { applyDialogOpen.value = false; realError.value = 'Tuần hoặc bản nháp đã thay đổi. Hãy kiểm tra lại trước khi áp dụng.'; return; }
-  const epoch = viewEpoch; realBusy.value = true; try { await planningApi.apply(w.planId, d.revisionId, d.inputVersion); if (epoch !== viewEpoch) return; applyDialogOpen.value = false; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch (e) { if (epoch !== viewEpoch) return; realError.value = 'Bản nháp có thể đã cũ hoặc máy chủ từ chối áp dụng. Tải lại để kiểm tra trạng thái rồi thử lại.'; if (e instanceof Error && /STALE_PLAN|DRAFT_NOT_CURRENT|EMPTY_DRAFT/.test(e.message)) { await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; } } finally { if (epoch === viewEpoch) realBusy.value = false; } }
-async function discardReal() { const d = draftRevision.value; const w = realWeek.value; if (!d || !w?.planId) return; const epoch = viewEpoch; realBusy.value = true; try { await planningApi.discard(w.planId,d.revisionId,d.inputVersion); if (epoch !== viewEpoch) return; await refreshReal(selectedWeek.value, epoch); } catch { if (epoch === viewEpoch) realError.value = 'Không thể hủy bản nháp. Hãy tải lại trạng thái tuần.'; } finally { if (epoch === viewEpoch) realBusy.value = false; } }
+  const epoch = viewEpoch; realBusy.value = true; try { await planningApi.apply(w.planId, d.revisionId, d.inputVersion); if (epoch !== viewEpoch) return; applyDialogOpen.value = false; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch (e) { if (epoch !== viewEpoch) return; realError.value = 'Bản nháp có thể đã cũ hoặc máy chủ từ chối áp dụng. Tải lại để kiểm tra trạng thái rồi thử lại.'; const code = e instanceof HttpClientError ? e.apiError?.code : undefined; if (code === 'STALE_PLAN' || code === 'DRAFT_NOT_CURRENT' || code === 'EMPTY_DRAFT') { applyDialogOpen.value = false; await refreshAfterConflict(epoch); if (epoch !== viewEpoch) return; } } finally { if (epoch === viewEpoch) realBusy.value = false; } }
+async function discardReal() { const d = draftRevision.value; const w = realWeek.value; if (!d || !w?.planId || d.stale) return; const epoch = viewEpoch; realBusy.value = true; try { await planningApi.discard(w.planId,d.revisionId,d.inputVersion); if (epoch !== viewEpoch) return; await refreshReal(selectedWeek.value, epoch); } catch (e) { if (epoch === viewEpoch) { realError.value = 'Không thể hủy bản nháp. Hãy tải lại trạng thái tuần.'; const code = e instanceof HttpClientError ? e.apiError?.code : undefined; if (code === 'STALE_PLAN' || code === 'DRAFT_NOT_CURRENT') await refreshAfterConflict(epoch); } } finally { if (epoch === viewEpoch) realBusy.value = false; } }
 function openApplyDialog() { if (!isMockMode && draftRevision.value) applyTarget.value = `${selectedWeek.value}:${draftRevision.value.planId}:${draftRevision.value.revisionId}:${draftRevision.value.inputVersion}`; applyDialogOpen.value = true; }
 function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRealWeek(); }
 </script>
@@ -214,7 +218,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
         description="Kế hoạch hiện tại của bạn vẫn giữ nguyên cho tới khi bạn bấm 'Áp dụng kế hoạch (Apply)'."
       >
         <template #actions>
-        <BaseButton size="sm" variant="secondary" :disabled="realBusy" @click="isMockMode ? planStore.discardDraftProposal() : discardReal()">
+        <BaseButton size="sm" variant="secondary" :disabled="realBusy || (!isMockMode && !!draftRevision?.stale)" @click="isMockMode ? planStore.discardDraftProposal() : discardReal()">
           Hủy bản nháp
           </BaseButton>
           <BaseButton size="sm" variant="primary" :disabled="realBusy || reviewSessions.length === 0 || !!draftRevision?.stale || archiveOnlyDraft" @click="openApplyDialog">
@@ -225,7 +229,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
 
       <div class="sf-planner__review-grid">
         <section class="sf-card sf-card-body sf-stack">
-          <FeedbackBanner v-if="draftRevision?.stale" variant="danger" title="Bản nháp đã cũ" description="Dữ liệu đầu vào đã thay đổi sau khi tạo bản nháp. Hãy hủy bản cũ và tạo lại trước khi áp dụng." />
+          <FeedbackBanner v-if="draftRevision?.stale" variant="warning" title="Bản nháp đã cũ" description="Dữ liệu đầu vào đã thay đổi sau khi tạo bản nháp. Bản này không thể áp dụng hoặc hủy. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại; kế hoạch đang áp dụng vẫn được giữ nguyên." />
           <FeedbackBanner v-if="archiveOnlyDraft" variant="info" title="Bản nháp lưu trữ" description="Bản này chỉ có thể áp dụng cùng thao tác lưu trữ môn học. Hãy hoàn tất xác nhận trong mục Môn học." />
           <div class="sf-row-between">
             <h3>Các phiên đề xuất ({{ reviewSessions.length }})</h3>

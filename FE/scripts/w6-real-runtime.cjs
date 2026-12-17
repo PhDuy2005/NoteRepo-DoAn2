@@ -1,3 +1,4 @@
+if (process.env.W6_SYNTHETIC_RUNTIME !== 'confirmed' || !process.env.W6_UI || !process.env.W6_API || !process.env.W6_FIXTURE_USERNAME?.startsWith('w6browser_')) throw new Error('Explicit synthetic runtime and fixture required');
 // Uses the QA-owned synthetic fixture account against the isolated local API.
 // Never logs, stores, or screenshots credentials or access tokens.
 const { chromium } = require('playwright-core');
@@ -41,10 +42,23 @@ async function main() {
       await apply.click(); await page.getByRole('dialog').getByRole('button',{name:'Áp dụng kế hoạch'}).click();
       await page.getByRole('heading',{name:'Kế hoạch đang áp dụng'}).waitFor();
       console.log('REAL API generate/poll/review/apply: PASS');
+      await page.getByRole('button',{name:'Tạo bản nháp'}).first().click();
+      await page.locator('.sf-planner__review-grid').waitFor({timeout:60000});
+      const replacement = page.getByRole('button',{name:'Áp dụng',exact:true});
+      if (await replacement.isDisabled()) throw new Error('Replacement draft cannot be applied');
+      await replacement.click();
+      await page.getByRole('dialog').getByRole('button',{name:'Áp dụng kế hoạch'}).click();
+      await page.getByRole('heading',{name:'Kế hoạch đang áp dụng'}).waitFor();
+      console.log('REAL API second generate/review/apply: PASS');
+      await page.getByRole('button',{name:'Tạo bản nháp'}).first().click();
+      await page.locator('.sf-planner__review-grid').waitFor({timeout:60000});
+      await page.getByRole('button',{name:'Hủy bản nháp'}).click();
+      await page.locator('.sf-planner__review-grid').waitFor({state:'hidden'});
+      console.log('REAL API explicit discard: PASS');
     } else {
       console.log('REAL API generate/poll/review: PASS; Apply disabled by current server draft state.');
     }
-    console.log('API origin used by Vite proxy: http://127.0.0.1:18081');
+    console.log('UI origin:', base, '; verify the Vite proxy target from its startup environment.');
   } finally { await browser.close(); }
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

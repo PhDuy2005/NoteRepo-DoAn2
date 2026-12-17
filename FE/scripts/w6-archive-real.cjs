@@ -1,3 +1,4 @@
+if (process.env.W6_SYNTHETIC_RUNTIME !== 'confirmed' || !process.env.W6_UI || !process.env.W6_API || !process.env.W6_FIXTURE_USERNAME?.startsWith('w6browser_')) throw new Error('Explicit synthetic runtime and fixture required');
 // Uses the QA-owned synthetic fixture account against the isolated local API.
 // Never logs, stores, or screenshots credentials or access tokens.
 const { chromium } = require('playwright-core');
@@ -12,6 +13,7 @@ async function main() {
   try {
     const page = await browser.newPage({viewport:{width:1366,height:1000}}); page.setDefaultTimeout(20000);
     page.on('response', r => { if (r.url().includes('/api/v1/auth/')) console.log('AUTH HTTP', new URL(r.url()).pathname, r.status()); });
+    page.on('response', async r => { if (r.url().includes('/archive') && r.status() >= 400) console.log('ARCHIVE ERROR HTTP', r.status(), (await r.text()).slice(0, 1000)); });
     page.on('pageerror',e=>console.error('PAGE ERROR',e.message));
     await page.goto(`${base}/login?redirect=%2Fplanner`,{waitUntil:'networkidle'});
     await page.getByLabel('Tên đăng nhập').fill(process.env.W6_FIXTURE_USERNAME);
@@ -38,7 +40,7 @@ async function main() {
     await page.setViewportSize({width:375,height:812});
     await page.screenshot({path:path.join(output,'archive-review-375.png'),fullPage:true});
     await dialog.getByRole('button',{name:'Lưu trữ và áp dụng'}).click();
-    await dialog.waitFor({state:'hidden'});
+    try { await dialog.waitFor({state:'hidden'}); } catch (e) { console.log('Archive confirmation remained open:', await dialog.innerText()); throw e; }
     console.log('Final archive dialog closed; page:',(await page.locator('body').innerText()).slice(-2000));
     await page.screenshot({path:path.join(output,'archive-result-375.png'),fullPage:true});
   } finally { await browser.close(); }
