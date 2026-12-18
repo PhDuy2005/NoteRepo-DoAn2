@@ -27,6 +27,7 @@ const draft = ref<TaskDraft | null>(null),
   baseline = ref<Task | null>(null);
 const completing = ref<Task | null>(null);
 const notice = ref("");
+const taskDrawerVersion = ref(0);
 const conflicts = ref<Record<string, { mine: string; server: string }>>({});
 const retrySummary = computed(() => {
   const cmd = store.pending?.command;
@@ -136,6 +137,7 @@ function beginComplete(task: Task) {
 watch(
   () => [auth.token, auth.user?.id, auth.isAuthenticated],
   () => {
+    taskDrawerVersion.value++;
     cancel();
     completing.value = null;
     filter.value = filters();
@@ -280,6 +282,7 @@ function duration(minutes: number) {
       <RouterLink to="/courses">Thêm môn học</RouterLink>
     </p>
     <TaskFormDrawer
+      :key="taskDrawerVersion"
       :open="!!draft"
       :title="baseline ? 'Sửa công việc' : 'Tạo công việc'"
       :busy="busy"

@@ -141,7 +141,8 @@ function submit() {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="availability-backdrop" @click.self="close">
+    <Transition name="availability-drawer" appear @before-leave="(element) => { (element as HTMLElement).inert = true }">
+      <div v-if="open" class="availability-backdrop" @click.self="close">
       <section
         ref="dialog"
         class="availability-drawer"
@@ -239,7 +240,8 @@ function submit() {
           </footer>
         </form>
       </section>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -252,6 +254,7 @@ function submit() {
   display: flex;
   justify-content: flex-end;
   align-items: stretch;
+  overflow: clip;
 }
 .availability-drawer {
   width: min(100%, 500px);
@@ -262,7 +265,15 @@ function submit() {
   display: flex;
   flex-direction: column;
   outline: none;
+  transform: translateX(0);
+  transition: transform 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
+.availability-drawer-enter-active,
+.availability-drawer-leave-active { transition: background-color 240ms ease; }
+.availability-drawer-enter-from,
+.availability-drawer-leave-to { background-color: transparent; }
+.availability-drawer-enter-from .availability-drawer,
+.availability-drawer-leave-to .availability-drawer { transform: translateX(100%); }
 .availability-drawer__header {
   display: flex;
   align-items: center;
@@ -410,5 +421,12 @@ h2 {
     background: var(--bg-surface);
     padding: var(--space-3) 0 calc(var(--space-2) + env(safe-area-inset-bottom));
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .availability-drawer-enter-active,
+  .availability-drawer-leave-active,
+  .availability-drawer { transition: none; }
+  .availability-drawer-enter-from .availability-drawer,
+  .availability-drawer-leave-to .availability-drawer { transform: none; }
 }
 </style>

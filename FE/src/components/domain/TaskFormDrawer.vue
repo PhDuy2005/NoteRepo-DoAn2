@@ -12,7 +12,8 @@ const { dialog, onKeydown } = useDialogFocus(close);
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="task-drawer-backdrop" @click.self="close">
+    <Transition name="task-drawer" appear @before-leave="(element) => { (element as HTMLElement).inert = true }">
+      <div v-if="open" class="task-drawer-backdrop" @click.self="close">
       <aside
         ref="dialog"
         class="task-drawer"
@@ -39,7 +40,8 @@ const { dialog, onKeydown } = useDialogFocus(close);
         </header>
         <div class="task-drawer__body"><slot /></div>
       </aside>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -51,6 +53,7 @@ const { dialog, onKeydown } = useDialogFocus(close);
   display: flex;
   justify-content: flex-end;
   background: rgba(18, 28, 43, 0.48);
+  overflow: clip;
 }
 .task-drawer {
   display: flex;
@@ -64,7 +67,15 @@ const { dialog, onKeydown } = useDialogFocus(close);
   border-left: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-lg);
   outline: none;
+  transform: translateX(0);
+  transition: transform 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
+.task-drawer-enter-active,
+.task-drawer-leave-active { transition: background-color 240ms ease; }
+.task-drawer-enter-from,
+.task-drawer-leave-to { background-color: transparent; }
+.task-drawer-enter-from .task-drawer,
+.task-drawer-leave-to .task-drawer { transform: translateX(100%); }
 .task-drawer__header {
   display: flex;
   align-items: flex-start;
@@ -119,5 +130,12 @@ h2 {
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-drawer-enter-active,
+  .task-drawer-leave-active,
+  .task-drawer { transition: none; }
+  .task-drawer-enter-from .task-drawer,
+  .task-drawer-leave-to .task-drawer { transform: none; }
 }
 </style>
