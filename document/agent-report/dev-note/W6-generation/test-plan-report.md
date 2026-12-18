@@ -2,6 +2,43 @@
 
 **Current: READY FOR OWNER REVIEW; Release Gate B OPEN.** Completion audit and fresh gates passed. See the [consolidated remediation report](#consolidated-remediation-report---2026-12-17); provider-failure browser verification passed as recorded below.
 
+## W6-VIS-01
+
+**Đã sửa và kiểm tra với API fixture.** Người dùng báo lệch hàng trong ảnh chụp màn hình **Hồ sơ & sở thích học tập** ngày 2026-12-18.
+
+1. Đăng nhập tài khoản demo ở môi trường local chạy chế độ API, rồi mở thẳng [`/profile`](http://127.0.0.1:5175/profile).
+2. Cuộn xuống ngay dưới ô **Ghi chú thói quen học tập (không bắt buộc)**. Tìm hai trường **Giờ đi ngủ** và **Giờ thức dậy**, cùng dòng **Thời lượng ngủ** ở bên phải. Dữ liệu trong ảnh là `23:00`, `07:00` và **8 giờ 0 phút (tối thiểu 6 tiếng)**. Không cần lưu hồ sơ để xem cụm này.
+3. Đối chiếu ở bố cục desktop ba cột. Trong ảnh, dòng **Thời lượng ngủ** nằm ngang với nhãn của hai trường, cao hơn hàng ô nhập giờ. Khi kiểm tra lại, đối chiếu cách căn hàng của cả cụm ở desktop và cách xếp khi thu hẹp viewport.
+
+**Vị trí trong mã.** [Khai báo route `/profile`](../../../../FE/src/router/index.ts#L56) → [`ProfileView.vue`, cụm giờ ngủ](../../../../FE/src/views/ProfileView.vue#L153) → [CSS `.sf-form-grid`](../../../../FE/src/views/ProfileView.vue#L167). Trong DevTools, tìm `.sf-profile-form > .sf-form-grid` chứa nhãn **Giờ đi ngủ**. Hai cột đầu là `BaseTextField`; cột cuối hiện là `div` chứa nhãn và thẻ `p` hiển thị `sleepDurationLabel`.
+
+**Test Report.** `ProfileView.vue` hiển thị nhãn và giá trị thành hai dòng; grid cho phép co theo viewport.
+
+- **PASS** — từ `FE`, `npm.cmd test -- src/views/ProfileView.spec.ts`: 14/14.
+- **PASS (browser, API fixture)** — Vite riêng từ `FE`: `npm.cmd run dev -- --host 127.0.0.1 --port 5198 --strictPort`; từ gốc repo, đặt `NODE_PATH` Playwright như mục [W6-SSE](#w6-sse), chạy `node .tmp/profile-visual.cjs`. Ở 1366 px cả ba giá trị có y=478.796875 và cao 38 px; ở 375 và 320 px chúng xếp dọc, không tràn ngang. Ảnh `.tmp/profile-{1366,375,320}.png`.
+- **PASS (FE tổng hợp)** — từ `FE`, `npm.cmd test -- --maxWorkers=2`: 219/219 trên 32 file; `npm.cmd run type-check` và `npm.cmd run build` PASS.
+- **NOT RUN** — Full backend gate cho lượt sửa hiện tại. Release Gate B vẫn OPEN chờ owner quyết định xử lý dữ liệu.
+
+Ảnh desktop ban đầu do owner cung cấp không ghi chiều rộng viewport.
+
+## W6-SSE
+
+Ngày 2026-12-18, owner yêu cầu thay polling từ trình duyệt bằng SSE cho lần **Tạo bản nháp**. AI Planner gửi `POST /api/v1/planning-runs`, sau đó mở `GET /api/v1/planning-runs/{runId}/events` bằng bearer token. Mỗi event `status` chứa trạng thái của lần chạy. Khi nhận `SUCCEEDED`, giao diện tải lại kế hoạch tuần và hiển thị bản nháp. Khi nhận `FAILED` hoặc `STALE`, giao diện báo kết quả và dừng theo dõi. Kiểm tra thủ công trong Network bằng bộ lọc `planning-runs`.
+
+**Logging trong mã.** Backend ghi `INFO` khi gửi trạng thái kết thúc qua SSE, gồm `runId`, `streamRequestId`, `status`, `revisionId` và `errorCode`. Lỗi đọc lại trạng thái được ghi `WARN` với ID lần chạy, ID request và loại lỗi. Ngắt kết nối được ghi ở mức `DEBUG` cùng hai ID. Log này theo dõi việc gửi kết quả tới kết nối SSE. Trạng thái lâu bền của lần chạy nằm trong bản ghi planning run. Provider có log `INFO` riêng cho lần thử, giai đoạn, loại lỗi, thời gian xử lý và mã vi phạm khi kiểm tra phương án xếp lịch. Token, prompt, phản hồi thô của model và dữ liệu hồ sơ nằm ngoài nội dung các log này.
+
+| Kiểm tra | Kết quả thực tế |
+|---|---|
+| Backend build và kiểm tra tĩnh sau lượt sửa SSE | PASS — từ `BE/EduMate/EduMate`, `.\gradlew.bat --offline --no-daemon bootJar checkstyleMain pmdMain --console=plain`, exit 0. JAR kiểm thử HTTP có SHA-256 `61A167E6811A337A867EAAEC9DF519F31EF07520DB6F4EB254D08FC9E46D863E`. |
+| Frontend sau lượt sửa SSE | PASS — từ `FE`, `npm.cmd test` chạy 218 test trên 32 file, bao gồm tách khung SSE giữa các chunk, bearer auth, kết nối lại khi EOF sớm hoặc lỗi đọc stream, và hủy theo dõi. `npm.cmd run type-check` và `npm.cmd run build` đều exit 0. Lượt trước sửa có 217 test PASS. |
+| HTTP SSE trước khi sửa định dạng lỗi | FAIL — `node .tmp/w6-sse-http.cjs` nhận đúng sự kiện kết thúc, trả trạng thái đã lưu khi kết nối muộn, và trả 401 khi thiếu xác thực. Request dùng bearer token của tài khoản khác cùng `Accept: text/event-stream` nhận HTTP 500 thay vì 404. Đã sửa để lỗi ứng dụng trả JSON rõ ràng khi endpoint được gọi bằng SSE. |
+| HTTP SSE sau sửa, tài khoản mô phỏng | PASS — từ gốc repo, `node .tmp/w6-sse-http.cjs http://127.0.0.1:18121`. Run `19` nhận `QUEUED → RUNNING → SUCCEEDED`, với bản nháp `22`, một phiên và chưa có lịch đang áp dụng. Kết nối muộn trả 200 và trạng thái cuối. Thiếu xác thực trả 401, tài khoản khác trả 404 `RUN_NOT_FOUND`. Báo cáo `.tmp/w6-sse-http-canary.json`. |
+| HTTP SSE qua proxy demo | PASS — từ gốc repo, `node .tmp/w6-sse-http.cjs http://127.0.0.1:5175`. Run `22` nhận `QUEUED → RUNNING → SUCCEEDED`, bản nháp `24` có một phiên và chưa có lịch đang áp dụng. Kết nối muộn trả 200, thiếu xác thực trả 401, tài khoản khác trả 404 JSON. Xem `.tmp/w6-sse-http-proxy.json`. |
+| Browser E2E, tài khoản mô phỏng | PASS — từ gốc repo, đặt `W6_SSE_FIXTURE_UI=http://127.0.0.1:5181` và `NODE_PATH=C:/Users/Admin/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules` rồi chạy `node .tmp/w6-sse-frontend-browser.cjs`. Chromium 1366×900, FE 5181 qua BE 18121, tuần 2026-12-21. Quan sát đúng một POST tạo run và một GET stream SSE cho run `20`, không có GET trạng thái định kỳ. Bản nháp `23` thành lịch đang áp dụng sau xác nhận và tải lại. |
+| Browser E2E qua demo | PASS — từ gốc repo, đặt cùng `NODE_PATH`, dùng URL mặc định 5175 và chạy `node .tmp/w6-sse-frontend-browser.cjs \| Tee-Object -FilePath .tmp/w6-sse-frontend-browser-result.json`, exit 0. FE 5175 qua BE 18119. Chromium 1366×900 trên `/planner`, tuần 2026-12-21, ghi nhận một POST tạo run và một GET SSE 200 cho run `21`. Bản nháp `25` còn là lịch đang áp dụng sau khi tải lại. |
+| Log SSE lúc chạy thật | PASS — `.tmp/w6-sse-18121.out.log` ghi `INFO` cho run `19`, revision `22`. Log demo `.tmp/w6-sse-18119.out.log` ghi `SUCCEEDED` cho run `22`, revision `24` và `streamRequestId=3102a394-282d-41cc-9544-96916482a6ef`. |
+| Backend test suite và Gradle `check` đầy đủ | NOT RUN trong lượt SSE. Lượt này có build, Checkstyle Main, PMD Main, kiểm tra giao thức qua HTTP và E2E trình duyệt. |
+
 ## Historical final verification - 2026-12-17 (before remediation)
 
 **Historical result: W6 technical gates and Release Gate B were reported PASS before remediation.** Current status is in the consolidated remediation report. The execution history below retains earlier failures, pauses and partial results; their pending statements are superseded only by the matching final evidence here. Planned scope remains in the [Test Plan](../../dev-plan/W6-generation/test-plan-report.md).

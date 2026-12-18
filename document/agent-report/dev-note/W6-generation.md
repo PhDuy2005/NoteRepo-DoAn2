@@ -2,6 +2,10 @@
 
 **READY FOR OWNER REVIEW - Release Gate B remains OPEN.** Completion audit and fresh backend/frontend gates passed. Remediation gates and observed workflows passed; one pre-existing plan with multiple ACTIVE revisions requires owner review and an approved data disposition. See the [consolidated remediation report](W6-generation/test-plan-report.md#consolidated-remediation-report---2026-12-17). Earlier W6 gate results below are historical. Generate, strict three-role AI or validated fallback, explicit review/Apply/discard and confirmed multiweek archive are implemented and verified. See the [final report](W6-generation/test-plan-report.md#historical-final-verification---2026-12-17-before-remediation) and [AC register](W6-generation/acceptance-criteria.md).
 
+**W6-VIS-01 đã sửa và kiểm tra với API fixture.** Nhãn và giá trị thời lượng ngủ được căn theo hai trường giờ; grid co trên màn hình nhỏ. Xem [kết quả](W6-generation/test-plan-report.md#w6-vis-01).
+
+**Theo dõi lần tạo bản nháp qua SSE.** Xem [kiểm thử và logging](W6-generation/test-plan-report.md#w6-sse) và [hợp đồng triển khai](../dev-plan/W6-generation/implementation-contract.md#protocol).
+
 The following phase table records historical pre-remediation results.
 
 | Phase | Status | Evidence |

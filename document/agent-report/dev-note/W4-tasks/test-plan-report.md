@@ -1,5 +1,26 @@
 # Test Plan / Test Report
 
+## Popup xác nhận hoàn thành bị che
+
+**Trạng thái** — Đã sửa và kiểm tra với HTTP mô phỏng; backend thật chưa kiểm tra.
+
+### Test Plan
+
+1. Mở popup chi tiết của một công việc chưa hoàn thành, ví dụ **Chuẩn bị demo lần 1**.
+2. Nhấn **Hoàn thành** trong popup chi tiết.
+3. Kiểm tra popup chi tiết tự đóng và hộp thoại **Hoàn thành công việc?** hiển thị ngay, sẵn sàng để chọn **Hủy** hoặc **Hoàn thành**.
+
+### Test Report
+
+- **PASS** — `beginComplete` đóng chi tiết trước khi mở xác nhận. Từ `FE`, `npm.cmd test -- src/views/TasksApiView.spec.ts`: 12/12 PASS; hủy gửi 0 POST, xác nhận gửi 1 POST đến đúng endpoint.
+- **PASS (browser, HTTP mô phỏng)** — Chrome headless với Vite riêng: từ `FE`, `npm.cmd run dev -- --host 127.0.0.1 --port 15984 --strictPort`; từ gốc repo, `node FE/.w4-popup-check.cjs`. Harness tạm đã được xóa.
+- **PASS (keyboard, browser với HTTP fixture)** — Chrome headless, Vite 15984; từ gốc repo `node FE/.w4-focus-check.cjs` (harness tạm đã xóa). Enter trên Hoàn thành chuyển focus vào xác nhận; Tab lần lượt qua Đóng hộp thoại → Hủy → Hoàn thành → Đóng hộp thoại; Escape đóng hộp thoại.
+- **PASS (FE tổng hợp)** — từ `FE`, `npm.cmd test -- --maxWorkers=2`: 219/219 trên 32 file; `npm.cmd run type-check` và `npm.cmd run build` PASS.
+- **NOT RUN** — Lưu trạng thái qua backend thật và W4 live suite: test MySQL không khả dụng từ process; Docker pipe bị từ chối quyền. Full backend gate cho lượt sửa hiện tại cũng NOT RUN.
+- **FAIL theo báo cáo của owner** — Popup chi tiết vẫn mở sau bước 2. Hộp thoại **Hoàn thành công việc?** chỉ xuất hiện sau khi owner đóng popup chi tiết thủ công. Ảnh owner gửi trong cuộc trò chuyện hiển thị hộp thoại xác nhận lúc đó và tên công việc **Chuẩn bị demo lần 1**.
+- **PASS (đối chiếu mã nguồn trước sửa)** — `rg -n -C 2 'viewing|completing' FE/src/views/TasksApiView.vue` cho thấy sự kiện `@complete` chỉ cập nhật `completing`. Popup chi tiết mở theo `store.detail`, còn hộp thoại xác nhận mở theo `completing`. Hai điều kiện có thể cùng đúng. Xem [TasksApiView.vue](../../../../FE/src/views/TasksApiView.vue#L430).
+- **NOT RUN tại checkpoint trước sửa** — Chưa tái hiện độc lập trên trình duyệt. Kết quả browser sau sửa được ghi ở trên; lưu trạng thái backend thật vẫn chưa xác minh.
+
 ## Follow-up source changes after the recorded final gate
 
 The FE changes made after the original final gate include the task form drawer/detail popup, the single date-time picker flow, per-field conflict resolution, and separate active/all course catalogs. `TaskController` also received explicit MVC parameter names. These changes are not covered by the historical FE 183-test/type-check/build or browser evidence below.
@@ -7,12 +28,12 @@ The FE changes made after the original final gate include the task form drawer/d
 | Check | Result | Evidence |
 |---|---|---|
 | `git diff --check` | PASS | Ran after the follow-up edits; no whitespace errors. |
-| `npm.cmd test -- --maxWorkers=2` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
-| `npm.cmd run type-check` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
-| `npm.cmd run build` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
+| `npm.cmd test -- --maxWorkers=2` (cwd `FE`) | PASS | 219/219, 32 files. |
+| `npm.cmd run type-check` (cwd `FE`) | PASS | Follow-up source. |
+| `npm.cmd run build` (cwd `FE`) | PASS | Follow-up source. |
 | `node --test scripts/w4-tasks-live.test.cjs` (cwd `FE`) | NOT RUN | Not run for these follow-up edits. |
 
-Re-run the FE regression, type-check, build and live browser flow before treating the earlier final-gate status as applicable to this updated source.
+The focused simulated browser checks are recorded above; the live browser suite and actual backend persistence remain unverified for this updated source.
 
 ## Kết luận hiện hành — local verification complete
 
