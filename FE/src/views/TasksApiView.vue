@@ -129,6 +129,10 @@ function resolveConflict(field: string, choice: "mine" | "server") {
 function closeDetail() {
   store.detail = null;
 }
+function beginComplete(task: Task) {
+  closeDetail();
+  completing.value = task;
+}
 watch(
   () => [auth.token, auth.user?.id, auth.isAuthenticated],
   () => {
@@ -437,7 +441,7 @@ function duration(minutes: number) {
       :busy="locked"
       @close="closeDetail"
       @edit="begin"
-      @complete="completing = $event"
+      @complete="beginComplete"
       @archive="inspectArchive"
     />
     <ConfirmationDialog
