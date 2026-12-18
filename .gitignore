@@ -1,0 +1,3 @@
+# Local temporary files and verification artifacts
+.tmp/
+*.tmp
