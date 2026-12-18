@@ -1,8 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { planningApi } from './planningApi';
+import { setRequestToken } from './httpClient';
+import { planningApi, type PlanningRun } from './planningApi';
+
+const accepted: PlanningRun = {
+  runId: 9, weekStart: '2026-12-14', status: 'QUEUED', revisionId: null, errorCode: null,
+};
+const terminal: PlanningRun = { ...accepted, status: 'SUCCEEDED', revisionId: 7 };
+const sse = (body: BodyInit) => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
 
 describe('planningApi', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setRequestToken(null);
+  });
   it('creates runs with the week and an opaque idempotency key', async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 202, error: null, message: 'ok', data: { runId: 9, weekStart: '2026-12-14', status: 'QUEUED', revisionId: null, errorCode: null } }), { status: 202, headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetcher);
@@ -17,6 +27,52 @@ describe('planningApi', () => {
   ])('rejects inconsistent run %s revision %s error %s', async (status, revisionId, errorCode) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: { runId: 9, weekStart: '2026-12-14', status, revisionId, errorCode } }), { status: 200, headers: { 'content-type': 'application/json' } })));
     await expect(planningApi.run('9')).rejects.toThrow();
+  });
+  it('reads authenticated status events split across transport chunks', async () => {
+    const data = JSON.stringify(terminal);
+    const chunks = [': heartbeat\r\n\r\nevent: sta', `tus\r\ndata: ${data.slice(0, 30)}`, `${data.slice(30)}\r\n\r\n`];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        chunks.forEach(chunk => controller.enqueue(new TextEncoder().encode(chunk)));
+        controller.close();
+      },
+    });
+    const fetcher = vi.fn().mockResolvedValue(sse(body));
+    vi.stubGlobal('fetch', fetcher);
+    setRequestToken('test-bearer');
+    const { signal } = new AbortController();
+    await expect(planningApi.waitForRun(accepted, signal)).resolves.toEqual(terminal);
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [path, options] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/api/v1/planning-runs/9/events');
+    expect(options.signal).toBe(signal);
+    expect(new Headers(options.headers).get('Authorization')).toBe('Bearer test-bearer');
+  });
+  it('reopens SSE after premature EOF to recover the persisted terminal status', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(sse(`event:status\ndata:${JSON.stringify(accepted)}\n\n`))
+      .mockResolvedValueOnce(sse(`event:status\ndata:${JSON.stringify(terminal)}\n\n`));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(planningApi.waitForRun(accepted, new AbortController().signal)).resolves.toEqual(terminal);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it('reopens SSE after a read failure but stops when the view aborts', async () => {
+    const event = `event:status\ndata:${JSON.stringify(terminal)}\n\n`;
+    const brokenStream = () => sse(new ReadableStream({
+      start(controller) { controller.error(new TypeError('stream reset')); },
+    }));
+    const fetcher = vi.fn().mockResolvedValueOnce(brokenStream()).mockResolvedValueOnce(sse(event));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(planningApi.waitForRun(accepted, new AbortController().signal)).resolves.toEqual(terminal);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    const abort = new AbortController();
+    fetcher.mockReset().mockImplementationOnce(() => {
+      abort.abort();
+      return brokenStream();
+    });
+    await expect(planningApi.waitForRun(accepted, abort.signal)).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledOnce();
   });
   it('uses the quoted input version for apply and POSTs discard without a body', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: { planId: 2, revisionId: 7, inputVersion:13, appliedAt:'2026-12-16T10:00:00Z' } }), { status: 200, headers: { 'content-type': 'application/json' } })).mockResolvedValueOnce(new Response(null, { status: 204 }));

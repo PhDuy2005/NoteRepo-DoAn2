@@ -15,7 +15,7 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
   apply: vi.fn(async () => { if (fixture.rejectApply) { fixture.stale = true; const { HttpClientError } = await import('@/services/httpClient'); throw new HttpClientError(409, 'stale', { code: 'STALE_PLAN', message: '', requestId: '', fieldErrors: {} }); } }),
   discard: vi.fn(async () => { if (fixture.rejectDiscard) { fixture.stale = true; const { HttpClientError } = await import('@/services/httpClient'); throw new HttpClientError(409, 'stale', { code: 'STALE_PLAN', message: '', requestId: '', fieldErrors: {} }); } }),
   start: vi.fn(async () => ({ runId: 9, status: 'QUEUED', weekStart: '2026-12-14', revisionId: null, errorCode: null })),
-  run: vi.fn(async () => { fixture.draftId = 3; fixture.stale = false; return { runId: 9, status: 'SUCCEEDED', weekStart: '2026-12-14', revisionId: 3, errorCode: null }; }),
+  waitForRun: vi.fn(async () => { fixture.draftId = 3; fixture.stale = false; return { runId: 9, status: 'SUCCEEDED', weekStart: '2026-12-14', revisionId: 3, errorCode: null }; }),
 } }));
 
 beforeEach(() => { fixture.provenance = 'RULE_BASED'; fixture.stale = false; fixture.activeId = null; fixture.draftId = 2; fixture.rejectApply = false; fixture.rejectDiscard = false; });

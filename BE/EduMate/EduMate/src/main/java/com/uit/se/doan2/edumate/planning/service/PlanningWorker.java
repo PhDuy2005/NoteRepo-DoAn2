@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,7 @@ public class PlanningWorker {
     private final PlanningWorkerTransactions transactions;
     private final PlanningProvider provider;
     private final Clock clock;
+    private final Duration computeBudget;
     // A stuck transport must not block the scheduler or accumulate unbounded threads.
     private final ExecutorService compute =
             new ThreadPoolExecutor(
@@ -50,10 +52,15 @@ public class PlanningWorker {
     }
 
     public PlanningWorker(
-            PlanningWorkerTransactions transactions, PlanningProvider provider, Clock clock) {
+            PlanningWorkerTransactions transactions, PlanningProvider provider, Clock clock,
+            @Value("${edumate.planning.compute-budget}") Duration computeBudget) {
         this.transactions = transactions;
         this.provider = provider;
         this.clock = clock;
+        if (computeBudget.isZero() || computeBudget.isNegative()) {
+            throw new IllegalArgumentException("Planning compute budget must be positive");
+        }
+        this.computeBudget = computeBudget;
     }
 
     @Scheduled(fixedDelayString = "${edumate.planning.poll-delay-ms:500}")
@@ -64,10 +71,10 @@ public class PlanningWorker {
         }
         try {
             var capture = transactions.capture(claim);
-            var computeDeadline = clock.instant().plusSeconds(12);
-            if (claim.deadline().isBefore(computeDeadline)) {
-                computeDeadline = claim.deadline();
-            }
+            var now = clock.instant();
+            var remainingRun = Duration.between(now, claim.deadline());
+            var computeDeadline = computeBudget.compareTo(remainingRun) >= 0
+                    ? claim.deadline() : now.plus(computeBudget);
             var snapshot = capture.inputs().snapshot();
             var deadline = computeDeadline;
             PlanningProvider.Result result;

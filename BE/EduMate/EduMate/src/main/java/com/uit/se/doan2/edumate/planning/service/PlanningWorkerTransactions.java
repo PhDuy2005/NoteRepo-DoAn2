@@ -1,10 +1,13 @@
 package com.uit.se.doan2.edumate.planning.service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,8 @@ public class PlanningWorkerTransactions {
     private final PlanningSnapshotService snapshots;
     private final StudentProfileRepository profiles;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
+    private final Duration computeBudget;
 
     public PlanningWorkerTransactions(
             PlanningRunRepository runs,
@@ -45,7 +50,9 @@ public class PlanningWorkerTransactions {
             StudySessionRepository logical,
             PlanningSnapshotService snapshots,
             StudentProfileRepository profiles,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events,
+            @Value("${edumate.planning.compute-budget}") Duration computeBudget) {
         this.runs = runs;
         this.plans = plans;
         this.revisions = revisions;
@@ -55,6 +62,11 @@ public class PlanningWorkerTransactions {
         this.snapshots = snapshots;
         this.profiles = profiles;
         this.clock = clock;
+        this.events = events;
+        if (computeBudget.isZero() || computeBudget.isNegative()) {
+            throw new IllegalArgumentException("Planning compute budget must be positive");
+        }
+        this.computeBudget = computeBudget;
     }
 
     public record Claim(
@@ -73,7 +85,10 @@ public class PlanningWorkerTransactions {
         candidates.addAll(runs.findTop20ByStatusOrderByCreatedAtAsc("QUEUED"));
         for (var run : candidates) {
             String token = UUID.randomUUID().toString();
-            if (runs.claim(run.getId(), token, now.plusSeconds(20), now) == 1) {
+            var leaseUntil = leaseUntil(now, run.getDeadlineAt(), computeBudget);
+            if (runs.claim(run.getId(), token, leaseUntil, now) == 1) {
+                events.publishEvent(new PlanningRunService.View(run.getId(), run.getWeekStart(),
+                        "RUNNING", null, null));
                 return new Claim(
                         run.getId(),
                         run.getOwnerId(),
@@ -83,6 +98,18 @@ public class PlanningWorkerTransactions {
             }
         }
         return null;
+    }
+
+    static Instant leaseUntil(Instant now, Instant deadline, Duration budget) {
+        var remaining = Duration.between(now, deadline);
+        var minimumLease = Duration.ofSeconds(20);
+        var completionMargin = Duration.ofSeconds(8);
+        if (budget.compareTo(remaining.minus(completionMargin)) >= 0
+                || minimumLease.compareTo(remaining) >= 0) {
+            return deadline;
+        }
+        var lease = budget.plus(completionMargin);
+        return now.plus(lease.compareTo(minimumLease) < 0 ? minimumLease : lease);
     }
 
     @Transactional
@@ -102,12 +129,12 @@ public class PlanningWorkerTransactions {
         var existing = plans.findByOwnerIdAndWeekStart(c.owner(), c.week());
         var draft = existing.map(WeeklyStudyPlan::getDraftRevisionId).orElse(null);
         if (stale(live, captured, draft)) {
-            runs.finish(c.id(), c.token(), "STALE", null, "STALE_PLAN", clock.instant());
+            finish(c, "STALE", "STALE_PLAN");
             return;
         }
         var validation = PlanningEngine.validate(live.snapshot(), result.allocations());
         if (!validation.valid()) {
-            runs.finish(c.id(), c.token(), "STALE", null, "PLAN_INVALID", clock.instant());
+            finish(c, "STALE", "PLAN_INVALID");
             return;
         }
         var now = clock.instant();
@@ -176,6 +203,7 @@ public class PlanningWorkerTransactions {
         if (runs.attachRevision(c.id(), revision.getId()) != 1) {
             throw new IllegalStateException("Run receipt missing");
         }
+        events.publishEvent(new PlanningRunService.View(c.id(), c.week(), "SUCCEEDED", revision.getId(), null));
     }
 
     private void supersedePreviousDraft(Claim c,
@@ -204,6 +232,12 @@ public class PlanningWorkerTransactions {
 
     @Transactional
     public void fail(Claim c) {
-        runs.finish(c.id(), c.token(), "FAILED", null, "GENERATION_FAILED", clock.instant());
+        finish(c, "FAILED", "GENERATION_FAILED");
+    }
+
+    private void finish(Claim claim, String status, String error) {
+        if (runs.finish(claim.id(), claim.token(), status, null, error, clock.instant()) == 1) {
+            events.publishEvent(new PlanningRunService.View(claim.id(), claim.week(), status, null, error));
+        }
     }
 }

@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -31,8 +32,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     public ResponseEntity<Object> applicationError(AppException exception, HttpServletRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
         if (exception.getDetails() != null) {
-            HttpHeaders headers = new HttpHeaders();
             headers.setCacheControl("no-store");
             ApiError apiError = new ApiError(exception.getCode(), exception.getMessage(),
                     (String) request.getAttribute(RequestIdFilter.REQUEST_ID), exception.getFieldErrors(),
@@ -41,7 +43,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     exception.getStatus());
         }
         return error(exception.getStatus(), exception.getCode(), exception.getMessage(), request,
-                exception.getFieldErrors());
+                exception.getFieldErrors(), headers);
     }
 
     @ExceptionHandler(AuthenticationException.class)

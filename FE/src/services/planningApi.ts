@@ -1,4 +1,4 @@
-import { apiJson, getStoredToken, HttpClientError } from '@/services/httpClient';
+import { apiJson, apiResponse, getStoredToken, HttpClientError } from '@/services/httpClient';
 
 export type PlanningRunStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'STALE';
 export interface PlanningRun { runId: string | number; status: PlanningRunStatus; weekStart: string; revisionId: number | null; errorCode: string | null }
@@ -18,6 +18,51 @@ function parseRun(x: unknown): PlanningRun {
   if (!obj(x) || !(typeof x.runId === 'string' || id(x.runId)) || !x.runId || typeof x.weekStart !== 'string' || !['QUEUED','RUNNING','SUCCEEDED','FAILED','STALE'].includes(String(x.status)) || !nullableId(x.revisionId) || !(x.errorCode === null || typeof x.errorCode === 'string')) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
   if (x.status === 'SUCCEEDED' ? !id(x.revisionId) || x.errorCode !== null : x.revisionId !== null) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
   return x as unknown as PlanningRun;
+}
+
+const streamError = 'Luồng trạng thái kế hoạch bị gián đoạn. Hãy tải lại kế hoạch.';
+
+async function streamRun(run: PlanningRun, signal: AbortSignal): Promise<PlanningRun | undefined> {
+  const path = `/planning-runs/${encodeURIComponent(run.runId)}/events`;
+  const response = await apiResponse(path, {
+    headers: { Accept: 'text/event-stream' },
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) {
+    throw new HttpClientError(response.status, streamError);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read().catch(error => {
+        // A lost connection can reject read() instead of producing a clean EOF.
+        if (signal.aborted) throw error;
+        return { done: true, value: undefined } as const;
+      });
+      if (done) return undefined;
+      pending += decoder.decode(value, { stream: true });
+      const frames = pending.split(/\r?\n\r?\n/);
+      pending = frames.pop() ?? '';
+      if (pending.length > 16_384) throw new HttpClientError(response.status, streamError);
+      for (const frame of frames) {
+        const lines = frame.split(/\r?\n/);
+        if (!lines.includes('event:status') && !lines.includes('event: status')) continue;
+        const data = lines.filter(line => line.startsWith('data:'))
+          .map(line => line.slice(5).replace(/^ /, '')).join('\n');
+        const status = parseRun(JSON.parse(data));
+        if (String(status.runId) !== String(run.runId) || status.weekStart !== run.weekStart) {
+          throw new HttpClientError(response.status, streamError);
+        }
+        if (status.status !== 'QUEUED' && status.status !== 'RUNNING') return status;
+      }
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined);
+  }
 }
 function version<T>(response: Response, value: T): Versioned<T> {
   const raw = response.headers.get('X-Input-Version');
@@ -57,6 +102,16 @@ export const planningApi = {
   async run(runId: string): Promise<PlanningRun> {
     const { data } = await apiJson(`/planning-runs/${encodeURIComponent(runId)}`, { cache: 'no-store' });
     return parseRun(data);
+  },
+  async waitForRun(run: PlanningRun, signal: AbortSignal): Promise<PlanningRun> {
+    if (run.status !== 'QUEUED' && run.status !== 'RUNNING') return run;
+    const result = await streamRun(run, signal);
+    if (result) return result;
+    // The new stream starts with the persisted state, even if completion happened during reconnect.
+    signal.throwIfAborted();
+    const resumed = await streamRun(run, signal);
+    if (!resumed) throw new HttpClientError(0, streamError);
+    return resumed;
   },
   async apply(planId: number, revisionId: number, inputVersion: number, idempotencyKey?: string): Promise<unknown> {
     const scope = `${getStoredToken() ?? 'anonymous'}:apply:${planId}:${revisionId}:${inputVersion}`; const stable = retryKey(`apply:${planId}:${revisionId}:${inputVersion}`, idempotencyKey);

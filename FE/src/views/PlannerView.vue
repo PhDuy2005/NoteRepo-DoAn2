@@ -43,8 +43,7 @@ const realError = ref('');
 const realBusy = ref(false);
 const catalogLoaded = ref(false);
 let viewEpoch = 0;
-let pollTimer: ReturnType<typeof setTimeout> | undefined;
-const terminalRun = (s: string) => ['SUCCEEDED', 'FAILED', 'STALE'].includes(s);
+let runStream: AbortController | undefined;
 function localizedError(error: unknown, fallback: string) { if (!(error instanceof HttpClientError)) return fallback; const code = error.apiError?.code; return ({ PLANNING_QUEUE_FULL: 'Hệ thống đang bận. Hãy đợi một chút rồi thử lại.', STALE_PLAN: 'Dữ liệu đã thay đổi. Hãy tải lại kế hoạch trước khi thử lại.', DRAFT_NOT_CURRENT: 'Bản nháp không còn hiện hành. Hãy tải lại và tạo bản mới.', EMPTY_DRAFT: 'Không thể áp dụng bản nháp rỗng. Hãy cập nhật dữ liệu rồi tạo lại.', PLAN_INVALID: 'Bản nháp không còn hợp lệ. Hãy tạo lại để kiểm tra các quy tắc mới.', PROFILE_REQUIRED: 'Hãy hoàn tất hồ sơ trước khi lập kế hoạch.' } as Record<string, string>)[code ?? ''] ?? (error.status === 0 ? 'Không thể kết nối máy chủ. Hãy kiểm tra kết nối rồi thử lại.' : fallback); }
 const reviewSessions = computed(() => isMockMode ? (planStore.draftProposal?.sessions ?? []) : mapAllocations(draftRevision.value, true));
 const reviewSummary = computed(() => { const s = draftRevision.value?.summary as Record<string, unknown> | undefined; return typeof s?.strategy === 'string' ? s.strategy : typeof s?.summary === 'string' ? s.summary : 'Xem phân bổ, cảnh báo và lý do của từng phiên trước khi áp dụng.'; });
@@ -79,16 +78,10 @@ async function refreshReal(week: string, epoch = viewEpoch) {
   activeRevision.value = active?.value ?? null; draftRevision.value = draft?.value ?? null;
   planStore.activeSessions = mapAllocations(activeRevision.value);
 }
-function stopPolling() { if (pollTimer) clearTimeout(pollTimer); pollTimer = undefined; }
+function stopRunStream() { runStream?.abort(); runStream = undefined; }
 async function refreshAfterConflict(epoch: number) {
   try { await refreshReal(selectedWeek.value, epoch); }
   catch { if (epoch === viewEpoch) { applyDialogOpen.value = false; realError.value = 'Không thể tải lại trạng thái tuần. Hãy tải lại rồi thử lại.'; plannerMode.value = 'error'; } }
-}
-async function poll(runId: string | number, epoch: number) {
-  try { const run = await planningApi.run(String(runId)); if (epoch !== viewEpoch || monday(selectedWeek.value) !== run.weekStart) return;
-    if (terminalRun(run.status)) { if (run.status === 'SUCCEEDED' && run.revisionId) { await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } else { realError.value = run.status === 'STALE' ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại và tạo bản nháp mới.' : run.errorCode === 'PLANNING_QUEUE_FULL' ? 'Hệ thống đang bận. Hãy đợi một chút rồi thử lại.' : 'Không thể tạo bản nháp. Hãy thử lại sau.'; plannerMode.value = 'error'; } realBusy.value = false; return; }
-    pollTimer = setTimeout(() => void poll(runId, epoch), 1000);
-  } catch (e) { if (epoch === viewEpoch) { realBusy.value = false; realError.value = localizedError(e, 'Không thể kiểm tra tiến trình. Hãy thử lại sau.'); plannerMode.value = 'error'; } }
 }
 async function loadCatalogs(epoch: number) {
   const profile = await profileApi.get(); if (epoch !== viewEpoch) return; profileTimezone.value = profile.timezone;
@@ -101,17 +94,42 @@ async function loadCatalogs(epoch: number) {
   planStore.tasks = tasks.map(t => ({ id: String(t.id), courseId: String(t.courseId), title: t.title, category: t.type === 'EXAM_PREP' ? 'Quiz/Exam' : t.type === 'PROJECT' ? 'Project' : t.type === 'OTHER' ? 'Other' : 'Assignment', deadline: t.deadlineAt, estimatedMinutes: t.estimatedMinutes, remainingMinutes: t.remainingMinutes, importance: t.importance, status: t.status === 'COMPLETED' ? 'completed' : t.status === 'IN_PROGRESS' ? 'in_progress' : t.status === 'OVERDUE' ? 'overdue' : 'pending' }));
   catalogLoaded.value = true;
 }
-async function loadRealWeek() { const epoch = ++viewEpoch; stopPolling(); realError.value = ''; plannerMode.value = 'loading'; try { await loadCatalogs(epoch); if (epoch !== viewEpoch) return; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch { if (epoch === viewEpoch) { realError.value = 'Không thể tải dữ liệu học tập và kế hoạch tuần. Hãy tải lại rồi thử lại.'; plannerMode.value = 'error'; } } }
+async function loadRealWeek() { const epoch = ++viewEpoch; stopRunStream(); realError.value = ''; plannerMode.value = 'loading'; try { await loadCatalogs(epoch); if (epoch !== viewEpoch) return; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch { if (epoch === viewEpoch) { realError.value = 'Không thể tải dữ liệu học tập và kế hoạch tuần. Hãy tải lại rồi thử lại.'; plannerMode.value = 'error'; } } }
 watch(selectedWeek, () => { applyDialogOpen.value = false; applyTarget.value = ''; if (!isMockMode) { realBusy.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; void loadRealWeek(); } }, { flush: 'sync' });
-watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], () => { applyDialogOpen.value = false; applyTarget.value = ''; viewEpoch++; stopPolling(); realBusy.value = false; catalogLoaded.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; if (!isMockMode) void loadRealWeek(); }, { flush: 'sync' });
-onBeforeUnmount(() => { viewEpoch++; stopPolling(); });
+watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], () => { applyDialogOpen.value = false; applyTarget.value = ''; viewEpoch++; stopRunStream(); realBusy.value = false; catalogLoaded.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; if (!isMockMode) void loadRealWeek(); }, { flush: 'sync' });
+onBeforeUnmount(() => { viewEpoch++; stopRunStream(); });
 onMounted(() => { if (!isMockMode) void loadRealWeek(); });
 
 async function handleGenerate() {
   if (!isMockMode) {
-    const epoch = ++viewEpoch; stopPolling(); realBusy.value = true; realError.value = ''; plannerMode.value = 'loading';
-    try { const run = await planningApi.start(monday(selectedWeek.value)); if (epoch !== viewEpoch || monday(selectedWeek.value) !== run.weekStart) return; pollTimer = setTimeout(() => void poll(run.runId, epoch), 0); }
-    catch (e) { if (epoch === viewEpoch) { realBusy.value = false; plannerMode.value = 'error'; realError.value = localizedError(e, 'Không thể bắt đầu tạo kế hoạch. Hãy thử lại sau.'); } }
+    const epoch = ++viewEpoch; stopRunStream(); realBusy.value = true; realError.value = ''; plannerMode.value = 'loading';
+    const stream = new AbortController();
+    runStream = stream;
+    try {
+      const accepted = await planningApi.start(monday(selectedWeek.value));
+      if (epoch !== viewEpoch) return;
+      if (monday(selectedWeek.value) !== accepted.weekStart) throw new Error('Unexpected planning week');
+      const run = await planningApi.waitForRun(accepted, stream.signal);
+      if (epoch !== viewEpoch) return;
+      if (run.status === 'SUCCEEDED') {
+        await refreshReal(selectedWeek.value, epoch);
+        if (epoch === viewEpoch) plannerMode.value = 'ready';
+      } else {
+        realError.value = run.status === 'STALE'
+          ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại và tạo bản nháp mới.'
+          : 'Không thể tạo bản nháp. Hãy thử lại sau.';
+        plannerMode.value = 'error';
+      }
+    } catch (error) {
+      if (epoch !== viewEpoch) return;
+      plannerMode.value = 'error';
+      realError.value = localizedError(error, 'Không thể hoàn tất tạo bản nháp. Hãy tải lại rồi thử lại.');
+    } finally {
+      if (epoch === viewEpoch) {
+        runStream = undefined;
+        realBusy.value = false;
+      }
+    }
     return;
   }
   plannerMode.value = 'loading';

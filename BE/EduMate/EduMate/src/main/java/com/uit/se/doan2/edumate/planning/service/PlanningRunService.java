@@ -28,7 +28,14 @@ public class PlanningRunService {
     }
 
     public record View(
-            long runId, LocalDate weekStart, String status, Long revisionId, String errorCode) {}
+            long runId, LocalDate weekStart, String status, Long revisionId, String errorCode) {
+        public boolean terminal() {
+            return switch (status) {
+                case "SUCCEEDED", "FAILED", "STALE" -> true;
+                default -> false;
+            };
+        }
+    }
 
     private View view(PlanningRun run) {
         return new View(

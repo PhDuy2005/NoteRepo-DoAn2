@@ -26,7 +26,7 @@ import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
 
-@SpringBootTest(properties = "edumate.planning.worker-enabled=false")
+@SpringBootTest(properties = {"edumate.planning.worker-enabled=false", "edumate.planning.compute-budget=25s"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 @Transactional
@@ -153,9 +153,12 @@ class PlanningWorkerIntegrationTest {
                 stamp);
         var created = runs.create(owner, LocalDate.of(2026, 12, 14), "stale-key");
         var oldClaim = worker.claim();
+        var leaseUntil = jdbc.queryForObject(
+                "select lease_until from planning_run where id=?", java.sql.Timestamp.class, oldClaim.id());
+        assertThat(leaseUntil.toInstant()).isEqualTo(now.plusSeconds(33));
         var oldCapture = worker.capture(oldClaim);
         var fallback = PlanningEngine.generate(oldCapture.inputs().snapshot());
-        when(clock.instant()).thenReturn(now.plusSeconds(21));
+        when(clock.instant()).thenReturn(leaseUntil.toInstant().plusSeconds(1));
         entityManager.flush();
         entityManager.clear();
         var recovered = worker.claim();
