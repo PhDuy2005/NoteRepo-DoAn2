@@ -30,9 +30,9 @@
 
 ## 1. Introduction
 
-Tài liệu này xác định tập yêu cầu phần mềm phiên bản v0.1 cho hệ thống Multi-Agent hỗ trợ sinh viên lập kế hoạch học tập cá nhân hóa. Trong môi trường đào tạo theo học chế tín chỉ tại Trường Đại học Công nghệ Thông tin – ĐHQG-HCM (UIT), sinh viên thường xuyên phải xử lý đồng thời nhiều đồ án môn học, bài tập lab và lịch trình cá nhân/việc làm. Hệ thống được xây dựng nhằm giải quyết bài toán quản trị thời gian tự học theo tuần mang tính thực tế và thích ứng linh hoạt khi có biến động.
+Tài liệu này xác định tập yêu cầu cho hệ thống hỗ trợ sinh viên lập kế hoạch học tập cá nhân hóa, bao gồm amendment W6.1 đối với phiên bản v0.1. Trong môi trường đào tạo theo học chế tín chỉ tại Trường Đại học Công nghệ Thông tin – ĐHQG-HCM (UIT), sinh viên thường xuyên phải xử lý đồng thời nhiều đồ án môn học, bài tập lab và lịch trình cá nhân/việc làm. Hệ thống được xây dựng nhằm giải quyết bài toán quản trị thời gian tự học theo tuần mang tính thực tế và thích ứng linh hoạt khi có biến động.
 
-Mục đích của tài liệu là thiết lập ranh giới phạm vi (Scope Boundary), phân tích nhu cầu người dùng, xác định các quy tắc nghiệp vụ (Business Rules), yêu cầu chức năng (Functional Requirements) và phi chức năng (Non-Functional Requirements) cho phiên bản khả dụng tối thiểu (MVP). Tài liệu đóng vai trò là kim chỉ nam kỹ thuật giúp 01 developer hiện thực hóa hệ thống trong thời lượng 13 tuần với nguồn lực thời gian bán thời gian (buổi tối).
+Mục đích của tài liệu là thiết lập ranh giới phạm vi (Scope Boundary), phân tích nhu cầu người dùng, xác định các quy tắc nghiệp vụ (Business Rules), yêu cầu chức năng (Functional Requirements) và phi chức năng (Non-Functional Requirements). Kế hoạch ban đầu dùng mốc MVP, 01 developer và 13 tuần bán thời gian; mục tiêu sản phẩm hiện hành là hệ thống hoàn chỉnh chạy local theo amendment tại mục 2.3.
 
 Hệ thống định vị là công cụ hỗ trợ cá nhân hóa tự học, không thay thế hệ thống quản lý đào tạo và không phải là một hệ thống LMS (Learning Management System).
 
@@ -62,7 +62,7 @@ Sinh viên UIT hiện phải tự điều phối một khối lượng công vi�
 
 ### 2.3 Project Objectives
 
-- **Mục tiêu chính (Primary Objective):** Xây dựng một giải pháp phần mềm MVP ứng dụng Multi-Agent hỗ trợ sinh viên UIT tự động lập và điều chỉnh kế hoạch học tập cá nhân theo chu kỳ tuần, đảm bảo tính khả thi về mặt thời gian, tôn trọng sở thích cá nhân và cung cấp giải thích logic phân bổ.
+- **Mục tiêu chính (Primary Objective):** Xây dựng hệ thống phần mềm hoàn chỉnh hỗ trợ sinh viên quản lý công việc học tập, lập kế hoạch, theo dõi tiến độ và điều chỉnh lịch học cá nhân hóa. Hệ thống hỗ trợ lập kế hoạch bằng thuật toán xác định và Agentic AI; đánh giá độ tin cậy, chất lượng, chi phí và mức tự chủ của Deterministic, Workflow, Single-Agent và Multi-Agent trên cùng môi trường nghiệp vụ để xác định kiến trúc phù hợp từng bài toán, không mặc định Multi-Agent ưu việt. Không yêu cầu production deployment. (Owner amendment 2026-12-20.)
 - **Mục tiêu phụ (Secondary Objectives):**
   1. Cho phép sinh viên quản lý tập trung lịch cố định, danh mục môn học và danh sách task học thuật trong một hệ thống gọn nhẹ.
   2. Tự động kiểm tra tính khả thi và cảnh báo xung đột (quá tải thời gian, trùng lịch bận, vi phạm deadline) trước khi sinh viên phê duyệt kế hoạch.
@@ -204,7 +204,7 @@ Sinh viên cần có thể tự nhập thời gian hoàn thành task ước lư�
 2. **Fixed Schedule & Availability:** Sinh viên khai báo lịch cố định hàng tuần (lịch học trên trường, lịch đi làm/thực tập) và đánh dấu các khung giờ bận cá nhân. Hệ thống tính toán ra các khoảng thời gian rảnh khả dụng (Available Study Slots).
 3. **Courses & Tasks Definition:** Sinh viên tạo danh sách môn học trong kỳ và nhập danh sách task học thuật cần xử lý (tên task, môn học, deadline, estimated effort, mức độ ưu tiên).
 4. **Plan Generation Request:** Sinh viên kích hoạt yêu cầu tạo kế hoạch học tập cho tuần mục tiêu.
-5. **System Generation & Review Loop:** Planning Agent dự thảo phân bổ các task vào các slot rảnh; Review Agent kiểm tra tính hợp lệ (trùng lịch, vi phạm deadline, quá tải, tuân thủ preference). Nếu có lỗi, Planning Agent tinh chỉnh lại trước khi trả về kết quả.
+5. **System Generation & Review Loop:** Strategy được cấu hình sinh candidate từ snapshot chung; deterministic verifier kiểm tra các ràng buộc trước khi công bố. Review và repair theo strategy contract; candidate hợp lệ có thể được rescue hoặc dùng fallback đã kiểm chứng khi cần.
 6. **Student Review & Confirmation:** Sinh viên xem bản kế hoạch tuần được đề xuất kèm giải thích lý do phân bổ. Sinh viên có thể chấp thuận hoặc điều chỉnh thủ công các phiên học.
 7. **Execution & Daily Progress Tracking:** Trong tuần, sinh viên mở kế hoạch theo ngày, bấm bắt đầu/hoàn thành hoặc cập nhật tiến độ thực tế (ví dụ: task hoàn thành 50%, hoặc phiên học bị bỏ lỡ).
 8. **Dynamic Re-planning:** Khi xảy ra sai lệch tiến độ hoặc lịch bận thay đổi, sinh viên kích hoạt tính năng Re-plan. Hệ thống đánh giá lại khối lượng công việc còn lại và phân bổ lại lịch cho các ngày còn lại trong tuần.
@@ -218,17 +218,15 @@ flowchart TD
     StepAvail --> StepCourses[Quản lý Môn học & Academic Tasks]
     StepCourses --> ReqPlan[Yêu cầu sinh Weekly Study Plan]
     
-    subgraph MultiAgentSystem ["Hệ thống Multi-Agent"]
-        AgentProfile[Profile Agent: Đánh giá Năng lực & Quỹ thời gian]
-        AgentPlan[Planning Agent: Phân bổ Task vào Time Slots]
-        AgentReview[Review Agent: Kiểm tra Conflict, Deadline & Constraint]
-        ReqPlan --> AgentProfile
-        AgentProfile --> AgentPlan
-        AgentPlan --> AgentReview
-        AgentReview -- "Phát hiện vi phạm (Iterative Loop)" --> AgentPlan
+    subgraph PlanningSystem ["Hệ thống lập kế hoạch"]
+        Context[Phân tích ngữ cảnh xác định]
+        Strategy[Strategy được cấu hình: sinh candidate]
+        Verifier[Deterministic verifier]
+        ReqPlan --> Context --> Strategy --> Verifier
+        Verifier -- "Cần repair và còn budget" --> Strategy
     end
     
-    AgentReview -- "Plan hợp lệ & kèm giải thích" --> StudentReview[Sinh viên xem & duyệt Kế hoạch]
+    Verifier -- "Draft hợp lệ & kèm giải thích" --> StudentReview[Sinh viên xem & duyệt Kế hoạch]
     StudentReview --> IsModify{Cần chỉnh sửa thủ công?}
     IsModify -- Có --> ManualEdit[Sinh viên sửa/kéo thả session]
     ManualEdit --> PlanApproved[Kế hoạch tuần được kích hoạt]
@@ -238,7 +236,7 @@ flowchart TD
     LogProgress --> CheckDeviation{Tiến độ bị trễ hoặc Lịch rảnh đổi?}
     CheckDeviation -- Không --> WeekEnd([Kết thúc tuần học])
     CheckDeviation -- Có --> TriggerReplan[Kích hoạt Re-plan cho các ngày còn lại]
-    TriggerReplan --> AgentPlan
+    TriggerReplan --> Context
 ```
 
 **Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 6, được duyệt.
@@ -299,9 +297,10 @@ flowchart TD
 | FR-TASK-004 | Phân loại trạng thái vòng đời của Task | Theo dõi Pending, In Progress, Completed và Overdue. | Mục 9.3 | [Chi tiết](functional-requirement/course-task-management.md#fr-task-004) |
 | FR-PLAN-001 | Tự động sinh kế hoạch học tập tuần | Phân bổ task tồn đọng vào slot rảnh thành Weekly Study Plan. | Mục 9.4 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-001) |
 | FR-PLAN-002 | Tự động chia nhỏ task lớn thành nhiều Study Session | Chia task lớn thành sessions trước deadline. | Mục 9.4 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-002) |
-| FR-PLAN-003 | Kiểm thử xung đột và ràng buộc | Rà soát lịch và lặp điều chỉnh tối đa 3 lần khi phát hiện vi phạm. | Mục 9.4 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-003) |
+| FR-PLAN-003 | Review, Validation & Repair | Verifier xác định; tối đa 3 repair rounds toàn run, rescue/fallback an toàn và explicit Apply. | Owner 2026-12-20 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-003) |
 | FR-PLAN-004 | Cảnh báo quá tải và nguy cơ trễ hạn | Cảnh báo khi effort vượt giờ rảnh và liệt kê task rủi ro. | Mục 9.4 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-004) |
 | FR-PLAN-005 | Khóa cố định phiên học | MUST trong MVP: cho phép ghim session để giữ nguyên giờ khi Re-plan. | Mục 9.4 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-005) |
+| FR-PLAN-006 | Planning Strategy Support | Bốn strategy, config bất biến theo run, shared verifier và provenance. | Owner 2026-12-20 | [Chi tiết](functional-requirement/planning-generation.md#fr-plan-006) |
 | FR-MODIFY-001 | Chỉnh sửa trực tiếp phiên học trên lịch | Đổi ngày/giờ session và cảnh báo xung đột lịch bận. | Mục 9.5 | [Chi tiết](functional-requirement/plan-modification.md#fr-modify-001) |
 | FR-MODIFY-002 | Xóa hoặc thêm mới phiên học thủ công | Thêm/xóa session chỉ cập nhật kế hoạch, không làm đổi Remaining Effort. | Mục 9.5 | [Chi tiết](functional-requirement/plan-modification.md#fr-modify-002) |
 | FR-PROGRESS-001 | Ghi nhận hoàn thành phiên học | Đánh dấu Completed và giảm Remaining Effort theo thời lượng. | Mục 9.6 | [Chi tiết](functional-requirement/progress-tracking.md#fr-progress-001) |
@@ -319,15 +318,15 @@ flowchart TD
 | ID | Thuộc tính | Tóm tắt | Nguồn |
 |---|---|---|---|
 | NFR-USAB-01 | Usability — Thời gian tạo kế hoạch | Tạo và duyệt kế hoạch tuần trong dưới 05 phút. | Mục 11 |
-| NFR-USAB-02 | Usability — Trực quan hóa lịch | Weekly Time-grid phân biệt lịch học, làm và Study Session bằng màu. | Mục 11 |
-| NFR-PERF-01 | Performance — Thời gian sinh kế hoạch | Hiển thị dự thảo dưới 15 giây với tối đa 10 môn, 25 task; cần benchmark API LLM. | Mục 11 |
+| NFR-USAB-02 | Usability — Trực quan hóa lịch | Weekly Time-grid, trạng thái xử lý và kết quả rõ ràng; giữ luồng hiện có. | Mục 11; owner 2026-12-20 |
+| NFR-PERF-01 | Performance — Thời gian sinh kế hoạch | Mục tiêu 60s end-to-end; backend 55s compute và 5s finalization từ acceptedAt. | Owner 2026-12-20 |
 | NFR-PERF-02 | Performance — Thời gian phản hồi giao diện | Check-in và cập nhật tiến độ phản hồi dưới 500ms. | Mục 11 |
-| NFR-REL-01 | Reliability — Không mất mát dữ liệu kế hoạch | Tự lưu trạng thái kế hoạch và tiến độ sau mỗi thao tác. | Mục 11 |
-| NFR-AI-01 | AI Reliability — Ràng buộc cứng | AI không trùng lịch bận, không xếp sau deadline; đạt 100% qua validator xác định. User override được xác nhận và audit. | Mục 11 |
-| NFR-AI-02 | AI Robustness — Xử lý lỗi API | Không crash khi API lỗi; báo thân thiện và dùng fallback. | Mục 11 |
+| NFR-REL-01 | Reliability — Không mất mát dữ liệu kế hoạch | Tự lưu; không duplicate publication hoặc mất dữ liệu khi song song. | Mục 11; owner 2026-12-20 |
+| NFR-AI-01 | AI Reliability — Ràng buộc cứng | Không publish candidate vi phạm trên mọi strategy; giữ manual override có xác nhận và audit. | Mục 11; owner 2026-12-20 |
+| NFR-AI-02 | AI Robustness — Xử lý lỗi API | Bounded execution, rescue, validated fallback, safe failure và loại kết quả muộn. | Mục 11; owner 2026-12-20 |
 | NFR-EXPL-01 | Explainability — Tính dễ hiểu của giải thích | Giải thích tiếng Việt tự nhiên 20–60 từ, tập trung thời gian, deadline, ưu tiên. | Mục 11 |
-| NFR-PRIV-01 | Privacy — Bảo mật dữ liệu cá nhân | Thu thập tối thiểu và khử định danh dữ liệu trước khi gửi API AI. | Mục 11 |
-| NFR-MAINT-01 | Maintainability — Tính độc lập của Module | Tách UI, deterministic rules và AI agents để dễ bảo trì. | Mục 11 |
+| NFR-PRIV-01 | Privacy — Bảo mật dữ liệu cá nhân | Privacy cho tools, context, candidates, traces; không log raw personal prompt/response. | Mục 11; owner 2026-12-20 |
+| NFR-MAINT-01 | Maintainability — Tính độc lập của Module | Tách strategy, orchestration, provider và persistence. | Mục 11; owner 2026-12-20 |
 
 ### NFR-USAB-01 (Usability — Thời gian tạo kế hoạch)
 
@@ -335,11 +334,13 @@ Giao diện và luồng thao tác phải được thiết kế tối giản sao 
 
 ### NFR-USAB-02 (Usability — Trực quan hóa lịch)
 
+Trạng thái xử lý và kết quả phải rõ ràng, giữ các luồng người dùng hiện có.
+
 Kế hoạch học tập tuần phải được hiển thị dưới dạng biểu đồ lịch trực quan (Weekly Time-grid), cho phép phân biệt rõ ràng giữa khung giờ học trên lớp, khung giờ đi làm và các Study Session thông qua mã màu.
 
 ### NFR-PERF-01 (Performance — Thời gian sinh kế hoạch)
 
-Với khối lượng công việc thông thường của một sinh viên (tối đa 10 môn học, 25 task tồn đọng trong tuần), thời gian từ khi sinh viên bấm "Tạo kế hoạch" đến khi hệ thống hiển thị bản dự thảo kế hoạch tuần hoàn chỉnh phải **dưới 15 giây** trong điều kiện mạng thông thường. **TBD — cần benchmark thực tế với API LLM.**
+Với tối đa 10 môn và 25 task, mục tiêu Generate tới kết quả hiển thị là 60s trong điều kiện vận hành thông thường. Backend tính từ acceptedAt: computeDeadline = acceptedAt + 55s, executionDeadline = acceptedAt + 60s; queue, model, tool, delegation và repair dùng chung budget, không reset khi claim/retry. Dành 5s đóng candidate pool, chọn rescue/fallback, live validation, persistence và phản hồi. Hết compute deadline không khởi tạo reasoning mới; loại kết quả muộn, giữ terminal result bất biến và xử lý kết thúc an toàn, không publish sau execution deadline. Đo UI latency riêng; SSE, lease, queue và polling phải tương thích deadline, không tự nới deadline. Các p95 và giới hạn calls/delegations/candidates cần tuning; benchmark chưa được xác minh. Research budget chỉ offline và báo cáo riêng với product budget và matched budget.
 
 ### NFR-PERF-02 (Performance — Thời gian phản hồi giao diện)
 
@@ -347,13 +348,19 @@ Các thao tác chuyển đổi trạng thái phiên học (Check-in hoàn thành
 
 ### NFR-REL-01 (Reliability — Không mất mát dữ liệu kế hoạch)
 
+Thực thi song song không được gây duplicate publication hoặc mất dữ liệu.
+
 Hệ thống phải tự động lưu lại trạng thái kế hoạch và tiến độ học tập ngay sau mỗi thao tác của người dùng, đảm bảo không bị mất dữ liệu khi sinh viên tải lại trang hoặc đóng ứng dụng.
 
 ### NFR-AI-01 (AI Reliability — Ràng buộc cứng 100% không vi phạm)
 
+Không candidate không hợp lệ nào được publish ở bất kỳ strategy nào.
+
 Các kế hoạch do AI tạo hoặc tự điều chỉnh phải tuân thủ 100% các ràng buộc cứng: *không xếp trùng vào lịch bận cố định* và *không xếp phiên học sau deadline*. Deterministic Rule Validator phải kiểm tra các ràng buộc này trước khi kế hoạch được hiển thị cho người dùng. AI không được tự tạo ngoại lệ cho lịch bận. Sinh viên có thể chủ động ghi đè xung đột lịch bận theo BR-USER-003 sau cảnh báo và xác nhận rõ ràng; hành động ghi đè phải được ghi vào audit log và được phân biệt với kết quả do AI tạo.
 
 ### NFR-AI-02 (AI Robustness — Xử lý lỗi API)
+
+Thực thi phải bounded, rescue candidate đã xác minh, fallback đã validate hoặc safe failure; từ chối kết quả muộn.
 
 Khi kết nối tới dịch vụ mô hình ngôn ngữ lớn (LLM API) bị gián đoạn, quá hạn (timeout) hoặc vượt hạn mức (rate limit), hệ thống không được sụp đổ (crash) mà phải thông báo lỗi thân thiện và chuyển sang chế độ dự phòng (fallback: thông báo sinh viên thử lại hoặc xếp lịch theo rule-based đơn giản).
 
@@ -363,9 +370,13 @@ Mọi lời giải thích phân bổ (do Explainability module sinh ra) phải b
 
 ### NFR-PRIV-01 (Privacy — Bảo mật dữ liệu cá nhân)
 
+Privacy contract áp dụng cho tools, context, candidates và traces; không log raw personal prompt/response.
+
 Hệ thống chỉ thu thập các thông tin tối thiểu phục vụ lập lịch (tên môn, deadline, thời gian bận). Không thu thập mật khẩu, thông tin tài khoản ngân hàng hay thông tin học vụ nhạy cảm khác. Dữ liệu gửi lên API AI phải được khử định danh cá nhân (anonymized).
 
 ### NFR-MAINT-01 (Maintainability — Tính độc lập của Module)
+
+Tách strategy, orchestration, provider và persistence.
 
 Kiến trúc mã nguồn phải phân tách rõ ràng giữa tầng giao diện người dùng, tầng xử lý quy tắc nghiệp vụ xác định (deterministic rules) và tầng tương tác với các Agent AI để phục vụ việc bảo trì và nâng cấp bởi 01 developer.
 
@@ -409,6 +420,8 @@ Kiến trúc mã nguồn phải phân tách rõ ràng giữa tầng giao diện 
 
 ## 12. Initial Multi-Agent Responsibility Mapping
 
+**Lịch sử:** Bảng 12.1–12.2 mô tả mapping cũ, không phải runtime contract W6 v2.0. Theo D-14–D-17, deterministic context thay Profile LLM; Supervisor điều phối động Planner/Critic, verifier xác định quyết định hard rules. Bốn strategy dùng chung domain và lifecycle; xem [kiến trúc](system-design/05-agent-architecture.md).
+
 ### 12.1 Bảng phân định trách nhiệm nghiệp vụ sơ bộ
 
 | Trách nhiệm nghiệp vụ | Agent đảm nhiệm | Lý do phân định |
@@ -444,7 +457,8 @@ Bảng phân loại ưu tiên dưới đây được thiết kế để bảo đ
 | **FR-PROFILE-001 & 002:** Quản lý Hồ sơ & Sở thích cơ bản | **MUST** | Dữ liệu nền tảng bắt buộc cho cá nhân hóa. |
 | **FR-SCHEDULE-001 & 002:** Quản lý Lịch bận cố định & Tính slot rảnh | **MUST** | Ràng buộc cứng quan trọng nhất để xếp lịch. |
 | **FR-TASK-001, 002, 003:** Quản lý Môn học, Task, Deadline & Effort | **MUST** | Đối tượng xử lý trung tâm của bài toán lập lịch. |
-| **FR-PLAN-001, 002, 003:** Tự động sinh lịch tuần & Multi-Agent review | **MUST** | Giá trị cốt lõi của hệ thống. |
+| **FR-PLAN-001, 002, 003:** Tự động sinh lịch tuần & deterministic validation | **MUST** | Giá trị cốt lõi của hệ thống. |
+| **FR-PLAN-006:** Bốn planning strategies | **MUST** | So sánh trên cùng domain và verifier theo owner amendment 2026-12-20. |
 | **FR-PLAN-004:** Cảnh báo quá tải lịch trình | **MUST** | Giúp đánh giá tính khả thi của tuần học. |
 | **FR-MODIFY-001 & 002:** Chỉnh sửa thủ công session | **MUST** | Bảo đảm quyền kiểm soát của người dùng. |
 | **FR-PROGRESS-001 & 002:** Ghi nhận tiến độ phiên học | **MUST** | Cung cấp dữ liệu để kích hoạt Re-plan. |

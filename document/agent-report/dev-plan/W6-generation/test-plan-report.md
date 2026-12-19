@@ -17,11 +17,13 @@ Dùng DB disposable riêng; verify datasource thực trước fixture cleanup. K
 
 Fixtures phải phủ adjacent intervals/deadline equality/midnight/sleep/daily cap; protected past và pin conflict; remaining nhỏ hơn min; no tasks/no capacity; cross-owner IDs; other-week overcommit; task/archive/input change khi compute hoặc Apply. W6 thêm provider JSON xấu/unknown ref, restart, lease hết hạn, response muộn và replay payload khác.
 
-Kiểm chứng provider dự kiến: cấu hình và kiểm thử riêng OpenAI qua endpoint tương thích OpenAI và Ollama; với mỗi provider, kiểm tra luồng thành công đủ ba role và các tình huống lỗi, ghi kết quả riêng.
+Provider tests: separately test OpenAI-compatible and Ollama native tool calls, round trips, malformed arguments, concurrency and timeout/cancellation. Record unsupported and unverified capabilities honestly.
+
+Add the ten-family comparative corpus described in the [evaluation strategy](../../../approved-application-docs/system-design/07-evaluation-strategy.md); report raw AI, product results and architecture completion separately. Fallback is not AI success; full benchmark is planned for W11.
 
 ## Test Report
 
-**NOT RUN — chưa chạy kiểm thử ứng dụng W6 hay benchmark trong lượt lập kế hoạch này.** Đây là trạng thái lịch sử của lượt lập kế hoạch, không kết luận W5 chưa triển khai hoặc phủ nhận kết quả W5; xem [dev-note W5](../../dev-note/W5-planning-foundation.md) để biết kết quả thực tế. Không có bằng chứng PASS runtime W6 trong lượt này. Khi triển khai tạo dev-note với PASS/FAIL/NOT RUN, exact commands, datasource guard, run IDs và evidence; liên kết từ đây và Evidence đến report đó. Không tạo dev-note placeholder.
+**NOT RUN — chưa chạy kiểm thử ứng dụng W6 hay benchmark trong lượt lập kế hoạch này.** Đây là trạng thái lịch sử của lượt lập kế hoạch, không kết luận W5 chưa triển khai hoặc phủ nhận kết quả W5; xem [dev-note W5](../../dev-note/W5-planning-foundation.md) để biết kết quả thực tế. Không có bằng chứng PASS runtime W6 trong lượt này. Khi có kết quả mới, cập nhật dev-note hiện có với PASS/FAIL/NOT RUN, exact commands, datasource guard, run IDs và evidence; liên kết từ đây và Evidence đến report đó.
 
 
 

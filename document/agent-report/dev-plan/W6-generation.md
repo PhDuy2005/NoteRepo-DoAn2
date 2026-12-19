@@ -2,7 +2,7 @@
 
 **Status: OWNER APPROVED — KẾ HOẠCH.** Owner duyệt ngày 2026-12-16 sau khi review; baseline khảo sát `31223e5`, working tree ban đầu sạch. Các quyết định cụ thể còn OPEN trong ADR vẫn cần được giải quyết; việc duyệt plan không tự chọn phương án chưa được chỉ định hoặc xác nhận triển khai/nghiệm thu.
 
-DB worker, Profile–Planning–Review, draft review và explicit Apply, stale protection, overload và FE tích hợp thật.
+W6 v2.0 dùng bốn strategy theo D-14–D-17, giữ DB worker, draft review, explicit Apply, stale protection, overload và FE tích hợp thật. Pipeline Profile–Planning–Review là baseline W6 v1.0 lịch sử.
 
 Current implementation status and the resolution of implementation choices are maintained in the [development note](../dev-note/W6-generation.md) and its [decision record](../dev-note/W6-generation/minor-adr.md). Planning-baseline OPEN labels below must be read with that current record; no new owner product approval is inferred.
 
@@ -28,3 +28,15 @@ Dependency: [W5](W5-planning-foundation.md), API envelope hiện hành và quy�
 
 
 Current implementation and test results: [dev-note](../dev-note/W6-generation.md).
+
+## W6 v2.0 - amendment 2026-12-20
+
+Owner accepted D-14 through D-17 and the scoped FR/NFR amendments; see [decision register](../../approved-application-docs/system-design/08-decision-register.md). This is a plan, not implementation approval or Gate B acceptance. The 1.5-2 day W6 timebox in the six-day W6-W11 schedule is an aggressive estimate, not a commitment.
+
+1. W6.1: documentation and consistency review.
+2. W6.2: extract minimal strategy/provider responsibilities from `PlanningProvider`, reuse `PlanningEngine` and `PlanningFallback`, and preserve worker, API, SSE, revisions, archive, validation and Apply.
+3. W6.3: deterministic, workflow and single-agent with bounded native tools.
+4. W6.4: dynamic supervisor, planner and critic, sequential or parallel with at most two concurrent subagents; rescue verified candidates.
+5. W6.5: initial corpus, fault tests, real provider canaries, BE/FE regression and browser Generate/Apply. W9 reuses strategies; W11 runs the full comparative benchmark.
+
+Compute deadline is acceptedAt + 55s including queue; execution deadline is acceptedAt + 60s. No new reasoning after compute deadline and no late publication. At most three repair rounds per run; preserve verifier, owner isolation, stale protection and explicit Apply. Gate B v2 is NOT VERIFIED and requires evidence for all four strategies, dynamic delegation, parallel execution, rescue, privacy, provenance and regression. The [historical test report](../dev-note/W6-generation/test-plan-report.md) does not establish v2 acceptance. Call limits and soft metrics remain open.

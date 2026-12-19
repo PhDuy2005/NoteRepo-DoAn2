@@ -23,14 +23,13 @@
 **Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 9.4, FR-PLAN-002; được duyệt.
 
 <a id="fr-plan-003"></a>
-## FR-PLAN-003 — Kiểm thử xung đột và ràng buộc (Review & Validation)
+## FR-PLAN-003 — Review, Validation & Repair
 
-- **Mô tả:** Hệ thống phải tự động rà soát kế hoạch vừa tạo trước khi trình bày cho sinh viên nhằm đảm bảo không có bất kỳ phiên học nào trùng lịch bận, không có phiên học nào vi phạm deadline và không vượt ngưỡng giờ học tối đa trong ngày.
-- **Tiêu chí chấp nhận:**
-  - Nếu phát hiện vi phạm, hệ thống phải kích hoạt vòng lặp điều chỉnh nội bộ giữa Review Agent và Planning Agent tối đa 3 lần để giải quyết vi phạm trước khi hiển thị.
+- **Mô tả:** Mọi candidate phải được deterministic verifier kiểm tra mọi BR trước công bố. Review và sửa theo strategy contract, không bắt buộc ba LLM roles.
+- **Tiêu chí chấp nhận:** Một initial generation và tối đa ba repair rounds trên toàn run, trong global budget. Khi lỗi hoặc hết budget, ưu tiên candidate AI hợp lệ đã xác minh; nếu không có, dùng deterministic fallback đã xác minh hoặc safe failure. Revalidate live snapshot trước publish và Apply; Human Apply tường minh là bắt buộc.
 - **Mức độ ưu tiên:** MUST.
 
-**Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 9.4, FR-PLAN-003; được duyệt.
+**Nguồn và trạng thái:** Owner amendment W6.1 ngày 2026-12-20, thay thế review cố định trước đây; xem [decision register](../system-design/08-decision-register.md).
 
 <a id="fr-plan-004"></a>
 ## FR-PLAN-004 — Cảnh báo quá tải và nguy cơ trễ hạn
@@ -52,3 +51,12 @@
 - **Mức độ ưu tiên:** MUST.
 
 **Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 9.4, FR-PLAN-005; yêu cầu được duyệt. Mức COULD trong bản nguồn được thay bằng MUST cho MVP theo quyết định người dùng ngày 2026-10-14.
+
+<a id="fr-plan-006"></a>
+## FR-PLAN-006 — Planning Strategy Support
+
+- **Mô tả:** Hỗ trợ DETERMINISTIC, WORKFLOW, SINGLE_AGENT và MULTI_AGENT trên cùng domain, snapshot, BR, verifier và lifecycle; chọn bằng backend config và cố định theo run.
+- **Tiêu chí chấp nhận:** Ghi requested/actual strategy, provenance và outcome. Multi-Agent có delegation động, sequential và parallel, tối đa hai subagents đồng thời. Dùng chung evaluation framework; không tuyên bố PASS khi chưa đủ bằng chứng cho cả bốn strategy.
+- **Mức độ ưu tiên:** MUST.
+
+**Nguồn và trạng thái:** Owner amendment W6.1 ngày 2026-12-20; [decision register](../system-design/08-decision-register.md).

@@ -28,7 +28,7 @@ flowchart LR
 | plan | WeeklyStudyPlan, PlanRevision, StudySession, PlanSession, warnings, override audit | PlanService, SessionService, PlanQuery, ConstraintValidator |
 | progress | SessionCheckIn, summary | ProgressService, ProgressQuery |
 | planning | PlanningRun, input snapshots, candidate/validation, orchestration | PlanningOrchestrator, PlanningRunService |
-| planning.agent | Profile/Planning/Review adapters, typed output | Agent ports; no persistence writes |
+| planning.agent | Strategy orchestration and provider adapters, native bounded tools and typed output | Agent ports; no persistence writes |
 | explanation | grounded reason rendering | ExplanationService; uses plan evidence |
 
 Each business package uses `controller`, `service`, `repository`, `domain/entity`, `domain/dto/{request,response}` where applicable. Pure algorithms under `domain/policy` or `planning/algorithm`. No controller→repository or cross-module repository access; expose application/query ports with immutable DTOs. Avoid JPA relationships across aggregates in Java: scalar IDs + DB foreign keys. Use Spring constructor injection, transactions at service boundary, dependency rules tested. No global shared business utility dumping ground.
@@ -75,7 +75,7 @@ sequenceDiagram
   participant S as Student
   participant B as API/service
   participant D as MySQL
-  participant A as Multi-Agent
+  participant A as Configured planning strategy
   S->>B: POST planning-runs
   B->>D: lock owner, capture inputs and base active revision, save run
   B-->>S: 202 + runId

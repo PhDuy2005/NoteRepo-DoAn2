@@ -12,7 +12,7 @@
 | [02-domain-model.md](02-domain-model.md) | Aggregate, entity/value object, vòng đời, invariants, domain events |
 | [03-database-design.md](03-database-design.md) | ERD vật lý, schema, FK ownership, indexes, migration, locks |
 | [04-api-contract.md](04-api-contract.md) | REST, request/response, errors, concurrency, idempotency |
-| [05-agent-architecture.md](05-agent-architecture.md) | Multi-agent, structured output, validator, fallback, privacy |
+| [05-agent-architecture.md](05-agent-architecture.md) | Four strategies, native tools, validator, fallback, privacy |
 | [06-implementation-roadmap.md](06-implementation-roadmap.md) | Dependency graph, work packages, acceptance gates |
 | [07-evaluation-strategy.md](07-evaluation-strategy.md) | Test, eval, business-rule traceability, performance |
 | [08-decision-register.md](08-decision-register.md) | Decisions, contradictions, owner approval, source links |
