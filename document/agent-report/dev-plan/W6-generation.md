@@ -40,3 +40,7 @@ Owner accepted D-14 through D-17 and the scoped FR/NFR amendments; see [decision
 5. W6.5: initial corpus, fault tests, real provider canaries, BE/FE regression and browser Generate/Apply. W9 reuses strategies; W11 runs the full comparative benchmark.
 
 Compute deadline is acceptedAt + 55s including queue; execution deadline is acceptedAt + 60s. No new reasoning after compute deadline and no late publication. At most three repair rounds per run; preserve verifier, owner isolation, stale protection and explicit Apply. Gate B v2 is NOT VERIFIED and requires evidence for all four strategies, dynamic delegation, parallel execution, rescue, privacy, provenance and regression. The [historical test report](../dev-note/W6-generation/test-plan-report.md) does not establish v2 acceptance. Call limits and soft metrics remain open.
+
+## W6.2 — Handoff scope 2026-12-20
+
+[Minimal Shared Harness & Baseline Strategies](W6.2-shared-harness.md) được owner duyệt ngày 2026-12-20 trên `w6-temp`. W6.2 bao gồm cả hai baseline DETERMINISTIC và WORKFLOW theo yêu cầu này. Danh sách phase phía trên ghi lại cách chia ở thời điểm W6.1.
