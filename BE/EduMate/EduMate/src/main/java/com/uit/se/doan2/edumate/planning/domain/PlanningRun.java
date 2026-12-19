@@ -43,6 +43,18 @@ public class PlanningRun {
     @Column(name = "deadline_at", nullable = false)
     private Instant deadlineAt;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "policy_json", updatable = false)
+    private PlanningRunPolicy policy;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "claimed_at")
+    private Instant claimedAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "terminal_json")
+    private PlanningRunTerminal terminal;
+
     @Column(name = "revision_id")
     private Long revisionId;
 
@@ -58,6 +70,12 @@ public class PlanningRun {
     private Instant updatedAt;
 
     protected PlanningRun() {}
+
+    public static PlanningRun queued(long owner, LocalDate week, String key, PlanningRunPolicy policy) {
+        var run = queued(owner, week, key, policy.acceptedAt(), policy.executionDeadline());
+        run.policy = policy;
+        return run;
+    }
 
     private static boolean invalidKey(String key) {
         return key == null || key.isBlank() || key.length() > 128;

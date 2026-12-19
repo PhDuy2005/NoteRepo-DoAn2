@@ -38,6 +38,8 @@ import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
 class PlanningQueueConsistencyIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
     private static final LocalDate WEEK = LocalDate.of(2026, 12, 14);
+    private static final String QUEUED = "QUEUED";
+    private static final String QUEUE_FULL = "PLANNING_QUEUE_FULL";
     @Autowired JdbcTemplate jdbc;
     @Autowired DataSource dataSource;
     @Autowired PlanningRunService service;
@@ -117,7 +119,7 @@ class PlanningQueueConsistencyIntegrationTest {
                 waitForQueueLocks(2);
                 connection.commit();
                 assertThat(java.util.List.of(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS)))
-                        .containsExactlyInAnyOrder("QUEUED", "PLANNING_QUEUE_FULL");
+                        .containsExactlyInAnyOrder(QUEUED, QUEUE_FULL);
             }
             assertThat(jdbc.queryForObject("select count(*) from planning_run"
                     + " where status in ('QUEUED','RUNNING')", Long.class)).isEqualTo(100);
@@ -184,8 +186,8 @@ class PlanningQueueConsistencyIntegrationTest {
                     insert.executeUpdate();
                 }
                 connection.commit();
-                assertThat(attempt.get(20, TimeUnit.SECONDS)).isEqualTo("PLANNING_QUEUE_FULL");
-                assertThat(secondAttempt.get(20, TimeUnit.SECONDS)).isEqualTo("PLANNING_QUEUE_FULL");
+                assertThat(attempt.get(20, TimeUnit.SECONDS)).isEqualTo(QUEUE_FULL);
+                assertThat(secondAttempt.get(20, TimeUnit.SECONDS)).isEqualTo(QUEUE_FULL);
             }
             assertThat(service.create(existing, WEEK, "existing-0").runId()).isPositive();
             assertThatThrownBy(() -> service.create(contender, WEEK, "full"))
@@ -197,7 +199,7 @@ class PlanningQueueConsistencyIntegrationTest {
                     });
             jdbc.update("update planning_run set status='FAILED' where owner_id=?"
                     + " and idempotency_key='hundredth'", existing);
-            assertThat(service.create(contender, WEEK, "after-terminal").status()).isEqualTo("QUEUED");
+            assertThat(service.create(contender, WEEK, "after-terminal").status()).isEqualTo(QUEUED);
             assertThat(jdbc.queryForObject("select count(*) from planning_run"
                     + " where status in ('QUEUED','RUNNING')", Long.class))
                     .isEqualTo(100);
@@ -209,12 +211,32 @@ class PlanningQueueConsistencyIntegrationTest {
     }
 
     @Test
-    void enqueueWaitsForWorkerClaimThenObservesCommittedState() throws Exception {
-        exerciseWorkerInteraction(false);
-        exerciseWorkerInteraction(true);
+    void expiredQueuedRunDoesNotUseTheLastLiveSlot() {
+        when(clock.instant()).thenReturn(NOW);
+        when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
+        long existing = owner();
+        long contender = owner();
+        try {
+            long expired = service.create(existing, WEEK, "will-expire").runId();
+            jdbc.update("update planning_run set deadline_at=? where id=?",
+                    Timestamp.from(NOW.minusSeconds(1)), expired);
+            Long live = jdbc.queryForObject("select count(*) from planning_run where status in"
+                    + " ('QUEUED','RUNNING') and deadline_at>?", Long.class, Timestamp.from(NOW));
+            for (long i = live; i < 99; i++) {
+                insertRun(existing, "live-" + i);
+            }
+            assertThat(service.create(contender, WEEK, "last-live-slot").status()).isEqualTo(QUEUED);
+            assertThat(service.get(existing, expired).status()).isEqualTo(QUEUED);
+            assertThatThrownBy(() -> service.create(contender, WEEK, "no-slot"))
+                    .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getCode())
+                            .isEqualTo(QUEUE_FULL));
+        } finally {
+            cleanOwners(existing, contender);
+        }
     }
 
-    private void exerciseWorkerInteraction(boolean expire) throws Exception {
+    @Test
+    void enqueueWaitsForWorkerClaimThenObservesCommittedState() throws Exception {
         when(clock.instant()).thenReturn(NOW);
         when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
         long existing = owner();
@@ -223,17 +245,9 @@ class PlanningQueueConsistencyIntegrationTest {
         var release = new java.util.concurrent.CountDownLatch(1);
         try {
             long run = service.create(existing, WEEK, "claim").runId();
-            if (expire) {
-                assertThat(jdbc.queryForObject("select count(*) from planning_run where status in"
-                        + " ('QUEUED','RUNNING') and deadline_at<=? and id<>?",
-                        Long.class, Timestamp.from(NOW), run)).isZero();
-                jdbc.update("update planning_run set deadline_at=? where id=?",
-                        Timestamp.from(NOW.minusSeconds(86400)), run);
-            }
             try (var executor = Executors.newFixedThreadPool(2)) {
                 var worker = executor.submit(() -> tx.execute(status -> {
-                    int count = expire ? runs.expire(NOW)
-                            : runs.claim(run, UUID.randomUUID().toString(), NOW.plusSeconds(20), NOW);
+                    int count = runs.claim(run, UUID.randomUUID().toString(), NOW.plusSeconds(60), NOW);
                     claimed.countDown();
                     try {
                         if (!release.await(20, TimeUnit.SECONDS)) {
@@ -248,16 +262,21 @@ class PlanningQueueConsistencyIntegrationTest {
                 assertThat(claimed.await(10, TimeUnit.SECONDS)).isTrue();
                 var enqueue = executor.submit(() -> service.create(contender, WEEK, "during-claim"));
                 waitForRunLock();
+                assertThat(enqueue.isDone()).isFalse();
                 release.countDown();
                 assertThat(worker.get(20, TimeUnit.SECONDS)).isEqualTo(1);
-                assertThat(enqueue.get(20, TimeUnit.SECONDS).status()).isEqualTo("QUEUED");
+                assertThat(enqueue.get(20, TimeUnit.SECONDS).status()).isEqualTo(QUEUED);
             }
         } finally {
             release.countDown();
-            jdbc.update("delete from planning_run where owner_id in (?,?)", existing, contender);
-            jdbc.update("delete from student_profile where user_id in (?,?)", existing, contender);
-            jdbc.update("delete from app_user where id in (?,?)", existing, contender);
+            cleanOwners(existing, contender);
         }
+    }
+
+    private void cleanOwners(long existing, long contender) {
+        jdbc.update("delete from planning_run where owner_id in (?,?)", existing, contender);
+        jdbc.update("delete from student_profile where user_id in (?,?)", existing, contender);
+        jdbc.update("delete from app_user where id in (?,?)", existing, contender);
     }
 
     private void waitForRunLock() throws InterruptedException {

@@ -119,9 +119,9 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(late.id()).isEqualTo(lateRun);
         var lateCapture = worker.capture(late);
         var lateResult = PlanningEngine.generate(lateCapture.inputs().snapshot());
-        when(clock.instant()).thenReturn(NOW.plusSeconds(21));
+        when(clock.instant()).thenReturn(NOW.plusSeconds(61));
         worker.publish(late, lateCapture, new PlanningProvider.Result(lateResult.allocations(), "RULE_BASED"));
-        assertThat(service.get(owner, lateRun).status()).isEqualTo("RUNNING");
+        assertThat(service.get(owner, lateRun).status()).isEqualTo("FAILED");
         assertThat(jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner))
                 .isZero();
     }

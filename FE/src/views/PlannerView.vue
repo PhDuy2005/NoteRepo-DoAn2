@@ -49,6 +49,8 @@ const reviewSessions = computed(() => isMockMode ? (planStore.draftProposal?.ses
 const reviewSummary = computed(() => { const s = draftRevision.value?.summary as Record<string, unknown> | undefined; return typeof s?.strategy === 'string' ? s.strategy : typeof s?.summary === 'string' ? s.summary : ''; });
 const activeTotal = computed(() => activeRevision.value?.summary.allocatedMinutes ?? null);
 const summary = computed(() => draftRevision.value?.summary ?? null);
+const fallbackDraft = computed(() => summary.value?.executionOutcome === 'FALLBACK'
+  || (summary.value?.executionOutcome === undefined && summary.value?.provenance === 'RULE_BASED'));
 const archiveOnlyDraft = computed(() => draftRevision.value?.summary.archivePreparation === true);
 const noCapacity = computed(() => summary.value?.capacityMinutes === 0 || draftRevision.value?.warnings.some(w => w.code === 'NO_CAPACITY') === true);
 const unscheduledCount = computed(() => summary.value?.tasks.filter(t => t.shortfallMinutes > 0).length ?? draftRevision.value?.warnings.filter(w => w.code === 'UNSCHEDULED_DEMAND').length ?? 0);
@@ -286,7 +288,8 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
             @edit="inspectedSession = $event"
             @toggle-pin="isMockMode ? session.locked = !session.locked : undefined"
           />
-          <FeedbackBanner v-if="draftRevision?.summary.provenance === 'RULE_BASED'" variant="warning" title="Đề xuất dùng phương án dự phòng" description="Bản nháp được tạo bằng quy tắc lập lịch do không có kết quả AI hợp lệ. Hãy xem kỹ các phiên trước khi quyết định." />
+          <FeedbackBanner v-if="fallbackDraft" variant="warning" title="Đề xuất dùng phương án dự phòng" description="Bản nháp được tạo bằng quy tắc lập lịch do không có kết quả AI hợp lệ. Hãy xem kỹ các phiên trước khi quyết định." />
+          <FeedbackBanner v-else-if="summary?.executionOutcome === 'PARTIAL'" variant="warning" title="Đề xuất từ kết quả tạm thời" description="Quá trình tạo dừng sớm. Bản nháp dùng kết quả đã qua kiểm tra quy tắc lập lịch. Hãy xem các phiên trước khi áp dụng." />
           <FeedbackBanner v-if="noCapacity" variant="warning" title="Không có sức chứa phù hợp" description="Không tìm thấy khung giờ khả dụng trong tuần này. Hãy cập nhật thời gian rảnh và tạo lại bản nháp." />
           <FeedbackBanner v-else-if="unscheduledCount" variant="warning" title="Một số công việc chưa được xếp lịch" :description="`${unscheduledCount} công việc còn thời lượng chưa thể xếp vào lịch.`" />
           <FeedbackBanner v-else-if="draftRevision?.warnings.length" variant="warning" title="Cần lưu ý về kế hoạch" :description="[...new Set(draftRevision.warnings.map(w => warningText(w.code)))].join(' · ')" />

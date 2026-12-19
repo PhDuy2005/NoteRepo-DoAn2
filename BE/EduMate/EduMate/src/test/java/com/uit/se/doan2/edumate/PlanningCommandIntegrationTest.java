@@ -176,7 +176,7 @@ class PlanningCommandIntegrationTest {
         var s = setup();
         runs.create(s.owner(), LocalDate.of(2026, 12, 14), "failed-regeneration");
         var claim = worker.claim();
-        worker.fail(claim);
+        worker.fail(claim, "GENERATION_FAILED", null, null);
         em.flush();
         em.clear();
         assertThat(jdbc.queryForObject(DRAFT_QUERY,

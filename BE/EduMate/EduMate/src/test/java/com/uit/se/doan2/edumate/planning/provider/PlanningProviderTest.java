@@ -49,31 +49,11 @@ class PlanningProviderTest {
             };
         });
         assertEquals("AI", provider.generate(snapshot, Instant.now().plusSeconds(5)).provenance());
-        assertEquals(List.of(PROFILE_ROLE, PROFILE_ROLE, PLANNING_ROLE, "REVIEW"), calls);
+        assertEquals(List.of(PLANNING_ROLE), calls);
         org.assertj.core.api.Assertions.assertThat(inputs.getFirst())
                 .contains("\"requiredOrder\":[\"t4\",\"t3\",\"t2\",\"t1\"]");
     }
 
-    @Test
-    void reviewRevisionSuppliesOnlyBoundedOpinionToRetry() {
-        var reviewCalls = new java.util.concurrent.atomic.AtomicInteger();
-        var inputs = new ArrayList<String>();
-        var provider = new PlanningProvider((role, input, deadline) -> {
-            inputs.add(input);
-            return switch (role) {
-                case PROFILE_ROLE -> PROFILE_ORDER;
-                case PLANNING_ROLE -> VALID_PLAN;
-                default -> reviewCalls.getAndIncrement() == 0
-                        ? "{\"verdict\":\"REVISE\",\"issues\":[{\"code\":\"DEADLINE\","
-                                + "\"suggestionCode\":\"RECHECK\"}]}"
-                        : REVIEW_ACCEPT;
-            };
-        });
-        assertEquals("AI", provider.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
-        assertEquals(2, reviewCalls.get());
-        org.assertj.core.api.Assertions.assertThat(inputs.get(3))
-                .contains("AI review opinion: revisit DEADLINE:RECHECK.");
-    }
 
     @Test
     void deterministicFailureSkipsReviewAndRepairsWithRuleCode() {
@@ -92,8 +72,8 @@ class PlanningProviderTest {
             };
         });
         assertEquals("AI", provider.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
-        assertEquals(List.of(PROFILE_ROLE, PLANNING_ROLE, PROFILE_ROLE, PLANNING_ROLE, "REVIEW"), calls);
-        org.assertj.core.api.Assertions.assertThat(inputs.get(2)).contains("DURATION_OR_ALIGNMENT");
+        assertEquals(List.of(PLANNING_ROLE, PLANNING_ROLE), calls);
+        org.assertj.core.api.Assertions.assertThat(inputs.get(1)).contains("DURATION_OR_ALIGNMENT");
     }
 
     private PlanningSnapshot snapshot() {
@@ -131,7 +111,7 @@ class PlanningProviderTest {
                         });
         var result = provider.generate(snapshot(), Instant.now().plusSeconds(5));
         assertEquals("AI", result.provenance());
-        assertEquals(List.of(PROFILE_ROLE, PLANNING_ROLE, "REVIEW"), calls);
+        assertEquals(List.of(PLANNING_ROLE), calls);
         assertEquals(987654, result.allocations().getFirst().taskId());
     }
 
@@ -147,18 +127,18 @@ class PlanningProviderTest {
                     new PlanningProvider(
                             (role, input, deadline) ->
                                     role.equals(PROFILE_ROLE) ? PROFILE_ORDER : plan);
-            assertEquals(
-                    "RULE_BASED",
-                    provider.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+
+                    () -> provider.generate(snapshot(), Instant.now().plusSeconds(5)));
         }
         var timeout =
                 new PlanningProvider(
                         (role, input, deadline) -> {
                             throw new java.net.http.HttpTimeoutException("timeout");
                         });
-        assertEquals(
-                "RULE_BASED",
-                timeout.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+
+                () -> timeout.generate(snapshot(), Instant.now().plusSeconds(5)));
     }
 
     @Test
@@ -174,7 +154,7 @@ class PlanningProviderTest {
                         int role = count.getAndIncrement();
                         String content =
                                 switch (role) {
-                                    case 0 -> PROFILE_ORDER;
+                                    case 0 -> VALID_PLAN;
                                     case 1 ->
                                             VALID_PLAN;
                                     default -> REVIEW_ACCEPT;
@@ -221,7 +201,7 @@ class PlanningProviderTest {
                 assertEquals(
                         "AI",
                         provider.generate(snapshot(), Instant.now().plusSeconds(10)).provenance());
-                assertEquals(3, count.get());
+                assertEquals(1, count.get());
             } finally {
                 server.stop(0);
             }
@@ -254,15 +234,15 @@ class PlanningProviderTest {
                             count.incrementAndGet();
                             return "{\"order\":[\"t1\"],\"order\":[\"t1\"]}";
                         });
-        assertEquals(
-                "RULE_BASED",
-                malformed.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+
+                () -> malformed.generate(snapshot(), Instant.now().plusSeconds(5)));
         assertEquals(4, count.get());
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
         var repaired =
                 new PlanningProvider(
                         (role, input, deadline) -> {
-                            if (role.equals(PROFILE_ROLE) && attempts.getAndIncrement() == 0) {
+                            if (role.equals(PLANNING_ROLE) && attempts.getAndIncrement() == 0) {
                                 return "{}";
                             }
                             return switch (role) {
@@ -285,8 +265,8 @@ class PlanningProviderTest {
                             fail("expired request made");
                             return "";
                         });
-        assertEquals(
-                "RULE_BASED",
-                provider.generate(snapshot(), Instant.now().minusSeconds(1)).provenance());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+
+                () -> provider.generate(snapshot(), Instant.now().minusSeconds(1)));
     }
 }

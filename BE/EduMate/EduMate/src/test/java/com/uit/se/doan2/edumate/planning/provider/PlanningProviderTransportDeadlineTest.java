@@ -69,10 +69,10 @@ class PlanningProviderTransportDeadlineTest {
                     true, traceDir.toString(), Duration.ofDays(1)));
             var context = provider.startTrace();
             long start = System.nanoTime();
-            var result = provider.generate(snapshot, Instant.now().plusSeconds(2), context);
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> provider.generate(snapshot, Instant.now().plusSeconds(2), context));
             long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
             assertThat(received.await(1, TimeUnit.SECONDS)).as("real HTTP request reached peer").isTrue();
-            assertThat(result.provenance()).isEqualTo("RULE_BASED");
             assertThat(elapsed).as("two-second deadline plus two-second startup grace").isLessThan(4000);
             assertThat(peerClosed.get(5, TimeUnit.SECONDS)).as("peer observes client socket EOF").isTrue();
             var lines = Files.readAllLines(traceDir.resolve(context.id() + ".jsonl"));

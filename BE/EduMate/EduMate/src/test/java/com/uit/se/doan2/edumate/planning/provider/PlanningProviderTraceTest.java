@@ -53,9 +53,9 @@ class PlanningProviderTraceTest {
         var result = provider.generate(snapshot, Instant.now().plusSeconds(5), context);
 
         assertThat(result.provenance()).isEqualTo("AI");
-        assertThat(roles).containsExactly("PROFILE", "PLANNING", "PROFILE", "PLANNING", "REVIEW");
+        assertThat(roles).containsExactly("PLANNING", "PLANNING");
         assertThat(inputs.getFirst()).contains("\"cutoff\":601");
-        assertThat(inputs.get(2))
+        assertThat(inputs.get(1))
                 .contains("Previous attempt violated TIME/CUTOFF: candidate start=600; minimum cutoff=601.");
         var events = Files.readAllLines(dir.resolve(context.id() + ".jsonl"));
         assertThat(events).hasSize(2);
@@ -79,7 +79,9 @@ class PlanningProviderTraceTest {
                 "v1", 180, 60, "MORNING", List.of(),
                 List.of(new PlanningSnapshot.TaskDemand(10, 1, week.plusDays(1).atStartOfDay(), 1, 60, 0)),
                 List.of());
-        provider.generate(snapshot, Instant.now().plusSeconds(5), context);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+
+                () -> provider.generate(snapshot, Instant.now().plusSeconds(5), context));
         var lines = Files.readAllLines(dir.resolve(context.id() + ".jsonl"));
         assertThat(lines.stream().anyMatch(line -> line.contains("\"type\":\"verifier\"")
                 && line.contains("\"status\":\"failed\"")
@@ -96,8 +98,8 @@ class PlanningProviderTraceTest {
         server.createContext("/v1/chat/completions", exchange -> {
             exchange.getRequestBody().readAllBytes();
             String content = switch (count.getAndIncrement()) {
-                case 0 -> "{\"order\":[\"bad\"]}";
-                case 1 -> "{\"order\":[]}";
+                case 0 -> "{}";
+                case 1 -> "{\"allocations\":[]}";
                 case 2 -> "{\"allocations\":[]}";
                 default -> REVIEW_ACCEPT;
             };
@@ -125,19 +127,15 @@ class PlanningProviderTraceTest {
             assertThat(provider.generate(snapshot, Instant.now().plusSeconds(20), context).provenance())
                     .isEqualTo("AI");
             var lines = Files.readAllLines(dir.resolve(context.id() + ".jsonl"));
-            assertThat(lines).hasSize(5);
+            assertThat(lines).hasSize(3);
             var mapper = new ObjectMapper();
             var events = lines.stream().map(mapper::readTree).toList();
             assertThat(events.stream().map(node -> node.get("seq").asInt()).toList())
-                    .containsExactly(1, 2, 3, 4, 5);
-            assertThat(events.get(0).get("role").asString()).isEqualTo("profile");
-            assertThat(events.get(1).get("role").asString()).isEqualTo("profile");
-            assertThat(events.get(2).get("role").asString()).isEqualTo("planning");
-            assertThat(events.get(3).get("type").asString()).isEqualTo("verifier");
-            assertThat(events.get(4).get("role").asString()).isEqualTo("review");
-            assertThat(events.get(0).get("attempt").asInt()).isEqualTo(1);
-            assertThat(events.get(1).get("attempt").asInt()).isEqualTo(2);
-            assertThat(lines.get(3)).contains("verifier", "accepted_by_validator");
+                    .containsExactly(1, 2, 3);
+            assertThat(events.get(0).get("role").asString()).isEqualTo("planning");
+            assertThat(events.get(1).get("role").asString()).isEqualTo("planning");
+            assertThat(events.get(2).get("type").asString()).isEqualTo("verifier");
+            assertThat(lines.get(2)).contains("accepted_by_validator");
             assertThat(String.join("", lines)).doesNotContain("fixture-key", "allocations", "order");
         } finally {
             server.stop(0);

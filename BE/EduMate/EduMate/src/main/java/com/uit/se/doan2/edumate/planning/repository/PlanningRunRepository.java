@@ -10,8 +10,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
 
 public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> {
+    String NOW = "now";
+
     @Query(value = "SELECT id FROM planning_queue_lock WHERE id=1 FOR UPDATE", nativeQuery = true)
     Long lockQueue();
 
@@ -20,48 +23,47 @@ public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> 
     Optional<PlanningRun> findByOwnerIdAndIdempotencyKey(Long ownerId, String key);
 
     @Query(
-            value = "SELECT id FROM planning_run WHERE status IN ('QUEUED', 'RUNNING') FOR UPDATE",
+            value = "SELECT id FROM planning_run WHERE status IN ('QUEUED', 'RUNNING')"
+                    + " AND deadline_at > :now FOR UPDATE",
             nativeQuery = true)
-    List<Long> lockActiveRunIds();
-
-    @Modifying(flushAutomatically = true)
-    @Query(
-            "update PlanningRun r set r.revisionId=:revision where r.id=:id and"
-                + " r.status='SUCCEEDED' and r.revisionId is null")
-    int attachRevision(@Param("id") long id, @Param("revision") long revision);
+    List<Long> lockActiveRunIds(@Param(NOW) Instant now);
 
     List<PlanningRun> findTop20ByStatusOrderByCreatedAtAsc(String status);
-
-    List<PlanningRun> findTop20ByStatusAndLeaseUntilLessThanEqualOrderByCreatedAtAsc(
-            String status, Instant now);
-
-    @Modifying(flushAutomatically = true)
-    @Query(
-            "update PlanningRun r set r.status=:status, r.revisionId=:revision, r.errorCode=:error,"
-                + " r.updatedAt=:now where r.id=:id and r.status='RUNNING' and r.claimToken=:token"
-                + " and r.leaseUntil>:now and r.deadlineAt>:now")
-    int finish(
-            @Param("id") long id,
-            @Param("token") String token,
-            @Param("status") String status,
-            @Param("revision") Long revision,
-            @Param("error") String error,
-            @Param("now") Instant now);
 
     @Modifying(flushAutomatically = true)
     @Query(
             "update PlanningRun r set r.status='RUNNING', r.claimToken=:token, r.leaseUntil=:lease,"
-                + " r.updatedAt=:now where r.id=:id and r.deadlineAt>:now and (r.status='QUEUED' or"
-                + " (r.status='RUNNING' and r.leaseUntil<=:now))")
+                + " r.claimedAt=:now, r.updatedAt=:now where r.id=:id and r.deadlineAt>:now"
+                + " and r.status='QUEUED'")
     int claim(
             @Param("id") long id,
             @Param("token") String token,
             @Param("lease") Instant lease,
-            @Param("now") Instant now);
+            @Param(NOW) Instant now);
+
+    List<PlanningRun> findTop100ByStatusInAndDeadlineAtLessThanEqualOrderByCreatedAtAsc(
+            List<String> statuses, Instant now);
 
     @Modifying(flushAutomatically = true)
-    @Query(
-            "update PlanningRun r set r.status='FAILED', r.errorCode='DEADLINE_EXCEEDED',"
-                + " r.updatedAt=:now where r.status in ('QUEUED','RUNNING') and r.deadlineAt<=:now")
-    int expire(@Param("now") Instant now);
+    @Query("update PlanningRun r set r.status=:status, r.revisionId=:revision, r.errorCode=:error,"
+            + " r.terminal=:terminal, r.updatedAt=:now where r.id=:id and r.status='RUNNING'"
+            + " and r.claimToken=:token and r.leaseUntil>:now and r.deadlineAt>:now")
+    int finishWithTerminal(@Param("id") long id, @Param("token") String token,
+            @Param("status") String status, @Param("revision") Long revision,
+            @Param("error") String error, @Param("terminal") PlanningRunTerminal terminal,
+            @Param(NOW) Instant now);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update PlanningRun r set r.status='FAILED', r.errorCode='DEADLINE_EXCEEDED',"
+            + " r.terminal=:terminal, r.updatedAt=:now where r.id=:id"
+            + " and r.status in ('QUEUED','RUNNING') and r.deadlineAt<=:now")
+    int expireOne(@Param("id") long id, @Param("terminal") PlanningRunTerminal terminal,
+            @Param(NOW) Instant now);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update PlanningRun r set r.status='FAILED', r.errorCode='DEADLINE_EXCEEDED',"
+            + " r.terminal=:terminal, r.updatedAt=:now where r.id=:id and r.status='RUNNING'"
+            + " and r.claimToken=:token and r.deadlineAt<=:now")
+    int expireClaim(@Param("id") long id, @Param("token") String token,
+            @Param("terminal") PlanningRunTerminal terminal, @Param(NOW) Instant now);
 }

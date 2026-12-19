@@ -9,6 +9,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 
+import com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 
@@ -17,10 +18,11 @@ final class PlanningModelTracer {
     private PlanningModelTracer() { }
 
     static String call(OpenAiChatModel chat, String input, String role, int attempt,
-            TraceRecorder trace, TraceContext context) {
+            TraceRecorder trace, TraceContext context, PlanningExecutionContext execution) {
         long started = System.nanoTime();
         try {
             var response = chat.call(new Prompt(new UserMessage(input)));
+            recordUsage(execution, response);
             String output = response.getResult() == null ? "" : response.getResult().getOutput().getText();
             if (trace != null && context != null) {
                 var data = metadata(role, attempt, started);
@@ -37,6 +39,14 @@ final class PlanningModelTracer {
                 trace.record(context, "model_call", "failed", data);
             }
             throw failure;
+        }
+    }
+
+    private static void recordUsage(PlanningExecutionContext execution, ChatResponse response) {
+        if (execution != null) {
+            var usageData = new HashMap<String, Object>();
+            addUsage(usageData, response);
+            execution.recordTokens((Integer) usageData.get("tokens_in"), (Integer) usageData.get("tokens_out"));
         }
     }
 

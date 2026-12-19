@@ -119,4 +119,19 @@ public final class PlanningSummary {
                 Map.entry("shortfallMinutes", Math.max(0, demand - allocated)),
                 Map.entry("tasks", taskRows));
     }
+
+    /** Generate receipts include execution outcome; historical and archive summaries remain compatible. */
+    public static Map<String, Object> build(
+            PlanningSnapshot snapshot, PlanningEngine.Result validated,
+            com.uit.se.doan2.edumate.planning.provider.PlanningProvider.Result providerResult,
+            String executionOutcome) {
+        var summary = new java.util.HashMap<>(build(snapshot, validated, providerResult));
+        summary.put("executionOutcome", executionOutcome);
+        if ("RULE_BASED".equals(providerResult.provenance())) {
+            summary.remove("model");
+            summary.remove("promptVersion");
+            summary.remove("promptHash");
+        }
+        return Map.copyOf(summary);
+    }
 }

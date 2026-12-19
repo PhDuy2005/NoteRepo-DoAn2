@@ -90,4 +90,21 @@ describe('planningApi', () => {
     await planningApi.start('2026-12-14');
     expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('Idempotency-Key')).toBe(new Headers(fetcher.mock.calls[1]![1]?.headers).get('Idempotency-Key'));
   });
+  it.each(['SUCCESS', 'PARTIAL', 'FALLBACK', undefined, 'UNKNOWN'])('reads Generate outcome %s', async (executionOutcome) => {
+    const data = {
+      planId: 2, revisionId: 7, revisionNo: 1, state: 'DRAFT', source: 'GENERATE',
+      baseActiveRevisionId: null, inputVersion: 12, stale: false, weekStart: '2026-12-14',
+      summary: { provenance: 'RULE_BASED', executionOutcome }, sessions: [], warnings: [],
+      diff: { added: [], removed: [], moved: [], unchanged: [] },
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data }), {
+      headers: { 'content-type': 'application/json', 'X-Input-Version': '12' },
+    })));
+    if (executionOutcome === 'UNKNOWN') {
+      await expect(planningApi.revision(2, 7)).rejects.toThrow('Kết quả tạo bản nháp không hợp lệ.');
+    } else {
+      const result = await planningApi.revision(2, 7);
+      expect(result.value.summary.executionOutcome).toBe(executionOutcome);
+    }
+  });
 });

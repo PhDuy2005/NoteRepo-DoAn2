@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import PlannerView from '../PlannerView.vue';
 
-const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', stale: false, activeId: null as number | null, draftId: 2, rejectApply: false, rejectDiscard: false }));
+const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2, rejectApply: false, rejectDiscard: false }));
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
 vi.mock('@/stores/authStore', async () => { const { reactive } = await import('vue'); const auth = reactive({ token: 'x', user: { id: 1 }, isAuthenticated: true }); return { useAuthStore: () => auth }; });
 vi.mock('@/stores/planStore', () => ({ usePlanStore: () => ({ courses: [], tasks: [], activeSessions: [], draftProposal: null }) }));
@@ -25,7 +25,7 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
         },
       }],
       warnings: [],
-      summary: { provenance: fixture.provenance, demandMinutes: 0, capacityMinutes: 60, allocatedMinutes: 0, shortfallMinutes: 0, tasks: [] },
+      summary: { provenance: fixture.provenance, executionOutcome: fixture.executionOutcome, demandMinutes: 0, capacityMinutes: 60, allocatedMinutes: 0, shortfallMinutes: 0, tasks: [] },
     },
     inputVersion: 1,
   })),
@@ -35,14 +35,22 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
   waitForRun: vi.fn(async () => { fixture.draftId = 3; fixture.stale = false; return { runId: 9, status: 'SUCCEEDED', weekStart: '2026-12-14', revisionId: 3, errorCode: null }; }),
 } }));
 
-beforeEach(() => { fixture.provenance = 'RULE_BASED'; fixture.stale = false; fixture.activeId = null; fixture.draftId = 2; fixture.rejectApply = false; fixture.rejectDiscard = false; });
+beforeEach(() => { fixture.provenance = 'RULE_BASED'; fixture.executionOutcome = undefined; fixture.stale = false; fixture.activeId = null; fixture.draftId = 2; fixture.rejectApply = false; fixture.rejectDiscard = false; });
 
 describe('planner generation provenance', () => {
-  it.each([['RULE_BASED', true], ['AI', false]])('renders fallback notice for %s: %s', async (provenance, visible) => {
+  it.each([
+    ['RULE_BASED', undefined, true, false],
+    ['AI', undefined, false, false],
+    ['RULE_BASED', 'SUCCESS', false, false],
+    ['RULE_BASED', 'FALLBACK', true, false],
+    ['AI', 'PARTIAL', false, true],
+  ])('renders generation notices for %s / %s', async (provenance, outcome, fallback, partial) => {
     fixture.provenance = provenance;
+    fixture.executionOutcome = outcome;
     const wrapper = mount(PlannerView);
     await flushPromises();
-    expect(wrapper.text().includes('\u0110\u1ec1 xu\u1ea5t d\u00f9ng ph\u01b0\u01a1ng \u00e1n d\u1ef1 ph\u00f2ng')).toBe(visible);
+    expect(wrapper.text().includes('Đề xuất dùng phương án dự phòng')).toBe(fallback);
+    expect(wrapper.text().includes('Đề xuất từ kết quả tạm thời')).toBe(partial);
     expect(wrapper.text()).toContain('Khung giờ này có 60 phút học và kết thúc kịp hạn nộp.');
     expect(wrapper.text()).not.toContain('AVAILABLE_BEFORE_DEADLINE');
     const panel = wrapper.findAll('section').find(section => section.find('h3').exists() && section.find('h3').text() === 'Lý do phân bổ')!;

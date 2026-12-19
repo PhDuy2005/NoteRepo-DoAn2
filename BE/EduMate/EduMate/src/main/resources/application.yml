@@ -61,7 +61,7 @@ edumate:
       session: ${COURSE_ARCHIVE_SESSION_STATE:READ_ONLY}
 
   planning:
-    compute-budget: ${PLANNING_COMPUTE_BUDGET:12s}
+    strategy: ${PLANNING_STRATEGY:WORKFLOW}
     archive-apply-enabled: ${PLANNING_ARCHIVE_APPLY_ENABLED:false}
     trace:
       enabled: ${PLANNING_TRACE_ENABLED:false}

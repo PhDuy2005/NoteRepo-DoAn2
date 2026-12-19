@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
+import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
+import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 import com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository;
 import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
@@ -19,12 +21,20 @@ public class PlanningRunService {
     private final PlanningRunRepository runs;
     private final StudentProfileRepository profiles;
     private final Clock clock;
+    private final PlanningProvider provider;
+    private final PlanningStrategyType strategy;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public PlanningRunService(
-            PlanningRunRepository runs, StudentProfileRepository profiles, Clock clock) {
+            PlanningRunRepository runs, StudentProfileRepository profiles, Clock clock,
+            PlanningProvider provider,
+            @org.springframework.beans.factory.annotation.Value("${edumate.planning.strategy:WORKFLOW}")
+                    PlanningStrategyType strategy) {
         this.runs = runs;
         this.profiles = profiles;
         this.clock = clock;
+        this.provider = provider;
+        this.strategy = strategy;
     }
 
     public record View(
@@ -72,6 +82,7 @@ public class PlanningRunService {
         if (prior != null) {
             return prior;
         }
+        validateStrategy();
         var current =
                 LocalDate.now(clock.withZone(ZoneId.of(profile.getTimezone())))
                         .with(DayOfWeek.MONDAY);
@@ -82,13 +93,21 @@ public class PlanningRunService {
                     "Only current or next week is supported");
         }
         runs.lockQueue();
-        if (runs.lockActiveRunIds().size() >= 100) {
+        if (runs.lockActiveRunIds(clock.instant()).size() >= 100) {
             throw new AppException(
                     HttpStatus.TOO_MANY_REQUESTS, "PLANNING_QUEUE_FULL", "Planning queue is full");
         }
         var now = clock.instant();
         return view(
-                runs.saveAndFlush(PlanningRun.queued(owner, week, key, now, now.plusSeconds(60))));
+                runs.saveAndFlush(PlanningRun.queued(owner, week, key,
+                        provider.currentPolicy(strategy, now, now.plusSeconds(55), now.plusSeconds(60)))));
+    }
+
+    private void validateStrategy() {
+        if (strategy == PlanningStrategyType.SINGLE_AGENT || strategy == PlanningStrategyType.MULTI_AGENT) {
+            throw new AppException(
+                    HttpStatus.BAD_REQUEST, "STRATEGY_UNAVAILABLE", "Planning strategy is not available");
+        }
     }
 
     private View replay(long owner, LocalDate week, String key) {

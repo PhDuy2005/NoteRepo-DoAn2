@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.uit.se.doan2.edumate.availability.domain.AvailabilityEngine;
 import com.uit.se.doan2.edumate.availability.repository.BusyBlockRepository;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Interval;
@@ -127,7 +128,7 @@ public class PlanningSnapshotService {
                         week,
                         LocalDateTime.ofInstant(now, zone),
                         zone,
-                        "W5-1",
+                        PlanningEngine.RULES_VERSION,
                         p.getMaxDailyMinutes(),
                         p.getTargetSessionMinutes(),
                         p.getPreferredPeriod(),

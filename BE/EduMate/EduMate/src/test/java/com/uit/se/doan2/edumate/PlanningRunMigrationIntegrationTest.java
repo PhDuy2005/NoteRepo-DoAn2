@@ -46,12 +46,44 @@ class PlanningRunMigrationIntegrationTest {
                         + "at,updated_at)"
                         + " VALUES (99001,'Test','UTC',60,180,'ANY',0,NOW(),NOW())");
         }
+        Flyway.configure().dataSource(url, user, password).target("8").load().migrate();
+        try (var c = DriverManager.getConnection(url, user, password);
+                var s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO weekly_study_plan(id,owner_id,week_start,created_at,updated_at)"
+                    + " VALUES (99001,99001,'2026-12-14',NOW(),NOW())");
+            s.executeUpdate("INSERT INTO plan_revision(id,owner_id,plan_id,revision_no,state,source,"
+                    + "input_version,cutoff_at,created_at,rules_version,zone_id) VALUES"
+                    + " (99001,99001,99001,1,'DRAFT','GENERATE',0,NOW(),NOW(),'W5-1','UTC')");
+            s.executeUpdate("INSERT INTO planning_run(owner_id,week_start,idempotency_key,status,"
+                    + "deadline_at,created_at,updated_at) VALUES"
+                    + " (99001,'2026-12-14','legacy-queued','QUEUED',NOW(),NOW(),NOW()),"
+                    + " (99001,'2026-12-14','legacy-running','RUNNING',NOW(),NOW(),NOW()),"
+                    + " (99001,'2026-12-14','legacy-done','SUCCEEDED',NOW(),NOW(),NOW())");
+            s.executeUpdate("UPDATE planning_run SET revision_id=99001 WHERE idempotency_key='legacy-done'");
+        }
         Flyway.configure().dataSource(url, user, password).load().migrate();
         try (var c = DriverManager.getConnection(url, user, password);
                 var s = c.createStatement()) {
             try (var r = s.executeQuery("SELECT username FROM app_user WHERE id=99001")) {
                 assertThat(r.next()).isTrue();
                 assertThat(r.getString(1)).isEqualTo("w6_upgrade");
+            }
+            try (var r = s.executeQuery("SELECT idempotency_key,status,error_code,terminal_json"
+                    + " FROM planning_run ORDER BY id")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(2)).isEqualTo("FAILED");
+                assertThat(r.getString(3)).isEqualTo("POLICY_UNAVAILABLE");
+                assertThat(r.getString(4)).contains("POLICY_UNAVAILABLE");
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(2)).isEqualTo("FAILED");
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(2)).isEqualTo("SUCCEEDED");
+                assertThat(r.getString(4)).isNull();
+            }
+            try (var r = s.executeQuery("SELECT revision_id FROM planning_run"
+                    + " WHERE idempotency_key='legacy-done'")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getLong(1)).isEqualTo(99001);
             }
             String insert =
                     "INSERT INTO"

@@ -68,7 +68,12 @@ class PlanningProviderCorpusTest {
                                 model,
                                 key);
                 long start = System.nanoTime();
-                var result = generate(provider, snap, model, scenario);
+                String outcome;
+                try {
+                    outcome = generate(provider, snap, model, scenario).provenance();
+                } catch (IllegalStateException failure) {
+                    outcome = "FAILED";
+                }
                 long ms =
                         java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
                                 System.nanoTime() - start);
@@ -84,7 +89,7 @@ class PlanningProviderCorpusTest {
                                 + " elapsedMs="
                                 + ms
                                 + " provenance="
-                                + result.provenance()
+                                + outcome
                                 + " rules=v1 budgetMs=12000 promptVersion="
                                 + PlanningProvider.PROMPT_VERSION
                                 + " promptHash="

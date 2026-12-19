@@ -14,9 +14,12 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
+import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
+import com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.planning.trace.TraceVersions;
@@ -27,33 +30,23 @@ public class PlanningProvider {
     private static final String FIELD_START = "start";
     private static final String FIELD_END = "end";
 
-    public static final String PROMPT_VERSION = "w6-v3";
+    public static final String PROMPT_VERSION = "w6.2-workflow-v1";
     private static final String RETRY_INSTRUCTION =
             "Previous attempt was invalid. Follow the schema and constraints exactly.";
 
     public static String promptHash() {
-        try {
-            String template =
-                    instruction("PROFILE")
-                            + "\n"
-                            + instruction("PLANNING")
-                            + "\n"
-                            + instruction("REVIEW")
-                            + "\n"
-                            + RETRY_INSTRUCTION + "\n" + PlanningProviderRows.CUTOFF_FEEDBACK
-                            + "\n" + PlanningProviderRows.VALIDATION_FEEDBACK
-                            + "\n" + PlanningReview.feedbackTemplate();
-            byte[] hash =
-                    java.security.MessageDigest.getInstance("SHA-256")
-                            .digest(template.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(hash);
-        } catch (java.security.NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        return PlanningProviderConfiguration.identity(instruction() + "\n" + RETRY_INSTRUCTION + "\n"
+                + PlanningProviderRows.CUTOFF_FEEDBACK + "\n" + PlanningProviderRows.VALIDATION_FEEDBACK);
     }
 
     public record Result(
             List<Allocation> allocations, String provenance, String model, String fallbackReason) {
+        public Result {
+            allocations = List.copyOf(allocations);
+            model = model == null ? "unknown" : model;
+            fallbackReason = fallbackReason == null ? "NONE" : fallbackReason;
+        }
+
         public Result(List<Allocation> allocations, String provenance) {
             this(
                     allocations,
@@ -78,7 +71,8 @@ public class PlanningProvider {
                     .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                     .build();
     private TraceRecorder trace;
-    private record CallContext(TraceContext runId, int attempt) {}
+    private record CallContext(TraceContext runId, int attempt,
+            PlanningExecutionContext execution) {}
     @FunctionalInterface
     private interface ContextTransport {
         String call(String role, String input, Instant deadline, CallContext context) throws Exception;
@@ -98,6 +92,8 @@ public class PlanningProvider {
     private final ContextTransport transport;
     private final int maxRepairs;
     private final String modelName;
+    private final String providerName;
+    private final String routeIdentity;
 
     public PlanningProvider(
             @Value("${edumate.planning.provider:${PLANNING_PROVIDER:disabled}}") String provider,
@@ -116,30 +112,42 @@ public class PlanningProvider {
             @Value("${OLLAMA_BASE_URL:}") String ollamaEndpoint,
             @Value("${OLLAMA_MODEL:}") String ollamaModel,
             @Value("${edumate.planning.max-repairs:${PLANNING_MAX_REPAIRS:3}}") int maxRepairs) {
-        this.transport =
-                (role, input, deadline, context) ->
-                        request(
-                                provider,
-                                provider.equals(PROVIDER_OLLAMA) && !ollamaEndpoint.isBlank()
-                                        ? ollamaEndpoint
-                                        : endpoint,
-                                provider.equals(PROVIDER_OLLAMA) && !ollamaModel.isBlank()
-                                        ? ollamaModel
-                                        : model,
-                                provider.equals(PROVIDER_OLLAMA) ? "" : key,
-                                role,
-                                input,
-                                deadline, context);
-        this.maxRepairs = Math.max(0, Math.min(3, maxRepairs));
-        this.modelName = provider.equals(PROVIDER_OLLAMA) && !ollamaModel.isBlank() ? ollamaModel : model;
+        boolean ollama = PROVIDER_OLLAMA.equals(provider);
+        String effectiveEndpoint = PlanningProviderConfiguration.resolveEndpoint(provider,
+                ollama && !ollamaEndpoint.isBlank() ? ollamaEndpoint : endpoint);
+        this.providerName = provider;
+        this.routeIdentity = PlanningProviderConfiguration.identity(effectiveEndpoint);
+        this.maxRepairs = Math.clamp(maxRepairs, 0, 3);
+        this.modelName = ollama && !ollamaModel.isBlank() ? ollamaModel : model;
+        this.transport = (role, input, deadline, context) -> request(effectiveEndpoint, ollama ? "" : key,
+                role, input, deadline, context);
     }
 
     public PlanningProvider(Transport transport) {
-        this.transport = (role, input, deadline, context) -> transport.call(role, input, deadline);
+        this.transport = (role, input, deadline, context) -> {
+            startAttempt(context);
+            return transport.call(role, input, deadline);
+        };
         this.maxRepairs = 3;
         this.modelName = "test-transport";
+        this.providerName = "test";
+        this.routeIdentity = "test";
     }
 
+    public PlanningRunPolicy currentPolicy(PlanningStrategyType strategy,
+            Instant acceptedAt, Instant computeDeadline, Instant executionDeadline) {
+        if (strategy == PlanningStrategyType.WORKFLOW) {
+            return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, maxRepairs,
+                    providerName, modelName, routeIdentity, PROMPT_VERSION, promptHash(), PlanningEngine.RULES_VERSION);
+        }
+        return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, 0,
+                null, null, null, null, null, PlanningEngine.RULES_VERSION);
+    }
+
+    public boolean policyAvailable(PlanningRunPolicy policy) {
+        return policy != null && policy.equals(currentPolicy(policy.strategy(), policy.acceptedAt(),
+                policy.computeDeadline(), policy.executionDeadline()));
+    }
     public String modelName() {
         return modelName;
     }
@@ -149,6 +157,12 @@ public class PlanningProvider {
     }
 
     public Result generate(PlanningSnapshot snapshot, Instant deadline, TraceContext runId) {
+        var result = generateWorkflow(snapshot, deadline, runId, null);
+        return new Result(result.allocations(), "AI", modelName, "NONE");
+    }
+
+    public PlanningEngine.Result generateWorkflow(PlanningSnapshot snapshot, Instant deadline, TraceContext runId,
+            PlanningExecutionContext execution) {
         String cutoffFeedback = "";
         for (int attempt = 1;
                 attempt <= maxRepairs + 1 && Instant.now().isBefore(deadline);
@@ -156,7 +170,7 @@ public class PlanningProvider {
             String[] stage = {"INPUT"};
             long started = System.nanoTime();
             try {
-                return attempt(snapshot, deadline, attempt, stage, runId, cutoffFeedback);
+                return attempt(snapshot, deadline, attempt, stage, runId, cutoffFeedback, execution);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 break;
@@ -177,11 +191,7 @@ public class PlanningProvider {
                                         + (System.nanoTime() - started) / 1000000);
             }
         }
-        return new Result(
-                fallback(snapshot, runId).allocations(),
-                "RULE_BASED",
-                modelName,
-                "PROVIDER_UNAVAILABLE_OR_INVALID");
+        throw new IllegalStateException("PROVIDER_UNAVAILABLE_OR_INVALID");
     }
 
     public PlanningEngine.Result fallback(PlanningSnapshot snapshot,
@@ -195,8 +205,9 @@ public class PlanningProvider {
         });
     }
 
-    private Result attempt(PlanningSnapshot snapshot, Instant deadline, int attempt,
-            String[] stage, TraceContext runId, String cutoffFeedback)
+    private PlanningEngine.Result attempt(PlanningSnapshot snapshot, Instant deadline, int attempt,
+            String[] stage, TraceContext runId, String cutoffFeedback,
+            PlanningExecutionContext execution)
             throws Exception {
 
         validateSnapshot(snapshot);
@@ -206,13 +217,8 @@ public class PlanningProvider {
         if (attempt > 1) {
             input += "\n" + RETRY_INSTRUCTION + cutoffFeedback;
         }
-        stage[0] = "PROFILE";
-        JsonNode profile = parse(call("PROFILE", input, deadline, runId, attempt));
-        PlanningProviderRows.exact(profile, Set.of("order"));
-        JsonNode order = profile.get("order");
-        PlanningProviderRows.validateOrder(order, aliases, snapshot);
         stage[0] = "PLANNING";
-        JsonNode plan = parse(call("PLANNING", input + "\nPROFILE:" + profile, deadline, runId, attempt));
+        JsonNode plan = parse(call("PLANNING", input, deadline, runId, attempt, execution));
         List<Allocation> allocations = PlanningProviderRows.parse(snapshot, origin, aliases, plan);
         stage[0] = "VALIDATION";
         long cutoffVerifyStarted = System.nanoTime();
@@ -224,17 +230,16 @@ public class PlanningProvider {
         if (validationFailure != null) {
             throw validationFailure;
         }
-        stage[0] = "REVIEW";
-        JsonNode review =
-                parse(call("REVIEW", input + "\nPROFILE:" + profile + "\nPLAN:" + plan, deadline, runId, attempt));
-        var assessment = PlanningReview.evaluate(review);
-        if (!assessment.approved()) {
-            throw new PlanningProviderRows.RepairableViolation(assessment.feedback());
+        if (!candidateAccepted(deadline, execution, cutoffValidation)) {
+            throw new IllegalStateException("COMPUTE_DEADLINE");
         }
-        if (!Instant.now().isBefore(deadline)) {
-            throw new IllegalArgumentException();
-        }
-        return new Result(cutoffValidation.allocations(), "AI", modelName, "NONE");
+        return cutoffValidation;
+    }
+
+    private boolean candidateAccepted(Instant deadline, PlanningExecutionContext execution,
+            PlanningEngine.Result result) {
+        return Instant.now().isBefore(deadline)
+                && (execution == null || execution.registerCandidate(result));
     }
 
     private void recordValidation(TraceContext runId, PlanningEngine.Result validated, int attempt,
@@ -310,12 +315,13 @@ public class PlanningProvider {
         }
     }
 
-    private String call(String role, String input, Instant deadline, TraceContext runId, int attempt)
+    private String call(String role, String input, Instant deadline, TraceContext runId,
+            int attempt, PlanningExecutionContext execution)
             throws Exception {
         if (!Instant.now().isBefore(deadline)) {
             throw new IllegalStateException();
         }
-        String response = transport.call(role, input, deadline, new CallContext(runId, attempt));
+        String response = transport.call(role, input, deadline, new CallContext(runId, attempt, execution));
         if (!Instant.now().isBefore(deadline)) {
             throw new IllegalStateException();
         }
@@ -335,44 +341,26 @@ public class PlanningProvider {
 
 
     private String request(
-            String provider,
             String endpoint,
-            String model,
             String key,
             String role,
             String input,
-            Instant deadline, CallContext context)
-            throws Exception {
-        if (!PlanningProviderConfiguration.validProvider(provider, endpoint, model)) {
-            throw new IllegalStateException();
-        }
-        endpoint = PlanningProviderConfiguration.resolveEndpoint(provider, endpoint);
-        Duration remaining = Duration.between(Instant.now(), deadline);
-        if (remaining.isNegative() || remaining.isZero()) {
-            throw new IllegalStateException();
-        }
-        String instruction = instruction(role);
-        var options =
-                org.springframework.ai.openai.OpenAiChatOptions.builder()
-                        .baseUrl(endpoint)
-                        .apiKey(key.isBlank() ? "unused" : key)
-                        .model(model)
-                        .maxRetries(0)
-                        .timeout(remaining)
-                        .build();
-        var chat = org.springframework.ai.openai.OpenAiChatModel.builder().options(options).build();
-        return PlanningModelTracer.call(chat, instruction + "\n" + input, role,
-                context == null ? 0 : context.attempt(), trace, context == null ? null : context.runId());
+            Instant deadline, CallContext context) {
+        var chat = PlanningProviderConfiguration.chat(providerName, endpoint, modelName, key, deadline);
+        startAttempt(context);
+        return PlanningModelTracer.call(chat, instruction() + "\n" + input, role,
+                context.attempt(), trace, context.runId(), context.execution());
     }
 
-    private static String instruction(String role) {
-        return switch (role) {
-            case "PROFILE" ->
-                    "Return JSON only: {\"order\":[task aliases in priority order]}."
-                            + " Copy requiredOrder exactly, including every task once."
-                            + " The order uses deadline ascending, importance descending, then task ID ascending.";
-            case "PLANNING" ->
-                    "Return JSON only:"
+    private static void startAttempt(CallContext context) {
+        if (context.execution() != null
+                && !context.execution().tryStartModelAttempt(context.attempt())) {
+            throw new IllegalStateException("COMPUTE_DEADLINE");
+        }
+    }
+
+    private static String instruction() {
+        return "Return JSON only:"
                         + " {\"allocations\":[{\"task\":alias,\"start\":minute,\"end\":minute}]}."
                         + " All date/time offsets are integer minutes since Monday 00:00 of the"
                         + " planning week in the schedule timezone. Every allocation start must"
@@ -389,8 +377,5 @@ public class PlanningProvider {
                         + " For eligible tasks in requiredOrder, the allocation totals vector must be"
                         + " lexicographically at least the deterministic fallback baseline (BR-PLAN-006)."
                         + " preferredDuration and preferredPeriod are soft preferences.";
-            case "REVIEW" -> PlanningReview.instruction();
-            default -> throw new IllegalArgumentException();
-        };
     }
 }

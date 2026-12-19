@@ -17,6 +17,7 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.TaskDemand;
 
 /** Pure planning and validation; no allocation credits task effort. */
 public final class PlanningEngine {
+    public static final String RULES_VERSION = "W5-1";
     public static final Comparator<TaskDemand> PRIORITY = Comparator.comparing(TaskDemand::deadline)
             .thenComparing(Comparator.comparingInt(TaskDemand::importance).reversed())
             .thenComparingLong(TaskDemand::id);
@@ -228,6 +229,18 @@ public final class PlanningEngine {
     static List<TaskDemand> eligible(PlanningSnapshot s) {
         return s.tasks().stream().filter(task -> task.ownerId() == s.ownerId())
                 .filter(task -> task.remainingMinutes() > task.reservedOtherWeeksMinutes()).sorted(PRIORITY).toList();
+    }
+
+    public static int comparePriority(PlanningSnapshot snapshot, Result first, Result second) {
+        var left = totals(snapshot, first.allocations());
+        var right = totals(snapshot, second.allocations());
+        for (var task : eligible(snapshot)) {
+            int comparison = Integer.compare(left.getOrDefault(task.id(), 0), right.getOrDefault(task.id(), 0));
+            if (comparison != 0) {
+                return comparison;
+            }
+        }
+        return 0;
     }
 
     private static List<Finding> warnings(PlanningSnapshot s, List<Allocation> allocations) {
