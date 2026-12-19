@@ -52,6 +52,9 @@ app:
     issuer: ${JWT_ISSUER:EduMate}
     audience: ${JWT_AUDIENCE:edumate-api}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
+  refresh-token:
+    ttl: ${REFRESH_TOKEN_TTL:P7D}
+    secure-cookie: ${REFRESH_COOKIE_SECURE:true}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
 edumate:

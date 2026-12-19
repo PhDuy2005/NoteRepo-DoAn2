@@ -33,6 +33,7 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.SignedJWT;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,6 +76,9 @@ class BackendIntegrationTests {
     private static final String AUTHORIZATION = "Authorization";
     private static final String BEARER = "Bearer ";
     private static final String LOGIN = "/login";
+    private static final String REFRESH = "/refresh";
+    private static final String SESSION_HEADER = "X-Edumate-Session";
+    private static final String REFRESH_COOKIE = "edumate_refresh";
     private static final String VERSION = "ver";
     private static final String MANAGED_USER = "managed_user";
     private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -194,8 +198,8 @@ class BackendIntegrationTests {
     void migrationsSeedRolesAndRegistrationStoresOnlyHash() throws Exception {
         assertThat(context.containsBean("adminBootstrapService")).isFalse();
         assertThat(context.containsBean("bootstrapRunner")).isFalse();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(9);
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success = 1", String.class))
+                .contains("1", "2", "3", "4", "5", "6", "7", "7.1", "8", "9");
         assertThat(jdbc.queryForList("SELECT code FROM app_role ORDER BY code", String.class))
                 .containsExactly("ADMIN", "USER");
         JsonNode user = register("  Mixed.User  ");
@@ -301,10 +305,7 @@ class BackendIntegrationTests {
             claims.remove(scenario.substring(8));
         } else {
             switch (scenario) {
-                case "expired" -> {
-                    claims.put("iat", Instant.now().minusSeconds(1000).getEpochSecond());
-                    claims.put("exp", Instant.now().minusSeconds(100).getEpochSecond());
-                }
+                case "expired" -> markExpired(claims);
                 case "future-iat" -> claims.put("iat", Instant.now().plusSeconds(120).getEpochSecond());
                 case "future-nbf" -> claims.put("nbf", Instant.now().plusSeconds(120).getEpochSecond());
                 case "wrong-key" -> signingKey = new byte[32];
@@ -444,6 +445,16 @@ class BackendIntegrationTests {
                 .header("Access-Control-Request-Headers", "Content-Type"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://client.example.test"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        mvc.perform(options(AUTH + REFRESH).header("Origin", "https://client.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", SESSION_HEADER))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        mvc.perform(options(AUTH + ACCOUNT).header("Origin", "https://client.example.test")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", AUTHORIZATION))
+                .andExpect(status().isOk())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
         mvc.perform(options(AUTH + LOGIN).header("Origin", "https://evil.example.test")
                 .header("Access-Control-Request-Method", "POST")).andExpect(status().isForbidden())
@@ -613,16 +624,104 @@ class BackendIntegrationTests {
     }
 
     private String login(String username) throws Exception {
-        MvcResult result = mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
+        return sessionData(loginResult(username)).path("accessToken").asText();
+    }
+
+    private MvcResult loginResult(String username) throws Exception {
+        return mvc.perform(post(AUTH + LOGIN).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of(USERNAME, username, PASSWORD_FIELD, PASSWORD))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.data.expiresIn").value(900)).andReturn();
-        return mapper.readTree(result.getResponse().getContentAsString()).path("data").path("accessToken").asText();
+    }
+
+    private JsonNode sessionData(MvcResult result) throws Exception {
+        return mapper.readTree(result.getResponse().getContentAsString()).path("data");
     }
 
     private void assertUnauthenticated(String token) throws Exception {
         mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + token))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath(ERROR_CODE).value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void refreshesAnExpiredAccessTokenAndRevokesTheSessionOnReuse() throws Exception {
+        long ownerId = register(SESSION_USER).path("id").asLong();
+        MvcResult login = loginResult(SESSION_USER);
+        JsonNode initial = sessionData(login);
+        String sessionId = initial.path("sessionId").asText();
+        Cookie cookie = login.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(cookie).isNotNull();
+        assertThat(login.getResponse().getHeader("Set-Cookie")).contains("HttpOnly", "Secure", "SameSite=Strict",
+                "Path=/api/v1/auth");
+        assertThat(initial.toString()).doesNotContain(cookie.getValue(), "refreshToken");
+
+        Map<String, Object> expiredClaims = validClaims(ownerId);
+        markExpired(expiredClaims);
+        mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + sign(expiredClaims, KEY, JWSAlgorithm.HS256)))
+                .andExpect(status().isUnauthorized()).andExpect(header().string("X-Edumate-Auth-Rejected", "1"));
+        mvc.perform(post(AUTH + REFRESH).cookie(cookie)).andExpect(status().isUnauthorized());
+
+        MvcResult refresh = mvc.perform(post(AUTH + REFRESH).cookie(cookie).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.sessionId").value(sessionId)).andReturn();
+        Cookie rotated = refresh.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(rotated).isNotNull();
+        assertThat(rotated.getValue()).isNotEqualTo(cookie.getValue());
+        String accessToken = sessionData(refresh).path("accessToken").asText();
+        mvc.perform(get(AUTH + ACCOUNT).header(AUTHORIZATION, BEARER + accessToken)).andExpect(status().isOk());
+
+        mvc.perform(post(AUTH + REFRESH).cookie(cookie).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isUnauthorized());
+        assertUnauthenticated(accessToken);
+        mvc.perform(post(AUTH + REFRESH).cookie(rotated).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cookieLogoutRevokesRefreshAndAccessTokensWithoutAnAccessTokenInTheRequest() throws Exception {
+        register(SESSION_USER);
+        MvcResult login = loginResult(SESSION_USER);
+        JsonNode data = sessionData(login);
+        Cookie cookie = login.getResponse().getCookie(REFRESH_COOKIE);
+        String sessionId = data.path("sessionId").asText();
+        assertThat(cookie).isNotNull();
+        mvc.perform(post(AUTH + "/logout").cookie(cookie)).andExpect(status().isUnauthorized());
+        mvc.perform(post(AUTH + "/logout").cookie(cookie).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));
+        assertUnauthenticated(data.path("accessToken").asText());
+        mvc.perform(post(AUTH + REFRESH).cookie(cookie).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsExpiredRefreshTokensAndKeepsTheRefreshDeadlineAcrossRotation() throws Exception {
+        register(SESSION_USER);
+        MvcResult login = loginResult(SESSION_USER);
+        String sessionId = sessionData(login).path("sessionId").asText();
+        Cookie cookie = login.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(cookie).isNotNull();
+        MvcResult refresh = mvc.perform(post(AUTH + REFRESH).cookie(cookie).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT expires_at) FROM auth_refresh_token", Integer.class))
+                .isEqualTo(1);
+        jdbc.update("UPDATE auth_refresh_token SET expires_at = UTC_TIMESTAMP(6) - INTERVAL 1 SECOND");
+        Cookie rotated = refresh.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(rotated).isNotNull();
+        mvc.perform(post(AUTH + REFRESH).cookie(rotated).header(SESSION_HEADER, sessionId))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void concurrentRefreshWithTheSameCookieRotatesAtMostOnce() throws Exception {
+        register(SESSION_USER);
+        MvcResult login = loginResult(SESSION_USER);
+        String sessionId = sessionData(login).path("sessionId").asText();
+        Cookie cookie = login.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(cookie).isNotNull();
+        List<Integer> statuses = simultaneous(() -> mvc.perform(post(AUTH + REFRESH)
+                .cookie(cookie).header(SESSION_HEADER, sessionId)).andReturn().getResponse().getStatus());
+        assertThat(statuses).containsExactlyInAnyOrder(200, 401);
+        assertUnauthenticated(sessionData(login).path("accessToken").asText());
     }
 
     private void setStatus(String token, long id, boolean enabled, int expected) throws Exception {
@@ -661,6 +760,12 @@ class BackendIntegrationTests {
         claims.put("jti", UUID.randomUUID().toString());
         claims.put(VERSION, 0);
         return claims;
+    }
+
+    private void markExpired(Map<String, Object> claims) {
+        Instant now = Instant.now();
+        claims.put("iat", now.minusSeconds(1000).getEpochSecond());
+        claims.put("exp", now.minusSeconds(100).getEpochSecond());
     }
 
     private String sign(Map<String, Object> claims, byte[] key, JWSAlgorithm algorithm) throws JOSEException {

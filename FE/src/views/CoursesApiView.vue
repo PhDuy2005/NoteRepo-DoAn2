@@ -44,7 +44,7 @@ let editEpoch = 0;
 let rebaseEpoch = 0;
 const rebasing = ref(false);
 watch(
-  () => [auth.token, auth.user?.id, auth.isAuthenticated] as const,
+  () => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated] as const,
   () => {
     viewEpoch++;
     draft.value = empty();

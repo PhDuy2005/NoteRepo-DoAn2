@@ -112,9 +112,10 @@ Every request receives a new server-generated `X-Request-Id`. Auth responses use
 | Method and path | Access | Success |
 |---|---|---|
 | `POST /api/v1/auth/register` | Public | 201 user |
-| `POST /api/v1/auth/login` | Public | 200 bearer token and user |
+| `POST /api/v1/auth/login` | Public | 200 access token, session ID and user, plus refresh cookie |
+| `POST /api/v1/auth/refresh` | Refresh cookie and `X-Edumate-Session` | 200 new access token and rotated cookie |
 | `GET /api/v1/auth/account` | Authenticated | 200 own user |
-| `POST /api/v1/auth/logout` | Authenticated | 204 empty |
+| `POST /api/v1/auth/logout` | Bearer token or refresh cookie with `X-Edumate-Session` | 204 empty |
 | `GET /api/v1/users?page=0&size=20` | ADMIN | 200 page |
 | `GET /api/v1/users/{id}` | ADMIN | 200 user |
 | `PATCH /api/v1/users/{id}/status` | ADMIN | 200 user |
@@ -127,15 +128,26 @@ Registration grants USER only. Pages are zero-based, size 1–100, ordered by ID
 Send protected requests with `Authorization: Bearer <accessToken>`. Omit the bearer header when logging
 in/registering: supplying an invalid token can cause rejection even on a public endpoint. Passwords are
 BCrypt-hashed. JWTs use HS256 with issuer/audience and required-claim validation, at most 30 seconds
-clock skew and no refresh token. Persisted status, roles and token version are checked on each bearer
+clock skew. Persisted status, roles and token version are checked on each bearer
 request. Token claims never grant roles. Logout revokes **all sessions** for the current account.
 Disabling or re-enabling a user invalidates old tokens; admins cannot change any ADMIN account's status.
 An already authorized in-flight request cannot be retroactively canceled by logout/disable.
 
-The baseline uses no login cookies or server sessions. CORS allows only explicitly configured origins,
-with credentials disabled. Production deployments must provide HTTPS, DB TLS, external secret/key
-management, login/registration rate limits, body-size limits, safe access logging and administrative
-audit controls. Those infrastructure controls are deployment responsibilities, not enabled by this repo.
+The refresh token is delivered in a host-only `HttpOnly`, `Secure`, `SameSite=Strict` cookie at
+`/api/v1/auth`. Refresh and cookie-based logout require the matching session ID in `X-Edumate-Session`
+and omit the bearer header. The server stores a digest of each token. Every successful refresh rotates
+the token and preserves the original session expiration. Reuse of a rotated, still-valid token revokes
+the account's sessions. `REFRESH_TOKEN_TTL` defaults to `P7D`. For local HTTP environments where the
+browser rejects Secure cookies, set `REFRESH_COOKIE_SECURE=false` in the local backend process.
+
+For an existing W6 database that already applied V8 or V9, start the backend once with
+`SPRING_FLYWAY_OUT_OF_ORDER=true` to apply V7.1, then remove the setting after verifying the migration.
+Fresh databases and databases that have already applied V7.1 can start with the default setting.
+
+Serve the frontend and API on the same origin in production. With separate same-site origins, list the
+frontend origin in `CORS_ALLOWED_ORIGINS`. Credentialed CORS is enabled on login, refresh and logout.
+Production deployments must provide HTTPS, DB TLS, external secret/key management, auth rate limits,
+body-size limits, safe access logging and administrative audit controls.
 
 ## Verification
 
@@ -179,5 +191,5 @@ does not establish a passing build, runtime smoke test or CI result.
 Add business features as sibling packages with their own entity, DTO, repository, service and controller.
 Keep controllers thin, map DTOs inside service transactions, use constructor injection, and add additive
 Flyway migrations. Keep database account locking for token-version changes and service authorization.
-Role mutation, refresh tokens, password reset, account deletion and AI application flows require separate
+Role mutation, password reset, account deletion and AI application flows require separate
 contracts and negative tests before implementation.

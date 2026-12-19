@@ -22,7 +22,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class, RefreshTokenProperties.class})
 public class SecurityBeansConfiguration {
     public SecurityBeansConfiguration(Environment environment) {
         requireNonblank(environment, "spring.datasource.url");

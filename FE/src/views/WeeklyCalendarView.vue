@@ -50,7 +50,7 @@ const viewMode = ref('grid');
 const selectedWeek = ref(getISOWeekKey(currentDateInTimeZone('Asia/Ho_Chi_Minh')));
 onMounted(() => void loadActiveWeek());
 watch(selectedWeek, () => { calendarEpoch++; void loadActiveWeek(); });
-watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], () => { calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
 onBeforeUnmount(() => { calendarEpoch++; });
 const weekStart = computed(() => getISOWeekStartDate(selectedWeek.value));
 const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));

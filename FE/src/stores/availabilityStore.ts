@@ -55,7 +55,7 @@ export const useAvailabilityStore = defineStore('availability', () => {
     blocks.value = []; slots.value = null; inputVersion.value = null; loading.value = false; stale.value = false; error.value = null; errorCode.value = null; pendingMutation.value = false; retryableMutation.value = false; closedDraft.value = null;
     busySlots.value = seed?.busySlots ?? []; exceptions.value = seed?.exceptions ?? [];
   }
-  watch(() => [auth.token, auth.user?.id, auth.isAuthenticated] as const, () => { if (!isMockMode) reset(); }, { flush: 'sync' });
+  watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated] as const, () => { if (!isMockMode) reset(); }, { flush: 'sync' });
 
   async function loadWeek(weekStart: string): Promise<void> {
     if (isMockMode) return;

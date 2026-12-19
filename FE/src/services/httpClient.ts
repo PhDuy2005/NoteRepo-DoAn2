@@ -2,9 +2,11 @@ import type { ApiError } from '@/types/api';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 export const TOKEN_KEY = 'edumate_access_token';
-let memoryToken: string | null = null;
+type StoredSession = { accessToken: string; sessionId: string | null };
+type UnauthorizedHandler = (token: string, sessionKey: string, retry: boolean) => Promise<string | null>;
+let requestSession: StoredSession | null = null;
 let memoryOnly = false;
-let unauthorizedHandler: ((token: string) => void) | null = null;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
 
 export class HttpClientError extends Error {
   constructor(public status: number, message: string, public apiError?: ApiError) {
@@ -12,23 +14,43 @@ export class HttpClientError extends Error {
     this.name = 'HttpClientError';
   }
 }
-export function getStoredToken(): string | null {
-  if (memoryOnly) return memoryToken;
+export function getStoredSession(): StoredSession | null {
+  if (memoryOnly) return requestSession;
+  let saved: string | null;
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    saved = localStorage.getItem(TOKEN_KEY);
   } catch {
     memoryOnly = true;
+    return requestSession;
   }
-  return memoryToken;
+  if (!saved) return null;
+  if (!saved.startsWith('{')) return { accessToken: saved, sessionId: null };
+  try {
+    const session = JSON.parse(saved) as Partial<StoredSession>;
+    return typeof session.accessToken === 'string' && typeof session.sessionId === 'string'
+      ? { accessToken: session.accessToken, sessionId: session.sessionId }
+      : null;
+  } catch { return null; }
 }
-export function setStoredToken(token: string | null): void {
-  memoryToken = token;
+export function getStoredToken(): string | null {
+  return getStoredSession()?.accessToken ?? null;
+}
+export function getRequestSessionKey(): string | null {
+  return requestSession?.sessionId ?? requestSession?.accessToken ?? null;
+}
+export function setStoredToken(token: string | null, sessionId: string | null = null): void {
+  setRequestToken(token, sessionId);
   if (memoryOnly) return;
-  try { if (token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch { memoryOnly = true; }
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, sessionId ? JSON.stringify(requestSession) : token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch { memoryOnly = true; }
 }
-export function setRequestToken(token: string | null): void { memoryToken = token; }
+export function setRequestToken(token: string | null, sessionId: string | null = null): void {
+  requestSession = token ? { accessToken: token, sessionId } : null;
+}
 
-export function onUnauthorized(handler: (token: string) => void): () => void {
+export function onUnauthorized(handler: UnauthorizedHandler): () => void {
   unauthorizedHandler = handler;
   return () => {
     if (unauthorizedHandler === handler) unauthorizedHandler = null;
@@ -44,16 +66,33 @@ function parseError(value: unknown): ApiError | undefined {
   }
   return { code: typeof obj.code === 'string' ? obj.code : '', message: typeof obj.message === 'string' ? obj.message : '', requestId: typeof obj.requestId === 'string' ? obj.requestId : '', fieldErrors: fields, ...(obj.details !== undefined ? { details: obj.details } : {}) };
 }
-export async function apiResponse(path: string, options: RequestInit = {}, authenticated = true): Promise<Response> {
-  const token = authenticated ? memoryToken : null;
+async function send(path: string, options: RequestInit, token: string | null): Promise<Response> {
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  let response: Response;
-  try { response = await fetch(`${BASE_URL}${path}`, { ...options, headers }); }
-  catch { throw new HttpClientError(0, 'Không thể kết nối máy chủ. Vui lòng thử lại.'); }
-  if (response.status === 401 && token) unauthorizedHandler?.(token);
-  return response;
+  try { return await fetch(`${BASE_URL}${path}`, { ...options, headers }); }
+  catch {
+    options.signal?.throwIfAborted();
+    throw new HttpClientError(0, 'Không thể kết nối máy chủ. Vui lòng thử lại.');
+  }
+}
+export async function apiResponse(path: string, options: RequestInit = {}, authenticated = true): Promise<Response> {
+  const session = authenticated ? requestSession : null;
+  const response = await send(path, options, session?.accessToken ?? null);
+  if (response.status !== 401 || !session || !unauthorizedHandler) return response;
+  const authRejected = response.headers.get('X-Edumate-Auth-Rejected') === '1';
+  if (session.sessionId && !authRejected) return response;
+  const sessionKey = session.sessionId ?? session.accessToken;
+  const refreshed = await unauthorizedHandler(session.accessToken, sessionKey, authRejected);
+  if (!refreshed || requestSession?.sessionId !== session.sessionId) return response;
+  if (typeof ReadableStream !== 'undefined' && options.body instanceof ReadableStream) return response;
+
+  options.signal?.throwIfAborted();
+  const retry = await send(path, options, refreshed);
+  if (retry.status === 401 && retry.headers.get('X-Edumate-Auth-Rejected') === '1') {
+    await unauthorizedHandler?.(refreshed, sessionKey, false);
+  }
+  return retry;
 }
 type ApiEnvelope = { statusCode: number; error: unknown; message: string; data: unknown };
 function isEnvelope(value: unknown): value is ApiEnvelope {

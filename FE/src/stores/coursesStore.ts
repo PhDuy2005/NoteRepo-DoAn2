@@ -78,7 +78,7 @@ export const useCoursesStore = defineStore("courses", () => {
     pendingKind.value = null;
   }
   watch(
-    () => [auth.token, auth.user?.id, auth.isAuthenticated] as const,
+    () => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated] as const,
     reset,
     { flush: "sync" },
   );

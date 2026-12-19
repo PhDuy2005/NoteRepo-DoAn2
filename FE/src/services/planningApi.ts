@@ -1,4 +1,4 @@
-import { apiJson, apiResponse, getStoredToken, HttpClientError } from '@/services/httpClient';
+import { apiJson, apiResponse, getRequestSessionKey, HttpClientError } from '@/services/httpClient';
 
 export type PlanningRunStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'STALE';
 export interface PlanningRun { runId: string | number; status: PlanningRunStatus; weekStart: string; revisionId: number | null; errorCode: string | null }
@@ -72,7 +72,15 @@ function version<T>(response: Response, value: T): Versioned<T> {
 const key = () => crypto.randomUUID();
 const headers = (idempotencyKey: string, inputVersion?: number) => ({ 'Idempotency-Key': idempotencyKey, ...(inputVersion === undefined ? {} : { 'If-Match': `"input-${inputVersion}"` }) });
 const retryKeys = new Map<string, string>();
-function retryKey(scope: string, supplied?: string) { if (supplied) return supplied; const ownerScope = `${getStoredToken() ?? 'anonymous'}:${scope}`; let value = retryKeys.get(ownerScope); if (!value) { value = key(); retryKeys.set(ownerScope, value); } return value; }
+function retryKey(scope: string, supplied?: string) {
+  if (supplied) return supplied;
+  let value = retryKeys.get(scope);
+  if (!value) {
+    value = key();
+    retryKeys.set(scope, value);
+  }
+  return value;
+}
 function safeInt(x: unknown): x is number { return Number.isSafeInteger(x) && (x as number) >= 0; }
 function parseRevision(x: unknown): PlanningRevision {
   const diff = obj(x) ? x.diff : null;
@@ -99,7 +107,8 @@ export const planningApi = {
     return version(response, parseRevision(data));
   },
   async start(weekStart: string, idempotencyKey?: string): Promise<PlanningRun> {
-    const scope = `${getStoredToken() ?? 'anonymous'}:start:${weekStart}`; const stable = retryKey(`start:${weekStart}`, idempotencyKey);
+    const scope = `${getRequestSessionKey() ?? 'anonymous'}:start:${weekStart}`;
+    const stable = retryKey(scope, idempotencyKey);
     const { data } = await apiJson('/planning-runs', { method: 'POST', headers: headers(stable), body: JSON.stringify({ weekStart }) });
     const run = parseRun(data); retryKeys.delete(scope); return run;
   },
@@ -118,7 +127,8 @@ export const planningApi = {
     return resumed;
   },
   async apply(planId: number, revisionId: number, inputVersion: number, idempotencyKey?: string): Promise<unknown> {
-    const scope = `${getStoredToken() ?? 'anonymous'}:apply:${planId}:${revisionId}:${inputVersion}`; const stable = retryKey(`apply:${planId}:${revisionId}:${inputVersion}`, idempotencyKey);
+    const scope = `${getRequestSessionKey() ?? 'anonymous'}:apply:${planId}:${revisionId}:${inputVersion}`;
+    const stable = retryKey(scope, idempotencyKey);
     const result = await apiJson(`/plans/${planId}/revisions/${revisionId}/apply`, { method: 'POST', headers: headers(stable, inputVersion) });
     if (!obj(result.data) || result.data.planId !== planId || result.data.revisionId !== revisionId || !safeInt(result.data.inputVersion) || typeof result.data.appliedAt !== 'string' || !Number.isFinite(Date.parse(result.data.appliedAt))) throw new HttpClientError(result.response.status, 'Biên nhận áp dụng kế hoạch không hợp lệ.');
     retryKeys.delete(scope); return result.data as unknown as PlanningApplyReceipt;

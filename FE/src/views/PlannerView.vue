@@ -111,7 +111,7 @@ async function loadCatalogs(epoch: number) {
 }
 async function loadRealWeek() { const epoch = ++viewEpoch; stopRunStream(); realError.value = ''; plannerMode.value = 'loading'; try { await loadCatalogs(epoch); if (epoch !== viewEpoch) return; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch { if (epoch === viewEpoch) { realError.value = 'Không thể tải dữ liệu học tập và kế hoạch tuần. Hãy tải lại rồi thử lại.'; plannerMode.value = 'error'; } } }
 watch(selectedWeek, () => { applyDialogOpen.value = false; applyTarget.value = ''; if (!isMockMode) { realBusy.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; void loadRealWeek(); } }, { flush: 'sync' });
-watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], () => { applyDialogOpen.value = false; applyTarget.value = ''; viewEpoch++; stopRunStream(); realBusy.value = false; catalogLoaded.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; if (!isMockMode) void loadRealWeek(); }, { flush: 'sync' });
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { applyDialogOpen.value = false; applyTarget.value = ''; viewEpoch++; stopRunStream(); realBusy.value = false; catalogLoaded.value = false; activeRevision.value = null; draftRevision.value = null; realWeek.value = null; if (!isMockMode) void loadRealWeek(); }, { flush: 'sync' });
 onBeforeUnmount(() => { viewEpoch++; stopRunStream(); });
 onMounted(() => { if (!isMockMode) void loadRealWeek(); });
 

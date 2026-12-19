@@ -63,7 +63,7 @@ async function load(preserve = false) {
     else showError(err);
   } finally { if (valid(g)) loading.value = false; }
 }
-watch(() => [auth.token, auth.user?.id, auth.isAuthenticated] as const, () => {
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated] as const, () => {
   generation++; current.value = null; conflict.value = null; conflictRequired.value = false; pending = null; saved.value = false; fields.value = {}; errorMsg.value = ''; saving.value = false; loading.value = false;
   if (isMockMode) {
     const p = planStore.profile;

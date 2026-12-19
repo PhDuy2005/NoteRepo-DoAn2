@@ -135,7 +135,7 @@ function beginComplete(task: Task) {
   completing.value = task;
 }
 watch(
-  () => [auth.token, auth.user?.id, auth.isAuthenticated],
+  () => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated],
   () => {
     taskDrawerVersion.value++;
     cancel();

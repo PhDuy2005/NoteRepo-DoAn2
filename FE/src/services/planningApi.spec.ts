@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setRequestToken } from './httpClient';
+import { onUnauthorized, setRequestToken } from './httpClient';
 import { planningApi, type PlanningRun } from './planningApi';
 
 const accepted: PlanningRun = {
@@ -56,6 +56,28 @@ describe('planningApi', () => {
     await expect(planningApi.waitForRun(accepted, new AbortController().signal)).resolves.toEqual(terminal);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it('reopens a stream rejected by the auth filter after refreshing its access token', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401, headers: { 'X-Edumate-Auth-Rejected': '1' } }))
+      .mockResolvedValueOnce(sse(`event:status\ndata:${JSON.stringify(terminal)}\n\n`));
+    vi.stubGlobal('fetch', fetcher);
+    setRequestToken('expired', 'planning-session');
+    const refresh = vi.fn(async () => {
+      setRequestToken('rotated', 'planning-session');
+      return 'rotated';
+    });
+    const stop = onUnauthorized(refresh);
+    try {
+      const { signal } = new AbortController();
+      await expect(planningApi.waitForRun(accepted, signal)).resolves.toEqual(terminal);
+      expect(refresh).toHaveBeenCalledExactlyOnceWith('expired', 'planning-session', true);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(fetcher.mock.calls[1]![1]?.signal).toBe(signal);
+      expect(new Headers(fetcher.mock.calls[1]![1]?.headers).get('Authorization')).toBe('Bearer rotated');
+    } finally {
+      stop();
+    }
+  });
   it('reopens SSE after a read failure but stops when the view aborts', async () => {
     const event = `event:status\ndata:${JSON.stringify(terminal)}\n\n`;
     const brokenStream = () => sse(new ReadableStream({
@@ -83,10 +105,12 @@ describe('planningApi', () => {
     expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('Idempotency-Key')).toBe('apply-key');
     expect(fetcher.mock.calls[1]![0]).toBe('/api/v1/plans/2/revisions/7/discard');
   });
-  it('reuses the same run idempotency key after an uncertain network failure', async () => {
+  it.each([null, 'planning-session'])('reuses the run idempotency key after an uncertain failure in session %s', async sessionId => {
     const fetcher = vi.fn().mockRejectedValueOnce(new Error('connection lost')).mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 202, error: null, message: 'ok', data: { runId: 11, weekStart: '2026-12-14', status: 'QUEUED', revisionId: null, errorCode: null } }), { status: 202, headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetcher);
+    setRequestToken('original', sessionId);
     await expect(planningApi.start('2026-12-14')).rejects.toThrow();
+    if (sessionId) setRequestToken('rotated', sessionId);
     await planningApi.start('2026-12-14');
     expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('Idempotency-Key')).toBe(new Headers(fetcher.mock.calls[1]![1]?.headers).get('Idempotency-Key'));
   });
