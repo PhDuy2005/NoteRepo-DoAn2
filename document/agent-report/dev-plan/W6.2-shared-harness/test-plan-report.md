@@ -18,4 +18,4 @@ Chạy targeted trước gate cuối. Sau triển khai, bổ sung vào W6 dev-no
 
 ## Test Report
 
-**N/A ở giai đoạn lập plan.** Tất cả kiểm thử W6.2 là **NOT RUN**. [Báo cáo W6 lịch sử](../../dev-note/W6-generation/test-plan-report.md) mô tả các lần xác minh trước amendment.
+Tại thời điểm lập plan, các kiểm thử W6.2 ở trạng thái **NOT RUN**. [Báo cáo W6.2](../../dev-note/W6-generation/test-plan-report.md#w62) ghi lệnh và kết quả triển khai. [Báo cáo W6 lịch sử](../../dev-note/W6-generation/test-plan-report.md) mô tả các lần xác minh trước amendment.

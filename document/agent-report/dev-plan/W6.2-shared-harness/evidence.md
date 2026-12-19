@@ -12,4 +12,4 @@
 | [FE parser](../../../../FE/src/services/planningApi.ts) và [PlannerView](../../../../FE/src/views/PlannerView.vue) coi draft RULE_BASED là fallback. | Thêm outcome vào summary và chỉnh nhãn cho DETERMINISTIC/PARTIAL. |
 | [TraceRecorder](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/trace/TraceRecorder.java) hiện chỉ cho phép model_call/verifier. | Thêm loại event và metadata allowlist cần thiết, giữ tracing tùy chọn. |
 
-[W6 report lịch sử](../../dev-note/W6-generation/test-plan-report.md#verification-for-w6-temp) ghi kết quả của pipeline trước đây. Kết quả W6.2 sẽ được ghi vào W6 dev-note sau triển khai và xác minh.
+[W6 report lịch sử](../../dev-note/W6-generation/test-plan-report.md#verification-for-w6-temp) ghi kết quả của pipeline trước đây. [Báo cáo W6.2](../../dev-note/W6-generation/test-plan-report.md#w62) ghi bằng chứng của lần triển khai này.

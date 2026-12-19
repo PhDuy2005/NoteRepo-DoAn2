@@ -1,5 +1,34 @@
 # Test Plan / Report
 
+## W6.2
+
+### Test Plan
+
+[Kế hoạch kiểm thử W6.2 đã duyệt](../../dev-plan/W6.2-shared-harness/test-plan-report.md#test-plan) xác định các kiểm tra baseline, policy, transaction, migration và FE.
+
+### Test Report
+
+Backend dùng Java 21 với JVM UTC và MySQL 8.0.45 `REPEATABLE-READ` tại `127.0.0.1:13562`. `edumate_test` phục vụ regression. `app_test` bắt đầu rỗng và chỉ phục vụ migration. `w62_smoke` lưu fixture mô phỏng tạo qua API. Các schema này dùng một MySQL riêng trong `.tmp/w62-mysql`.
+
+| Kiểm tra | Trạng thái và bằng chứng |
+|---|---|
+| Backend quality gate cuối | **PASS**. `./gradlew.bat -I D:\CodeLearning\NoteRepo\.tmp\w62-isolated-build.init.gradle --max-workers=3 clean check bootJar --continue --offline --no-daemon --console=plain`. 257 test case, 252 pass, 0 fail/error, 5 opt-in skip. Checkstyle Main/Test, PMD Main/Test, JaCoCo và bootJar đều qua. Log `.tmp/w62-be-full-verified.log`, XML `.tmp/w62-final-build/test-results/test/`. |
+| Targeted baseline và policy | **PASS** ở checkpoint trước gate cuối, 28 pass, một opt-in provider bỏ qua. `./gradlew.bat test --tests '*PlanningEngineTest' --tests '*PlanningFallbackRegressionTest' --tests '*PlanningProviderTest' --tests '*PlanningProviderTraceTest' --tests '*PlanningProviderTransportDeadlineTest' --tests '*PlanningRunAcceptPolicyTest' --offline --no-daemon --console=plain`. Log `.tmp/w62-be-baseline-2.log`, XML `.tmp/w62-baseline-xml/`. |
+| Targeted worker, queue, trace, Apply và archive | **FAIL** ở lượt đầu, 50/51 đạt. Lệnh `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/w62-run-be.ps1 -Gate Backend` chọn các bộ test trong plan. Hai cách ép nhánh expiry phải chờ, hoặc phải hoàn thành trước khi nhả lock, cho kết quả khác nhau giữa các lượt chạy. Kiểm thử cuối đo capacity với một run đã hết hạn và vẫn yêu cầu quan sát lock wait ở nhánh live claim. Log `.tmp/w62-be-runtime.log`, `.tmp/w62-be-full-final.log` và XML `.tmp/w62-runtime-first-xml/`. |
+| Nâng cấp V7 → V8 → V9 | **PASS**, 1/1. `./gradlew.bat test --tests '*PlanningRunMigrationIntegrationTest' --rerun --offline --no-daemon --console=plain` với `W6_UPGRADE_DB_URL` ở schema upgrade. Run queued/running thiếu policy chuyển FAILED, run thành công giữ revision receipt. Log `.tmp/w62-be-migration.log`, XML `.tmp/w62-migration-xml/`. |
+| FE Planner và API | **PASS**, 27/27 với `npm.cmd test -- src/services/planningApi.spec.ts src/views/__tests__/PlannerFallback.spec.ts`. `npm.cmd run type-check` và `npm.cmd run build` cũng **PASS**. Log `.tmp/w62-fe-target-final.log`, `.tmp/w62-fe-type.log`, `.tmp/w62-fe-build.log`. |
+| HTTP, SSE, replay và Apply | **PASS** với `python -u .tmp/w62-http-smoke.py .tmp/w62-http.jar` chạy với model mô phỏng trên loopback. Run `1` đăng ký DETERMINISTIC, công bố draft sau 0 model call và Apply qua API. Replay sau khi restart với WORKFLOW trả run `1` và owner khác nhận 404. Run `2` dùng WORKFLOW và công bố AI sau một call. Run `3` nhận bốn output sai schema rồi công bố FALLBACK. Số call, token và outcome được đối chiếu từ terminal receipt và `.tmp/w62-smoke-jsonl/`. Log `.tmp/w62-http-smoke.log`. |
+| Cấu hình strategy | **PASS** với `python -u .tmp/w62-config-smoke.py .tmp/w62-http.jar`. Hai strategy dành cho phase sau trả HTTP 400 `STRATEGY_UNAVAILABLE` và để nguyên hàng đợi. Giá trị enum sai bị Spring từ chối khi bind cấu hình. Log `.tmp/w62-config-smoke.log`. |
+| Provider thật, browser benchmark và Gate B v2 | **NOT RUN** trong W6.2. HTTP smoke dùng model mô phỏng. Gate B v2 **NOT VERIFIED**. |
+
+Lượt full gate đầu ở build directory mặc định báo **FAIL** ở `clean`, Checkstyle Test, PMD và một kiểm thử smoke migration đếm phiên bản V1–V8. `clean` gặp file đang được tiến trình W6 trước đó giữ. Lượt kiểm tra lại dùng build directory riêng `.tmp/w62-final-build` và assertion đếm đủ V1–V9. Lượt đó báo **FAIL** ở hai vi phạm literal trùng lặp trong `PlanningWorkerIntegrationTest`. Log `.tmp/w62-be-full-1.log` và `.tmp/w62-be-full-2.log`.
+
+Jar dùng cho HTTP smoke có cùng SHA-256 với jar từ lượt gate cuối, `1a932556bf241fde92f916aeeb520353700a19a4629d4e6ad59be407a9608867`.
+
+Năm opt-in bị bỏ qua trong full gate gồm `measureProviderBudget`, `realProviderSpikeWhenConfigured` và ba bài upgrade cần catalog rỗng riêng. Bài upgrade V7 → V8 → V9 chạy riêng và **PASS**. Hai bài upgrade đời cũ V5 và V6 cùng hai bài provider thật là **NOT RUN** trong lần này. Lượt targeted ban đầu và HTTP smoke áp dụng đủ chín migration trên schema rỗng. Full gate xác nhận đủ chín phiên bản trong `BackendIntegrationTests`.
+
+Hai lệnh Python dùng `C:\Users\Admin\AppData\Local\Python\pythoncore-3.14-64\python.exe`. Danh sách file sửa và thêm nằm ở `.tmp/w62-changed-files.txt`.
+
 **Current: READY FOR OWNER REVIEW; Release Gate B OPEN.** Completion audit and fresh gates passed. See the [consolidated remediation report](#consolidated-remediation-report---2026-12-17); provider-failure browser verification passed as recorded below.
 
 ## W6-VIS-01

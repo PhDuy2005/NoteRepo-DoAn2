@@ -1,5 +1,21 @@
 # Acceptance Criteria
 
+## W6.2
+
+[AC được duyệt](../../dev-plan/W6.2-shared-harness/acceptance-criteria.md) · [Lệnh và kết quả kiểm thử](test-plan-report.md#w62).
+
+| AC | Bằng chứng |
+|---|---|
+| W6.2-AC01 | `PlanningRunAcceptPolicyTest`, `PlanningWorkerDeadlineTest` và HTTP smoke đối chiếu cấu hình, replay, strategy chưa hỗ trợ, WORKFLOW và DETERMINISTIC với 0 model call. |
+| W6.2-AC02 | `PlanningProviderTest`, `PlanningProviderTransportDeadlineTest` và HTTP smoke kiểm tra tầng PLANNING, strict schema, repair, cutoff, protected rows, alias và giới hạn bốn call. |
+| W6.2-AC03 | `PlanningWorkerDeadlineTest`, `PlanningWorkerIntegrationTest` và `PlanningWorkerRaceIntegrationTest` kiểm tra 54/55 giây, candidate qua timeout, lease 60 giây, expiry và publication muộn. |
+| W6.2-AC04 | Fault injection kiểm tra PARTIAL từ candidate đã đăng ký. Kiểm thử provider và HTTP smoke quan sát FALLBACK đã qua verifier. FE kiểm tra nhãn theo outcome và provenance lịch sử. |
+| W6.2-AC05 | Migration, policy identity tests và HTTP smoke kiểm tra lịch sử, replay sau restart đổi strategy, owner isolation và terminal receipt có usage. |
+| W6.2-AC06 | `PlanningWorkerIntegrationTest` kiểm tra stale cho SUCCESS, PARTIAL và FALLBACK. Các bài concurrency, SSE, Apply và archive đối chiếu vòng đời và receipt. |
+| W6.2-AC07 | Trace tests và HTTP smoke đối chiếu allowlist, model call và usage. Báo cáo W6.2 ghi quality gates, migration riêng và kiểm tra FE. |
+
+## W6 v1 — Kết quả lịch sử
+
 [Index](../W6-generation.md); [planned criteria](../../dev-plan/W6-generation/acceptance-criteria.md); [final report](test-plan-report.md#final-verification---2026-12-17).
 
 | ID | Status | Verified evidence |

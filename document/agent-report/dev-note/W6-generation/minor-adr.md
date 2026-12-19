@@ -1,5 +1,15 @@
 # Minor ADR
 
+## W6.2
+
+Các quyết định sản phẩm áp dụng theo [W6.2-D01–D06](../../dev-plan/W6.2-shared-harness/minor-adr.md).
+
+- Hai deadline cố định 55 và 60 giây tính từ accept. Biến `PLANNING_COMPUTE_BUDGET` từ runtime W6 v1 hết hiệu lực. `PLANNING_STRATEGY` mặc định `WORKFLOW`.
+- Base URL của provider phải là HTTP(S) và có host. URL chứa user-info, query hoặc fragment làm cấu hình provider không khả dụng cho WORKFLOW. API key truyền qua cấu hình riêng.
+- `usageAvailable` cho biết số liệu usage đã thu đủ ở phạm vi run. Các trường token thiếu để trống, còn bộ đếm model call và repair đã quan sát được vẫn lưu. Khi worker dừng giữa lúc tính toán, expiry lưu phần thông tin đã biết từ bản ghi.
+
+## W6 v1 — Quyết định lịch sử
+
 [Index](../W6-generation.md). Owner decisions and sources are in the [plan ADR](../../dev-plan/W6-generation/minor-adr.md) and [contract](../../dev-plan/W6-generation/implementation-contract.md). A bounded executor was added to avoid a provider blocking the scheduler indefinitely; verification is complete for the supported transport. Interrupt alone is not treated as proof of resource release; the final suite also checks a real stalled HTTP connection.
 
 ## W6-F decision reconciliation — 2026-12-17

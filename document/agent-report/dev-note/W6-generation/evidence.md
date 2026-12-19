@@ -1,5 +1,11 @@
 # Evidence
 
+## W6.2
+
+Baseline triển khai là `w6-temp` tại `cb56668`, commit ghi kế hoạch W6.2 đã duyệt. Thay đổi runtime gồm schema V9, policy lúc accept, baseline strategies, guard publication và nhãn trên Planner. [Báo cáo W6.2](test-plan-report.md#w62) ghi môi trường cô lập, lệnh thực tế, XML/log và kết quả. [Evidence trong plan](../../dev-plan/W6.2-shared-harness/evidence.md) giữ khảo sát trước triển khai.
+
+## W6 v1 — Kết quả lịch sử
+
 [Index](../W6-generation.md). Current results belong to the [final report](test-plan-report.md#consolidated-remediation-report---2026-12-17) and [AC register](acceptance-criteria.md); the [handoff](handoff-W6-F.md) is historical.
 
 - Backend final copied XML/logs: `.tmp/w6-final-gate-results/`: 205 cases, 200 PASS, 5 opt-in SKIP, zero errors/failures; main/test Checkstyle and PMD PASS. Earlier final bootJar/quality command: `.tmp/w6-final-full-2.log`.
