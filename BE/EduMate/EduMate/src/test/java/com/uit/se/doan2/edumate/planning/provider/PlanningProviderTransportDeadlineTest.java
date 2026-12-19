@@ -7,6 +7,9 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -16,12 +19,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 
 class PlanningProviderTransportDeadlineTest {
     @Test
-    void nonresponsiveHttpPeerReleasesClientSocketAfterDeadline() throws Exception {
+    void nonresponsiveHttpPeerReleasesClientSocketAfterDeadline(@TempDir Path traceDir) throws Exception {
         try (var server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
                 var executor = Executors.newSingleThreadExecutor()) {
             server.setSoTimeout(5000);
@@ -61,13 +65,18 @@ class PlanningProviderTransportDeadlineTest {
                     "v1", 180, 60, "MORNING", List.of(), List.of(), List.of());
             var provider = new PlanningProvider("openai",
                     "http://127.0.0.1:" + server.getLocalPort() + "/v1", "test-model", "test-key");
+            provider.setTraceRecorder(new com.uit.se.doan2.edumate.planning.trace.TraceRecorder(
+                    true, traceDir.toString(), Duration.ofDays(1)));
+            var context = provider.startTrace();
             long start = System.nanoTime();
-            var result = provider.generate(snapshot, Instant.now().plusSeconds(2));
+            var result = provider.generate(snapshot, Instant.now().plusSeconds(2), context);
             long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
             assertThat(received.await(1, TimeUnit.SECONDS)).as("real HTTP request reached peer").isTrue();
             assertThat(result.provenance()).isEqualTo("RULE_BASED");
             assertThat(elapsed).as("two-second deadline plus two-second startup grace").isLessThan(4000);
             assertThat(peerClosed.get(5, TimeUnit.SECONDS)).as("peer observes client socket EOF").isTrue();
+            var lines = Files.readAllLines(traceDir.resolve(context.id() + ".jsonl"));
+            assertThat(lines.getFirst()).contains("model_call", "failed", "\"tokens_in\":null", "\"tokens_out\":null");
         }
     }
 }

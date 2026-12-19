@@ -21,7 +21,7 @@ import {
 } from '@/components/ui';
 import { usePlanStore } from '@/stores/planStore';
 import type { StudySession } from '@/types/study';
-import { getAdjacentISOWeekOptions, getISOWeekKey } from '@/utils/localDate';
+import { formatLocalDate, getAdjacentISOWeekOptions, getISOWeekKey } from '@/utils/localDate';
 
 const planStore = usePlanStore();
 const auth = useAuthStore();
@@ -46,7 +46,7 @@ let viewEpoch = 0;
 let runStream: AbortController | undefined;
 function localizedError(error: unknown, fallback: string) { if (!(error instanceof HttpClientError)) return fallback; const code = error.apiError?.code; return ({ PLANNING_QUEUE_FULL: 'Hệ thống đang bận. Hãy đợi một chút rồi thử lại.', STALE_PLAN: 'Dữ liệu đã thay đổi. Hãy tải lại kế hoạch trước khi thử lại.', DRAFT_NOT_CURRENT: 'Bản nháp không còn hiện hành. Hãy tải lại và tạo bản mới.', EMPTY_DRAFT: 'Không thể áp dụng bản nháp rỗng. Hãy cập nhật dữ liệu rồi tạo lại.', PLAN_INVALID: 'Bản nháp không còn hợp lệ. Hãy tạo lại để kiểm tra các quy tắc mới.', PROFILE_REQUIRED: 'Hãy hoàn tất hồ sơ trước khi lập kế hoạch.' } as Record<string, string>)[code ?? ''] ?? (error.status === 0 ? 'Không thể kết nối máy chủ. Hãy kiểm tra kết nối rồi thử lại.' : fallback); }
 const reviewSessions = computed(() => isMockMode ? (planStore.draftProposal?.sessions ?? []) : mapAllocations(draftRevision.value, true));
-const reviewSummary = computed(() => { const s = draftRevision.value?.summary as Record<string, unknown> | undefined; return typeof s?.strategy === 'string' ? s.strategy : typeof s?.summary === 'string' ? s.summary : 'Xem phân bổ, cảnh báo và lý do của từng phiên trước khi áp dụng.'; });
+const reviewSummary = computed(() => { const s = draftRevision.value?.summary as Record<string, unknown> | undefined; return typeof s?.strategy === 'string' ? s.strategy : typeof s?.summary === 'string' ? s.summary : ''; });
 const activeTotal = computed(() => activeRevision.value?.summary.allocatedMinutes ?? null);
 const summary = computed(() => draftRevision.value?.summary ?? null);
 const archiveOnlyDraft = computed(() => draftRevision.value?.summary.archivePreparation === true);
@@ -54,6 +54,14 @@ const noCapacity = computed(() => summary.value?.capacityMinutes === 0 || draftR
 const unscheduledCount = computed(() => summary.value?.tasks.filter(t => t.shortfallMinutes > 0).length ?? draftRevision.value?.warnings.filter(w => w.code === 'UNSCHEDULED_DEMAND').length ?? 0);
 function warningText(code: string) { return ({ NO_CAPACITY: 'Tuần này không có khung giờ phù hợp.', UNSCHEDULED_DEMAND: 'Một số công việc chưa thể xếp vào lịch.', RESIDUAL_BELOW_MINIMUM: 'Thời lượng còn lại thấp hơn thời lượng tối thiểu của một phiên.' } as Record<string,string>)[code] ?? 'Có cảnh báo cần xem lại trong kế hoạch.'; }
 function summaryReason(code: string) { return ({ NONE: 'Đã xếp đủ thời lượng.', RESIDUAL_BELOW_MINIMUM: 'Phần còn lại thấp hơn thời lượng tối thiểu của một phiên.', UNSCHEDULED_DEMAND: 'Chưa tìm thấy đủ thời gian khả dụng.' } as Record<string,string>)[code] ?? 'Cần xem lại dữ liệu công việc.'; }
+function sessionDeadline(id: string) {
+  const facts = draftRevision.value?.sessions.find(session => String(session.logicalSessionId) === id)?.reasonFacts;
+  if (!facts || typeof facts !== 'object' || typeof (facts as Record<string, unknown>).deadlineAt !== 'string') return '';
+  const value = (facts as Record<string, unknown>).deadlineAt as string;
+  if (!Number.isFinite(Date.parse(value))) return '';
+  const formatted = formatPlanningInstant(value, profileTimezone.value);
+  return `${formatted.time} · ${formatLocalDate(formatted.date)}`;
+}
 function monday(week: string) { const [year, number] = week.split('-W').map(Number); const jan4 = new Date(year!, 0, 4); const day = (jan4.getDay() + 6) % 7; const date = new Date(year!, 0, 4 - day + (number! - 1) * 7); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
 function mapAllocations(revision: PlanningRevision | null, draft = false): StudySession[] {
   return (revision?.sessions ?? []).flatMap(a => {
@@ -61,7 +69,12 @@ function mapAllocations(revision: PlanningRevision | null, draft = false): Study
     const start = formatPlanningInstant(a.startAt, profileTimezone.value); const end = formatPlanningInstant(a.endAt, profileTimezone.value);
     const facts = a.reasonFacts && typeof a.reasonFacts === 'object' ? a.reasonFacts as Record<string, unknown> : {};
     const labels: Record<string, string> = { priority: 'Ưu tiên', deadline: 'Hạn chót', availability: 'Thời gian rảnh', preference: 'Thói quen học', rationale: 'Lý do' };
-    const reason = Object.entries(facts).filter(([, value]) => ['string','number','boolean'].includes(typeof value)).map(([name, value]) => `${labels[name] ?? 'Thông tin'}: ${String(value)}`).join(' · ');
+    const reason = typeof facts.text === 'string' && facts.text.trim()
+      ? facts.text.trim()
+      : Object.entries(facts)
+          .filter(([name, value]) => name in labels && ['string', 'number', 'boolean'].includes(typeof value))
+          .map(([name, value]) => `${labels[name]}: ${String(value)}`)
+          .join(' · ');
     return [{ id: String(a.logicalSessionId), taskId: task?.id ?? `task-${a.taskId}`, courseId: course?.id ?? '', courseCode: course?.code ?? 'Môn học', courseColor: course?.color ?? '#64748b', taskTitle: task?.title ?? `Công việc #${a.taskId}`, date: start.date, dayOfWeek: start.dayOfWeek, startTime: start.time, endTime: end.time, durationMinutes: Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status: draft ? 'draft' as const : 'planned' as const, locked: a.pinned, explanation: { summary: reason || 'Chưa có thông tin giải thích cho phiên này.', deadlineFactor: '', priorityFactor: '', availabilityFactor: '', preferenceFactor: '' } }];
   });
 }
@@ -273,7 +286,6 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
             @edit="inspectedSession = $event"
             @toggle-pin="isMockMode ? session.locked = !session.locked : undefined"
           />
-          <p v-if="!isMockMode" v-for="session in reviewSessions" :key="`reason-${session.id}`" class="sf-text-secondary">{{ session.taskTitle }}: {{ session.explanation?.summary }}</p>
           <FeedbackBanner v-if="draftRevision?.summary.provenance === 'RULE_BASED'" variant="warning" title="Đề xuất dùng phương án dự phòng" description="Bản nháp được tạo bằng quy tắc lập lịch do không có kết quả AI hợp lệ. Hãy xem kỹ các phiên trước khi quyết định." />
           <FeedbackBanner v-if="noCapacity" variant="warning" title="Không có sức chứa phù hợp" description="Không tìm thấy khung giờ khả dụng trong tuần này. Hãy cập nhật thời gian rảnh và tạo lại bản nháp." />
           <FeedbackBanner v-else-if="unscheduledCount" variant="warning" title="Một số công việc chưa được xếp lịch" :description="`${unscheduledCount} công việc còn thời lượng chưa thể xếp vào lịch.`" />
@@ -286,7 +298,17 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
           :session="inspectedSession"
           :weekly-strategy-summary="isMockMode ? (planStore.draftProposal?.weeklyStrategySummary ?? '') : reviewSummary"
         />
-        <section v-else class="sf-card sf-card-body sf-stack"><h3>Lý do phân bổ</h3><p class="sf-text-secondary">{{ reviewSummary }}</p></section>
+        <section v-else class="sf-card sf-card-body sf-stack">
+          <h3>Lý do phân bổ</h3>
+          <p v-if="draftRevision?.stale" class="sf-text-secondary">Thông tin này phản ánh dữ liệu tại thời điểm tạo bản nháp.</p>
+          <p v-if="reviewSummary" class="sf-text-secondary">{{ reviewSummary }}</p>
+          <p v-if="!reviewSessions.length" class="sf-text-secondary">Bản nháp chưa có phiên để giải thích.</p>
+          <div v-for="session in reviewSessions" :key="`reason-${session.id}`" class="sf-stack">
+            <strong>{{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</strong>
+            <p class="sf-text-secondary">{{ session.explanation?.summary }}</p>
+            <p v-if="sessionDeadline(session.id)" class="sf-text-secondary">Hạn chót {{ sessionDeadline(session.id) }}</p>
+          </div>
+        </section>
       </div>
     </template>
 

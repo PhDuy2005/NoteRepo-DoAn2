@@ -1,5 +1,6 @@
 package com.uit.se.doan2.edumate.planning.provider;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -10,6 +11,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
+import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
+import com.uit.se.doan2.edumate.planning.trace.TraceVersions;
 
 class PlanningProviderCorpusTest {
     @Test
@@ -65,7 +68,7 @@ class PlanningProviderCorpusTest {
                                 model,
                                 key);
                 long start = System.nanoTime();
-                var result = provider.generate(snap, Instant.now().plusSeconds(12));
+                var result = generate(provider, snap, model, scenario);
                 long ms =
                         java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
                                 System.nanoTime() - start);
@@ -87,5 +90,17 @@ class PlanningProviderCorpusTest {
                                 + " promptHash="
                                 + PlanningProvider.promptHash());
             }
+    }
+
+    private PlanningProvider.Result generate(
+            PlanningProvider provider, PlanningSnapshot snap, String model, String scenario) {
+        String traceDirectory = System.getenv("W6_CORPUS_TRACE_DIRECTORY");
+        if (traceDirectory == null || traceDirectory.isBlank()) {
+            return provider.generate(snap, Instant.now().plusSeconds(12));
+        }
+        var recorder = new TraceRecorder(true, traceDirectory, Duration.ofHours(1));
+        provider.setTraceRecorder(recorder);
+        var context = recorder.start(new TraceVersions(PlanningProvider.promptHash(), null, model), scenario);
+        return provider.generate(snap, Instant.now().plusSeconds(12), context);
     }
 }

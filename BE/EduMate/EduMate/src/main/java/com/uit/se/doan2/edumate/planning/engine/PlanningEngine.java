@@ -17,7 +17,7 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.TaskDemand;
 
 /** Pure planning and validation; no allocation credits task effort. */
 public final class PlanningEngine {
-    private static final Comparator<TaskDemand> PRIORITY = Comparator.comparing(TaskDemand::deadline)
+    public static final Comparator<TaskDemand> PRIORITY = Comparator.comparing(TaskDemand::deadline)
             .thenComparing(Comparator.comparingInt(TaskDemand::importance).reversed())
             .thenComparingLong(TaskDemand::id);
 
@@ -38,6 +38,10 @@ public final class PlanningEngine {
 
     /** Produce a deterministic proposal and run exactly the public validator on it. */
     public static Result generate(PlanningSnapshot snapshot) {
+        return generate(snapshot, ignored -> { });
+    }
+
+    public static Result generate(PlanningSnapshot snapshot, java.util.function.Consumer<Result> observer) {
         List<Allocation> base = new ArrayList<>(snapshot.protectedAllocations());
         List<Finding> errors = structural(snapshot, base);
         if (!errors.isEmpty()) {
@@ -45,6 +49,7 @@ public final class PlanningEngine {
         }
         List<Allocation> proposal = PlanningFallback.baseline(snapshot);
         Result validated = validate(snapshot, proposal);
+        observer.accept(validated);
         return validated.valid() ? validated
                 : new Result(snapshot.rulesVersion(), List.of(), validated.warnings(), validated.violations());
     }

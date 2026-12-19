@@ -1,5 +1,6 @@
 package com.uit.se.doan2.edumate.planning.engine;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Map;
@@ -7,6 +8,37 @@ import java.util.Map;
 /** Facts calculated from the same captured snapshot and validated candidate. */
 public final class PlanningSummary {
     private PlanningSummary() {}
+
+    /** Produces user-facing facts for an allocation that has already passed validation. */
+    public static Map<String, Object> sessionReason(
+            PlanningSnapshot.Allocation allocation, PlanningSnapshot.TaskDemand task, PlanningSnapshot snapshot,
+            boolean protectedAllocation) {
+        int duration = PlanningEngine.duration(allocation);
+        if (protectedAllocation) {
+            return Map.of(
+                    "code", allocation.pinned() ? "PRESERVED_PIN" : "PRESERVED_SESSION",
+                    "durationMinutes", duration,
+                    "text", allocation.pinned()
+                            ? "Phiên học đã ghim được giữ nguyên giờ."
+                            : "Phiên học được giữ nguyên giờ từ lịch hiện tại.");
+        }
+        var deadline = task.deadline().atZone(snapshot.zone()).toInstant();
+        var end = allocation.end().atZone(snapshot.zone()).toInstant();
+        boolean preferenceMatched = PlanningFallback.matchesPreferredPeriod(
+                snapshot.preferredPeriod(), allocation.start());
+        String text = "Khung giờ này có %d phút học, không trùng lịch bận và kết thúc kịp hạn nộp."
+                .formatted(duration);
+        if (preferenceMatched) {
+            text += " Giờ bắt đầu cũng nằm trong buổi học bạn ưu tiên.";
+        }
+        return Map.of(
+                "code", "AVAILABLE_BEFORE_DEADLINE",
+                "durationMinutes", duration,
+                "deadlineAt", deadline.toString(),
+                "minutesBeforeDeadline", Duration.between(end, deadline).toMinutes(),
+                "preferredPeriodMatched", preferenceMatched,
+                "text", text);
+    }
 
     public static Map<String, Object> build(
             PlanningSnapshot snapshot, PlanningEngine.Result validated, String provenance) {

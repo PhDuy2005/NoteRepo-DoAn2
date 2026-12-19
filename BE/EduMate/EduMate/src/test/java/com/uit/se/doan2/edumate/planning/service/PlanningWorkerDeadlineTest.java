@@ -3,6 +3,7 @@ package com.uit.se.doan2.edumate.planning.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -40,12 +41,12 @@ class PlanningWorkerDeadlineTest {
         var claim = new PlanningWorkerTransactions.Claim(1, 1, week, "a", now.plusSeconds(runSeconds));
         when(tx.claim()).thenReturn(claim);
         when(tx.capture(any())).thenReturn(capture);
-        when(provider.generate(any(), any())).thenReturn(
+        when(provider.generate(any(), any(), isNull())).thenReturn(
                 new PlanningProvider.Result(List.of(), "RULE_BASED", null, null));
         var worker = new PlanningWorker(tx, provider, Clock.fixed(now, ZoneOffset.UTC), Duration.ofSeconds(25));
         try {
             worker.poll();
-            verify(provider).generate(snapshot, now.plusSeconds(expectedSeconds));
+            verify(provider).generate(eq(snapshot), eq(now.plusSeconds(expectedSeconds)), isNull());
         } finally {
             worker.shutdown();
         }
@@ -103,7 +104,7 @@ class PlanningWorkerDeadlineTest {
             assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 3000);
             assertTrue(interrupted.await(2, TimeUnit.SECONDS));
             var result = ArgumentCaptor.forClass(PlanningProvider.Result.class);
-            verify(tx).publish(eq(claim), eq(capture), result.capture());
+            verify(tx).publish(eq(claim), eq(capture), result.capture(), isNull());
             assertEquals("RULE_BASED", result.getValue().provenance());
         } finally {
             worker.shutdown();

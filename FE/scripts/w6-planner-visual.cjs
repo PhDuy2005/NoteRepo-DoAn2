@@ -10,7 +10,7 @@ const token = 'synthetic-visual-review-token';
 const profile = { id: 9001, username: 'w6_visual_fixture', enabled: true, roles: ['USER'], createdAt: '2026-12-16T00:00:00Z', updatedAt: '2026-12-16T00:00:00Z' };
 const courses = [{ id: 1, name: 'Cơ sở dữ liệu', code: 'DB', instructor: null, color: '#4765BC', archivedAt: null }];
 const tasks = [{ id: 11, courseId: 1, title: 'Thiết kế lược đồ', type: 'PROJECT', deadlineAt: '2026-12-20T23:59:00Z', estimatedMinutes: 240, remainingMinutes: 180, importance: 4.2, status: 'IN_PROGRESS', completedAt: null, archivedAt: null }];
-const allocation = (id, day, start, end) => ({ allocationId: id, logicalSessionId: id + 100, taskId: 11, startAt: `2026-12-${String(day).padStart(2,'0')}T${start}:00Z`, endAt: `2026-12-${String(day).padStart(2,'0')}T${end}:00Z`, pinned: false, source: 'RULE_BASED', reasonFacts: { priority: 'Ưu tiên cao', deadline: 'Hạn trong tuần' }, overrideOriginAllocationId: null });
+const allocation = (id, day, start, end) => ({ allocationId: id, logicalSessionId: id + 100, taskId: 11, startAt: `2026-12-${String(day).padStart(2,'0')}T${start}:00Z`, endAt: `2026-12-${String(day).padStart(2,'0')}T${end}:00Z`, pinned: false, source: 'RULE_BASED', reasonFacts: { text: 'Khung giờ phù hợp và kết thúc kịp hạn nộp.', deadlineAt: '2026-12-20T10:00:00Z' }, overrideOriginAllocationId: null });
 let scenario = 'fallback-overload';
 let applied = false;
 let discarded = false;
@@ -59,6 +59,7 @@ async function main() {
         const allocated = sessionRows.reduce((sum,s) => sum+(Date.parse(s.endAt)-Date.parse(s.startAt))/60000,0);
         data = { planId: 3, revisionId: active ? 4 : empty ? 6 : 5, revisionNo: active ? 1 : 2, state: active ? 'ACTIVE' : 'DRAFT', source: scenario === 'fallback-overload' ? 'RULE_BASED' : 'AI', baseActiveRevisionId: 4, inputVersion: 4, stale: scenario === 'stale', weekStart, cutoffAt: null, createdAt: '2026-12-16T10:00:00Z', appliedAt: null, summary: { provenance: scenario === 'fallback-overload' ? 'RULE_BASED' : 'AI', demandMinutes: 180, capacityMinutes: scenario === 'no-capacity' ? 0 : 360, capacityKind: 'UPPER_BOUND', allocatedMinutes: allocated, shortfallMinutes: Math.max(0,180-allocated), tasks: [{taskId:11,demandMinutes:180,allocatedMinutes:allocated,shortfallMinutes:Math.max(0,180-allocated),reasonCode:allocated<180?'UNSCHEDULED_DEMAND':'NONE'}] }, sessions: sessionRows, warnings, diff: { added: [21,22], removed: [], moved: [], unchanged: [] }, rulesVersion: 'fixture', zoneId: 'Asia/Ho_Chi_Minh' };
       } else if (p === '/planning-runs') { status = 202; headers.Location = '/api/v1/planning-runs/99'; data = { runId: 99, weekStart, status: 'QUEUED', revisionId: null, errorCode: null }; }
+      else if (p === '/planning-runs/99/events') { await route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: `event: status\ndata: ${JSON.stringify({ runId: 99, weekStart, status: 'SUCCEEDED', revisionId: 5, errorCode: null })}\n\n` }); return; }
       else if (p === '/planning-runs/99') data = { runId: 99, weekStart, status: 'SUCCEEDED', revisionId: 5, errorCode: null };
       else if (['/plans/3/revisions/50','/plans/3/revisions/4','/plans/4/revisions/51'].includes(p)) {
         const base = p.endsWith('/4'); const secondWeek = p.startsWith('/plans/4/'); const sessions = base ? [allocation(30,15,'09','10')] : [];
@@ -83,6 +84,11 @@ async function main() {
         await page.goto(`${base}/planner`, { waitUntil: 'networkidle' });
         try { await page.locator('.sf-planner').waitFor({ timeout: 10000 }); } catch { console.error('ROUTE STATE', page.url(), (await page.locator('body').innerText()).slice(0, 1200)); throw new Error('Planner route did not render'); }
         if (item.value === 'fallback-overload') await page.getByText('Đề xuất dùng phương án dự phòng').waitFor();
+        if (item.value === 'fallback-overload') {
+          const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Lý do phân bổ' }) });
+          await panel.getByText('Khung giờ phù hợp và kết thúc kịp hạn nộp.').first().waitFor();
+          await panel.getByText('Hạn chót 17:00 · 20/12/2026').first().waitFor();
+        }
         if (item.value === 'stale') await page.getByText('Bản nháp đã cũ').waitFor();
         if (item.value === 'no-capacity') await page.getByText('Không có sức chứa phù hợp').waitFor();
         if (item.value === 'empty') await page.getByText('Bản nháp không có phiên hợp lệ').waitFor();

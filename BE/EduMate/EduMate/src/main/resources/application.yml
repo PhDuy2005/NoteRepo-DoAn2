@@ -63,3 +63,7 @@ edumate:
   planning:
     compute-budget: ${PLANNING_COMPUTE_BUDGET:12s}
     archive-apply-enabled: ${PLANNING_ARCHIVE_APPLY_ENABLED:false}
+    trace:
+      enabled: ${PLANNING_TRACE_ENABLED:false}
+      directory: ${PLANNING_TRACE_DIRECTORY:./local-data/operational-traces}
+      retention: ${PLANNING_TRACE_RETENTION:PT0S}

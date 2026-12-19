@@ -5,11 +5,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
@@ -17,6 +20,7 @@ import com.uit.se.doan2.edumate.planning.domain.PlanWarning;
 import com.uit.se.doan2.edumate.planning.domain.StudySession;
 import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.TaskDemand;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSummary;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
@@ -25,10 +29,19 @@ import com.uit.se.doan2.edumate.planning.repository.PlanWarningRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository;
 import com.uit.se.doan2.edumate.planning.repository.StudySessionRepository;
 import com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository;
+import com.uit.se.doan2.edumate.planning.trace.TraceContext;
+import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
 @Service
 public class PlanningWorkerTransactions {
+    private TraceRecorder trace;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setTraceRecorder(TraceRecorder trace) {
+        this.trace = trace;
+    }
+
     private final PlanningRunRepository runs;
     private final WeeklyStudyPlanRepository plans;
     private final PlanRevisionRepository revisions;
@@ -122,8 +135,21 @@ public class PlanningWorkerTransactions {
         return new Captured(snapshot, draft);
     }
 
+    private void recordValidation(TraceContext runId, PlanningEngine.Result validation, long started) {
+        if (trace != null && runId != null) {
+            trace.recordVerifier(runId, validation.valid(), validation.violations(),
+                    java.util.Map.of("role", "verifier", "duration_ms", (System.nanoTime() - started) / 1000000,
+                            "decision", validation.valid() ? "accepted_by_validator" : "rejected_by_validator"));
+        }
+    }
+
     @Transactional
     public void publish(Claim c, Captured captured, PlanningProvider.Result result) {
+        publish(c, captured, result, null);
+    }
+
+    @Transactional
+    public void publish(Claim c, Captured captured, PlanningProvider.Result result, TraceContext runId) {
         profiles.findByOwnerForUpdate(c.owner()).orElseThrow();
         var live = snapshots.assemble(c.owner(), c.week());
         var existing = plans.findByOwnerIdAndWeekStart(c.owner(), c.week());
@@ -132,7 +158,9 @@ public class PlanningWorkerTransactions {
             finish(c, "STALE", "STALE_PLAN");
             return;
         }
+        long verifyStarted = System.nanoTime();
         var validation = PlanningEngine.validate(live.snapshot(), result.allocations());
+        recordValidation(runId, validation, verifyStarted);
         if (!validation.valid()) {
             finish(c, "STALE", "PLAN_INVALID");
             return;
@@ -146,6 +174,7 @@ public class PlanningWorkerTransactions {
                 existing.orElseGet(
                         () -> plans.saveAndFlush(new WeeklyStudyPlan(c.owner(), c.week(), now)));
         supersedePreviousDraft(c, plan);
+        var mapper = new ObjectMapper();
         var revision =
                 revisions.saveAndFlush(
                         PlanRevision.draft(
@@ -157,12 +186,13 @@ public class PlanningWorkerTransactions {
                                 live.inputVersion(),
                                 live.snapshot().cutoff().atZone(live.snapshot().zone()).toInstant(),
                                 now,
-                                new tools.jackson.databind.ObjectMapper()
-                                        .writeValueAsString(
+                                mapper.writeValueAsString(
                                                 PlanningSummary.build(
                                                         live.snapshot(), validation, result)),
                                 live.snapshot().rulesVersion(),
                                 live.snapshot().zone().getId()));
+        var tasks = live.snapshot().tasks().stream()
+                .collect(Collectors.toMap(TaskDemand::id, Function.identity()));
         for (var a : result.allocations()) {
             boolean protectedAllocation = live.snapshot().protectedAllocations().contains(a);
             long sessionId =
@@ -181,7 +211,8 @@ public class PlanningWorkerTransactions {
                             a.end().atZone(live.snapshot().zone()).toInstant(),
                             a.pinned(),
                             result.provenance(),
-                            null,
+                            mapper.writeValueAsString(PlanningSummary.sessionReason(
+                                    a, tasks.get(a.taskId()), live.snapshot(), protectedAllocation)),
                             null,
                             now));
         }

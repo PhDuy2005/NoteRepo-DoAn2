@@ -12,12 +12,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 
 @Component
@@ -27,6 +28,8 @@ import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
         matchIfMissing = true)
 @EnableScheduling
 public class PlanningWorker {
+    private static final Logger LOG = LoggerFactory.getLogger(PlanningWorker.class);
+
     private final PlanningWorkerTransactions transactions;
     private final PlanningProvider provider;
     private final Clock clock;
@@ -70,6 +73,10 @@ public class PlanningWorker {
             return;
         }
         try {
+            var runId = provider.startTrace();
+            if (runId != null) {
+                LOG.info("Planning trace started runId={} traceId={}", claim.id(), runId.id());
+            }
             var capture = transactions.capture(claim);
             var now = clock.instant();
             var remainingRun = Duration.between(now, claim.deadline());
@@ -80,7 +87,7 @@ public class PlanningWorker {
             PlanningProvider.Result result;
             Future<PlanningProvider.Result> future = null;
             try {
-                future = compute.submit(() -> provider.generate(snapshot, deadline));
+                future = compute.submit(() -> provider.generate(snapshot, deadline, runId));
                 long remaining =
                         Math.max(0, Duration.between(clock.instant(), deadline).toMillis());
                 result = future.get(remaining, TimeUnit.MILLISECONDS);
@@ -90,7 +97,7 @@ public class PlanningWorker {
                 }
                 result =
                         new PlanningProvider.Result(
-                                PlanningEngine.generate(snapshot).allocations(),
+                                provider.fallback(snapshot, runId).allocations(),
                                 "RULE_BASED",
                                 provider.modelName(),
                                 "DEADLINE_OR_PROVIDER_UNAVAILABLE");
@@ -102,7 +109,7 @@ public class PlanningWorker {
                 transactions.fail(claim);
                 return;
             }
-            transactions.publish(claim, capture, result);
+            transactions.publish(claim, capture, result, runId);
         } catch (RuntimeException ex) {
             transactions.fail(claim);
         }

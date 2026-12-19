@@ -17,7 +17,84 @@ import org.junit.jupiter.api.Test;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 
 class PlanningProviderTest {
+    private static final String REVIEW_ACCEPT = "{\"verdict\":\"ACCEPT\",\"issues\":[]}";
     private static final String PROFILE_ROLE = "PROFILE";
+    private static final String PLANNING_ROLE = "PLANNING";
+    private static final String PROFILE_ORDER = "{\"order\":[\"t1\"]}";
+    private static final String VALID_PLAN = "{\"allocations\":[{\"task\":\"t1\",\"start\":300,\"end\":360}]}";
+
+    @Test
+    void profileUsesDeadlineImportanceAndStableIdOrdering() {
+        var week = LocalDate.of(2026, 12, 14);
+        var early = week.plusDays(1).atStartOfDay();
+        var late = week.plusDays(2).atStartOfDay();
+        var snapshot = new PlanningSnapshot(1, week, week.atStartOfDay(), ZoneId.of("UTC"),
+                "v1", 180, 60, "ANY", List.of(),
+                List.of(new PlanningSnapshot.TaskDemand(40, 1, late, 5, 0, 0),
+                        new PlanningSnapshot.TaskDemand(30, 1, early, 1, 0, 0),
+                        new PlanningSnapshot.TaskDemand(20, 1, early, 5, 0, 0),
+                        new PlanningSnapshot.TaskDemand(10, 1, early, 5, 0, 0)), List.of());
+        var calls = new ArrayList<String>();
+        var inputs = new ArrayList<String>();
+        var profiles = new java.util.concurrent.atomic.AtomicInteger();
+        var provider = new PlanningProvider((role, input, deadline) -> {
+            calls.add(role);
+            inputs.add(input);
+            return switch (role) {
+                case PROFILE_ROLE -> profiles.getAndIncrement() == 0
+                        ? "{\"order\":[\"t1\",\"t2\",\"t3\",\"t4\"]}"
+                        : "{\"order\":[\"t4\",\"t3\",\"t2\",\"t1\"]}";
+                case PLANNING_ROLE -> "{\"allocations\":[]}";
+                default -> REVIEW_ACCEPT;
+            };
+        });
+        assertEquals("AI", provider.generate(snapshot, Instant.now().plusSeconds(5)).provenance());
+        assertEquals(List.of(PROFILE_ROLE, PROFILE_ROLE, PLANNING_ROLE, "REVIEW"), calls);
+        org.assertj.core.api.Assertions.assertThat(inputs.getFirst())
+                .contains("\"requiredOrder\":[\"t4\",\"t3\",\"t2\",\"t1\"]");
+    }
+
+    @Test
+    void reviewRevisionSuppliesOnlyBoundedOpinionToRetry() {
+        var reviewCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var inputs = new ArrayList<String>();
+        var provider = new PlanningProvider((role, input, deadline) -> {
+            inputs.add(input);
+            return switch (role) {
+                case PROFILE_ROLE -> PROFILE_ORDER;
+                case PLANNING_ROLE -> VALID_PLAN;
+                default -> reviewCalls.getAndIncrement() == 0
+                        ? "{\"verdict\":\"REVISE\",\"issues\":[{\"code\":\"DEADLINE\","
+                                + "\"suggestionCode\":\"RECHECK\"}]}"
+                        : REVIEW_ACCEPT;
+            };
+        });
+        assertEquals("AI", provider.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
+        assertEquals(2, reviewCalls.get());
+        org.assertj.core.api.Assertions.assertThat(inputs.get(3))
+                .contains("AI review opinion: revisit DEADLINE:RECHECK.");
+    }
+
+    @Test
+    void deterministicFailureSkipsReviewAndRepairsWithRuleCode() {
+        var calls = new ArrayList<String>();
+        var inputs = new ArrayList<String>();
+        var plans = new java.util.concurrent.atomic.AtomicInteger();
+        var provider = new PlanningProvider((role, input, deadline) -> {
+            calls.add(role);
+            inputs.add(input);
+            return switch (role) {
+                case PROFILE_ROLE -> PROFILE_ORDER;
+                case PLANNING_ROLE -> plans.getAndIncrement() == 0
+                        ? "{\"allocations\":[{\"task\":\"t1\",\"start\":300,\"end\":301}]}"
+                        : VALID_PLAN;
+                default -> REVIEW_ACCEPT;
+            };
+        });
+        assertEquals("AI", provider.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
+        assertEquals(List.of(PROFILE_ROLE, PLANNING_ROLE, PROFILE_ROLE, PLANNING_ROLE, "REVIEW"), calls);
+        org.assertj.core.api.Assertions.assertThat(inputs.get(2)).contains("DURATION_OR_ALIGNMENT");
+    }
 
     private PlanningSnapshot snapshot() {
         return new PlanningSnapshot(
@@ -46,15 +123,15 @@ class PlanningProviderTest {
                             assertFalse(input.contains("987654"));
                             assertFalse(input.contains("77"));
                             return switch (role) {
-                                case PROFILE_ROLE -> "{\"order\":[\"t1\"]}";
-                                case "PLANNING" ->
-                                        "{\"allocations\":[{\"task\":\"t1\",\"start\":300,\"end\":360}]}";
-                                default -> "{\"approved\":true}";
+                                case PROFILE_ROLE -> PROFILE_ORDER;
+                                case PLANNING_ROLE ->
+                                        VALID_PLAN;
+                                default -> REVIEW_ACCEPT;
                             };
                         });
         var result = provider.generate(snapshot(), Instant.now().plusSeconds(5));
         assertEquals("AI", result.provenance());
-        assertEquals(List.of(PROFILE_ROLE, "PLANNING", "REVIEW"), calls);
+        assertEquals(List.of(PROFILE_ROLE, PLANNING_ROLE, "REVIEW"), calls);
         assertEquals(987654, result.allocations().getFirst().taskId());
     }
 
@@ -69,7 +146,7 @@ class PlanningProviderTest {
             var provider =
                     new PlanningProvider(
                             (role, input, deadline) ->
-                                    role.equals(PROFILE_ROLE) ? "{\"order\":[\"t1\"]}" : plan);
+                                    role.equals(PROFILE_ROLE) ? PROFILE_ORDER : plan);
             assertEquals(
                     "RULE_BASED",
                     provider.generate(snapshot(), Instant.now().plusSeconds(5)).provenance());
@@ -97,10 +174,10 @@ class PlanningProviderTest {
                         int role = count.getAndIncrement();
                         String content =
                                 switch (role) {
-                                    case 0 -> "{\"order\":[\"t1\"]}";
+                                    case 0 -> PROFILE_ORDER;
                                     case 1 ->
-                                            "{\"allocations\":[{\"task\":\"t1\",\"start\":300,\"end\":360}]}";
-                                    default -> "{\"approved\":true}";
+                                            VALID_PLAN;
+                                    default -> REVIEW_ACCEPT;
                                 };
                         var mapper = new tools.jackson.databind.ObjectMapper();
                         Object body =
@@ -189,10 +266,10 @@ class PlanningProviderTest {
                                 return "{}";
                             }
                             return switch (role) {
-                                case PROFILE_ROLE -> "{\"order\":[\"t1\"]}";
-                                case "PLANNING" ->
-                                        "{\"allocations\":[{\"task\":\"t1\",\"start\":300,\"end\":360}]}";
-                                default -> "{\"approved\":true}";
+                                case PROFILE_ROLE -> PROFILE_ORDER;
+                                case PLANNING_ROLE ->
+                                        VALID_PLAN;
+                                default -> REVIEW_ACCEPT;
                             };
                         });
         assertEquals(

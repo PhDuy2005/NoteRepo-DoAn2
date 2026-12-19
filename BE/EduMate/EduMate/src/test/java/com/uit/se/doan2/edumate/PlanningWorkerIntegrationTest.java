@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
+import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
 import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
 
@@ -36,6 +38,7 @@ class PlanningWorkerIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired PlanningRunService runs;
+    @Autowired PlanningQueryService queries;
     @Autowired PlanningWorkerTransactions worker;
     @MockitoBean Clock clock;
 
@@ -109,12 +112,17 @@ class PlanningWorkerIntegrationTest {
         var result = runs.get(owner, created.runId());
         assertThat(result.status()).isEqualTo("SUCCEEDED");
         assertThat(result.revisionId()).isNotNull();
-        assertThat(
-                        jdbc.queryForObject(
-                                "select count(*) from plan_session where revision_id=?",
-                                Long.class,
-                                result.revisionId()))
-                .isPositive();
+        var plan = (PlanningQueryService.Week) queries.week(owner, week).body();
+        var revision = (PlanningQueryService.Revision)
+                queries.revision(owner, plan.planId(), result.revisionId()).body();
+        assertThat(revision.sessions()).isNotEmpty().allSatisfy(session -> {
+            var reason = session.reasonFacts();
+            assertThat(reason.path("code").asString()).isEqualTo("AVAILABLE_BEFORE_DEADLINE");
+            assertThat(reason.path("durationMinutes").asInt())
+                    .isEqualTo(Math.toIntExact(Duration.between(session.startAt(), session.endAt()).toMinutes()));
+            assertThat(reason.path("deadlineAt").asString()).isEqualTo(now.plusSeconds(86400 * 10).toString());
+            assertThat(reason.path("text").asString()).contains("kết thúc kịp hạn nộp");
+        });
         worker.publish(
                 claim, capture, new PlanningProvider.Result(fallback.allocations(), "RULE_BASED"));
         assertThat(
