@@ -105,7 +105,7 @@ class UserPolicyTests {
     void sensitiveRecordsNeverIncludeCredentialsOrTokensInToString() {
         RegisterRequest registration = new RegisterRequest("ordinary_user", PASSWORD, PASSWORD);
         LoginRequest login = new LoginRequest("ordinary_user", PASSWORD);
-        LoginResponse response = new LoginResponse("sensitive-access-token", "Bearer", 900L, null);
+        LoginResponse response = new LoginResponse("sensitive-access-token", "Bearer", 900L, "session-id", null);
         assertEquals("RegisterRequest[redacted]", registration.toString());
         assertEquals("LoginRequest[redacted]", login.toString());
         assertEquals("LoginResponse[redacted]", response.toString());

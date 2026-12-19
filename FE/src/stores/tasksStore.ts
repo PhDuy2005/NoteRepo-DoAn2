@@ -68,7 +68,7 @@ export const useTasksStore = defineStore("tasks", () => {
     loading.value = working.value = stale.value = false;
     error.value = errorCode.value = "";
   }
-  watch(() => [auth.token, auth.user?.id, auth.isAuthenticated], reset, {
+  watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], reset, {
     flush: "sync",
   });
   function report(e: unknown) {

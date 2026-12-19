@@ -130,7 +130,7 @@ function closeDetail() {
   store.detail = null;
 }
 watch(
-  () => [auth.token, auth.user?.id, auth.isAuthenticated],
+  () => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated],
   () => {
     cancel();
     completing.value = null;

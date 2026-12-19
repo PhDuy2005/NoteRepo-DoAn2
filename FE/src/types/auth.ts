@@ -22,5 +22,6 @@ export interface LoginResponse {
   accessToken: string;
   tokenType: string;
   expiresIn: number;
+  sessionId?: string;
   user: UserResponse;
 }

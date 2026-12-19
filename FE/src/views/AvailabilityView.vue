@@ -65,7 +65,7 @@ const deleteBlockTarget = ref<BusyBlock | null>(null);
 const drawerVersion = ref(0);
 let viewGeneration = 0;
 watch(
-  () => [auth.token, auth.user?.id, auth.isAuthenticated] as const,
+  () => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated] as const,
   () => {
     viewGeneration++;
     clearForm();

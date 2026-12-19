@@ -27,6 +27,7 @@ import com.uit.se.doan2.edumate.common.error.SecurityErrorWriter;
 import com.uit.se.doan2.edumate.security.CorsProperties;
 import com.uit.se.doan2.edumate.security.JsonCorsProcessor;
 import com.uit.se.doan2.edumate.security.LiveUserJwtConverter;
+import com.uit.se.doan2.edumate.user.controller.AuthController;
 
 @Configuration
 @EnableMethodSecurity
@@ -49,8 +50,11 @@ public class SecurityConfiguration {
 
     @Bean
     AuthenticationEntryPoint authenticationEntryPoint(SecurityErrorWriter writer) {
-        return (request, response, exception) -> writer.write(request, response,
-                HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication required");
+        return (request, response, exception) -> {
+            // This response is generated before controller or business logic executes.
+            response.setHeader("X-Edumate-Auth-Rejected", "1");
+            writer.write(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication required");
+        };
     }
 
     @Bean
@@ -64,10 +68,16 @@ public class SecurityConfiguration {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(properties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "If-Match", "Idempotency-Key"));
-        configuration.setExposedHeaders(List.of("X-Request-Id", "X-Input-Version"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "If-Match", "Idempotency-Key",
+                AuthController.SESSION_HEADER));
+        configuration.setExposedHeaders(List.of("X-Request-Id", "X-Input-Version", "X-Edumate-Auth-Rejected"));
         configuration.setAllowCredentials(false);
+        CorsConfiguration sessionConfiguration = new CorsConfiguration(configuration);
+        sessionConfiguration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/v1/auth/login", sessionConfiguration);
+        source.registerCorsConfiguration("/api/v1/auth/refresh", sessionConfiguration);
+        source.registerCorsConfiguration("/api/v1/auth/logout", sessionConfiguration);
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
@@ -85,7 +95,8 @@ public class SecurityConfiguration {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                                "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/api/v1/users", "/api/v1/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

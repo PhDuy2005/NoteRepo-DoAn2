@@ -6,7 +6,7 @@ import { apiRequest, getStoredToken, HttpClientError, setStoredToken } from '@/s
 import { usePlanStore } from '@/stores/planStore';
 import router, { safeRedirect } from '@/router';
 
-vi.mock('@/services/authApi', () => ({ authApi: { login: vi.fn(), register: vi.fn(), getAccount: vi.fn(), logout: vi.fn() } }));
+vi.mock('@/services/authApi', () => ({ authApi: { login: vi.fn(), register: vi.fn(), getAccount: vi.fn(), logout: vi.fn(), refresh: vi.fn() } }));
 const user = { id: 1, username: 'a', enabled: true, roles: ['ROLE_USER'], createdAt: 'x', updatedAt: 'x' };
 const result = { accessToken: 'token-a', tokenType: 'Bearer', expiresIn: 3600, user };
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); vi.resetAllMocks(); });
@@ -102,5 +102,84 @@ describe('authentication lifecycle', () => {
     await expect(apiRequest('/protected')).rejects.toBeInstanceOf(HttpClientError);
     expect(auth.isAuthenticated).toBe(false);
     vi.unstubAllGlobals();
+  });
+
+  it('shares one refresh across concurrent 401s and retries the original request without resetting the workspace', async () => {
+    const auth = useAuthStore();
+    const reset = vi.spyOn(usePlanStore(), 'resetUserState');
+    const session = { ...result, sessionId: 'session-a' };
+    vi.mocked(authApi.login).mockResolvedValue(session);
+    vi.mocked(authApi.refresh).mockResolvedValue({ ...session, accessToken: 'refreshed' });
+    await auth.login({ username: 'a', password: 'x' });
+
+    const fetchStub = vi.fn(async (_url: string, options: RequestInit) => {
+      if (new Headers(options.headers).get('Authorization') === 'Bearer token-a') {
+        return new Response(null, { status: 401, headers: { 'X-Edumate-Auth-Rejected': '1' } });
+      }
+      return new Response(null, { status: 204 });
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    try {
+      const body = JSON.stringify({ title: 'task' });
+      await Promise.all([
+        apiRequest('/tasks', { method: 'POST', headers: { 'Idempotency-Key': 'key' }, body }),
+        apiRequest('/courses'),
+      ]);
+      expect(authApi.refresh).toHaveBeenCalledExactlyOnceWith('session-a');
+      expect(fetchStub).toHaveBeenCalledTimes(4);
+      expect(fetchStub.mock.calls[2][1]).toMatchObject({ method: 'POST', body });
+      expect(new Headers(fetchStub.mock.calls[2][1].headers).get('Idempotency-Key')).toBe('key');
+      expect(getStoredToken()).toBe('refreshed');
+      expect(auth.isAuthenticated).toBe(true);
+      expect(reset).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('retains the session after a transient refresh failure and clears it when refresh returns 401', async () => {
+    const auth = useAuthStore();
+    vi.mocked(authApi.login).mockResolvedValue({ ...result, sessionId: 'session-a' });
+    await auth.login({ username: 'a', password: 'x' });
+    const fetchStub = vi.fn(async () => new Response(null, {
+      status: 401, headers: { 'X-Edumate-Auth-Rejected': '1' },
+    }));
+    vi.stubGlobal('fetch', fetchStub);
+    try {
+      vi.mocked(authApi.refresh).mockRejectedValueOnce(new HttpClientError(503, 'offline'));
+      await expect(apiRequest('/tasks')).rejects.toMatchObject({ status: 503 });
+      expect(auth.isAuthenticated).toBe(true);
+      expect(getStoredToken()).toBe('token-a');
+      vi.mocked(authApi.refresh).mockRejectedValueOnce(new HttpClientError(401, 'expired'));
+      await expect(apiRequest('/tasks')).rejects.toMatchObject({ status: 401 });
+      expect(auth.isAuthenticated).toBe(false);
+      expect(getStoredToken()).toBeNull();
+      expect(fetchStub).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('adopts a token rotated in another tab without changing the session or retrying a business 401', async () => {
+    const auth = useAuthStore();
+    const reset = vi.spyOn(usePlanStore(), 'resetUserState');
+    vi.mocked(authApi.login).mockResolvedValue({ ...result, sessionId: 'session-a' });
+    await auth.login({ username: 'a', password: 'x' });
+    const value = JSON.stringify({ accessToken: 'rotated', sessionId: 'session-a' });
+    localStorage.setItem('edumate_access_token', value);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'edumate_access_token', newValue: value }));
+
+    const fetchStub = vi.fn(async (_url: string, _options: RequestInit) => new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', fetchStub);
+    try {
+      await expect(apiRequest('/tasks', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 });
+      expect(authApi.refresh).not.toHaveBeenCalled();
+      expect(fetchStub).toHaveBeenCalledTimes(1);
+      expect(new Headers(fetchStub.mock.calls[0][1].headers).get('Authorization')).toBe('Bearer rotated');
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(auth.isAuthenticated).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
