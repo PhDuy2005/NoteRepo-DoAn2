@@ -25,6 +25,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy.MultiAgentPolicy;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 import com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository;
@@ -36,11 +37,12 @@ class PlanningRunAcceptPolicyTest {
     private static final String PROVIDER = "openai";
     private static final String ROUTE = "https://example.invalid/v1";
     private static final String MODEL = "model-a";
+    private static final String CHANGED = "changed";
     private static final Instant ACCEPTED = Instant.parse("2026-12-14T00:00:00Z");
     private static final LocalDate WEEK = LocalDate.of(2026, 12, 14);
 
     @Test
-    void unsupportedStrategyStillReplaysExistingRunButRejectsNewRun() {
+    void unavailableMultiAgentStillReplaysExistingRunButRejectsNewRun() {
         var runs = mock(PlanningRunRepository.class);
         var profiles = mock(StudentProfileRepository.class);
         var profile = mock(StudentProfile.class);
@@ -52,7 +54,9 @@ class PlanningRunAcceptPolicyTest {
         when(prior.getWeekStart()).thenReturn(week);
         when(prior.getId()).thenReturn(4L);
         when(prior.getStatus()).thenReturn("SUCCEEDED");
-        var service = new PlanningRunService(runs, profiles, Clock.systemUTC(), provider,
+        when(profile.getTimezone()).thenReturn("UTC");
+        when(runs.lockActiveRunIds(ACCEPTED)).thenReturn(List.of());
+        var service = new PlanningRunService(runs, profiles, Clock.fixed(ACCEPTED, ZoneOffset.UTC), provider,
                 PlanningStrategyType.MULTI_AGENT);
         assertThat(service.create(1L, week, "old").runId()).isEqualTo(4L);
         assertThatThrownBy(() -> service.create(1L, week.plusWeeks(1), "old"))
@@ -60,18 +64,19 @@ class PlanningRunAcceptPolicyTest {
                         failure -> assertThat(failure.getCode()).isEqualTo("IDEMPOTENCY_CONFLICT"));
         assertThatThrownBy(() -> service.create(1L, week, "new"))
                 .isInstanceOfSatisfying(AppException.class,
-                        failure -> assertThat(failure.getCode()).isEqualTo("STRATEGY_UNAVAILABLE"));
+                        failure -> assertThat(failure.getCode()).isEqualTo("POLICY_UNAVAILABLE"));
         verify(runs, never()).saveAndFlush(any());
     }
 
-    @Test
-    void singleAgentQueuesAndReplaysWithinOwner() {
+    @ParameterizedTest
+    @EnumSource(value = PlanningStrategyType.class, names = {"SINGLE_AGENT", "MULTI_AGENT"})
+    void nativeStrategyQueuesAndReplaysWithinOwner(PlanningStrategyType strategy) {
         var runs = mock(PlanningRunRepository.class);
         var profiles = mock(StudentProfileRepository.class);
         var profile = mock(StudentProfile.class);
         var provider = new PlanningProvider(PROVIDER, ROUTE, MODEL, FIXTURE_KEY);
         var service = new PlanningRunService(runs, profiles, Clock.fixed(ACCEPTED, ZoneOffset.UTC), provider,
-                PlanningStrategyType.SINGLE_AGENT);
+                strategy);
         when(profile.getTimezone()).thenReturn("UTC");
         when(profiles.findByOwnerForUpdate(1L)).thenReturn(Optional.of(profile));
         when(profiles.findByOwnerForUpdate(2L)).thenReturn(Optional.of(profile));
@@ -90,8 +95,11 @@ class PlanningRunAcceptPolicyTest {
         var queued = ArgumentCaptor.forClass(PlanningRun.class);
         verify(runs, org.mockito.Mockito.times(2)).saveAndFlush(queued.capture());
         assertThat(queued.getAllValues()).allSatisfy(run -> {
-            assertThat(run.getPolicy().strategy()).isEqualTo(PlanningStrategyType.SINGLE_AGENT);
+            assertThat(run.getPolicy().strategy()).isEqualTo(strategy);
             assertThat(run.getPolicy().agentPolicy()).isNotNull();
+            if (strategy == PlanningStrategyType.MULTI_AGENT) {
+                assertThat(run.getPolicy().multiAgentPolicy()).isNotNull();
+            }
             assertThat(run.getPolicy().computeDeadline()).isEqualTo(ACCEPTED.plusSeconds(55));
             assertThat(run.getDeadlineAt()).isEqualTo(ACCEPTED.plusSeconds(60));
             assertThat(provider.policyAvailable(run.getPolicy())).isTrue();
@@ -99,7 +107,7 @@ class PlanningRunAcceptPolicyTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = PlanningStrategyType.class, names = {"SINGLE_AGENT", "WORKFLOW"})
+    @EnumSource(value = PlanningStrategyType.class, names = {"SINGLE_AGENT", "MULTI_AGENT", "WORKFLOW"})
     void acceptedPolicyDetectsProviderModelAndRouteChanges(PlanningStrategyType strategy) {
         var now = Instant.parse("2026-12-14T00:00:00Z");
         var original = new PlanningProvider(PROVIDER, ROUTE, MODEL, FIXTURE_KEY);
@@ -132,6 +140,46 @@ class PlanningRunAcceptPolicyTest {
                 "promptHash".equals(field) ? "changed" : accepted.promptHash(),
                 "rulesVersion".equals(field) ? "changed" : accepted.rulesVersion(),
                 "agentPolicy".equals(field) ? null : accepted.agentPolicy());
+        assertThat(provider.policyAvailable(accepted)).isTrue();
+        assertThat(provider.policyAvailable(changed)).isFalse();
+    }
+
+    @Test
+    void multiAgentPilotDriftAndMissingPolicyAreUnavailable() {
+        var provider = new PlanningProvider(PROVIDER, ROUTE, MODEL, FIXTURE_KEY);
+        var accepted = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, ACCEPTED,
+                ACCEPTED.plusSeconds(55), ACCEPTED.plusSeconds(60));
+        assertThat(provider.policyAvailable(accepted)).isTrue();
+        var missing = new PlanningRunPolicy(accepted.strategy(), accepted.acceptedAt(), accepted.computeDeadline(),
+                accepted.executionDeadline(), accepted.repairCap(), accepted.provider(), accepted.model(),
+                accepted.routeIdentity(), accepted.promptVersion(), accepted.promptHash(), accepted.rulesVersion(),
+                accepted.agentPolicy(), null);
+        assertThat(provider.policyAvailable(missing)).isFalse();
+        ReflectionTestUtils.setField(provider, "multiAppSlots", 65);
+        var invalid = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, ACCEPTED,
+                ACCEPTED.plusSeconds(55), ACCEPTED.plusSeconds(60));
+        assertThat(provider.policyAvailable(invalid)).isFalse();
+        assertThat(provider.policyAvailable(accepted)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"promptVersion", "promptHash", "rulesVersion", "budget"})
+    void multiAgentFrozenPromptRulesAndBudgetDriftAreUnavailable(String field) {
+        var provider = new PlanningProvider(PROVIDER, ROUTE, MODEL, FIXTURE_KEY);
+        var accepted = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, ACCEPTED,
+                ACCEPTED.plusSeconds(55), ACCEPTED.plusSeconds(60));
+        var pilot = accepted.multiAgentPolicy();
+        var changedPilot = new MultiAgentPolicy(pilot.version(), pilot.maxModelCalls() + 1,
+                pilot.maxToolCalls(), pilot.maxDelegations(), pilot.maxSupervisorTurns(),
+                pilot.maxPlannerTurns(), pilot.maxCriticTurns(), pilot.maxPlannerDelegations(),
+                pilot.maxCriticDelegations(), pilot.appSlots());
+        var changed = new PlanningRunPolicy(accepted.strategy(), accepted.acceptedAt(), accepted.computeDeadline(),
+                accepted.executionDeadline(), accepted.repairCap(), accepted.provider(), accepted.model(),
+                accepted.routeIdentity(), "promptVersion".equals(field) ? CHANGED : accepted.promptVersion(),
+                "promptHash".equals(field) ? CHANGED : accepted.promptHash(),
+                "rulesVersion".equals(field) ? CHANGED : accepted.rulesVersion(),
+                accepted.agentPolicy(), "budget".equals(field) ? changedPilot : pilot);
+
         assertThat(provider.policyAvailable(accepted)).isTrue();
         assertThat(provider.policyAvailable(changed)).isFalse();
     }

@@ -59,6 +59,13 @@ class PlanningWorkerIntegrationTest {
     private static final String RUN_TERMINAL = "select terminal_json from planning_run where id=?";
     private static final String FALLBACK = "FALLBACK";
     private static final String RULE_BASED = "RULE_BASED";
+    private static final String SUCCESS = "SUCCESS";
+    private static final String COMPLETED = "COMPLETED";
+    private static final String STALE = "STALE";
+    private static final String PROVIDER = "openai";
+    private static final String PROVIDER_URL = "https://example.invalid/v1";
+    private static final String PROVIDER_MODEL = "fixture-model";
+    private static final String COUNT_REVISIONS = "select count(*) from plan_revision where owner_id=?";
     private static final Instant FIXED_NOW = Instant.parse("2026-12-16T10:00:00Z");
 
     @Autowired JdbcTemplate jdbc;
@@ -85,6 +92,142 @@ class PlanningWorkerIntegrationTest {
     void isolateQueueWithinRolledBackTestTransaction() {
         jdbc.update("update planning_run set status='FAILED' where status in ('QUEUED','RUNNING')");
         entityManager.clear();
+    }
+
+    @Test
+    void multiAgentFrozenPolicyAndReceiptRoundTripWithOneDraft() {
+        Instant now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        long owner = createProfile(now);
+        createTask(owner, now.plusSeconds(86400 * 10));
+        var provider = new PlanningProvider(PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-secret");
+        var policy = provider.currentPolicy(
+                PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(55), now.plusSeconds(60));
+        var row = runRows.saveAndFlush(PlanningRun.queued(owner, LocalDate.of(2026, 12, 14), "multi-policy", policy));
+        long runId = row.getId();
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(runRows.findById(runId).orElseThrow().getPolicy()).isEqualTo(policy);
+        var claim = worker.claim();
+        assertThat(claim.policy()).isEqualTo(policy);
+        var captured = worker.capture(claim);
+        var candidate = PlanningEngine.generate(captured.inputs().snapshot());
+        assertThat(candidate.valid()).isTrue();
+        var receipt = new PlanningRunTerminal(SUCCESS, COMPLETED, PlanningStrategyType.MULTI_AGENT,
+                "AI", 1L, 2L, 3L, 3, 1, 2, 10L, 4L, 3, 2, false, 2);
+        var proposal = new PlanningProvider.Result(candidate.allocations(), "AI");
+        worker.publish(claim, captured, proposal, null, receipt);
+        worker.publish(claim, captured, proposal, null, receipt);
+        entityManager.flush();
+        entityManager.clear();
+        var persisted = runRows.findById(runId).orElseThrow();
+        assertThat(persisted.getPolicy().strategy()).isEqualTo(PlanningStrategyType.MULTI_AGENT);
+        assertThat(persisted.getTerminal()).isNotNull().satisfies(saved -> {
+            assertThat(saved.actualStrategy()).isEqualTo(PlanningStrategyType.MULTI_AGENT);
+            assertThat(saved.provenance()).isEqualTo("AI");
+            assertThat(saved.modelCalls()).isEqualTo(3);
+            assertThat(saved.toolCalls()).isEqualTo(3);
+            assertThat(saved.delegations()).isEqualTo(2);
+            assertThat(saved.generationAttempts()).isEqualTo(2);
+            assertThat(saved.usageAvailable()).isFalse();
+        });
+        assertThat(jdbc.queryForObject(
+                COUNT_REVISIONS, Long.class, owner)).isEqualTo(1);
+    }
+
+    @Test
+    void multiAgentLatePublishAfterLeaseExpiryCannotCreateDraft() {
+        Instant now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        long owner = createProfile(now);
+        var provider = new PlanningProvider(PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-secret");
+        var policy = provider.currentPolicy(
+                PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(55), now.plusSeconds(60));
+        var row = runRows.saveAndFlush(PlanningRun.queued(owner, LocalDate.of(2026, 12, 14), "multi-expiry", policy));
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var late = PlanningEngine.generate(captured.inputs().snapshot());
+        when(clock.instant()).thenReturn(now.plusSeconds(61));
+        entityManager.flush();
+        entityManager.clear();
+        worker.publish(claim, captured, new PlanningProvider.Result(late.allocations(), "AI"));
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(jdbc.queryForObject(
+                COUNT_REVISIONS, Long.class, owner)).isZero();
+        assertThat(runRows.findById(row.getId()).orElseThrow().getRevisionId()).isNull();
+    }
+
+    @Test
+    void multiAgentConcurrentInputEditDiscardsPublication() {
+        Instant now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        long owner = createProfile(now);
+        createTask(owner, now.plusSeconds(86400 * 10));
+        var provider = new PlanningProvider(PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-secret");
+        var policy = provider.currentPolicy(
+                PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(55), now.plusSeconds(60));
+        var row = runRows.saveAndFlush(
+                PlanningRun.queued(owner, LocalDate.of(2026, 12, 14), "multi-stale-input", policy));
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var candidate = PlanningEngine.generate(captured.inputs().snapshot());
+        assertThat(candidate.valid()).isTrue();
+        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
+        entityManager.clear();
+
+        var receipt = new PlanningRunTerminal("SUCCESS", "COMPLETED", PlanningStrategyType.MULTI_AGENT,
+                "AI", 0L, 0L, 0L, 3, 1, 2, 10L, 4L, 1, 0, false, 2);
+        worker.publish(claim, captured,
+                new PlanningProvider.Result(candidate.allocations(), "AI"), null, receipt);
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = runs.get(owner, row.getId());
+        assertThat(result.status()).isEqualTo(STALE);
+        assertThat(result.revisionId()).isNull();
+        assertThat(jdbc.queryForObject(RUN_TERMINAL, String.class, row.getId())).contains("STALE_PLAN");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TASK_ARCHIVE", "AVAILABILITY_CREATE"})
+    void multiAgentTaskArchiveOrAvailabilityEditDiscardsPublication(String edit) {
+        Instant now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        long owner = createProfile(now);
+        long task = createTask(owner, now.plusSeconds(86400 * 10));
+        LocalDate week = LocalDate.of(2026, 12, 14);
+        var provider = new PlanningProvider(PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-secret");
+        var policy = provider.currentPolicy(
+                PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(55), now.plusSeconds(60));
+        var row = runRows.saveAndFlush(PlanningRun.queued(owner, week, "multi-stale-" + edit, policy));
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var candidate = PlanningEngine.generate(captured.inputs().snapshot());
+        assertThat(candidate.valid()).isTrue();
+
+        var changedAt = java.sql.Timestamp.from(now.plusSeconds(1));
+        if ("TASK_ARCHIVE".equals(edit)) {
+            jdbc.update("update academic_task set archived_at=? where id=?", changedAt, task);
+        } else {
+            jdbc.update("insert into busy_block(owner_id,title,kind,weekday,local_date,start_minute,end_minute,"
+                    + "created_at,updated_at) values(?,?,'ONE_OFF',null,?,480,540,?,?)", owner,
+                    "Changed availability", java.sql.Date.valueOf(week), changedAt, changedAt);
+        }
+        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
+        entityManager.clear();
+
+        var receipt = new PlanningRunTerminal(SUCCESS, COMPLETED, PlanningStrategyType.MULTI_AGENT,
+                "AI", 0L, 0L, 0L, 3, 1, 2, 10L, 4L, 1, 0, false, 2);
+        worker.publish(claim, captured,
+                new PlanningProvider.Result(candidate.allocations(), "AI"), null, receipt);
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = runs.get(owner, row.getId());
+        assertThat(result.status()).isEqualTo(STALE);
+        assertThat(result.revisionId()).isNull();
+        assertThat(jdbc.queryForObject(RUN_TERMINAL, String.class, row.getId())).contains("STALE_PLAN");
     }
 
     @Test
@@ -135,7 +278,7 @@ class PlanningWorkerIntegrationTest {
                 claim, capture, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
         assertThat(
                         jdbc.queryForObject(
-                                "select count(*) from plan_revision where owner_id=?",
+                                COUNT_REVISIONS,
                                 Long.class,
                                 owner))
                 .isEqualTo(1);
@@ -172,14 +315,14 @@ class PlanningWorkerIntegrationTest {
                 .contains("DEADLINE_EXCEEDED");
         assertThat(
                         jdbc.queryForObject(
-                                "select count(*) from plan_revision where owner_id=?",
+                                COUNT_REVISIONS,
                                 Long.class,
                                 owner))
                 .isZero();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SUCCESS", "PARTIAL", FALLBACK})
+    @ValueSource(strings = {SUCCESS, "PARTIAL", FALLBACK})
     void concurrentInputEditDiscardsEveryPublicationOutcome(String outcome) {
         Instant now = FIXED_NOW;
         when(clock.instant()).thenReturn(now);
@@ -192,14 +335,14 @@ class PlanningWorkerIntegrationTest {
         boolean fallback = FALLBACK.equals(outcome);
         String provenance = fallback ? RULE_BASED : "AI";
         var actual = fallback ? PlanningStrategyType.DETERMINISTIC : PlanningStrategyType.WORKFLOW;
-        var terminal = new PlanningRunTerminal(outcome, "COMPLETED", actual, provenance,
+        var terminal = new PlanningRunTerminal(outcome, COMPLETED, actual, provenance,
                 0L, 0L, 0L, 1, 0, 1, 2L, 3L, 0, 0, true);
         jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
         entityManager.clear();
         worker.publish(claim, captured, new PlanningProvider.Result(valid.allocations(), provenance), null, terminal);
         entityManager.clear();
         var result = runs.get(owner, created.runId());
-        assertThat(result.status()).isEqualTo("STALE");
+        assertThat(result.status()).isEqualTo(STALE);
         assertThat(result.revisionId()).isNull();
         assertThat(jdbc.queryForObject(RUN_TERMINAL, String.class, created.runId()))
                 .contains("STALE_PLAN", actual.name());
@@ -212,7 +355,7 @@ class PlanningWorkerIntegrationTest {
         when(clock.instant()).thenReturn(now);
         var week = LocalDate.of(2026, 12, 14);
         long owner = createProfile(now);
-        var provider = new PlanningProvider("openai", "https://example.invalid/v1", "fixture-model", "fixture-key");
+        var provider = new PlanningProvider(PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-key");
         var strategy = PlanningStrategyType.SINGLE_AGENT;
         var policy = provider.currentPolicy(strategy, now, now.plusSeconds(55), now.plusSeconds(60));
         var run = runRows.saveAndFlush(PlanningRun.queued(owner, week, "agent-" + outcome, policy));
@@ -244,7 +387,7 @@ class PlanningWorkerIntegrationTest {
         Instant now = FIXED_NOW;
         when(clock.instant()).thenReturn(now);
         var week = LocalDate.of(2026, 12, 14);
-        var provider = new PlanningProvider("openai", "https://example.invalid/v1", "fixture-model", "fixture-key");
+        var provider = new PlanningProvider(PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-key");
         var policy = provider.currentPolicy(PlanningStrategyType.WORKFLOW, now,
                 now.plusSeconds(55), now.plusSeconds(60));
         var run = runRows.saveAndFlush(PlanningRun.queued(createProfile(now), week, "legacy-json", policy));
@@ -271,7 +414,7 @@ class PlanningWorkerIntegrationTest {
         long owner = createProfile(now);
         var type = PlanningStrategyType.SINGLE_AGENT;
         var provider = spy(new PlanningProvider(
-                "openai", "https://example.invalid/v1", "fixture-model", "fixture-key"));
+                PROVIDER, PROVIDER_URL, PROVIDER_MODEL, "fixture-key"));
         var policy = provider.currentPolicy(type, now, now.plusSeconds(55), now.plusSeconds(60));
         var run = runRows.saveAndFlush(PlanningRun.queued(owner, week, "invalid-fallback", policy));
         entityManager.clear();
@@ -302,7 +445,7 @@ class PlanningWorkerIntegrationTest {
         assertThat(failed.getTerminal().outcome()).isEqualTo("FAILED");
         assertThat(failed.getTerminal().termination()).isEqualTo("PLAN_INVALID");
         assertThat(failed.getTerminal().actualStrategy()).isEqualTo(PlanningStrategyType.DETERMINISTIC);
-        assertThat(jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner))
+        assertThat(jdbc.queryForObject(COUNT_REVISIONS, Long.class, owner))
                 .isZero();
     }
 
@@ -351,12 +494,12 @@ class PlanningWorkerIntegrationTest {
 
         var discarded = runs.get(owner, queued.runId());
         assertThat(discarded.errorCode()).isEqualTo("STALE_PLAN");
-        assertThat(discarded.status()).isEqualTo("STALE");
+        assertThat(discarded.status()).isEqualTo(STALE);
         assertThat(discarded.revisionId()).isNull();
         var current = planRows.findById(plan.getId()).orElseThrow();
         assertThat(current.getActiveRevisionId()).isEqualTo(changeActive ? replacement.getId() : active.getId());
         assertThat(current.getDraftRevisionId()).isEqualTo(changeActive ? draft.getId() : replacement.getId());
-        assertThat(jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner))
+        assertThat(jdbc.queryForObject(COUNT_REVISIONS, Long.class, owner))
                 .isEqualTo(3L);
     }
 
@@ -382,7 +525,7 @@ class PlanningWorkerIntegrationTest {
 
         var discarded = runs.get(owner, queued.runId());
         assertThat(discarded.errorCode()).isEqualTo("PLAN_INVALID");
-        assertThat(discarded.status()).isEqualTo("STALE");
+        assertThat(discarded.status()).isEqualTo(STALE);
         assertThat(discarded.revisionId()).isNull();
         assertThat(planRows.findByOwnerIdAndWeekStart(owner, week)).isEmpty();
     }
@@ -404,11 +547,12 @@ class PlanningWorkerIntegrationTest {
         return owner;
     }
 
-    private void createTask(long owner, Instant deadline) {
+    private long createTask(long owner, Instant deadline) {
         jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Course");
         long course = jdbc.queryForObject("select last_insert_id()", Long.class);
         jdbc.update(INSERT_INTO + " academic_task(owner_id,course_id,title,type,deadline_at,"
                 + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,120,120,30)",
                 owner, course, "Task", java.sql.Timestamp.from(deadline));
+        return jdbc.queryForObject("select last_insert_id()", Long.class);
     }
 }

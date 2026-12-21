@@ -96,6 +96,24 @@ public class PlanningProvider {
     private final String routeIdentity;
     private final PlanningNativeTransport nativeTransport;
     private final boolean nativeConfigured;
+    @Value("${edumate.planning.multi-agent.max-model-calls:20}")
+    private int multiModelCalls = 20;
+    @Value("${edumate.planning.multi-agent.max-tool-calls:20}")
+    private int multiToolCalls = 20;
+    @Value("${edumate.planning.multi-agent.max-delegations:6}")
+    private int multiDelegations = 6;
+    @Value("${edumate.planning.multi-agent.max-supervisor-turns:8}")
+    private int multiSupervisorTurns = 8;
+    @Value("${edumate.planning.multi-agent.max-planner-turns:3}")
+    private int multiPlannerTurns = 3;
+    @Value("${edumate.planning.multi-agent.max-critic-turns:1}")
+    private int multiCriticTurns = 1;
+    @Value("${edumate.planning.multi-agent.max-planner-delegations:4}")
+    private int multiPlannerDelegations = 4;
+    @Value("${edumate.planning.multi-agent.max-critic-delegations:2}")
+    private int multiCriticDelegations = 2;
+    @Value("${edumate.planning.multi-agent.app-slots:2}")
+    private int multiAppSlots = 2;
 
     public PlanningProvider(
             @Value("${edumate.planning.provider:${PLANNING_PROVIDER:disabled}}") String provider,
@@ -152,14 +170,32 @@ public class PlanningProvider {
                     SingleAgentPlanningStrategy.promptHash(), PlanningEngine.RULES_VERSION,
                     PlanningRunPolicy.AgentPolicy.current());
         }
+        if (strategy == PlanningStrategyType.MULTI_AGENT) {
+            var pilot = new PlanningRunPolicy.MultiAgentPolicy("w6.4-pilot-v1", multiModelCalls,
+                    multiToolCalls, multiDelegations, multiSupervisorTurns, multiPlannerTurns,
+                    multiCriticTurns, multiPlannerDelegations, multiCriticDelegations, multiAppSlots);
+            return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, maxRepairs,
+                    providerName, modelName, routeIdentity, MultiAgentPlanningStrategy.PROMPT_VERSION,
+                    MultiAgentPlanningStrategy.promptHash(), PlanningEngine.RULES_VERSION,
+                    PlanningRunPolicy.AgentPolicy.current(), pilot);
+        }
         return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, 0,
                 null, null, null, null, null, PlanningEngine.RULES_VERSION);
     }
 
     public boolean policyAvailable(PlanningRunPolicy policy) {
-        return policy != null && (policy.strategy() != PlanningStrategyType.SINGLE_AGENT || nativeConfigured)
+        return policy != null && ((policy.strategy() != PlanningStrategyType.SINGLE_AGENT
+                && policy.strategy() != PlanningStrategyType.MULTI_AGENT) || nativeConfigured)
+                && (policy.strategy() != PlanningStrategyType.MULTI_AGENT || validPilot(policy.multiAgentPolicy()))
                 && policy.equals(currentPolicy(policy.strategy(), policy.acceptedAt(),
                         policy.computeDeadline(), policy.executionDeadline()));
+    }
+
+    private static boolean validPilot(PlanningRunPolicy.MultiAgentPolicy p) {
+        return p != null && "w6.4-pilot-v1".equals(p.version()) && p.maxModelCalls() > 0
+                && p.maxToolCalls() > 0 && p.maxDelegations() > 0 && p.maxSupervisorTurns() > 0
+                && p.maxPlannerTurns() > 0 && p.maxCriticTurns() > 0 && p.maxPlannerDelegations() > 0
+                && p.maxCriticDelegations() > 0 && p.appSlots() > 0 && p.appSlots() <= 64;
     }
     public String modelName() {
         return modelName;

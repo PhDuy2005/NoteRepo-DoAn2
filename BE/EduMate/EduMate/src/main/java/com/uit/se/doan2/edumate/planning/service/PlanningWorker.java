@@ -179,7 +179,8 @@ public class PlanningWorker {
                     return null;
                 }
                 var result = strategy.execute(snapshot, context);
-                if (strategy.type() == PlanningStrategyType.SINGLE_AGENT) {
+                if (strategy.type() == PlanningStrategyType.SINGLE_AGENT
+                        || strategy.type() == PlanningStrategyType.MULTI_AGENT) {
                     result = context.submittedCandidate();
                 }
                 return context.computeOpen() ? result : null;
@@ -213,6 +214,7 @@ public class PlanningWorker {
             PlanningExecutionContext context) {
         // A pre-cutoff submit records the exact selection before any trailing trace I/O or Future cancellation.
         var result = requested.type() == PlanningStrategyType.SINGLE_AGENT
+                || requested.type() == PlanningStrategyType.MULTI_AGENT
                 ? context.submittedCandidate() : computation.result();
         if (result != null && result.valid()) {
             return new Decision(result, requested, "SUCCESS", "COMPLETED");
@@ -223,6 +225,11 @@ public class PlanningWorker {
                     PlanningEngine.comparePriority(snapshot, next, first) > 0 ? next : first).orElseThrow();
             return new Decision(best, requested, "PARTIAL", computation.termination());
         }
+        return fallbackDecision(requested, computation, snapshot, context);
+    }
+
+    private Decision fallbackDecision(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
+            PlanningExecutionContext context) {
         if (!requested.fallbackOnFailure()) {
             return new Decision(null, null, "FAILED", computation.termination());
         }

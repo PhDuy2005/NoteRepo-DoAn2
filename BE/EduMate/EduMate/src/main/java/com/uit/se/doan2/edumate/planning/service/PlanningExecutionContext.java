@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy.AgentPolicy;
@@ -18,13 +20,15 @@ public final class PlanningExecutionContext {
     private final TraceContext trace;
     private final PlanningBudgetPlanner budget;
     private final AgentPolicy agentPolicy;
+    private final boolean multiAgent;
+    private final PlanningRunPolicy.MultiAgentPolicy multiPolicy;
     private final List<PlanningEngine.Result> candidates = new ArrayList<>();
+    private final Map<PlanningEngine.Result, Integer> candidateOrder = new IdentityHashMap<>();
+    private final PlanningTransportCalls activeCalls = new PlanningTransportCalls();
     private boolean started;
     private PlanningEngine.Result submittedCandidate;
     private String stopReason;
-    private int tokenReports;
-    private Long inputTokens;
-    private Long outputTokens;
+    private final PlanningTokenUsage tokenUsage = new PlanningTokenUsage();
 
     public PlanningExecutionContext(Instant deadline, TraceContext trace, Clock clock) {
         this(deadline, trace, clock, 3);
@@ -35,6 +39,8 @@ public final class PlanningExecutionContext {
         this.trace = trace;
         this.budget = new PlanningBudgetPlanner(deadline, clock, repairCap);
         this.agentPolicy = null;
+        this.multiAgent = false;
+        this.multiPolicy = null;
     }
 
     public PlanningExecutionContext(PlanningRunPolicy policy, TraceContext trace, Clock clock) {
@@ -42,6 +48,9 @@ public final class PlanningExecutionContext {
         this.trace = trace;
         this.budget = new PlanningBudgetPlanner(policy, clock);
         this.agentPolicy = policy.agentPolicy();
+        this.multiAgent = policy.strategy()
+                == com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType.MULTI_AGENT;
+        this.multiPolicy = policy.multiAgentPolicy();
     }
 
     public Instant computeDeadline() {
@@ -56,8 +65,60 @@ public final class PlanningExecutionContext {
         return agentPolicy;
     }
 
+    public PlanningRunPolicy.MultiAgentPolicy multiAgentPolicy() {
+        return multiPolicy;
+    }
+
+    public synchronized int tryStartMultiStep() {
+        if (submittedCandidate != null || stopReason != null) {
+            return 0;
+        }
+        var grant = budget.tryStartMultiModel(PlanningBudgetPlanner.BranchRole.OTHER, false);
+        return grant.allowed() ? budget.modelCalls() : 0;
+    }
+
+    public synchronized Grant tryStartMultiTool(int step) {
+        return submittedCandidate != null || stopReason != null ? budget.denied("RUN_CLOSED")
+                : budget.tryStartMultiTool(step);
+    }
+
+    public synchronized AutoCloseable tryStartMultiDelegation(boolean planner) {
+        if (submittedCandidate != null || stopReason != null) {
+            return null;
+        }
+        return planner ? budget.tryStartPlannerDelegation() : budget.tryStartDelegation();
+    }
+
+    public synchronized java.util.List<AutoCloseable> tryStartMultiDelegationBatch(java.util.List<Boolean> planners) {
+        if (submittedCandidate != null || stopReason != null) {
+            return java.util.List.of();
+        }
+        return budget.tryStartDelegationBatch(planners);
+    }
+
+    public synchronized void rollbackMultiDelegationBatch(java.util.List<Boolean> planners) {
+        budget.rollbackDelegationBatch(planners);
+    }
+
     public synchronized Duration remainingComputeTime() {
         return budget.remainingComputeTime();
+    }
+
+    public synchronized boolean registerTransport(String invocation, okhttp3.Call call) {
+        if (!computeOpen() || stopReason != null || submittedCandidate != null) {
+            call.cancel();
+            return false;
+        }
+        activeCalls.register(invocation, call);
+        return true;
+    }
+
+    public synchronized void unregisterTransport(String invocation, okhttp3.Call call) {
+        activeCalls.unregister(invocation, call);
+    }
+
+    public synchronized void cancelTransport(String invocation) {
+        activeCalls.cancel(invocation);
     }
 
     public synchronized boolean computeOpen() {
@@ -99,7 +160,8 @@ public final class PlanningExecutionContext {
 
     @SuppressWarnings("PMD.CompareObjectsWithEquals") // Only the claim's registered verifier result may be selected.
     public synchronized boolean trySubmitCandidate(PlanningEngine.Result candidate) {
-        if (agentPolicy == null || submittedCandidate != null || !computeOpen()
+        if ((agentPolicy == null && !multiAgent) || submittedCandidate != null || (multiAgent && stopReason != null)
+                || !computeOpen()
                 || candidates.stream().noneMatch(registered -> registered == candidate)) {
             return false;
         }
@@ -113,12 +175,18 @@ public final class PlanningExecutionContext {
     }
 
     public synchronized boolean registerCandidate(PlanningEngine.Result candidate) {
+        return registerCandidate(candidate, candidates.size());
+    }
+
+    public synchronized boolean registerCandidate(PlanningEngine.Result candidate, int grantOrder) {
         int capacity = agentPolicy == null ? 4 : agentPolicy.maxCandidates();
-        if (submittedCandidate != null || !computeOpen() || candidate == null || !candidate.valid()
+        if (submittedCandidate != null || (multiAgent && stopReason != null) || !computeOpen()
+                || candidate == null || !candidate.valid()
                 || candidates.size() >= capacity) {
             return false;
         }
         candidates.add(candidate);
+        candidateOrder.put(candidate, grantOrder);
         return true;
     }
 
@@ -136,25 +204,16 @@ public final class PlanningExecutionContext {
         if (submittedCandidate != null || !computeOpen()) {
             return;
         }
-        boolean hasInput = in != null && in >= 0;
-        boolean hasOutput = out != null && out >= 0;
-        if (hasInput) {
-            inputTokens = (inputTokens == null ? 0L : inputTokens) + in;
-        }
-        if (hasOutput) {
-            outputTokens = (outputTokens == null ? 0L : outputTokens) + out;
-        }
-        if (hasInput && hasOutput) {
-            tokenReports++;
-        }
+        tokenUsage.record(in, out);
     }
 
     synchronized void close() {
         budget.close();
+        activeCalls.cancelAll();
     }
 
     synchronized List<PlanningEngine.Result> candidates() {
-        return List.copyOf(candidates);
+        return candidates.stream().sorted(java.util.Comparator.comparingInt(candidateOrder::get)).toList();
     }
 
     synchronized int verifiedCandidates() {
@@ -182,14 +241,14 @@ public final class PlanningExecutionContext {
     }
 
     synchronized Long inputTokens() {
-        return inputTokens;
+        return tokenUsage.input();
     }
 
     synchronized Long outputTokens() {
-        return outputTokens;
+        return tokenUsage.output();
     }
 
     synchronized boolean usageAvailable() {
-        return modelCalls() == tokenReports;
+        return tokenUsage.complete(modelCalls());
     }
 }

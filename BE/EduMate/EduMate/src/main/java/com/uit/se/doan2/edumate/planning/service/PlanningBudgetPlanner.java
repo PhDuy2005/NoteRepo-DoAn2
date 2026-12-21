@@ -3,6 +3,10 @@ package com.uit.se.doan2.edumate.planning.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
@@ -42,7 +46,7 @@ public final class PlanningBudgetPlanner {
     private final Instant executionDeadline;
     private final Clock clock;
     private final int maxModelCalls;
-    private final int maxToolCalls;
+    private int maxToolCalls;
     private final int maxProposals;
     private final int maxDelegations;
     private boolean closed;
@@ -54,9 +58,14 @@ public final class PlanningBudgetPlanner {
     private int lastToolStep;
     private int activeDelegations;
     private int delegations;
+    private final Set<Integer> multiToolSteps = new HashSet<>();
 
     PlanningBudgetPlanner(PlanningRunPolicy policy, Clock clock) {
-        this(policy, clock, 0, 0);
+        this(policy, clock, policy.multiAgentPolicy() == null ? 0 : policy.multiAgentPolicy().maxModelCalls(),
+                policy.multiAgentPolicy() == null ? 0 : policy.multiAgentPolicy().maxDelegations());
+        if (policy.strategy() == PlanningStrategyType.MULTI_AGENT && policy.multiAgentPolicy() != null) {
+            this.maxToolCalls = Math.max(0, policy.multiAgentPolicy().maxToolCalls());
+        }
     }
 
     PlanningBudgetPlanner(PlanningRunPolicy policy, Clock clock, int multiModelLimit, int multiDelegationLimit) {
@@ -77,13 +86,8 @@ public final class PlanningBudgetPlanner {
         this.clock = clock;
         int availableProposals = 1 + Math.clamp(repairCap, 0, 3);
         this.maxProposals = strategy == PlanningStrategyType.DETERMINISTIC ? 0 : availableProposals;
-        this.maxModelCalls = switch (strategy) {
-            case DETERMINISTIC -> 0;
-            case WORKFLOW -> availableProposals;
-            case SINGLE_AGENT -> agentSteps;
-            case MULTI_AGENT -> Math.max(0, multiModelLimit);
-        };
-        this.maxToolCalls = strategy == PlanningStrategyType.SINGLE_AGENT ? agentSteps : 0;
+        this.maxModelCalls = PlanningBudgetLimits.modelCalls(strategy, availableProposals, agentSteps, multiModelLimit);
+        this.maxToolCalls = PlanningBudgetLimits.toolCalls(strategy, agentSteps, multiModelLimit);
         this.maxDelegations = strategy == PlanningStrategyType.MULTI_AGENT ? Math.max(0, multiDelegationLimit) : 0;
     }
 
@@ -105,7 +109,7 @@ public final class PlanningBudgetPlanner {
     }
 
     synchronized boolean tryStartFallback() {
-        if (!closed || strategy == PlanningStrategyType.DETERMINISTIC || strategy == PlanningStrategyType.MULTI_AGENT
+        if (!closed || strategy == PlanningStrategyType.DETERMINISTIC
                 || fallbackStarted || !clock.instant().isBefore(executionDeadline)) {
             return false;
         }
@@ -174,6 +178,51 @@ public final class PlanningBudgetPlanner {
         activeDelegations++;
         delegations++;
         return new Delegation();
+    }
+
+    synchronized Delegation tryStartPlannerDelegation() {
+        if (proposals >= maxProposals) {
+            return null;
+        }
+        Delegation grant = tryStartDelegation();
+        if (grant != null) {
+            proposals++;
+        }
+        return grant;
+    }
+
+    synchronized List<AutoCloseable> tryStartDelegationBatch(List<Boolean> planners) {
+        long plannerCount = planners.stream().filter(Boolean::booleanValue).count();
+        if (planners.isEmpty() || !computeOpen() || delegations + planners.size() > maxDelegations
+                || activeDelegations + planners.size() > MAX_CONCURRENT_SUBAGENTS
+                || proposals + plannerCount > maxProposals) {
+            return List.of();
+        }
+        activeDelegations += planners.size();
+        delegations += planners.size();
+        proposals += (int) plannerCount;
+        List<AutoCloseable> grants = new ArrayList<>();
+        for (int i = 0; i < planners.size(); i++) {
+            grants.add(new Delegation());
+        }
+        return grants;
+    }
+
+    synchronized void rollbackDelegationBatch(List<Boolean> planners) {
+        delegations -= planners.size();
+        proposals -= (int) planners.stream().filter(Boolean::booleanValue).count();
+    }
+
+    synchronized Grant tryStartMultiTool(int step) {
+        if (!computeOpen()) {
+            return grant(DEADLINE);
+        }
+        if (strategy != PlanningStrategyType.MULTI_AGENT || step <= 0 || step > modelCalls
+                || toolCalls >= maxToolCalls || !multiToolSteps.add(step)) {
+            return grant("CALLBACK_LIMIT");
+        }
+        toolCalls++;
+        return grant(null);
     }
 
     synchronized void close() {

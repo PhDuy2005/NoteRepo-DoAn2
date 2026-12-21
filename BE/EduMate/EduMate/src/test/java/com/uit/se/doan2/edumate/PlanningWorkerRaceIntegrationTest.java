@@ -40,6 +40,7 @@ import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorker;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
+import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
 @SpringBootTest(properties = "edumate.planning.worker-enabled=false")
 @ActiveProfiles("test")
@@ -55,6 +56,8 @@ class PlanningWorkerRaceIntegrationTest {
     @Autowired PlanningCommandService commands;
     @Autowired PlanningWorkerTransactions worker;
     @Autowired PlanningRunRepository repository;
+    @Autowired StudentProfileRepository profiles;
+    @Autowired PlanningProvider provider;
     @Autowired TransactionTemplate tx;
     @MockitoBean Clock clock;
 
@@ -134,6 +137,39 @@ class PlanningWorkerRaceIntegrationTest {
                         .isEqualTo(expiryWon == 0 && publish ? 1 : 0);
             }
         }
+    }
+
+    @Test
+    void concurrentIdempotencyReplayReturnsSingleQueuedRun() throws Exception {
+        long owner = owner();
+        var created = service.create(owner, WEEK, "concurrent-replay");
+        var multiAgentReplay = new PlanningRunService(
+                repository, profiles, clock, provider, PlanningStrategyType.MULTI_AGENT);
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> concurrentCreate(ready, start, multiAgentReplay, owner));
+            var second = executor.submit(() -> concurrentCreate(ready, start, multiAgentReplay, owner));
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            var one = first.get(20, TimeUnit.SECONDS);
+            var two = second.get(20, TimeUnit.SECONDS);
+
+            assertThat(one.runId()).isEqualTo(created.runId()).isEqualTo(two.runId());
+            assertThat(one.status()).isEqualTo("QUEUED");
+            assertThat(two.status()).isEqualTo("QUEUED");
+            assertThat(jdbc.queryForObject("select count(*) from planning_run where owner_id=? and "
+                    + "idempotency_key=?", Long.class, owner, "concurrent-replay")).isEqualTo(1L);
+        }
+    }
+
+    private PlanningRunService.View concurrentCreate(CountDownLatch ready, CountDownLatch start,
+            PlanningRunService replayService, long owner) throws InterruptedException {
+        ready.countDown();
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("replay race start timed out");
+        }
+        return tx.execute(status -> replayService.create(owner, WEEK, "concurrent-replay"));
     }
 
     @Test
