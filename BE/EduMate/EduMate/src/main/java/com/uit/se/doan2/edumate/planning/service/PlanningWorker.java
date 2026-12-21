@@ -46,12 +46,8 @@ public class PlanningWorker {
 
     private record Computation(PlanningEngine.Result result, String termination) { }
 
-    private record Decision(PlanningEngine.Result result, PlanningStrategyType actual, String outcome,
-            String termination) {
-        String provenance() {
-            return actual == PlanningStrategyType.WORKFLOW ? "AI" : "RULE_BASED";
-        }
-    }
+    private record Decision(PlanningEngine.Result result, PlanningStrategy actual, String outcome,
+            String termination) { }
 
     private final PlanningWorkerTransactions transactions;
     private final PlanningProvider provider;
@@ -99,12 +95,20 @@ public class PlanningWorker {
         execute(claim, strategy, context);
     }
 
+    @Scheduled(fixedDelayString = "${edumate.planning.poll-delay-ms:500}",
+            scheduler = "planningDeadlineScheduler")
+    public void expireDueRuns() {
+        transactions.expireDueRuns();
+    }
+
     private TraceContext startTrace(Claim claim) {
         if (!recorder.isEnabled() || claim.policy() == null) {
             return null;
         }
         var policy = claim.policy();
-        var trace = recorder.start(new TraceVersions(policy.promptVersion(), policy.rulesVersion(), policy.model()));
+        var trace = recorder.startForPlanning(
+                new TraceVersions(policy.promptVersion(), policy.rulesVersion(), policy.model()),
+                claim.traceCorrelationId());
         LOG.info("Planning trace started runId={} traceId={}", claim.id(), trace.id());
         recorder.record(trace, "lifecycle", "started", Map.of("strategy", policy.strategy().name()));
         return trace;
@@ -144,16 +148,16 @@ public class PlanningWorker {
             fail(claim, context, attempted, EXECUTION_DEADLINE);
             return;
         }
-        var decision = decide(strategy.type(), computation, snapshot, context.candidates(), context.traceContext());
+        var decision = decide(strategy, computation, snapshot, context.candidates(), context.traceContext());
         if (decision.result() == null || !decision.result().valid()) {
-            var actual = decision.actual() == null ? attempted : decision.actual();
+            var actual = decision.actual() == null ? attempted : decision.actual().type();
             fail(claim, context, actual, decision.termination());
             return;
         }
-        var metadata = terminal(claim, context, decision.actual(), decision.provenance(),
+        var metadata = terminal(claim, context, decision.actual().type(), decision.actual().provenance(),
                 decision.outcome(), decision.termination());
-        var proposal = new PlanningProvider.Result(decision.result().allocations(), decision.provenance(),
-                decision.actual() == PlanningStrategyType.WORKFLOW ? claim.policy().model() : null,
+        var proposal = new PlanningProvider.Result(decision.result().allocations(), decision.actual().provenance(),
+                decision.actual().usesModel() ? claim.policy().model() : null,
                 "FALLBACK".equals(decision.outcome()) ? decision.termination() : null);
         try {
             transactions.publish(claim, capture, proposal, context.traceContext(), metadata);
@@ -175,9 +179,6 @@ public class PlanningWorker {
                     return null;
                 }
                 var result = strategy.execute(snapshot, context);
-                if (strategy.type() == PlanningStrategyType.DETERMINISTIC) {
-                    context.registerCandidate(result);
-                }
                 return context.computeOpen() ? result : null;
             });
             long remaining = Math.max(0, Duration.between(clock.instant(), context.computeDeadline()).toNanos());
@@ -201,24 +202,29 @@ public class PlanningWorker {
         if (!context.computeOpen()) {
             return COMPUTE_DEADLINE;
         }
-        return strategy.type() == PlanningStrategyType.WORKFLOW ? "PROVIDER_FAILED" : "PLAN_INVALID";
+        return strategy.failureReason();
     }
 
-    private Decision decide(PlanningStrategyType requested, Computation computation, PlanningSnapshot snapshot,
+    private Decision decide(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
             List<PlanningEngine.Result> candidates, TraceContext trace) {
         if (computation.result() != null && computation.result().valid()) {
             return new Decision(computation.result(), requested, "SUCCESS", computation.termination());
-        }
-        if (requested == PlanningStrategyType.DETERMINISTIC) {
-            return new Decision(null, null, "FAILED", computation.termination());
         }
         if (!candidates.isEmpty()) {
             var best = candidates.stream().reduce((first, next) ->
                     PlanningEngine.comparePriority(snapshot, next, first) > 0 ? next : first).orElseThrow();
             return new Decision(best, requested, "PARTIAL", computation.termination());
         }
+        if (!requested.fallbackOnFailure()) {
+            return new Decision(null, null, "FAILED", computation.termination());
+        }
+        var fallbackStrategy = strategies.stream()
+                .filter(item -> item.type() == PlanningStrategyType.DETERMINISTIC).findFirst().orElse(null);
+        if (fallbackStrategy == null) {
+            return new Decision(null, null, "FAILED", "POLICY_UNAVAILABLE");
+        }
         var fallback = provider.fallback(snapshot, trace);
-        return new Decision(fallback, PlanningStrategyType.DETERMINISTIC, "FALLBACK",
+        return new Decision(fallback, fallbackStrategy, "FALLBACK",
                 fallback.valid() ? computation.termination() : "PLAN_INVALID");
     }
 

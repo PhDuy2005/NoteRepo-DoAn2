@@ -1,5 +1,19 @@
 # Acceptance Criteria
 
+## W6.2 post-review remediation
+
+[Báo cáo kiểm thử sau review](test-plan-report.md#w62-post-review-remediation) · [AC plan](../../dev-plan/W6.2-shared-harness/acceptance-criteria.md). Bảng baseline bên dưới được giữ nguyên như bằng chứng lịch sử.
+
+| AC | Đánh giá hiện tại | Cơ sở và giới hạn |
+|---|---|---|
+| W6.2-AC01 | PASS | Strategy mặc định, từ chối strategy chưa hỗ trợ, DETERMINISTIC và provenance được kiểm tra; không triển khai strategy tương lai. |
+| W6.2-AC02 | PASS | Provider, transport và full backend regression giữ contract PLANNING, verifier và repair; không có benchmark provider thật mới. |
+| W6.2-AC03 | PARTIAL | Watchdog độc lập và guard/CAS trước commit được kiểm tra, kể cả lock và late completion. Không chứng minh strict wall-clock commit acknowledgement hoặc thời gian thắng lock của database. |
+| W6.2-AC04 | PASS | DETERMINISTIC và WORKFLOW cứu candidate trước cutoff khi timeout/lỗi; kiểm tra cutoff, đóng pool, fallback và execution deadline. |
+| W6.2-AC05 | PASS | Test policy, metadata, replay, owner isolation và migration; correlation mới không thay đổi receipt lịch sử. |
+| W6.2-AC06 | PASS | Targeted và full regression kiểm tra stale, thay draft, CAS, queue, Apply, archive và FE; commit acknowledgement còn giới hạn ở AC03. |
+| W6.2-AC07 | PARTIAL | Các kiểm thử trace tối thiểu hóa dữ liệu và gates đạt; upgrade V7→V8→V9→V10 đạt khi V7.1 được áp dụng trước V8/V9. Catalog cũ đã ở V9 nhưng thiếu V7.1 chưa được xử lý, nên chưa thể xác nhận mọi đường nâng cấp lịch sử; trace expiry có thể thiếu khi hàng đợi đầy hoặc tiến trình dừng. |
+
 ## W6.2
 
 [AC được duyệt](../../dev-plan/W6.2-shared-harness/acceptance-criteria.md) · [Lệnh và kết quả kiểm thử](test-plan-report.md#w62).

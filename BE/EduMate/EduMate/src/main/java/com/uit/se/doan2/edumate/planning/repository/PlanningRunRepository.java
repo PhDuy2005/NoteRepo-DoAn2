@@ -41,8 +41,10 @@ public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> 
             @Param("lease") Instant lease,
             @Param(NOW) Instant now);
 
-    List<PlanningRun> findTop100ByStatusInAndDeadlineAtLessThanEqualOrderByCreatedAtAsc(
-            List<String> statuses, Instant now);
+    @Query(value = "SELECT * FROM planning_run WHERE status IN ('QUEUED','RUNNING')"
+            + " AND deadline_at <= :now ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED",
+            nativeQuery = true)
+    List<PlanningRun> lockExpiredBatch(@Param(NOW) Instant now);
 
     @Modifying(flushAutomatically = true)
     @Query("update PlanningRun r set r.status=:status, r.revisionId=:revision, r.errorCode=:error,"

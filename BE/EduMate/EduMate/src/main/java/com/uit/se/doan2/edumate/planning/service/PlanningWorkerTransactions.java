@@ -9,14 +9,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
@@ -43,10 +53,22 @@ import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
 @Service
 public class PlanningWorkerTransactions {
+    private static final Logger LOG = LoggerFactory.getLogger(PlanningWorkerTransactions.class);
     private static final String FAILED = "FAILED";
     private static final String DEADLINE_EXCEEDED = "DEADLINE_EXCEEDED";
     private final ObjectMapper mapper = new ObjectMapper();
     private TraceRecorder trace;
+    private final ThreadPoolExecutor expiryTrace = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(100), runnable -> {
+                Thread thread = new Thread(runnable, "planning-expiry-trace");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+
+    @PreDestroy
+    public void shutdownExpiryTrace() {
+        expiryTrace.shutdownNow();
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public void setTraceRecorder(TraceRecorder trace) {
@@ -63,6 +85,7 @@ public class PlanningWorkerTransactions {
     private final StudentProfileRepository profiles;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final PlatformTransactionManager transactionManager;
 
     public PlanningWorkerTransactions(
             PlanningRunRepository runs,
@@ -74,7 +97,8 @@ public class PlanningWorkerTransactions {
             PlanningSnapshotService snapshots,
             StudentProfileRepository profiles,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            PlatformTransactionManager transactionManager) {
         this.runs = runs;
         this.plans = plans;
         this.revisions = revisions;
@@ -85,13 +109,18 @@ public class PlanningWorkerTransactions {
         this.profiles = profiles;
         this.clock = clock;
         this.events = events;
+        this.transactionManager = transactionManager;
     }
 
     public record Claim(
             long id, long owner, LocalDate week, String token, Instant deadline,
-            PlanningRunPolicy policy, Instant claimedAt) {
+            PlanningRunPolicy policy, Instant claimedAt, String traceCorrelationId) {
+        public Claim(long id, long owner, LocalDate week, String token, Instant deadline,
+                PlanningRunPolicy policy, Instant claimedAt) {
+            this(id, owner, week, token, deadline, policy, claimedAt, null);
+        }
         public Claim(long id, long owner, LocalDate week, String token, Instant deadline) {
-            this(id, owner, week, token, deadline, null, null);
+            this(id, owner, week, token, deadline, null, null, null);
         }
     }
 
@@ -99,7 +128,6 @@ public class PlanningWorkerTransactions {
 
     @Transactional
     public Claim claim() {
-        expireDueRuns(clock.instant());
         var candidates = runs.findTop20ByStatusOrderByCreatedAtAsc("QUEUED");
         for (var run : candidates) {
             var now = clock.instant();
@@ -113,15 +141,16 @@ public class PlanningWorkerTransactions {
                         run.getOwnerId(),
                         run.getWeekStart(),
                         token,
-                        run.getDeadlineAt(), run.getPolicy(), now);
+                        run.getDeadlineAt(), run.getPolicy(), now, run.getTraceCorrelationId());
             }
         }
         return null;
     }
 
-    private void expireDueRuns(Instant now) {
-        for (var expired : runs.findTop100ByStatusInAndDeadlineAtLessThanEqualOrderByCreatedAtAsc(
-                List.of("QUEUED", "RUNNING"), now)) {
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 5)
+    public void expireDueRuns() {
+        var now = clock.instant();
+        for (var expired : runs.lockExpiredBatch(now)) {
             var accepted = expired.getCreatedAt();
             long elapsed = Duration.between(accepted, now).toMillis();
             boolean queued = expired.getClaimedAt() == null;
@@ -130,7 +159,7 @@ public class PlanningWorkerTransactions {
                     queued ? elapsed : Duration.between(accepted, expired.getClaimedAt()).toMillis(),
                     queued ? 0L : null, elapsed, knownCount, knownCount, knownCount, null, null, 0, 0, queued);
             if (runs.expireOne(expired.getId(), terminal, now) == 1) {
-                traceTerminalAfterCommit(null, terminal);
+                traceTerminalAfterCommit(null, expired.getTraceCorrelationId(), terminal, true);
                 events.publishEvent(new PlanningRunService.View(expired.getId(), expired.getWeekStart(),
                         FAILED, null, DEADLINE_EXCEEDED));
             }
@@ -155,18 +184,35 @@ public class PlanningWorkerTransactions {
         }
     }
 
-    @Transactional
     public void publish(Claim c, Captured captured, PlanningProvider.Result result) {
         publish(c, captured, result, null, null);
     }
 
-    @Transactional
     public void publish(Claim c, Captured captured, PlanningProvider.Result result, TraceContext runId,
+            PlanningRunTerminal terminal) {
+        var remaining = Duration.between(clock.instant(), c.deadline());
+        var transaction = new TransactionTemplate(transactionManager);
+        if (remaining.isNegative() || remaining.isZero()) {
+            transaction.executeWithoutResult(status -> fail(c, DEADLINE_EXCEEDED, runId, terminal));
+            return;
+        }
+        transaction.setTimeout((int) Math.min(60, Math.max(1, remaining.toSeconds() + 1)));
+        transaction.executeWithoutResult(status -> publishInTransaction(c, captured, result, runId, terminal));
+    }
+
+    private void publishInTransaction(Claim c, Captured captured, PlanningProvider.Result result, TraceContext runId,
             PlanningRunTerminal terminal) {
         if (!clock.instant().isBefore(c.deadline())) {
             fail(c, DEADLINE_EXCEEDED, runId, terminal);
             return;
         }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void beforeCommit(boolean readOnly) {
+                if (!clock.instant().isBefore(c.deadline())) {
+                    throw new IllegalStateException("Planning deadline expired before commit");
+                }
+            }
+        });
         profiles.findByOwnerForUpdate(c.owner()).orElseThrow();
         var live = snapshots.assemble(c.owner(), c.week());
         var existing = plans.findByOwnerIdAndWeekStart(c.owner(), c.week());
@@ -272,7 +318,7 @@ public class PlanningWorkerTransactions {
         if (!clock.instant().isBefore(c.deadline())) {
             throw new IllegalStateException("Planning deadline expired during publication");
         }
-        traceTerminalAfterCommit(runId, receipt);
+        traceTerminalAfterCommit(runId, c.traceCorrelationId(), receipt, false);
         events.publishEvent(new PlanningRunService.View(c.id(), c.week(), "SUCCEEDED", revision, null));
     }
 
@@ -323,7 +369,7 @@ public class PlanningWorkerTransactions {
                 ? runs.expireClaim(claim.id(), claim.token(), terminal, now)
                 : runs.finishWithTerminal(claim.id(), claim.token(), status, null, error, terminal, now);
         if (updated == 1) {
-            traceTerminalAfterCommit(context, terminal);
+            traceTerminalAfterCommit(context, claim.traceCorrelationId(), terminal, false);
             events.publishEvent(new PlanningRunService.View(claim.id(), claim.week(), status, null, error));
         }
     }
@@ -344,41 +390,55 @@ public class PlanningWorkerTransactions {
                 previous.usageAvailable());
     }
 
-    private void traceTerminalAfterCommit(TraceContext context,
-            PlanningRunTerminal terminal) {
+    private void traceTerminalAfterCommit(TraceContext context, String correlationId,
+            PlanningRunTerminal terminal, boolean expiry) {
         if (trace == null || !trace.isEnabled()) {
             return;
         }
+        TraceRecorder recorder = trace;
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override public void afterCommit() {
-                        try {
-                            var target = context == null ? trace.start(null) : context;
-                            var values = new HashMap<String, Object>();
-                            values.put("outcome", terminal.outcome());
-                            values.put("termination", terminal.termination());
-                            if (terminal.actualStrategy() != null) {
-                                values.put("strategy", terminal.actualStrategy().name());
+                        if (expiry) {
+                            try {
+                                expiryTrace.execute(() -> recordTerminal(recorder, context, correlationId, terminal));
+                            } catch (RejectedExecutionException rejected) {
+                                LOG.warn("Operational expiry trace dropped: dispatcher unavailable or full");
                             }
-                            if (terminal.provenance() != null) {
-                                values.put("provenance", terminal.provenance());
-                            }
-                            values.put("queue_ms", terminal.queueMillis());
-                            values.put("compute_ms", terminal.computeMillis());
-                            values.put("elapsed_ms", terminal.elapsedMillis());
-                            values.put("model_calls", terminal.modelCalls());
-                            values.put("repairs", terminal.repairs());
-                            values.put("candidates", terminal.verifiedCandidates());
-                            values.put("tokens_in", terminal.inputTokens());
-                            values.put("tokens_out", terminal.outputTokens());
-                            values.put("tool_calls", terminal.toolCalls());
-                            values.put("delegations", terminal.delegations());
-                            values.put("usage_available", terminal.usageAvailable());
-                            trace.record(target, "lifecycle", "completed", values);
-                        } catch (RuntimeException ignored) {
-                            // Observability must not affect a committed receipt.
+                        } else {
+                            recordTerminal(recorder, context, correlationId, terminal);
                         }
                     }
                 });
+    }
+
+    private void recordTerminal(TraceRecorder recorder, TraceContext context, String correlationId,
+            PlanningRunTerminal terminal) {
+        try {
+            var target = context == null ? recorder.startForPlanning(null, correlationId) : context;
+            var values = new HashMap<String, Object>();
+            values.put("outcome", terminal.outcome());
+            values.put("termination", terminal.termination());
+            if (terminal.actualStrategy() != null) {
+                values.put("strategy", terminal.actualStrategy().name());
+            }
+            if (terminal.provenance() != null) {
+                values.put("provenance", terminal.provenance());
+            }
+            values.put("queue_ms", terminal.queueMillis());
+            values.put("compute_ms", terminal.computeMillis());
+            values.put("elapsed_ms", terminal.elapsedMillis());
+            values.put("model_calls", terminal.modelCalls());
+            values.put("repairs", terminal.repairs());
+            values.put("candidates", terminal.verifiedCandidates());
+            values.put("tokens_in", terminal.inputTokens());
+            values.put("tokens_out", terminal.outputTokens());
+            values.put("tool_calls", terminal.toolCalls());
+            values.put("delegations", terminal.delegations());
+            values.put("usage_available", terminal.usageAvailable());
+            recorder.record(target, "lifecycle", "completed", values);
+        } catch (RuntimeException ignored) {
+            // Observability must not affect a committed receipt.
+        }
     }
 }

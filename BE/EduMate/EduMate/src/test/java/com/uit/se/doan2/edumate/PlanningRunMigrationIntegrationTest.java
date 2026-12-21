@@ -61,6 +61,25 @@ class PlanningRunMigrationIntegrationTest {
                     + " (99001,'2026-12-14','legacy-done','SUCCEEDED',NOW(),NOW(),NOW())");
             s.executeUpdate("UPDATE planning_run SET revision_id=99001 WHERE idempotency_key='legacy-done'");
         }
+        Flyway.configure().dataSource(url, user, password).target("9").load().migrate();
+        String priorPolicy;
+        String priorReceipt;
+        try (var c = DriverManager.getConnection(url, user, password);
+                var s = c.createStatement()) {
+            try (var r = s.executeQuery("SELECT COUNT(*) FROM flyway_schema_history"
+                    + " WHERE version='7.1' AND success=1")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getInt(1)).isEqualTo(1);
+            }
+            s.executeUpdate("UPDATE planning_run SET policy_json=JSON_OBJECT('strategy','DETERMINISTIC'),"
+                    + " terminal_json=JSON_OBJECT('outcome','SUCCESS') WHERE idempotency_key='legacy-done'");
+            try (var r = s.executeQuery("SELECT policy_json, terminal_json FROM planning_run"
+                    + " WHERE idempotency_key='legacy-done'")) {
+                assertThat(r.next()).isTrue();
+                priorPolicy = r.getString(1);
+                priorReceipt = r.getString(2);
+            }
+        }
         Flyway.configure().dataSource(url, user, password).load().migrate();
         try (var c = DriverManager.getConnection(url, user, password);
                 var s = c.createStatement()) {
@@ -78,12 +97,20 @@ class PlanningRunMigrationIntegrationTest {
                 assertThat(r.getString(2)).isEqualTo("FAILED");
                 assertThat(r.next()).isTrue();
                 assertThat(r.getString(2)).isEqualTo("SUCCEEDED");
-                assertThat(r.getString(4)).isNull();
+                assertThat(r.getString(4)).isEqualTo(priorReceipt);
+            }
+            try (var r = s.executeQuery("SELECT policy_json FROM planning_run WHERE idempotency_key='legacy-done'")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(1)).isEqualTo(priorPolicy);
             }
             try (var r = s.executeQuery("SELECT revision_id FROM planning_run"
                     + " WHERE idempotency_key='legacy-done'")) {
                 assertThat(r.next()).isTrue();
                 assertThat(r.getLong(1)).isEqualTo(99001);
+            }
+            try (var r = s.executeQuery("SELECT COUNT(*) FROM planning_run WHERE trace_correlation_id IS NOT NULL")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getInt(1)).isZero();
             }
             String insert =
                     "INSERT INTO"

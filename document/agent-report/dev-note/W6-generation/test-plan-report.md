@@ -333,3 +333,52 @@ The Planner’s explanation panel renders per-session reasons and available loca
 ## Verification for `w6-temp`
 
 - **PASS** From the publication worktree backend, `.\gradlew.bat pmdMain check --continue --no-daemon --console=plain --offline` with the isolated MySQL test database and UTC. Gradle passed Checkstyle and PMD. XML under `build/test-results/test/` reports 247 passed, zero failed and five skipped. The publication worktree records trace metadata only.
+
+## W6.2 post-review remediation
+
+[Index](../W6-generation.md#w62--post-review-remediation) · [Current AC assessment](acceptance-criteria.md#w62-post-review-remediation) · [Approved plan](../../dev-plan/W6.2-shared-harness.md). This is new remediation evidence; the W6.2 baseline and W6 v1 reports above remain historical.
+
+### Test Plan
+
+The [approved W6.2 test plan](../../dev-plan/W6.2-shared-harness/test-plan-report.md) and post-review brief require targeted deadline, race, queue, provider, trace, migration, command and archive regressions, a clean backend quality gate and FE tests/type-check/build. The report below records what actually ran. Real-provider comparative benchmarking and Gate B v2 are outside this remediation.
+
+### Findings and implementation
+
+| Finding | Status | Implementation and evidence |
+|---|---|---|
+| F01 — expiry depended on execution worker | FIXED with database contention limitation | Independent bounded scheduler invokes expiry for QUEUED and RUNNING runs; repository locking/CAS preserves a single terminal winner. Controlled worker, watchdog, failure and publication races are in `PlanningWorkerRaceIntegrationTest`. Database locks can still delay an expiry transaction. |
+| F02 — deterministic candidate discarded | FIXED | `PlanningWorker.decide` checks the verified pool first, uses the existing BR-PLAN-006 comparator and stable first-registration tie-break, and returns PARTIAL after timeout/failure. `PlanningWorkerDeadlineTest` covers both strategies, cutoff, closure and execution deadline. |
+| F03 — transaction boundary | PARTIAL | Publication configures a Spring transaction timeout from the remaining budget and checks the deadline after flush/CAS and before commit. Controlled profile-lock and run-row-lock tests force waits past the deadline and verify rollback, terminal outcome and prior-draft preservation. These observations do not establish a bound for every InnoDB lock wait or guarantee database commit acknowledgement by 60 seconds. |
+| F04 — trace correlation lost | FIXED for newly accepted runs; best effort | V10 stores an independent random opaque UUID on each new run. Execution and expiry JSONL events include the optional token while retaining distinct trace files/sequences. Tests cover success, restart/expiry, unclaimed expiry, disabled tracing and failed writes. Historical runs remain nullable because their previous random trace ID was not durably mapped. Expiry trace writes use one thread and a queue of 100; saturation/shutdown can lose trace events, with a generic rejection log and no change to business receipts. |
+| F05 — harness tied to WORKFLOW metadata | FIXED | Strategy contracts provide provenance, model usage, failure reason and fallback behavior. DETERMINISTIC is RULE_BASED; WORKFLOW is AI; fallback uses DETERMINISTIC; PARTIAL retains actual strategy. Future strategies remain unsupported. |
+
+Changed backend production files: [PlanningWorker](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorker.java), [PlanningWorkerTransactions](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorkerTransactions.java), [PlanningRunRepository](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/repository/PlanningRunRepository.java), [TraceSchedulingConfiguration](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/trace/TraceSchedulingConfiguration.java), [PlanningRun](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/domain/PlanningRun.java), [TraceContext](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/trace/TraceContext.java), [TraceRecorder](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/trace/TraceRecorder.java), [PlanningStrategy](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningStrategy.java), [DeterministicPlanningStrategy](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/DeterministicPlanningStrategy.java), [WorkflowPlanningStrategy](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/WorkflowPlanningStrategy.java), and [V10 migration](../../../../BE/EduMate/EduMate/src/main/resources/db/migration/V10__planning_trace_correlation.sql). V9 was not modified.
+
+Changed tests: [PlanningWorkerDeadlineTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/service/PlanningWorkerDeadlineTest.java), [PlanningWorkerRaceIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java), [PlanningTraceCorrelationIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningTraceCorrelationIntegrationTest.java), [TraceRecorderTests](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/trace/TraceRecorderTests.java), [PlanningRunMigrationIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningRunMigrationIntegrationTest.java), and [PlannerFallback.spec.ts](../../../../FE/src/views/__tests__/PlannerFallback.spec.ts). The FE test restores a controlled clock: two original fixed-date fixture failures were reproduced and passed after the fix with their assertions unchanged. No FE production code changed. This index, AC assessment and report are the documentation changes.
+
+### Test Report
+
+Backend commands below ran from `BE/EduMate/EduMate` on isolated local MySQL with `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC` and an isolated Gradle build directory selected by `.tmp/w62-remediation-qa.init.gradle`. Database credentials are intentionally omitted.
+
+- **FAIL (historical-catalog diagnostic):** On a previously existing V9 test catalog lacking V7.1, Flyway validation prevented Spring contexts from starting. The diagnostic reported 56 attempted tests with 43 context failures before integration test bodies; those failures do not constitute exercised integration scenarios. `.tmp/w62-remediation-lifecycle-backend-retry.log`. This is separate from the valid-baseline upgrade below.
+- **FAIL (superseded targeted run):** 38 tests, 35 passed and 3 failed; `.tmp/w62-remediation-qa-initial.log` and `.tmp/w62-remediation-qa-initial-xml`. Fixture and test issues were fixed before the next run.
+- **PASS (targeted):** 88 tests, 87 passed, 1 skipped (real provider opt-in); `.tmp/w62-remediation-qa-targeted.log` and `.tmp/w62-remediation-qa-targeted-xml`.
+- **PASS (dedicated upgrade):** 1/1, from V7 through V8 and V9 to V10, with V7.1 applied before V8/V9 to establish a valid V9 baseline; policy, receipt and nullable historical correlation preserved. `.tmp/w62-remediation-qa-migration.log` and `.tmp/w62-remediation-qa-migration-xml`. This does not establish upgrade of a pre-existing V9 catalog missing V7.1.
+- **FAIL (superseded clean gate):** 276 tests, 271 passed and 5 skipped; Checkstyle Main/Test and PMD Test failed on import order and test lint. PMD Main, JaCoCo and bootJar passed. `.tmp/w62-remediation-qa-final.log`, `.tmp/w62-remediation-qa-first-gate-xml`, `.tmp/w62-remediation-qa-first-gate-reports`.
+- **PASS (fresh backend gate):** `.\gradlew.bat -I D:/CodeLearning/NoteRepo/.tmp/w62-remediation-qa.init.gradle --max-workers=3 clean check bootJar --continue --offline --no-daemon --console=plain`. 276 tests: 271 passed, 0 failed, 5 skipped; Checkstyle Main/Test, PMD Main/Test, JaCoCo and bootJar passed. `.tmp/w62-remediation-qa-final-rerun.log`, `.tmp/w62-remediation-qa-final-xml`, `.tmp/w62-remediation-qa-final-reports`. The five skips are two real-provider opt-ins and three migration tests without dedicated catalogs in this gate; the W6 migration was run separately above.
+- **PASS (FE):** From `FE`, `npm.cmd test` (233/233), `npm.cmd run type-check`, and `npm.cmd run build`. Logs: `.tmp/w62-remediation-fe-final-test.log`, `.tmp/w62-remediation-fe-final-type.log`, `.tmp/w62-remediation-fe-final-build.log`.
+- **NOT RUN:** Real-provider comparative benchmarking and Gate B v2. These local results do not establish deployment readiness, privacy-retention policy, or a strict commit-acknowledgement deadline.
+
+For the passing targeted run, `DB_URL` pointed to `jdbc:mysql://127.0.0.1:13564/edumate_test`; test credentials and JWT secret came from the environment and `W6_UPGRADE_DB_URL` was absent:
+
+```powershell
+.\gradlew.bat -I D:/CodeLearning/NoteRepo/.tmp/w62-remediation-qa.init.gradle --max-workers=3 test --tests '*PlanningWorkerDeadlineTest' --tests '*PlanningWorkerIntegrationTest' --tests '*PlanningWorkerRaceIntegrationTest' --tests '*PlanningQueueConsistencyIntegrationTest' --tests '*PlanningRunAcceptPolicyTest' --tests '*PlanningProviderTest' --tests '*PlanningProviderTraceTest' --tests '*PlanningProviderTransportDeadlineTest' --tests '*PlanningFallbackRegressionTest' --tests '*PlanningCommandIntegrationTest' --tests '*PlanningApplyConcurrencyIntegrationTest' --tests '*ArchivePreparationIntegrationTest' --tests '*ArchiveReceiptFaultIntegrationTest' --tests '*PlanningTraceCorrelationIntegrationTest' --tests '*TraceRecorderTests' --offline --no-daemon --console=plain
+```
+
+For the dedicated upgrade test, the same environment additionally set `W6_UPGRADE_DB_URL=jdbc:mysql://127.0.0.1:13563/app_test` to an initially empty isolated catalog:
+
+```powershell
+.\gradlew.bat -I D:/CodeLearning/NoteRepo/.tmp/w62-remediation-qa.init.gradle --max-workers=3 test --tests '*PlanningRunMigrationIntegrationTest' --offline --no-daemon --console=plain
+```
+
+**Outstanding:** The old V9 catalog that lacks V7.1 has a separate Flyway baseline/order conflict; neither V7.1 nor V9 was edited. Strict commit acknowledgement remains unproven and W6.2-AC03 is PARTIAL. Trace expiry is optional and best effort, and historical JSONL cannot be retroactively correlated without a prior durable mapping.

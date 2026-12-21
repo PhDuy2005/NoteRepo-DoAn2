@@ -35,6 +35,9 @@ public class PlanningRun {
     @Column(name = "claim_token", length = 36)
     private String claimToken;
 
+    @Column(name = "trace_correlation_id", updatable = false, length = 36)
+    private String traceCorrelationId;
+
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "lease_until")
     private Instant leaseUntil;
@@ -94,6 +97,7 @@ public class PlanningRun {
         run.ownerId = owner;
         run.weekStart = week;
         run.idempotencyKey = key;
+        run.traceCorrelationId = java.util.UUID.randomUUID().toString();
         run.status = "QUEUED";
         run.createdAt = now;
         run.updatedAt = now;

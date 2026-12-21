@@ -21,4 +21,12 @@ class TraceSchedulingConfiguration {
         scheduler.setThreadNamePrefix("trace-expiry-");
         return scheduler;
     }
+
+    @Bean("planningDeadlineScheduler")
+    ThreadPoolTaskScheduler planningDeadlineScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("planning-deadline-");
+        return scheduler;
+    }
 }

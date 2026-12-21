@@ -117,6 +117,27 @@ class TraceRecorderTests {
         assertThrows(IllegalArgumentException.class, () -> recorder.start(null, "user-data"));
         assertNotNull(recorder.start(null, "normal"));
     }
+    @Test void correlationIsOpaqueAndIndependentAcrossRecoveryContexts() throws Exception {
+        TraceRecorder firstRecorder = recorder(true, Duration.ofHours(1));
+        String correlation = java.util.UUID.randomUUID().toString();
+        TraceContext first = firstRecorder.startForPlanning(null, correlation);
+        firstRecorder.record(first, "lifecycle", "started", Map.of("prompt", "secret"));
+        TraceRecorder restarted = recorder(true, Duration.ofHours(1));
+        TraceContext recovery = restarted.startForPlanning(null, correlation);
+        restarted.record(recovery, "lifecycle", "completed", Map.of());
+        assertFalse(first.id().equals(recovery.id()));
+        var mapper = new ObjectMapper();
+        for (var context : List.of(first, recovery)) {
+            String line = Files.readString(dir.resolve(context.id() + JSONL));
+            assertFalse(line.contains("secret"));
+            var event = mapper.readTree(line);
+            assertEquals(correlation, event.get("correlation_id").asText());
+            assertEquals(1, event.get("seq").asInt());
+        }
+        TraceContext unsafe = restarted.startForPlanning(null, "user-secret");
+        restarted.record(unsafe, "lifecycle", "started", Map.of());
+        assertFalse(Files.readString(dir.resolve(unsafe.id() + JSONL)).contains("user-secret"));
+    }
     @Test void verifierNeverWritesFindingEvidence() throws Exception {
         TraceRecorder recorder = recorder(true, Duration.ofHours(1));
         TraceContext run = recorder.start(null);

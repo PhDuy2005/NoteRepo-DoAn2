@@ -81,7 +81,15 @@ public class TraceRecorder {
             throw new IllegalArgumentException("unknown evaluation case");
         }
         return new TraceContext(versions == null ? new TraceVersions(null, null, null) : versions,
-                caseId);
+                caseId, null);
+    }
+
+    /** A random per-run token joins independent execution and recovery trace files. */
+    public TraceContext startForPlanning(TraceVersions versions, String correlationId) {
+        String safeId = correlationId != null && correlationId.matches(
+                "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+                ? correlationId : null;
+        return new TraceContext(versions == null ? new TraceVersions(null, null, null) : versions, null, safeId);
     }
 
     public void recordVerifier(TraceContext context, boolean passed, List<Finding> findings,
@@ -130,6 +138,9 @@ public class TraceRecorder {
                 stage = "encode_event";
                 Map<String, Object> event = new LinkedHashMap<>();
                 event.put("run_id", context.id);
+                if (context.correlationId != null) {
+                    event.put("correlation_id", context.correlationId);
+                }
                 event.put("seq", context.sequence + 1);
                 event.put("ts", Instant.now().toString());
                 event.put("type", type);

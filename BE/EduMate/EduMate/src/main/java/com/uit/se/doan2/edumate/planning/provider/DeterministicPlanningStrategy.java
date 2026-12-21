@@ -12,11 +12,24 @@ public class DeterministicPlanningStrategy implements PlanningStrategy {
     public PlanningStrategyType type() {
         return PlanningStrategyType.DETERMINISTIC;
     }
+    public String provenance() {
+        return "RULE_BASED";
+    }
+    public boolean usesModel() {
+        return false;
+    }
+    public String failureReason() {
+        return "PLAN_INVALID";
+    }
+    public boolean fallbackOnFailure() {
+        return false;
+    }
     public PlanningEngine.Result execute(PlanningSnapshot snapshot, PlanningExecutionContext context) {
         PlanningEngine.Result result = PlanningEngine.generate(snapshot);
         if (!result.valid()) {
             throw new IllegalStateException("DETERMINISTIC_INVALID");
         }
+        context.registerCandidate(result);
         return result;
     }
 }

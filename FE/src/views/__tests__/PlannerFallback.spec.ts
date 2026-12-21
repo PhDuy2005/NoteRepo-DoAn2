@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import PlannerView from '../PlannerView.vue';
 
@@ -35,7 +35,8 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
   waitForRun: vi.fn(async () => { fixture.draftId = 3; fixture.stale = false; return { runId: 9, status: 'SUCCEEDED', weekStart: '2026-12-14', revisionId: 3, errorCode: null }; }),
 } }));
 
-beforeEach(() => { fixture.provenance = 'RULE_BASED'; fixture.executionOutcome = undefined; fixture.stale = false; fixture.activeId = null; fixture.draftId = 2; fixture.rejectApply = false; fixture.rejectDiscard = false; });
+beforeEach(() => { vi.setSystemTime(new Date('2026-12-16T12:00:00Z')); fixture.provenance = 'RULE_BASED'; fixture.executionOutcome = undefined; fixture.stale = false; fixture.activeId = null; fixture.draftId = 2; fixture.rejectApply = false; fixture.rejectDiscard = false; });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('planner generation provenance', () => {
   it.each([

@@ -1,5 +1,9 @@
 # W6 Generation - development note
 
+## W6.2 — post-review remediation
+
+**Đã chạy quality gates; AC03 và AC07 còn PARTIAL.** Watchdog, phục hồi candidate, tương quan trace và metadata strategy đã được sửa và kiểm thử. Việc kiểm tra deadline trước commit không chứng minh thời điểm MySQL xác nhận commit; trace expiry là best effort và các catalog V9 cũ thiếu V7.1 cần xử lý riêng. [Đối chiếu AC sau review](W6-generation/acceptance-criteria.md#w62-post-review-remediation) · [Báo cáo và lệnh kiểm thử](W6-generation/test-plan-report.md#w62-post-review-remediation). Phần W6.2 bên dưới là bằng chứng baseline trước remediation, không thay thế đánh giá mới.
+
 ## W6.2
 
 **PASS — kiểm chứng cục bộ W6.2.** W6.2 bổ sung DETERMINISTIC và WORKFLOW vào luồng Generate đã có. Backend quality gate, V9 upgrade, kiểm tra FE và smoke Generate/Apply với model mô phỏng đều đạt. Gate B v2 ở trạng thái **NOT VERIFIED**. [Plan được duyệt](../dev-plan/W6.2-shared-harness.md) · [Đối chiếu AC](W6-generation/acceptance-criteria.md#w62) · [Báo cáo kiểm thử](W6-generation/test-plan-report.md#w62).
