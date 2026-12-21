@@ -44,3 +44,7 @@ Compute deadline is acceptedAt + 55s including queue; execution deadline is acce
 ## W6.2 — Handoff scope 2026-12-20
 
 [Minimal Shared Harness & Baseline Strategies](W6.2-shared-harness.md) được owner duyệt ngày 2026-12-20 trên `w6-temp`. W6.2 bao gồm cả hai baseline DETERMINISTIC và WORKFLOW theo yêu cầu này. Danh sách phase phía trên ghi lại cách chia ở thời điểm W6.1.
+
+## W6.3 — Single-Agent
+
+[Kế hoạch W6.3](W6.3-single-agent.md) được owner duyệt ngày 2026-12-21. SINGLE_AGENT có tối đa 12 bước và phát hiện khả năng lặp. Budget Planner dùng chung cho bốn strategy. W6.3 tích hợp ba strategy và kiểm thử hợp đồng ngân sách của MULTI_AGENT. W6.4 mới bật điều phối đa agent.
