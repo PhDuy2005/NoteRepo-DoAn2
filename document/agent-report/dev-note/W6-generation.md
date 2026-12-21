@@ -1,8 +1,8 @@
 # W6 Generation - development note
 
-## W6.4 — Multi-Agent for Generate (in progress)
+## W6.4 — Multi-Agent for Generate
 
-**W6.4 implementation and local QA complete; W6.5 remains out of scope.** Backend clean check/bootJar, focused tests, FE gates, isolated MySQL migration, and local HTTP/SSE/browser fixtures have evidence in the [W6.4 test report](W6-generation/test-plan-report.md#w64). Provider capability is NOT VERIFIED.
+W6.4 implementation and local QA are recorded in the [initial test report](W6-generation/test-plan-report.md#w64) and the [review remediation report](W6-generation/test-plan-report.md#w64-review-remediation). Provider capability is **NOT VERIFIED**.
 
 [W6.4 plan](../dev-plan/W6.4-multi-agent.md) · [Requirements](../dev-plan/W6.4-multi-agent/requirements.md) · [Detail Design](../dev-plan/W6.4-multi-agent/detail-design.md) · [Acceptance Criteria](../dev-plan/W6.4-multi-agent/acceptance-criteria.md) · [Test Plan / Report](W6-generation/test-plan-report.md#w64) · [Minor ADR](../dev-plan/W6.4-multi-agent/minor-adr.md) · [QA handoff](W6-generation/handoff-W6.4.md)
 

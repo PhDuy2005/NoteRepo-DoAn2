@@ -1,6 +1,14 @@
 # W6.4 QA handoff
 
-Status: local implementation and QA are complete to the evidence below; W6.5 remains out of scope. No commit or push was made. Approved application docs were not changed.
+## Review remediation
+
+Review baseline `a24343cf2710a44103e924852f5024064547a0f2`. Implementation commit `4497096` covers Critic failure and rescue (F01), validated candidate-bound feedback (F02), verifier-backed candidate summaries (F03), and normalized stop causes in terminal metadata or the allowlisted trace (F04). See the [remediation design](detail-design.md#review-remediation) and [test report](test-plan-report.md#w64-review-remediation) for source and execution evidence.
+
+New Multi-Agent runs use `w6.4-multi-agent-v2` and `w6.4-pilot-v2`. Runs accepted with incompatible frozen contracts fail policy validation. The pilot parameters remain provisional. External provider capabilities remain **NOT VERIFIED**.
+
+## Initial W6.4 QA checkpoint
+
+The following records the local QA checkpoint preceding review remediation. The source and artifact timestamps refer to that checkpoint.
 
 ## Workspace
 

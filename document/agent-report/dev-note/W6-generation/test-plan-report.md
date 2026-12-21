@@ -61,6 +61,50 @@ Environment: Windows workspace, Java 21/Gradle wrapper, Node/Vitest from `FE`, i
 
 The final focused and full suites include the latest W6.4 test changes. The full-suite XML records nine skips: four opt-in canary tests, one unconfigured provider corpus test, one unconfigured provider spike, and three legacy empty-catalog migration tests. W6.4's V9/V10 migration was run separately against empty isolated MySQL 8.4.13 port 13393 and passed 1/1. The T10 jar (19:06:30) predates only later test-only changes; production sources were stable before it was built. See the [W6.4 index](../W6-generation.md#w64--multi-agent-for-generate-in-progress) and [plan acceptance criteria](../../dev-plan/W6.4-multi-agent/acceptance-criteria.md) for the remaining verification boundary.
 
+## W6.4 review remediation
+
+### Test Plan
+
+Run focused Multi-Agent, Single-Agent, budget and worker regressions. Run the clean backend gate against an isolated MySQL catalog, the native fixture with HTTP/SSE and browser Apply, and the three FE regression commands. See the [approved W6.4 test plan](../../dev-plan/W6.4-multi-agent/test-plan-report.md#test-plan) for the underlying acceptance checks.
+
+### Test Report
+
+Reviewed baseline `a24343cf2710a44103e924852f5024064547a0f2`. The baseline Critic business rejection reproduction ran via `node BE/EduMate/EduMate/scripts/w64-sse-http.cjs http://127.0.0.1:18184` with the `CRITIC_BUSINESS_FAILURE` fixture and the prior jar. **FAIL** against the required `PARTIAL` outcome. Run 3243 published `SUCCESS / COMPLETED` with `MULTI_AGENT / AI`. Its trace records five model calls and five tool calls. The provider recorded five requests and sent five tool responses. Artifact `.tmp/w64-red2-trace/`.
+
+Using the same baseline jar and HTTP/SSE command with `FEEDBACK_REPAIR`, run 3244 ended `PARTIAL / SUPERVISOR_STOPPED`. The fixture saw five requests and four tool responses, with zero feedback deliveries and no second Planner invocation. **FAIL** against the required feedback repair. Artifact `.tmp/w64-red2-trace/`.
+
+- **FAIL → PASS, worker first cause.** `PlanningWorkerDeadlineTest.multiAgentRescuePreservesFirstFailureAndBreaksTiesByGrantOrder` failed before the worker fix when the clock reached cutoff after recording `DELEGATION_FAILED`. The completed compute call returned `COMPUTE_DEADLINE_EXCEEDED` instead. Both parameterized cases passed in the first clean gate after the fix, with `PARTIAL`, the first-granted candidate, `MULTI_AGENT` and `AI`. Red log `.tmp/w64-remediation-worker-red.log` and post-fix XML `.tmp/w64-remediation-first-gate-xml/`.
+- **FAIL, first clean backend gate.** `.\gradlew.bat clean check bootJar --continue --no-daemon --console=plain` from `BE/EduMate/EduMate` on isolated MySQL 8.4.13 `127.0.0.1:13391/app_test` with JVM UTC. Tests recorded 373 passed, zero failed, and nine skipped. The jar, Checkstyle main/test, and PMD test passed. PMD main reported two duplicate literals in `MultiAgentPlanningStrategy`. Log `.tmp/w64-remediation-backend-gate.log`.
+- **PASS, FE.** `npm.cmd test` passed 241 tests across 32 files. `npm.cmd run type-check` and `npm.cmd run build` both exited zero. Commands ran from `FE`.
+- **PASS, final clean backend gate.** `.\gradlew.bat clean check bootJar --continue --no-daemon --console=plain` on the same isolated MySQL and UTC JVM, with `W6_UPGRADE_DB_URL` unset. Gradle completed in 2m49s. The 66 JUnit reports contain 388 tests, 379 passed, zero failures or errors and nine skips. Checkstyle main/test, PMD main/test, and `bootJar` passed. The skip set matches the initial W6.4 gate, with four opt-in native canaries, two unconfigured provider checks and three legacy empty-catalog migration tests. Log `.tmp/w64-remediation-final-gate.log` and XML `.tmp/w64-remediation-final-xml/`.
+
+| Finding | Regression tests in the final gate |
+|---|---|
+| F01 | `MultiAgentPlanningStrategyTest.failedCriticStopsBeforeSupervisorCanSubmit`, `criticBusinessErrorsAreDelegationFailuresButPlannerValidationIsRecoverable`, `MultiAgentCriticFailureTest`, and the worker cutoff regression above. |
+| F02 and F03 | `MultiAgentSequentialTest.supervisorRunsPlannerCriticPlannerInOrderWithIsolatedHistories` inspects the native Planner request and selects a second verified reference. `MultiAgentToolIsolationTest.feedbackIsBoundToVerifiedCandidateAndRunAndSummaryUsesVerifiedFacts` checks binding and summary fields. `previouslyAcceptedPilotPolicyCannotExecuteUnderChangedContract` rejects the v1 policy. The full gate includes Single-Agent and replay coverage. |
+| F04 | `MultiAgentPlanningStrategyTest.nativeFailureReasonSurvivesIntoAllowlistedTrace` covers `PROVIDER_FAILED`, `PROTOCOL_ERROR`, `HISTORY_LIMIT`, `RESPONSE_LIMIT`, `STEP_LIMIT`, and `CALLBACK_LIMIT`. `MultiAgentRoleLimitTest`, `MultiAgentProposalCeilingTest`, `MultiAgentExecutorRejectionTest`, `MultiAgentSlotContentionTest`, `MultiAgentTransportCancellationTest` and `PlanningWorkerDeadlineTest` cover recoverable denials, executor behavior and cutoff. |
+
+F03 baseline evidence is source inspection. The initial validation reply held `code` and `candidateRef` only. Its executable evidence is post-fix. External provider canaries and standalone empty-catalog migration reruns were **NOT RUN** during remediation. The existing initial W6.4 migration evidence remains in the preceding section.
+
+#### Native HTTP, SSE and browser
+
+Fixture app and provider used loopback ports 18184 and 19084 with isolated MySQL 8.4.13 at `127.0.0.1:13392/app_test`. The launcher `.tmp/w64-remediation-run.ps1` starts `node BE/EduMate/EduMate/scripts/w64-native-fixture.cjs` and executes `node BE/EduMate/EduMate/scripts/w64-sse-http.cjs`. Each HTTP/SSE result verifies owner isolation, draft before Apply, and persisted active revision after Apply. `.tmp/w64-remediation-*-trace/` and `.tmp/w64-remediation-*-result.json` retain sanitized evidence.
+
+| Fixture | Run | Observed result |
+|---|---:|---|
+| SUCCESS | 9 | **PASS** · `SUCCESS / COMPLETED`, `MULTI_AGENT / AI`, Critic skipped. |
+| PARTIAL | 10 | **PASS** · Verified candidate rescued with `PARTIAL / PROVIDER_FAILED`. |
+| FALLBACK | 11 | **PASS** · Empty pool, `FALLBACK / PROVIDER_FAILED`, `DETERMINISTIC / RULE_BASED`. |
+| CRITIC_FAILURE and CRITIC_BUSINESS_FAILURE | 12, 13 | **PASS** · Both `PARTIAL / DELEGATION_FAILED`, one verified candidate. |
+| FEEDBACK_REPAIR and PARALLEL | 14, 15; final 23, 24 | **PASS** · All `SUCCESS / COMPLETED`. Runs 14 and 23 record a validated observation in the repair Planner request. Runs 15 and 24 have overlapping Planner and Critic HTTP spans. |
+| CRITIC_INVALID_ARGS and CRITIC_INVALID_OBSERVATION | 17, 18 | **PASS** · Both `PARTIAL / DELEGATION_FAILED`, one verified candidate. |
+| PARALLEL_CRITIC_FAILURE | 19 | **PASS** · Overlapping requests, `PARTIAL / DELEGATION_FAILED`, one verified candidate. Five provider tool responses correspond to four admitted tools and one rejected late tool. |
+| PLANNER_REPAIR and FEEDBACK_W5_REJECT | 20, 21; final check 25 | **PASS** · `SUCCESS / COMPLETED`, with one rejected Planner attempt each. Run 25 asserts `PRIORITY_BELOW_FALLBACK` on the feedback-driven proposal before submitting the original verified candidate. It records one delivery of validated feedback and one verified candidate. |
+
+Runs 9–16 used the first remediation jar (`9f61f6141428e0bf3b6200d20ed0651c0e6f12252f12b0f9065eb0ce9076b6f4`). Runs 17 onward used the final clean-gate jar (`6989ace4def99928477e2df7e0e5e4ce99d3d8cc94b7fc6d03eab90a3a0daa58`). `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w64-remediation-verified-run.ps1 -Mode FEEDBACK_W5_REJECT -Outcome SUCCESS -Termination COMPLETED` reran the exact W5 denial check. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w64-remediation-receipt-join.ps1` joined 15 HTTP/SSE artifacts to persisted terminal receipts. Outcome, termination, strategy, provenance and counters matched for all 15. Artifact `.tmp/w64-remediation-receipt-join.json`.
+
+**PASS, browser.** `node FE/scripts/w64-sse-resume-browser.cjs` used the loopback app and Vite fixture. Runs 16 and 22 exercised `/planner`, SSE reconnect after reload mid-run, persisted explicit Apply, and account switch isolation. Run 22 used the final clean-gate jar. Artifacts `.tmp/w64-remediation-browser-*` and `.tmp/w64-remediation-final-browser-*`.
+
 ## W6.3
 
 ### Test Plan
