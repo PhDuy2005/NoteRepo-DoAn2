@@ -52,3 +52,7 @@ Compute deadline is acceptedAt + 55s including queue; execution deadline is acce
 ## W6.4 — Multi-Agent
 
 [Kế hoạch W6.4](W6.4-multi-agent.md) được owner duyệt ngày 2026-12-21. W6.4 triển khai Supervisor, Planner và Critic trên luồng Generate chung. Các tham số ngân sách, giới hạn slot dùng chung và cách phá hòa rescue đang chờ chốt. Kiểm thử W6.4 ở trạng thái **NOT RUN** tại mốc lập kế hoạch. W6.5 phụ trách đánh giá ban đầu và Gate B v2.
+
+## W6.5 — Đánh giá ban đầu và Gate B v2
+
+[Kế hoạch W6.5](W6.5-initial-evaluation.md) đang chờ owner duyệt. Phạm vi gồm corpus so sánh bốn strategy, kiểm thử lỗi và cạnh tranh, canary provider thật, regression BE/FE và browser Generate/Apply. Kiểm thử W6.5 **NOT RUN**, Gate B v2 **NOT VERIFIED**. [Roadmap đã duyệt](../../approved-application-docs/system-design/06-implementation-roadmap.md)
