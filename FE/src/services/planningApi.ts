@@ -112,8 +112,8 @@ export const planningApi = {
     const { data } = await apiJson('/planning-runs', { method: 'POST', headers: headers(stable), body: JSON.stringify({ weekStart }) });
     const run = parseRun(data); retryKeys.delete(scope); return run;
   },
-  async run(runId: string): Promise<PlanningRun> {
-    const { data } = await apiJson(`/planning-runs/${encodeURIComponent(runId)}`, { cache: 'no-store' });
+  async run(runId: string, signal?: AbortSignal): Promise<PlanningRun> {
+    const { data } = await apiJson(`/planning-runs/${encodeURIComponent(runId)}`, { cache: 'no-store', signal });
     return parseRun(data);
   },
   async waitForRun(run: PlanningRun, signal: AbortSignal): Promise<PlanningRun> {

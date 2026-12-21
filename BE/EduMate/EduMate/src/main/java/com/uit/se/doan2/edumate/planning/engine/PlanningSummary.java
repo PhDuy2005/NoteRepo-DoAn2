@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Map;
 
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
+
 /** Facts calculated from the same captured snapshot and validated candidate. */
 public final class PlanningSummary {
     private PlanningSummary() {}
@@ -124,13 +126,16 @@ public final class PlanningSummary {
     public static Map<String, Object> build(
             PlanningSnapshot snapshot, PlanningEngine.Result validated,
             com.uit.se.doan2.edumate.planning.provider.PlanningProvider.Result providerResult,
-            String executionOutcome) {
+            String executionOutcome, PlanningRunPolicy policy) {
         var summary = new java.util.HashMap<>(build(snapshot, validated, providerResult));
         summary.put("executionOutcome", executionOutcome);
         if ("RULE_BASED".equals(providerResult.provenance())) {
             summary.remove("model");
             summary.remove("promptVersion");
             summary.remove("promptHash");
+        } else if (policy != null && policy.promptVersion() != null && policy.promptHash() != null) {
+            summary.put("promptVersion", policy.promptVersion());
+            summary.put("promptHash", policy.promptHash());
         }
         return Map.copyOf(summary);
     }

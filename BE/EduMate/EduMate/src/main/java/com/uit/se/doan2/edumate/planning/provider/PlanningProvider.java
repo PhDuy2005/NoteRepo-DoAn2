@@ -94,6 +94,8 @@ public class PlanningProvider {
     private final String modelName;
     private final String providerName;
     private final String routeIdentity;
+    private final PlanningNativeTransport nativeTransport;
+    private final boolean nativeConfigured;
 
     public PlanningProvider(
             @Value("${edumate.planning.provider:${PLANNING_PROVIDER:disabled}}") String provider,
@@ -119,6 +121,8 @@ public class PlanningProvider {
         this.routeIdentity = PlanningProviderConfiguration.identity(effectiveEndpoint);
         this.maxRepairs = Math.clamp(maxRepairs, 0, 3);
         this.modelName = ollama && !ollamaModel.isBlank() ? ollamaModel : model;
+        this.nativeConfigured = PlanningProviderConfiguration.validProvider(provider, effectiveEndpoint, modelName);
+        this.nativeTransport = new PlanningNativeTransport(provider, effectiveEndpoint, modelName, ollama ? "" : key);
         this.transport = (role, input, deadline, context) -> request(effectiveEndpoint, ollama ? "" : key,
                 role, input, deadline, context);
     }
@@ -132,6 +136,8 @@ public class PlanningProvider {
         this.modelName = "test-transport";
         this.providerName = "test";
         this.routeIdentity = "test";
+        this.nativeTransport = null;
+        this.nativeConfigured = false;
     }
 
     public PlanningRunPolicy currentPolicy(PlanningStrategyType strategy,
@@ -140,16 +146,27 @@ public class PlanningProvider {
             return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, maxRepairs,
                     providerName, modelName, routeIdentity, PROMPT_VERSION, promptHash(), PlanningEngine.RULES_VERSION);
         }
+        if (strategy == PlanningStrategyType.SINGLE_AGENT) {
+            return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, maxRepairs,
+                    providerName, modelName, routeIdentity, SingleAgentPlanningStrategy.PROMPT_VERSION,
+                    SingleAgentPlanningStrategy.promptHash(), PlanningEngine.RULES_VERSION,
+                    PlanningRunPolicy.AgentPolicy.current());
+        }
         return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, 0,
                 null, null, null, null, null, PlanningEngine.RULES_VERSION);
     }
 
     public boolean policyAvailable(PlanningRunPolicy policy) {
-        return policy != null && policy.equals(currentPolicy(policy.strategy(), policy.acceptedAt(),
-                policy.computeDeadline(), policy.executionDeadline()));
+        return policy != null && (policy.strategy() != PlanningStrategyType.SINGLE_AGENT || nativeConfigured)
+                && policy.equals(currentPolicy(policy.strategy(), policy.acceptedAt(),
+                        policy.computeDeadline(), policy.executionDeadline()));
     }
     public String modelName() {
         return modelName;
+    }
+
+    PlanningNativeTransport nativeTransport() {
+        return nativeTransport;
     }
 
     public Result generate(PlanningSnapshot snapshot, Instant deadline) {

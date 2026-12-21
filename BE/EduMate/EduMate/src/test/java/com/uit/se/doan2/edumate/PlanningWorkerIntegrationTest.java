@@ -1,6 +1,11 @@
 package com.uit.se.doan2.edumate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -9,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -24,13 +30,25 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
+import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.TaskDemand;
+import com.uit.se.doan2.edumate.planning.provider.DeterministicPlanningStrategy;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
+import com.uit.se.doan2.edumate.planning.provider.PlanningStrategy;
+import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
+import com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository;
+import com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository;
 import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
 import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
+import com.uit.se.doan2.edumate.planning.service.PlanningWorker;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
+import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 
 @SpringBootTest(properties = "edumate.planning.worker-enabled=false")
 @ActiveProfiles("test")
@@ -41,10 +59,14 @@ class PlanningWorkerIntegrationTest {
     private static final String RUN_TERMINAL = "select terminal_json from planning_run where id=?";
     private static final String FALLBACK = "FALLBACK";
     private static final String RULE_BASED = "RULE_BASED";
+    private static final Instant FIXED_NOW = Instant.parse("2026-12-16T10:00:00Z");
 
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired PlanningRunService runs;
+    @Autowired PlanningRunRepository runRows;
+    @Autowired WeeklyStudyPlanRepository planRows;
+    @Autowired PlanRevisionRepository revisionRows;
     @Autowired PlanningQueryService queries;
     @Autowired PlanningWorkerTransactions worker;
     @MockitoBean Clock clock;
@@ -67,42 +89,12 @@ class PlanningWorkerIntegrationTest {
 
     @Test
     void publishesOneDraftAndRejectsLateWorker() {
-        Instant now = Instant.parse("2026-12-16T10:00:00Z");
+        Instant now = FIXED_NOW;
         when(clock.instant()).thenReturn(now);
         when(clock.withZone(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Clock.fixed(now, ZoneOffset.UTC));
-        var stamp = java.sql.Timestamp.from(now);
-        jdbc.update(
-                INSERT_INTO
-                    + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
-                    + " values(?,?,true,0,?,?)",
-                "w6-" + UUID.randomUUID(),
-                "test",
-                stamp,
-                stamp);
-        long owner = jdbc.queryForObject("select last_insert_id()", Long.class);
-        jdbc.update(
-                INSERT_INTO
-                    + " student_profile(user_id,full_name,zone_id,target_session_"
-                        + "minutes,max_daily_minutes,preferred_period,input_version,created_"
-                        + "at,updated_at)"
-                    + " values(?,?,'UTC',60,240,'MORNING',0,?,?)",
-                owner,
-                "Test",
-                stamp,
-                stamp);
-        jdbc.update(
-                "insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Course");
-        long course = jdbc.queryForObject("select last_insert_id()", Long.class);
-        jdbc.update(
-                INSERT_INTO
-                    + " academic_task(owner_id,course_id,title,type,deadline_at,"
-                        + "estimated_minutes,remaining_minutes,importance_tenths)"
-                    + " values(?,?,?,'OTHER',?,120,120,30)",
-                owner,
-                course,
-                "Task",
-                java.sql.Timestamp.from(now.plusSeconds(86400 * 10)));
+        long owner = createProfile(now);
+        createTask(owner, now.plusSeconds(86400 * 10));
         LocalDate week = LocalDate.of(2026, 12, 14);
         var created = runs.create(owner, week, "test-key");
         assertThat(runs.create(owner, week, "test-key").runId()).isEqualTo(created.runId());
@@ -128,6 +120,9 @@ class PlanningWorkerIntegrationTest {
         var revision = (PlanningQueryService.Revision)
                 queries.revision(owner, plan.planId(), result.revisionId()).body();
         assertThat(revision.summary().path("executionOutcome").asString()).isEqualTo(FALLBACK);
+        assertThat(revision.summary().has("promptVersion")).isFalse();
+        assertThat(revision.summary().has("promptHash")).isFalse();
+        assertThat(revision.summary().has("model")).isFalse();
         assertThat(revision.sessions()).isNotEmpty().allSatisfy(session -> {
             var reason = session.reasonFacts();
             assertThat(reason.path("code").asString()).isEqualTo("AVAILABLE_BEFORE_DEADLINE");
@@ -148,7 +143,7 @@ class PlanningWorkerIntegrationTest {
 
     @Test
     void expiredLeaseCannotPublishOrReclaim() {
-        Instant now = Instant.parse("2026-12-16T10:00:00Z");
+        Instant now = FIXED_NOW;
         when(clock.instant()).thenReturn(now);
         when(clock.withZone(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Clock.fixed(now, ZoneOffset.UTC));
@@ -186,7 +181,7 @@ class PlanningWorkerIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"SUCCESS", "PARTIAL", FALLBACK})
     void concurrentInputEditDiscardsEveryPublicationOutcome(String outcome) {
-        Instant now = Instant.parse("2026-12-16T10:00:00Z");
+        Instant now = FIXED_NOW;
         when(clock.instant()).thenReturn(now);
         when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(now, ZoneOffset.UTC));
         long owner = createProfile(now);
@@ -210,6 +205,194 @@ class PlanningWorkerIntegrationTest {
                 .contains("STALE_PLAN", actual.name());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"SUCCESS", "PARTIAL"})
+    void agentDraftUsesCapturedPromptAndPersistedUsage(String outcome) {
+        Instant now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        var week = LocalDate.of(2026, 12, 14);
+        long owner = createProfile(now);
+        var provider = new PlanningProvider("openai", "https://example.invalid/v1", "fixture-model", "fixture-key");
+        var strategy = PlanningStrategyType.SINGLE_AGENT;
+        var policy = provider.currentPolicy(strategy, now, now.plusSeconds(55), now.plusSeconds(60));
+        var run = runRows.saveAndFlush(PlanningRun.queued(owner, week, "agent-" + outcome, policy));
+        entityManager.clear();
+        var claim = worker.claim();
+        assertThat(claim.policy()).isEqualTo(policy);
+        var capture = worker.capture(claim);
+        var candidate = PlanningEngine.generate(capture.inputs().snapshot());
+        var terminal = new PlanningRunTerminal(outcome, "COMPLETED", strategy, "AI", 0L, 0L, 0L,
+                5, 1, 1, 150L, 77L, 5, 0, true, 2);
+        worker.publish(claim, capture, new PlanningProvider.Result(candidate.allocations(), "AI", policy.model(), null),
+                null, terminal);
+        entityManager.clear();
+
+        var persisted = runRows.findById(run.getId()).orElseThrow();
+        assertThat(persisted.getStatus()).isEqualTo("SUCCEEDED");
+        assertThat(persisted.getTerminal()).isEqualTo(terminal);
+        var plan = (PlanningQueryService.Week) queries.week(owner, week).body();
+        var draft = (PlanningQueryService.Revision) queries.revision(owner, plan.planId(),
+                persisted.getRevisionId()).body();
+        assertThat(draft.summary().path("promptVersion").asString()).isEqualTo(policy.promptVersion());
+        assertThat(draft.summary().path("promptHash").asString()).isEqualTo(policy.promptHash());
+        assertThat(draft.summary().path("model").asString()).isEqualTo(policy.model());
+        assertThat(draft.summary().path("executionOutcome").asString()).isEqualTo(outcome);
+    }
+
+    @Test
+    void readsBaselinePolicyAndTerminalWithoutAgentFields() {
+        Instant now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        var week = LocalDate.of(2026, 12, 14);
+        var provider = new PlanningProvider("openai", "https://example.invalid/v1", "fixture-model", "fixture-key");
+        var policy = provider.currentPolicy(PlanningStrategyType.WORKFLOW, now,
+                now.plusSeconds(55), now.plusSeconds(60));
+        var run = runRows.saveAndFlush(PlanningRun.queued(createProfile(now), week, "legacy-json", policy));
+        jdbc.update("""
+                update planning_run set status='FAILED', policy_json=json_remove(policy_json, '$.agentPolicy'),
+                terminal_json='{"outcome":"FAILED","termination":"PLAN_INVALID","modelCalls":4,"repairs":3}'
+                where id=?
+                """, run.getId());
+        entityManager.clear();
+
+        var historical = runRows.findById(run.getId()).orElseThrow();
+        assertThat(historical.getPolicy()).isEqualTo(policy);
+        assertThat(provider.policyAvailable(historical.getPolicy())).isTrue();
+        assertThat(historical.getTerminal().generationAttempts()).isNull();
+        assertThat(historical.getTerminal().modelCalls()).isEqualTo(4);
+        assertThat(historical.getTerminal().repairs()).isEqualTo(3);
+    }
+
+    @Test
+    void invalidW5FallbackPersistsFailureWithoutPublishing() {
+        var now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        var week = LocalDate.of(2026, 12, 14);
+        long owner = createProfile(now);
+        var type = PlanningStrategyType.SINGLE_AGENT;
+        var provider = spy(new PlanningProvider(
+                "openai", "https://example.invalid/v1", "fixture-model", "fixture-key"));
+        var policy = provider.currentPolicy(type, now, now.plusSeconds(55), now.plusSeconds(60));
+        var run = runRows.saveAndFlush(PlanningRun.queued(owner, week, "invalid-fallback", policy));
+        entityManager.clear();
+
+        var task = new TaskDemand(1, owner, week.atTime(18, 0), 30, 60, 0);
+        var malformed = new PlanningSnapshot(owner, week, week.atStartOfDay(), ZoneOffset.UTC,
+                policy.rulesVersion(), 180, 60, "MORNING", List.of(), List.of(task, task), List.of());
+        var invalid = PlanningEngine.generate(malformed);
+        assertThat(invalid.violations()).extracting(PlanningEngine.Finding::code).contains("DUPLICATE_TASK");
+        doReturn(invalid).when(provider).fallback(any(), isNull());
+        var strategy = mock(PlanningStrategy.class);
+        when(strategy.type()).thenReturn(type);
+        when(strategy.fallbackOnFailure()).thenReturn(true);
+        when(strategy.failureReason()).thenReturn("POSSIBLE_LOOP");
+        var runner = new PlanningWorker(worker, provider, clock, List.of(strategy, new DeterministicPlanningStrategy()),
+                mock(TraceRecorder.class));
+        try {
+            runner.poll();
+        } finally {
+            runner.shutdown();
+        }
+        entityManager.clear();
+
+        var failed = runRows.findById(run.getId()).orElseThrow();
+        assertThat(failed.getStatus()).isEqualTo("FAILED");
+        assertThat(failed.getErrorCode()).isEqualTo("PLAN_INVALID");
+        assertThat(failed.getRevisionId()).isNull();
+        assertThat(failed.getTerminal().outcome()).isEqualTo("FAILED");
+        assertThat(failed.getTerminal().termination()).isEqualTo("PLAN_INVALID");
+        assertThat(failed.getTerminal().actualStrategy()).isEqualTo(PlanningStrategyType.DETERMINISTIC);
+        assertThat(jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner))
+                .isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void changedActiveOrDraftPointerDiscardsPublication(boolean changeActive) {
+        var now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(now, ZoneOffset.UTC));
+        var week = LocalDate.of(2026, 12, 14);
+        long owner = createProfile(now);
+        var plan = planRows.saveAndFlush(new WeeklyStudyPlan(owner, week, now));
+        var active = fixtureDraft(plan, null);
+        active.apply(now);
+        plan.publishDraft(active.getId(), now);
+        plan.applyDraft(active.getId(), now);
+        var draft = fixtureDraft(plan, active.getId());
+        plan.publishDraft(draft.getId(), now);
+        var replacement = fixtureDraft(plan, active.getId());
+        entityManager.flush();
+
+        var queued = runs.create(owner, week, "changed-pointer");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        assertThat(captured.inputs().baseActiveRevisionId()).isEqualTo(active.getId());
+        assertThat(captured.draft()).isEqualTo(draft.getId());
+
+        // Change exactly one pointer between capture and publish, leaving inputVersion untouched.
+        if (changeActive) {
+            active.supersede();
+            replacement.apply(now);
+            entityManager.flush();
+            jdbc.update("update weekly_study_plan set active_revision_id=? where id=?", replacement.getId(),
+                    plan.getId());
+        } else {
+            draft.supersede();
+            entityManager.flush();
+            jdbc.update("update weekly_study_plan set draft_revision_id=? where id=?", replacement.getId(),
+                    plan.getId());
+        }
+        entityManager.clear();
+        var proposal = PlanningEngine.generate(captured.inputs().snapshot());
+        assertThat(proposal.valid()).isTrue();
+        worker.publish(claim, captured, new PlanningProvider.Result(proposal.allocations(), RULE_BASED));
+        entityManager.clear();
+
+        var discarded = runs.get(owner, queued.runId());
+        assertThat(discarded.errorCode()).isEqualTo("STALE_PLAN");
+        assertThat(discarded.status()).isEqualTo("STALE");
+        assertThat(discarded.revisionId()).isNull();
+        var current = planRows.findById(plan.getId()).orElseThrow();
+        assertThat(current.getActiveRevisionId()).isEqualTo(changeActive ? replacement.getId() : active.getId());
+        assertThat(current.getDraftRevisionId()).isEqualTo(changeActive ? draft.getId() : replacement.getId());
+        assertThat(jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner))
+                .isEqualTo(3L);
+    }
+
+    @Test
+    void liveCutoffInvalidatesCapturedPlanBeforeExecutionDeadline() {
+        var now = FIXED_NOW;
+        when(clock.instant()).thenReturn(now);
+        when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(now, ZoneOffset.UTC));
+        long owner = createProfile(now);
+        createTask(owner, now.plusSeconds(3600 * 5));
+        var week = LocalDate.of(2026, 12, 14);
+        var queued = runs.create(owner, week, "cutoff-moved");
+        var claim = worker.claim();
+        var captured = worker.capture(claim);
+        var proposal = PlanningEngine.generate(captured.inputs().snapshot());
+        assertThat(proposal.valid()).isTrue();
+        assertThat(proposal.allocations().getFirst().start().toInstant(ZoneOffset.UTC)).isEqualTo(now);
+
+        // The allocation start becomes historical while the original run deadline is still in the future.
+        when(clock.instant()).thenReturn(now.plusSeconds(1));
+        worker.publish(claim, captured, new PlanningProvider.Result(proposal.allocations(), RULE_BASED));
+        entityManager.clear();
+
+        var discarded = runs.get(owner, queued.runId());
+        assertThat(discarded.errorCode()).isEqualTo("PLAN_INVALID");
+        assertThat(discarded.status()).isEqualTo("STALE");
+        assertThat(discarded.revisionId()).isNull();
+        assertThat(planRows.findByOwnerIdAndWeekStart(owner, week)).isEmpty();
+    }
+
+    private PlanRevision fixtureDraft(WeeklyStudyPlan plan, Long baseRevision) {
+        return revisionRows.saveAndFlush(PlanRevision.draft(plan.getOwnerId(), plan.getId(),
+                plan.reserveRevisionNumber(FIXED_NOW), "GENERATE", baseRevision, 0L, FIXED_NOW, FIXED_NOW,
+                "{}", PlanningEngine.RULES_VERSION, "UTC"));
+    }
+
     private long createProfile(Instant now) {
         var stamp = java.sql.Timestamp.from(now);
         jdbc.update(INSERT_INTO + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
@@ -219,5 +402,13 @@ class PlanningWorkerIntegrationTest {
                 + "max_daily_minutes,preferred_period,input_version,created_at,updated_at)"
                 + " values(?,?,'UTC',60,240,'MORNING',0,?,?)", owner, "Test", stamp, stamp);
         return owner;
+    }
+
+    private void createTask(long owner, Instant deadline) {
+        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Course");
+        long course = jdbc.queryForObject("select last_insert_id()", Long.class);
+        jdbc.update(INSERT_INTO + " academic_task(owner_id,course_id,title,type,deadline_at,"
+                + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,120,120,30)",
+                owner, course, "Task", java.sql.Timestamp.from(deadline));
     }
 }

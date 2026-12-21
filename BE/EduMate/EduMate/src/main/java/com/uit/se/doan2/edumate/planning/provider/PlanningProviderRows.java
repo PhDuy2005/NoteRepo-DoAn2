@@ -150,8 +150,12 @@ final class PlanningProviderRows {
 
     private static boolean validTypes(JsonNode row) {
         return row.get(FIELD_TASK).isTextual()
-                && row.get(FIELD_START).isIntegralNumber()
-                && row.get(FIELD_END).isIntegralNumber();
+                && fitsLong(row.get(FIELD_START))
+                && fitsLong(row.get(FIELD_END));
+    }
+
+    private static boolean fitsLong(JsonNode value) {
+        return value.isIntegralNumber() && value.canConvertToLong();
     }
 
     static void exact(JsonNode node, Set<String> fields) {

@@ -147,6 +147,25 @@ class TraceRecorderTests {
         assertFalse(line.contains("private-value"));
         assertEquals("UNAVAILABLE", new ObjectMapper().readTree(line).get("failures").get(0).get("code").asText());
     }
+    @Test void agentTraceKeepsAllowedToolCountersAndStopReasonOnly() throws Exception {
+        TraceRecorder recorder = recorder(true, Duration.ofHours(1));
+        TraceContext run = recorder.start(null);
+        recorder.record(run, "tool_call", SUCCESS, Map.of("tool", "validate_plan", "role", "single_agent",
+                "step", 4, "steps_remaining", 8, "duration_ms", 10, "arguments", "private-arguments",
+                "output", "private-result", "call_id", "private-provider-id"));
+        recorder.record(run, "tool_rejected", "failed", Map.of("tool", "private-tool", "step", 5,
+                "error", "private-exception"));
+        recorder.record(run, "agent_stop", "failed", Map.of("termination", "POSSIBLE_LOOP"));
+        var lines = Files.readAllLines(dir.resolve(run.id() + JSONL));
+        String content = String.join("\n", lines);
+        assertFalse(content.contains("private-"));
+        var mapper = new ObjectMapper();
+        assertEquals("validate_plan", mapper.readTree(lines.get(0)).path("tool").asText());
+        assertEquals("single_agent", mapper.readTree(lines.get(0)).path("role").asText());
+        assertEquals(8, mapper.readTree(lines.get(0)).path("steps_remaining").asInt());
+        assertEquals("POSSIBLE_LOOP", mapper.readTree(lines.get(2)).path("termination").asText());
+        assertEquals(0, recorder.failureCount());
+    }
     @Test void independentContextsHaveIndependentSequences() throws Exception {
         TraceRecorder recorder = recorder(true, Duration.ofHours(1));
         TraceContext first = recorder.start(null);

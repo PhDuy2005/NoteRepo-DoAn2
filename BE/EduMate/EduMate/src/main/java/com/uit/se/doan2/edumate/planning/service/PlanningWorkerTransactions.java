@@ -34,6 +34,7 @@ import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 import com.uit.se.doan2.edumate.planning.domain.PlanWarning;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
+import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.domain.StudySession;
 import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
@@ -155,11 +156,14 @@ public class PlanningWorkerTransactions {
             long elapsed = Duration.between(accepted, now).toMillis();
             boolean queued = expired.getClaimedAt() == null;
             Integer knownCount = queued ? 0 : null;
+            var requested = requestedStrategy(expired.getPolicy());
+            Integer knownTools = requested == PlanningStrategyType.SINGLE_AGENT ? knownCount : Integer.valueOf(0);
             var terminal = new PlanningRunTerminal(FAILED, DEADLINE_EXCEEDED, null, null,
                     queued ? elapsed : Duration.between(accepted, expired.getClaimedAt()).toMillis(),
-                    queued ? 0L : null, elapsed, knownCount, knownCount, knownCount, null, null, 0, 0, queued);
+                    queued ? 0L : null, elapsed, knownCount, knownCount, knownCount, null, null,
+                    knownTools, 0, queued, knownCount);
             if (runs.expireOne(expired.getId(), terminal, now) == 1) {
-                traceTerminalAfterCommit(null, expired.getTraceCorrelationId(), terminal, true);
+                traceTerminalAfterCommit(null, expired.getTraceCorrelationId(), requested, terminal, true);
                 events.publishEvent(new PlanningRunService.View(expired.getId(), expired.getWeekStart(),
                         FAILED, null, DEADLINE_EXCEEDED));
             }
@@ -245,7 +249,7 @@ public class PlanningWorkerTransactions {
             Instant now) {
         supersedePreviousDraft(c, plan);
         var snapshot = live.snapshot();
-        var summary = PlanningSummary.build(snapshot, validation, result, receipt.outcome());
+        var summary = PlanningSummary.build(snapshot, validation, result, receipt.outcome(), c.policy());
         long revision = revisions.saveAndFlush(PlanRevision.draft(c.owner(), plan.getId(),
                 plan.reserveRevisionNumber(now), "GENERATE", live.baseActiveRevisionId(), live.inputVersion(),
                 snapshot.cutoff().atZone(snapshot.zone()).toInstant(), now, mapper.writeValueAsString(summary),
@@ -318,7 +322,7 @@ public class PlanningWorkerTransactions {
         if (!clock.instant().isBefore(c.deadline())) {
             throw new IllegalStateException("Planning deadline expired during publication");
         }
-        traceTerminalAfterCommit(runId, c.traceCorrelationId(), receipt, false);
+        traceTerminalAfterCommit(runId, c.traceCorrelationId(), requestedStrategy(c.policy()), receipt, false);
         events.publishEvent(new PlanningRunService.View(c.id(), c.week(), "SUCCEEDED", revision, null));
     }
 
@@ -369,7 +373,8 @@ public class PlanningWorkerTransactions {
                 ? runs.expireClaim(claim.id(), claim.token(), terminal, now)
                 : runs.finishWithTerminal(claim.id(), claim.token(), status, null, error, terminal, now);
         if (updated == 1) {
-            traceTerminalAfterCommit(context, claim.traceCorrelationId(), terminal, false);
+            traceTerminalAfterCommit(context, claim.traceCorrelationId(), requestedStrategy(claim.policy()),
+                    terminal, false);
             events.publishEvent(new PlanningRunService.View(claim.id(), claim.week(), status, null, error));
         }
     }
@@ -387,11 +392,15 @@ public class PlanningWorkerTransactions {
                 status, error, previous.actualStrategy(), null, previous.queueMillis(), previous.computeMillis(),
                 elapsed, previous.modelCalls(), previous.repairs(), previous.verifiedCandidates(),
                 previous.inputTokens(), previous.outputTokens(), previous.toolCalls(), previous.delegations(),
-                previous.usageAvailable());
+                previous.usageAvailable(), previous.generationAttempts());
+    }
+
+    private static PlanningStrategyType requestedStrategy(PlanningRunPolicy policy) {
+        return policy == null ? null : policy.strategy();
     }
 
     private void traceTerminalAfterCommit(TraceContext context, String correlationId,
-            PlanningRunTerminal terminal, boolean expiry) {
+            PlanningStrategyType requested, PlanningRunTerminal terminal, boolean expiry) {
         if (trace == null || !trace.isEnabled()) {
             return;
         }
@@ -401,26 +410,31 @@ public class PlanningWorkerTransactions {
                     @Override public void afterCommit() {
                         if (expiry) {
                             try {
-                                expiryTrace.execute(() -> recordTerminal(recorder, context, correlationId, terminal));
+                                expiryTrace.execute(() -> recordTerminal(recorder, context, correlationId,
+                                        requested, terminal));
                             } catch (RejectedExecutionException rejected) {
                                 LOG.warn("Operational expiry trace dropped: dispatcher unavailable or full");
                             }
                         } else {
-                            recordTerminal(recorder, context, correlationId, terminal);
+                            recordTerminal(recorder, context, correlationId, requested, terminal);
                         }
                     }
                 });
     }
 
     private void recordTerminal(TraceRecorder recorder, TraceContext context, String correlationId,
-            PlanningRunTerminal terminal) {
+            PlanningStrategyType requested, PlanningRunTerminal terminal) {
         try {
             var target = context == null ? recorder.startForPlanning(null, correlationId) : context;
             var values = new HashMap<String, Object>();
             values.put("outcome", terminal.outcome());
             values.put("termination", terminal.termination());
+            if (requested != null) {
+                values.put("requested_strategy", requested.name());
+            }
             if (terminal.actualStrategy() != null) {
                 values.put("strategy", terminal.actualStrategy().name());
+                values.put("actual_strategy", terminal.actualStrategy().name());
             }
             if (terminal.provenance() != null) {
                 values.put("provenance", terminal.provenance());
@@ -429,6 +443,7 @@ public class PlanningWorkerTransactions {
             values.put("compute_ms", terminal.computeMillis());
             values.put("elapsed_ms", terminal.elapsedMillis());
             values.put("model_calls", terminal.modelCalls());
+            values.put("generation_attempts", terminal.generationAttempts());
             values.put("repairs", terminal.repairs());
             values.put("candidates", terminal.verifiedCandidates());
             values.put("tokens_in", terminal.inputTokens());

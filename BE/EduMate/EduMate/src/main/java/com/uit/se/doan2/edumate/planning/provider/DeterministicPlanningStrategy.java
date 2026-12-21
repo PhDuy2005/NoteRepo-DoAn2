@@ -25,6 +25,9 @@ public class DeterministicPlanningStrategy implements PlanningStrategy {
         return false;
     }
     public PlanningEngine.Result execute(PlanningSnapshot snapshot, PlanningExecutionContext context) {
+        if (!context.tryStartDeterministic()) {
+            throw new IllegalStateException("DETERMINISTIC_BUDGET_UNAVAILABLE");
+        }
         PlanningEngine.Result result = PlanningEngine.generate(snapshot);
         if (!result.valid()) {
             throw new IllegalStateException("DETERMINISTIC_INVALID");
