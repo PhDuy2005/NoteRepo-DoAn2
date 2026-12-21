@@ -2,7 +2,7 @@
 
 ## W6.2 final closure status
 
-**READY FOR OWNER ACCEPTANCE.** Backend gate, frontend checks, isolated HTTP smoke, migration recovery and the supplemental W6 opt-in check passed. Owner acceptance remains pending. The MySQL commit acknowledgement limitation and best-effort expiry trace delivery remain open under [W6.2-CLOSE-01](#w62-final-closure--owner-decision-pending). See the [closure report](W6-generation/test-plan-report.md#w62-final-closure-test-report).
+**CLOSED.** The owner accepted the documented residual limitations on 2026-12-21. Backend gate, frontend checks, isolated HTTP smoke, migration recovery and the supplemental W6 opt-in check passed. The MySQL commit acknowledgement limitation and best-effort expiry trace delivery remain under [W6.2-CLOSE-01](#w62-final-closure--owner-decision). See the [closure report](W6-generation/test-plan-report.md#w62-final-closure-test-report).
 
 ## W6.2 — post-review remediation
 
@@ -41,8 +41,8 @@ Published on `w6` in commits `3e3f458`, `f962315`, and `ba2ae07`, based on `7851
 - [Minor ADR](W6-generation/minor-adr.md)
 - [Historical W6-F handoff](W6-generation/handoff-W6-F.md)
 
-## W6.2 final closure — owner decision pending
+## W6.2 final closure — owner decision
 
-The independent remediation verdict remains: F01, F02, F04 and F05 resolved within their intended scope; F03 mitigated. **ACCEPTED LIMITATION — pending owner approval:** MySQL commit acknowledgement within 60 seconds and bounded database lock waits are not guaranteed. The approved compute budget is 55 seconds and the execution deadline is 60 seconds from acceptance. Cancellation can depend on cooperation; neither deadline proves a strict commit-ack deadline. **ACCEPTED LIMITATION — pending owner approval:** expiry trace delivery is best effort and can be lost on saturation or shutdown. See the [finding evidence](W6-generation/test-plan-report.md#w62-post-review-remediation) and [AC assessment](W6-generation/acceptance-criteria.md#w62-post-review-remediation).
+The independent remediation verdict remains: F01, F02, F04 and F05 resolved within their intended scope; F03 mitigated. **OWNER-ACCEPTED LIMITATION:** MySQL commit acknowledgement within 60 seconds and bounded database lock waits are not guaranteed. The approved compute budget is 55 seconds and the execution deadline is 60 seconds from acceptance. Cancellation can depend on cooperation; neither deadline proves a strict commit-ack deadline. **OWNER-ACCEPTED LIMITATION:** expiry trace delivery is best effort and can be lost on saturation or shutdown. See the [finding evidence](W6-generation/test-plan-report.md#w62-post-review-remediation) and [AC assessment](W6-generation/acceptance-criteria.md#w62-post-review-remediation).
 
-**Decision W6.2-CLOSE-01 — OPEN; owner.** Accept these residual limitations for W6.2 closure, or keep acceptance pending and specify the additional guarantee required. Recommendation: accept the documented mitigation and best-effort trace delivery; consequence: neither strict database commit acknowledgement nor guaranteed expiry trace delivery is claimed. Source: independent remediation review; recorded 2026-12-21. The required local checks passed on the recorded implementation. The owner decision remains pending. Gate B v2 and performance remain NOT VERIFIED.
+**Decision W6.2-CLOSE-01 — ACCEPTED; owner; 2026-12-21.** The owner accepted both residual limitations and W6.2 closure by replying “oke” after they were explained in this conversation. Neither strict database commit acknowledgement nor guaranteed expiry trace delivery is claimed. The required local checks passed on the recorded implementation. Gate B v2 and performance remain NOT VERIFIED.

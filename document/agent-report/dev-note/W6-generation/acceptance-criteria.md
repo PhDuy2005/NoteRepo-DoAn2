@@ -2,7 +2,7 @@
 
 ## W6.2 final closure assessment
 
-Owner acceptance remains pending under [W6.2-CLOSE-01](../W6-generation.md#w62-final-closure--owner-decision-pending). AC03 remains PARTIAL. **ACCEPTED LIMITATION — pending owner approval:** MySQL commit acknowledgement and lock waits are not strictly bounded. The historical-catalog procedure passed on isolated MySQL 8.4.13. The supplemental W6 opt-in migration test also passed. AC07 remains PARTIAL. **ACCEPTED LIMITATION — pending owner approval:** expiry trace delivery remains best effort. Prior findings and the historical assessment below remain evidence, not final-tree gate results. See the [closure test report](test-plan-report.md#w62-final-closure-test-report).
+Owner accepted the residual limitations and W6.2 closure on 2026-12-21 under [W6.2-CLOSE-01](../W6-generation.md#w62-final-closure--owner-decision). AC03 remains PARTIAL. **OWNER-ACCEPTED LIMITATION:** MySQL commit acknowledgement and lock waits are not strictly bounded. The historical-catalog procedure passed on isolated MySQL 8.4.13. The supplemental W6 opt-in migration test also passed. AC07 remains PARTIAL. **OWNER-ACCEPTED LIMITATION:** expiry trace delivery remains best effort. Prior findings and the historical assessment below remain evidence, not final-tree gate results. See the [closure test report](test-plan-report.md#w62-final-closure-test-report).
 
 ## W6.2 post-review remediation
 
