@@ -1,6 +1,6 @@
 # Evidence
 
-[Chỉ mục W6.2](../W6.2-shared-harness.md). Khảo sát tĩnh tại `4f39d7e`.
+[Chỉ mục W6.2](../W6.2-shared-harness.md) · [Báo cáo closure hiện hành](../../dev-note/W6-generation/test-plan-report.md#w62-final-closure-test-report). Khảo sát tĩnh tại `4f39d7e`.
 
 | Bằng chứng | Hệ quả cho W6.2 |
 |---|---|

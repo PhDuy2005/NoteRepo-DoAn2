@@ -1,5 +1,11 @@
 # Evidence
 
+## W6.2 final closure evidence
+
+[Owner decision and residual risks](../W6-generation.md#w62-final-closure--owner-decision-pending) · [AC assessment](acceptance-criteria.md#w62-final-closure-assessment) · [Closure test report](test-plan-report.md#w62-final-closure-test-report). The tested implementation HEAD is `02e1cf23f123ad40a44a5d69e96e75d39b763bd9`. Closure changes are documentation and runbook only. The coordinator verifies the publication commit separately. The [MySQL 8.4 full gate](test-plan-report.md#w62-final-closure-test-report) passed. The supplemental W6 opt-in migration check passed. Owner acceptance remains pending. Earlier evidence remains historical.
+
+The [backend runbook](../../../../BE/EduMate/EduMate/README.md) documents controlled V7.1 recovery. The [note index](../W6-generation.md) records residual risk and the owner decision. The [AC assessment](acceptance-criteria.md) links current acceptance status. This evidence document records provenance, and the [test report](test-plan-report.md) records checks and outstanding gates.
+
 ## W6.2
 
 Baseline triển khai là `w6-temp` tại `cb56668`, commit ghi kế hoạch W6.2 đã duyệt. Thay đổi runtime gồm schema V9, policy lúc accept, baseline strategies, guard publication và nhãn trên Planner. [Báo cáo W6.2](test-plan-report.md#w62) ghi môi trường cô lập, lệnh thực tế, XML/log và kết quả. [Evidence trong plan](../../dev-plan/W6.2-shared-harness/evidence.md) giữ khảo sát trước triển khai.

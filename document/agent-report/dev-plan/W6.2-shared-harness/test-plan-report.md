@@ -1,6 +1,6 @@
 # Test Plan / Report
 
-[Chỉ mục W6.2](../W6.2-shared-harness.md)
+[Chỉ mục W6.2](../W6.2-shared-harness.md) · [Báo cáo closure hiện hành](../../dev-note/W6-generation/test-plan-report.md#w62-final-closure-test-report)
 
 ## Test Plan
 
