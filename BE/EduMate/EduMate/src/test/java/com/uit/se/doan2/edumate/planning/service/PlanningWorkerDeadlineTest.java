@@ -44,6 +44,55 @@ class PlanningWorkerDeadlineTest {
     private static final Instant BASE_TIME = Instant.parse("2026-12-14T00:00:00Z");
     private static final String AGENT_PROVENANCE = "AI";
     private static final String PARTIAL = "PARTIAL";
+    private static final String RULE_BASED = "RULE_BASED";
+    @Test
+    void multiAgentWithoutCandidateFallsBackToDeterministic() {
+        var fixture = fixture(BASE_TIME, BASE_TIME.plusSeconds(55), BASE_TIME.plusSeconds(60),
+                PlanningStrategyType.MULTI_AGENT);
+        var tx = mock(PlanningWorkerTransactions.class);
+        var provider = mock(PlanningProvider.class);
+        var strategy = mock(PlanningStrategy.class);
+        when(tx.claim()).thenReturn(fixture.claim());
+        when(tx.capture(fixture.claim())).thenReturn(fixture.capture());
+        when(provider.policyAvailable(fixture.claim().policy())).thenReturn(true);
+        when(provider.fallback(any(), isNull())).thenAnswer(inv -> PlanningEngine.generate(inv.getArgument(0)));
+        when(strategy.type()).thenReturn(PlanningStrategyType.MULTI_AGENT);
+        when(strategy.fallbackOnFailure()).thenReturn(true);
+        when(strategy.failureReason()).thenReturn("PROVIDER_FAILED");
+        var worker = new PlanningWorker(tx, provider, Clock.fixed(BASE_TIME, ZoneOffset.UTC),
+                List.of(strategy, new DeterministicPlanningStrategy()), mock(TraceRecorder.class));
+        try {
+            worker.poll();
+            var terminal = ArgumentCaptor.forClass(PlanningRunTerminal.class);
+            verify(tx).publish(eq(fixture.claim()), eq(fixture.capture()), any(), isNull(), terminal.capture());
+            assertEquals("FALLBACK", terminal.getValue().outcome());
+            assertEquals(PlanningStrategyType.DETERMINISTIC, terminal.getValue().actualStrategy());
+            assertEquals(RULE_BASED, terminal.getValue().provenance());
+        } finally {
+            worker.shutdown();
+        }
+    }
+    @Test
+    void unavailableMultiAgentPolicyFailsBeforeCaptureOrProviderCall() {
+        var fixture = fixture(BASE_TIME, BASE_TIME.plusSeconds(55), BASE_TIME.plusSeconds(60),
+                PlanningStrategyType.MULTI_AGENT);
+        var tx = mock(PlanningWorkerTransactions.class);
+        var provider = mock(PlanningProvider.class);
+        var strategy = mock(PlanningStrategy.class);
+        when(tx.claim()).thenReturn(fixture.claim());
+        when(strategy.type()).thenReturn(PlanningStrategyType.MULTI_AGENT);
+        when(provider.policyAvailable(fixture.claim().policy())).thenReturn(false);
+        var worker = new PlanningWorker(tx, provider, Clock.fixed(BASE_TIME, ZoneOffset.UTC),
+                List.of(strategy), mock(TraceRecorder.class));
+        try {
+            worker.poll();
+            verify(tx).fail(eq(fixture.claim()), eq("POLICY_UNAVAILABLE"), isNull(), isNull());
+            verify(tx, never()).capture(any());
+            verify(strategy, never()).execute(any(), any());
+        } finally {
+            worker.shutdown();
+        }
+    }
     @Test
     void expiredComputeWindowFallsBackWithoutStartingWorkflow() {
         var now = Instant.parse("2026-12-14T00:00:55Z");
@@ -67,7 +116,7 @@ class PlanningWorkerDeadlineTest {
             verify(tx).publish(eq(fixture.claim()), eq(fixture.capture()), any(), isNull(), terminal.capture());
             assertEquals("FALLBACK", terminal.getValue().outcome());
             assertEquals(PlanningStrategyType.DETERMINISTIC, terminal.getValue().actualStrategy());
-            assertEquals("RULE_BASED", terminal.getValue().provenance());
+            assertEquals(RULE_BASED, terminal.getValue().provenance());
         } finally {
             worker.shutdown();
         }
@@ -161,7 +210,7 @@ class PlanningWorkerDeadlineTest {
         when(tx.capture(any())).thenReturn(fixture.capture());
         when(provider.policyAvailable(any())).thenReturn(true);
         when(strategy.type()).thenReturn(type);
-        when(strategy.provenance()).thenReturn(type == PlanningStrategyType.WORKFLOW ? "AI" : "RULE_BASED");
+        when(strategy.provenance()).thenReturn(type == PlanningStrategyType.WORKFLOW ? "AI" : RULE_BASED);
         when(strategy.usesModel()).thenReturn(type == PlanningStrategyType.WORKFLOW);
         var interrupted = new CountDownLatch(1);
         when(strategy.execute(any(), any())).thenAnswer(inv -> {
@@ -184,7 +233,7 @@ class PlanningWorkerDeadlineTest {
             assertEquals(PARTIAL, terminal.getValue().outcome());
             assertEquals(1, terminal.getValue().verifiedCandidates());
             assertEquals(type, terminal.getValue().actualStrategy());
-            assertEquals(type == PlanningStrategyType.WORKFLOW ? "AI" : "RULE_BASED",
+            assertEquals(type == PlanningStrategyType.WORKFLOW ? "AI" : RULE_BASED,
                     terminal.getValue().provenance());
             verify(provider, never()).fallback(any(), any());
         } finally {
@@ -216,7 +265,7 @@ class PlanningWorkerDeadlineTest {
         when(tx.capture(any())).thenReturn(fixture.capture());
         when(provider.policyAvailable(any())).thenReturn(true);
         when(strategy.type()).thenReturn(type);
-        when(strategy.provenance()).thenReturn(type == PlanningStrategyType.WORKFLOW ? "AI" : "RULE_BASED");
+        when(strategy.provenance()).thenReturn(type == PlanningStrategyType.WORKFLOW ? "AI" : RULE_BASED);
         when(strategy.usesModel()).thenReturn(type == PlanningStrategyType.WORKFLOW);
         when(strategy.failureReason()).thenReturn(type == PlanningStrategyType.WORKFLOW
                 ? "PROVIDER_FAILED" : "PLAN_INVALID");
@@ -343,11 +392,13 @@ class PlanningWorkerDeadlineTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void submitAtDeadlineUsesOnlyTheDecisionAcceptedBeforeCutoff(boolean submitBeforeCutoff) {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"SINGLE_AGENT,true", "SINGLE_AGENT,false",
+            "MULTI_AGENT,true", "MULTI_AGENT,false"})
+    void submitAtDeadlineUsesOnlyTheDecisionAcceptedBeforeCutoff(
+            PlanningStrategyType type, boolean submitBeforeCutoff) {
         var cutoff = BASE_TIME.plusSeconds(55);
-        var fixture = fixture(BASE_TIME, cutoff, BASE_TIME.plusSeconds(60), PlanningStrategyType.SINGLE_AGENT,
+        var fixture = fixture(BASE_TIME, cutoff, BASE_TIME.plusSeconds(60), type,
                 List.of(new TaskDemand(1, 1, LocalDate.of(2026, 12, 14).atTime(18, 0), 30, 60, 0)));
         var snapshot = fixture.capture().inputs().snapshot();
         var start = snapshot.weekStart().atTime(9, 0);
@@ -364,16 +415,22 @@ class PlanningWorkerDeadlineTest {
         when(tx.claim()).thenReturn(fixture.claim());
         when(tx.capture(fixture.claim())).thenReturn(fixture.capture());
         when(provider.policyAvailable(fixture.claim().policy())).thenReturn(true);
-        when(strategy.type()).thenReturn(PlanningStrategyType.SINGLE_AGENT);
+        when(strategy.type()).thenReturn(type);
         when(strategy.provenance()).thenReturn(AGENT_PROVENANCE);
         when(strategy.usesModel()).thenReturn(true);
         when(strategy.execute(any(), any())).thenAnswer(inv -> {
             PlanningExecutionContext context = inv.getArgument(1);
-            assertTrue(context.tryStartAgentTool(context.tryStartAgentStep(), true).allowed());
+            if (type == PlanningStrategyType.SINGLE_AGENT) {
+                assertTrue(context.tryStartAgentTool(context.tryStartAgentStep(), true).allowed());
+            }
             assertTrue(context.registerCandidate(first));
-            assertTrue(context.tryStartAgentTool(context.tryStartAgentStep(), true).allowed());
+            if (type == PlanningStrategyType.SINGLE_AGENT) {
+                assertTrue(context.tryStartAgentTool(context.tryStartAgentStep(), true).allowed());
+            }
             assertTrue(context.registerCandidate(chosen));
-            assertTrue(context.tryStartAgentTool(context.tryStartAgentStep(), false).allowed());
+            if (type == PlanningStrategyType.SINGLE_AGENT) {
+                assertTrue(context.tryStartAgentTool(context.tryStartAgentStep(), false).allowed());
+            }
             if (!submitBeforeCutoff) {
                 current.set(cutoff);
             }
@@ -395,11 +452,12 @@ class PlanningWorkerDeadlineTest {
         }
     }
 
-    @Test
-    void partialRecoveryChoosesTheHigherVerifiedPriorityVector() {
+    @ParameterizedTest
+    @EnumSource(value = PlanningStrategyType.class, names = {"SINGLE_AGENT", "MULTI_AGENT"})
+    void partialRecoveryChoosesTheHigherVerifiedPriorityVector(PlanningStrategyType type) {
         var midnight = BASE_TIME.atOffset(ZoneOffset.UTC).toLocalDateTime();
         var fixture = fixture(BASE_TIME, BASE_TIME.plusSeconds(55), BASE_TIME.plusSeconds(60),
-                PlanningStrategyType.SINGLE_AGENT, List.of(new TaskDemand(1, 1, midnight.plusMinutes(90), 30, 90, 0)));
+                type, List.of(new TaskDemand(1, 1, midnight.plusMinutes(90), 30, 90, 0)));
         var snapshot = fixture.capture().inputs().snapshot();
         // Preferred 60-minute W5 session leaves a 15-minute fragment after the break.
         var lower = PlanningEngine.generate(snapshot);
@@ -415,7 +473,7 @@ class PlanningWorkerDeadlineTest {
         when(tx.claim()).thenReturn(fixture.claim());
         when(tx.capture(fixture.claim())).thenReturn(fixture.capture());
         when(provider.policyAvailable(fixture.claim().policy())).thenReturn(true);
-        when(strategy.type()).thenReturn(PlanningStrategyType.SINGLE_AGENT);
+        when(strategy.type()).thenReturn(type);
         when(strategy.provenance()).thenReturn(AGENT_PROVENANCE);
         when(strategy.usesModel()).thenReturn(true);
         when(strategy.execute(any(), any())).thenAnswer(invocation -> {
@@ -438,6 +496,62 @@ class PlanningWorkerDeadlineTest {
             assertEquals(2, terminal.getValue().verifiedCandidates());
             assertEquals(higher.allocations(), proposal.getValue().allocations());
             verify(provider, never()).fallback(any(), any());
+        } finally {
+            worker.shutdown();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void multiAgentRescuePreservesFirstFailureAndBreaksTiesByGrantOrder(boolean finishAfterCutoff) {
+        var fixture = fixture(BASE_TIME, BASE_TIME.plusSeconds(55), BASE_TIME.plusSeconds(60),
+                PlanningStrategyType.MULTI_AGENT, List.of(new TaskDemand(1, 1,
+                        LocalDate.of(2026, 12, 14).atTime(18, 0), 30, 60, 0)));
+        var snapshot = fixture.capture().inputs().snapshot();
+        var start = snapshot.weekStart().atTime(9, 0);
+        var firstAllocation = new Allocation(1, 1, start, start.plusHours(1), false, false);
+        var secondAllocation = new Allocation(1, 1, start.plusHours(2), start.plusHours(3), false, false);
+        var firstGranted = PlanningEngine.validate(snapshot, List.of(firstAllocation));
+        var secondGranted = PlanningEngine.validate(snapshot, List.of(secondAllocation));
+        assertTrue(firstGranted.valid());
+        assertTrue(secondGranted.valid());
+        assertEquals(0, PlanningEngine.comparePriority(snapshot, firstGranted, secondGranted));
+        var tx = mock(PlanningWorkerTransactions.class);
+        var provider = mock(PlanningProvider.class);
+        var strategy = mock(PlanningStrategy.class);
+        var now = new AtomicReference<>(BASE_TIME);
+        var clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> now.get());
+        when(tx.claim()).thenReturn(fixture.claim());
+        when(tx.capture(fixture.claim())).thenReturn(fixture.capture());
+        when(provider.policyAvailable(fixture.claim().policy())).thenReturn(true);
+        when(strategy.type()).thenReturn(PlanningStrategyType.MULTI_AGENT);
+        when(strategy.provenance()).thenReturn(AGENT_PROVENANCE);
+        when(strategy.usesModel()).thenReturn(true);
+        when(strategy.execute(any(), any())).thenAnswer(invocation -> {
+            PlanningExecutionContext context = invocation.getArgument(1);
+            assertTrue(context.registerCandidate(secondGranted, 2));
+            assertTrue(context.registerCandidate(firstGranted, 1));
+            context.recordStopReason("DELEGATION_FAILED");
+            assertFalse(context.registerCandidate(firstGranted, 3));
+            if (finishAfterCutoff) {
+                now.set(BASE_TIME.plusSeconds(55));
+            }
+            return null;
+        });
+        var worker = new PlanningWorker(tx, provider, clock,
+                List.of(strategy), mock(TraceRecorder.class));
+        try {
+            worker.poll();
+            var proposal = ArgumentCaptor.forClass(PlanningProvider.Result.class);
+            var terminal = ArgumentCaptor.forClass(PlanningRunTerminal.class);
+            verify(tx).publish(eq(fixture.claim()), eq(fixture.capture()), proposal.capture(),
+                    isNull(), terminal.capture());
+            assertEquals(PARTIAL, terminal.getValue().outcome());
+            assertEquals("DELEGATION_FAILED", terminal.getValue().termination());
+            assertEquals(PlanningStrategyType.MULTI_AGENT, terminal.getValue().actualStrategy());
+            assertEquals(AGENT_PROVENANCE, terminal.getValue().provenance());
+            assertEquals(firstGranted.allocations(), proposal.getValue().allocations());
         } finally {
             worker.shutdown();
         }
@@ -505,7 +619,8 @@ class PlanningWorkerDeadlineTest {
                 "v1", 180, 60, "MORNING", List.of(), tasks, List.of());
         var policy = new PlanningRunPolicy(type, accepted, compute, execution, 3,
                 "provider", "model", "route", "prompt", "hash", "v1",
-                type == PlanningStrategyType.SINGLE_AGENT ? AgentPolicy.current() : null);
+                type == PlanningStrategyType.SINGLE_AGENT || type == PlanningStrategyType.MULTI_AGENT
+                        ? AgentPolicy.current() : null);
         var claim = new PlanningWorkerTransactions.Claim(1, 1, week, "token", execution, policy, accepted);
         return new Fixture(claim, new PlanningWorkerTransactions.Captured(
                 new PlanningSnapshotService.Result(1, null, List.of(), snapshot), null));

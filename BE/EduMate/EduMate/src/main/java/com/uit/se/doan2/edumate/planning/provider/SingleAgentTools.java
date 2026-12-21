@@ -92,11 +92,13 @@ final class SingleAgentTools {
     private final List<PlanningAgentFacts.Demand> demands;
     private final Map<Tool, ToolCallback> callbacks = new EnumMap<>(Tool.class);
     private final Map<String, PlanningEngine.Result> candidates = new HashMap<>();
+    private final Map<String, List<String>> attempts = new HashMap<>();
     private PlanningEngine.Result baseline;
     private PlanningEngine.Result submitted;
     private int callbacksStarted;
     private String lastError;
     private String lastFingerprint;
+    private int grantOrder;
 
     SingleAgentTools(PlanningSnapshot snapshot, PlanningExecutionContext context) {
         if (snapshot.tasks().size() > 512 || snapshot.unavailable().size() > 1024
@@ -143,6 +145,31 @@ final class SingleAgentTools {
         return List.copyOf(callbacks.values());
     }
 
+    List<ToolCallback> plannerCallbacks() {
+        return List.of(callbacks.get(Tool.DEMAND), callbacks.get(Tool.CAPACITY),
+                callbacks.get(Tool.BASELINE), callbacks.get(Tool.VALIDATE));
+    }
+
+    synchronized PlanningEngine.Result candidate(String reference) {
+        return candidates.get(reference);
+    }
+
+    synchronized Map<String, Object> repairContext(String reference) {
+        var candidate = candidates.get(reference);
+        if (candidate != null) {
+            var rows = candidate.allocations().stream()
+                    .filter(a -> names.containsKey(a.taskId()) && !a.pinned() && !a.checkedIn())
+                    .map(a -> Map.of("task", names.get(a.taskId()),
+                            "start", java.time.Duration.between(origin, a.start()).toMinutes(),
+                            "end", java.time.Duration.between(origin, a.end()).toMinutes())).toList();
+            return Map.of("candidateRef", reference, "allocations", rows,
+                    "warnings", candidate.warnings().stream().map(PlanningEngine.Finding::code)
+                            .distinct().sorted().toList());
+        }
+        var violations = attempts.get(reference);
+        return violations == null ? null : Map.of("attemptRef", reference, "violations", violations);
+    }
+
     String userContext() {
         String preferredPeriod = snapshot.preferredPeriod();
         return JSON.writeValueAsString(Map.of(
@@ -155,6 +182,15 @@ final class SingleAgentTools {
 
     String dispatch(Tool tool, String arguments) {
         return callbacks.get(tool).call(arguments);
+    }
+
+    synchronized String dispatchPlanner(Tool tool, String arguments, int ordinal) {
+        grantOrder = ordinal;
+        try {
+            return invoke(tool, arguments);
+        } finally {
+            grantOrder = 0;
+        }
     }
 
     String lastError() {
@@ -173,7 +209,7 @@ final class SingleAgentTools {
         return callbacksStarted;
     }
 
-    private String invoke(Tool tool, String arguments) {
+    private synchronized String invoke(Tool tool, String arguments) {
         callbacksStarted++;
         JsonNode parsed = parse(arguments);
         String fingerprint = parsed == null ? SingleAgentLoop.malformedArguments(arguments)
@@ -270,10 +306,13 @@ final class SingleAgentTools {
             String code = "VALIDATION_FAILED";
             var violations = verified.violations().stream().map(PlanningEngine.Finding::code)
                     .distinct().sorted().toList();
+            String attemptRef = "a_" + UUID.randomUUID();
+            attempts.put(attemptRef, violations);
             return new Reply(code, Map.of(CODE, code, "violations", violations,
+                    "attemptRef", attemptRef,
                     "minimumCutoff", PlanningProviderRows.cutoffMinute(origin, snapshot.cutoff())));
         }
-        if (!context.registerCandidate(verified)) {
+        if (!(grantOrder > 0 ? context.registerCandidate(verified, grantOrder) : context.registerCandidate(verified))) {
             return Reply.error(COMPUTE_DEADLINE);
         }
         String reference = "c_" + UUID.randomUUID();

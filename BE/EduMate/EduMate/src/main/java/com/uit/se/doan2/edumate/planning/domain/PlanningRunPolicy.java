@@ -7,7 +7,12 @@ public record PlanningRunPolicy(
         PlanningStrategyType strategy, Instant acceptedAt, Instant computeDeadline,
         Instant executionDeadline, int repairCap, String provider, String model,
         String routeIdentity, String promptVersion, String promptHash, String rulesVersion,
-        AgentPolicy agentPolicy) {
+        AgentPolicy agentPolicy, MultiAgentPolicy multiAgentPolicy) {
+
+    public record MultiAgentPolicy(String version, int maxModelCalls, int maxToolCalls,
+            int maxDelegations, int maxSupervisorTurns, int maxPlannerTurns, int maxCriticTurns,
+            int maxPlannerDelegations, int maxCriticDelegations, int appSlots) {
+    }
 
     public record AgentPolicy(String version, int maxSteps, int maxOutputTokens,
             int maxToolBytes, int maxHistoryBytes, int maxResponseBytes, int maxAllocations,
@@ -30,8 +35,16 @@ public record PlanningRunPolicy(
     public PlanningRunPolicy(PlanningStrategyType strategy, Instant acceptedAt,
             Instant computeDeadline, Instant executionDeadline, int repairCap, String provider,
             String model, String routeIdentity, String promptVersion, String promptHash,
+            String rulesVersion, AgentPolicy agentPolicy) {
+        this(strategy, acceptedAt, computeDeadline, executionDeadline, repairCap, provider, model,
+                routeIdentity, promptVersion, promptHash, rulesVersion, agentPolicy, null);
+    }
+
+    public PlanningRunPolicy(PlanningStrategyType strategy, Instant acceptedAt,
+            Instant computeDeadline, Instant executionDeadline, int repairCap, String provider,
+            String model, String routeIdentity, String promptVersion, String promptHash,
             String rulesVersion) {
         this(strategy, acceptedAt, computeDeadline, executionDeadline, repairCap, provider, model,
-                routeIdentity, promptVersion, promptHash, rulesVersion, null);
+                routeIdentity, promptVersion, promptHash, rulesVersion, null, null);
     }
 }

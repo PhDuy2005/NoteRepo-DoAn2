@@ -1,5 +1,110 @@
 # Test Plan / Report
 
+## W6.4
+
+### Test Plan
+
+[T1–T12 in the approved W6.4 plan](../../dev-plan/W6.4-multi-agent/test-plan-report.md#test-plan). This report records only checks actually run; T10/T12 and database-backed portions remain separate gates. The [plan index](../../dev-plan/W6.4-multi-agent.md), [plan Evidence](../../dev-plan/W6.4-multi-agent/evidence.md), and [W6 dev-note index](../W6-generation.md) link to this implementation report.
+
+### Test Report
+
+Environment: Windows workspace, Java 21/Gradle wrapper, Node/Vitest from `FE`, isolated MySQL 8.4.13 test catalogs and loopback fixture provider. No external provider canary was configured.
+
+| Check | Result | Command and evidence |
+|---|---|---|
+| Focused budget, orchestration, policy, deadline/rescue tests | **PASS** | `cd BE/EduMate/EduMate; .\\gradlew.bat test --tests '*PlanningBudgetPlannerTest' --tests '*MultiAgentPlanningStrategyTest' --tests '*PlanningRunAcceptPolicyTest' --tests '*PlanningWorkerDeadlineTest' --no-daemon --console=plain`; exit 0, `BUILD SUCCESSFUL`. XML under `BE/EduMate/EduMate/build/test-results/test/`. Covers tool grant invocation uniqueness, ceilings, atomic batch reject/release, native scripted supervisor/planner/critic success and parallel transport overlap, policy acceptance/replay and worker cutoff/rescue cases in the included classes. |
+| Post-fix focused suite | **PASS** | After trace-event fix, `.\gradlew.bat checkstyleMain checkstyleTest pmdMain pmdTest bootJar test --tests '*MultiAgent*Test' --tests '*SingleAgent*Test' --tests '*PlanningBudgetPlannerTest' --tests '*PlanningRunAcceptPolicyTest' --tests '*PlanningWorkerDeadlineTest' --no-daemon --console=plain`; `BUILD SUCCESSFUL`, 93 tests, 0 failures/errors, 1 canary skip. All four static report XMLs have 0 errors; fresh JAR 20:08:34. |
+| Final static/full backend gate | **PASS (MySQL 8.4.13 fixture scope)** | After AC08 trace fix, `clean check bootJar --continue --offline --no-daemon --console=plain`; `BUILD SUCCESSFUL` in 3m15s. UTC XML: 374 tests, 0 failures/errors, 9 skips, 65 class reports at `.tmp/w64-final-8.4-ac08-xml/`. Checkstyle main/test and PMD main/test have 0 errors. Fresh JAR timestamp 2026-12-21 20:40:58; `W6_UPGRADE_DB_URL` unset and migration verified separately on empty 13393. |
+| FE unit suite | **PASS** | `npm.cmd test`; 32 files, 241 tests passed. |
+| FE type check | **PASS** | `npm.cmd run type-check`; exit 0. |
+| FE production build | **PASS** | `npm.cmd run build`; Vite transformed 1102 modules and completed. |
+| Existing Single-Agent regression suite | **PASS (rerun after null-trace fix)** | `cd BE/EduMate/EduMate; .\\gradlew.bat test --tests '*SingleAgent*Test' --no-daemon --console=plain`; exit 0. This rerun resolves the 10 failures seen in the earlier full gate. |
+| Fresh executable artifact | **PASS** | `cd BE/EduMate/EduMate; .\\gradlew.bat bootJar --no-daemon --console=plain`; exit 0 after the null-trace fix. |
+| Refreshed Checkstyle/PMD | **PASS** | Current Checkstyle main/test and PMD main/test all pass; reports are under `BE/EduMate/EduMate/build/reports/{checkstyle,pmd}/{main,test}.xml`. |
+| Isolated MySQL integration | **PASS (8.4.13 fixture scope)** | Full suite uses isolated 13391 with UTC; separate W6 migration runs on empty 13393. Never run this destructive empty-catalog migration test against the populated main DB. |
+| MySQL 8.4 migration test | **PASS** | `PlanningRunMigrationIntegrationTest` with UTC and empty isolated 13393, forced rerun: 1 test, 0 failures, 0 skips. The populated 13392 schema was not reset; the test is an opt-in skip during the full gate. |
+| Jar HTTP/SSE and Apply smoke | **PASS (MySQL 8.4)** | Fresh jar 2026-12-21 19:06:30. Runs 778 SUCCESS/MULTI_AGENT, 779 PARTIAL/MULTI_AGENT, 780 FALLBACK/DETERMINISTIC; receipts and SSE verified against isolated MySQL 8.4.13. |
+| Browser workflow | **PASS (MySQL 8.4)** | Browser run 777 / revision 181. Same run was RUNNING before reload, SSE reconnect observed, one POST, week switch, explicit Apply/reload, then logout/login as another account in the same browser session. Harness waits for QUEUED→RUNNING and the post-login dashboard. |
+| Provider canary | **NOT RUN** | T12 was not executed; capability and provider-side cancellation remain NOT VERIFIED. |
+| Full backend gates | **PASS (8.4.13 fixture scope)** | 374 tests, 0 failures/errors, 9 skips; Checkstyle, PMD and bootJar passed on current source. |
+
+#### W6.4 T1–T12 status
+
+| ID | Status | Evidence boundary |
+|---|---|---|
+| T1 | **PASS (fixture/source scope)** | `acceptedPolicyDetectsProviderModelAndRouteChanges` covers provider, model, and route drift for MULTI_AGENT as well as existing strategies. Multi-Agent tests reject promptVersion, promptHash, rulesVersion, model-call budget drift, missing policy and invalid appSlots. `PlanningProvider.policyAvailable` compares the whole frozen policy; `MultiAgentPlanningStrategy.promptHash` includes the role prompts and delegation/submit tool schemas. MySQL 8.4 migration on empty port 13393 passes 1/1 for V9/V10 legacy policy/default handling. |
+| T2 | **PASS (fixture scope)** | Native HTTP strategy fixture covers Supervisor-directed Planner submission and Planner → Critic → Planner; focused strategy class passes. No live provider evidence. |
+| T3 | **PASS (fixture scope, repeated)** | The earlier false readiness came from decrementing the latch twice in a Planner handler. It now decrements once per handler, waits for Planner repair turn 1 plus Critic, and asserts reversed completion order. Three isolated executions passed. A separate sequential Planner/Critic/Planner case verifies no overlap. `.tmp/w64-overlap-spans.json` contains sanitized role/start/end values showing actual transport overlap. |
+| T4 | **PASS (fixture scope)** | Initial plus three Planner reservations and fifth-call denial, shared model/tool/proposal caps, last-grant contention, invocation-scoped tool grants and atomic batch rollback are directly tested. |
+| T5 | **PASS (fixture/source scope)** | Shared app-slot contention, mid-batch executor rejection and rollback, pre-start rejection, active-child shutdown, and targeted transport cancellation have tests. [PlanningWorker](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorker.java) calls capture, compute, and publish in sequence; [PlanningWorkerTransactions](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorkerTransactions.java) owns separate capture/publish transactions, so model and child requests run outside a DB transaction. |
+| T6 | **PASS (fixture scope)** | Fixed clock at acceptedAt+52 proves 3 seconds remain and grants a Multi-Agent call; compute cutoff at 55 denies further grants. Worker tests cover candidate submission at cutoff, late callbacks, rescue, and no publication after execution deadline at 60. |
+| T7 | **PASS (fixture scope)** | Worker/native tests cover rescue priority and stable tie order, no-candidate deterministic fallback, and Critic failure. T10 HTTP/SSE run 2327 / revision 537 is the actual worker SUCCESS-to-PARTIAL case after Critic HTTP 500, with one verified candidate, `DELEGATION_FAILED`, and Apply. |
+| T8 | **PASS (fixture scope)** | MySQL tests cover concurrent same-owner/key replay of an existing Workflow run after switching the requester to MULTI_AGENT (both requests return the one existing run), Multi-Agent profile input drift, task archive, availability insertion, active/draft pointer drift, and late publish after lease expiry. All stale cases create no revision; separate V9/V10 migration on empty 13393 passes. |
+| T9 | **PASS (fixture scope)** | Native malformed batch and role/ref isolation tests pass. Post-fix trace-enabled 8.4 run 2851/revision 699 matched 3 provider requests, 3 model/transport spans, 3 `tool_call started` events (2 Supervisor, 1 Planner), one delegation, and receipt counters; privacy marker scan found no synthetic private/payload fields. Red artifact from run 2850 is preserved separately. |
+| T10 | **PASS (local fixture scope)** | MySQL 8.4.13 jar runs 778–780 covered SUCCESS/PARTIAL/FALLBACK with actual strategy receipts and SSE. Browser run 777 covered RUNNING before reload, reconnect, week switch, explicit Apply/reload, and another account in the same browser session. No external provider/browser deployment claim. |
+| T11 | **PASS (local fixture scope)** | MySQL 8.4.13 UTC full backend suite after AC08 trace fix: 374 tests, 0 failures/errors, 9 skips. Checkstyle main/test, PMD main/test and bootJar pass; migration passed separately on empty 13393. FE test/type/build pass. |
+| T12 | **NOT RUN** | No provider canary; OpenAI-compatible/Ollama capability and provider-side cancellation remain NOT VERIFIED. |
+
+#### AC01–AC09 evidence audit
+
+| AC | Status | Direct evidence and boundary |
+|---|---|---|
+| AC01 | **PASS (fixture/source scope)** | Frozen Multi-Agent policy rejects provider/model/route, prompt version/hash, rules version, model-call budget drift, missing policy and invalid appSlots. Whole-record policy equality binds every budget cap; the role prompt and tool schemas are included in the frozen hash. The V9/V10 migration and old/default workflow policy behavior pass separately. |
+| AC02 | **PASS (fixture scope)** | Native HTTP strategy fixture exercises distinct Supervisor tool paths, Planner/Critic/Planner sequence, verified submit, and real Planner/Critic transport overlap. T10 adds local HTTP/SSE/browser success. No live provider claim. |
+| AC03 | **PASS (fixture scope)** | Planner-only allocation, Critic-only feedback, Supervisor verified-ref submission, wrong role, unknown/cross-run ref, extra arguments, malformed batch and DTO arguments are directly covered. T7 adds real Critic HTTP failure after a valid candidate. |
+| AC04 | **PASS (fixture/source scope)** | Policy limits, last-grant competition, initial plus three Planner proposals, atomic batch rollback, app-slot contention, executor rejection, shutdown and transport cancellation are tested. The [worker flow](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorker.java) computes between separate capture and publish transactions in [worker transaction service](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorkerTransactions.java), keeping model/child requests outside a DB transaction. |
+| AC05 | **PASS (fixture scope)** | Fixed clock at acceptedAt+52 proves 3 seconds remain; compute cutoff at 55 rejects further grants. Worker tests cover cutoff submission, late callbacks, rejection after execution deadline at 60, and no late publish. |
+| AC06 | **PASS (fixture scope)** | Stable rescue ordering, equal-priority tie order, no-candidate deterministic fallback, Critic HTTP failure to PARTIAL, actual strategy/provenance receipts, and W5 validation are covered by worker tests and T10 run 2327 / revision 537. |
+| AC07 | **PASS (fixture scope)** | Multi-Agent double publish creates one draft; input, task archive and availability changes discard publication. Shared worker tests cover active/draft pointer and lease changes. T10 verifies SSE recovery, owner isolation, explicit Apply and active-plan persistence; FE regressions pass. |
+| AC08 | **PASS (fixture scope)** | Post-fix run 2851/revision 699 matched provider/trace/receipt: modelCalls=3, toolCalls=3, delegation=1, input/output tokens=24/9 and usageAvailable=true; correlation DB row matched. Three trace tool events carry allowlisted role/IDs/time/counters/status only. Seven synthetic sensitive/payload markers were absent. The pre-fix gap (run 2850: 0 tool events vs receipt 3) and red artifact remain documented; this pass applies to the repaired source and fresh joined runtime. |
+| AC09 | **NOT VERIFIED** | Provider capability canary was not configured or run. OpenAI-compatible/Ollama malformed arguments, concurrency, and provider-side cancellation are unverified. |
+
+The final focused and full suites include the latest W6.4 test changes. The full-suite XML records nine skips: four opt-in canary tests, one unconfigured provider corpus test, one unconfigured provider spike, and three legacy empty-catalog migration tests. W6.4's V9/V10 migration was run separately against empty isolated MySQL 8.4.13 port 13393 and passed 1/1. The T10 jar (19:06:30) predates only later test-only changes; production sources were stable before it was built. See the [W6.4 index](../W6-generation.md#w64--multi-agent-for-generate-in-progress) and [plan acceptance criteria](../../dev-plan/W6.4-multi-agent/acceptance-criteria.md) for the remaining verification boundary.
+
+## W6.4 review remediation
+
+### Test Plan
+
+Run focused Multi-Agent, Single-Agent, budget and worker regressions. Run the clean backend gate against an isolated MySQL catalog, the native fixture with HTTP/SSE and browser Apply, and the three FE regression commands. See the [approved W6.4 test plan](../../dev-plan/W6.4-multi-agent/test-plan-report.md#test-plan) for the underlying acceptance checks.
+
+### Test Report
+
+Reviewed baseline `a24343cf2710a44103e924852f5024064547a0f2`. The baseline Critic business rejection reproduction ran via `node BE/EduMate/EduMate/scripts/w64-sse-http.cjs http://127.0.0.1:18184` with the `CRITIC_BUSINESS_FAILURE` fixture and the prior jar. **FAIL** against the required `PARTIAL` outcome. Run 3243 published `SUCCESS / COMPLETED` with `MULTI_AGENT / AI`. Its trace records five model calls and five tool calls. The provider recorded five requests and sent five tool responses. Artifact `.tmp/w64-red2-trace/`.
+
+Using the same baseline jar and HTTP/SSE command with `FEEDBACK_REPAIR`, run 3244 ended `PARTIAL / SUPERVISOR_STOPPED`. The fixture saw five requests and four tool responses, with zero feedback deliveries and no second Planner invocation. **FAIL** against the required feedback repair. Artifact `.tmp/w64-red2-trace/`.
+
+- **FAIL → PASS, worker first cause.** `PlanningWorkerDeadlineTest.multiAgentRescuePreservesFirstFailureAndBreaksTiesByGrantOrder` failed before the worker fix when the clock reached cutoff after recording `DELEGATION_FAILED`. The completed compute call returned `COMPUTE_DEADLINE_EXCEEDED` instead. Both parameterized cases passed in the first clean gate after the fix, with `PARTIAL`, the first-granted candidate, `MULTI_AGENT` and `AI`. Red log `.tmp/w64-remediation-worker-red.log` and post-fix XML `.tmp/w64-remediation-first-gate-xml/`.
+- **FAIL, first clean backend gate.** `.\gradlew.bat clean check bootJar --continue --no-daemon --console=plain` from `BE/EduMate/EduMate` on isolated MySQL 8.4.13 `127.0.0.1:13391/app_test` with JVM UTC. Tests recorded 373 passed, zero failed, and nine skipped. The jar, Checkstyle main/test, and PMD test passed. PMD main reported two duplicate literals in `MultiAgentPlanningStrategy`. Log `.tmp/w64-remediation-backend-gate.log`.
+- **PASS, FE.** `npm.cmd test` passed 241 tests across 32 files. `npm.cmd run type-check` and `npm.cmd run build` both exited zero. Commands ran from `FE`.
+- **PASS, final clean backend gate.** `.\gradlew.bat clean check bootJar --continue --no-daemon --console=plain` on the same isolated MySQL and UTC JVM, with `W6_UPGRADE_DB_URL` unset. Gradle completed in 2m49s. The 66 JUnit reports contain 388 tests, 379 passed, zero failures or errors and nine skips. Checkstyle main/test, PMD main/test, and `bootJar` passed. The skip set matches the initial W6.4 gate, with four opt-in native canaries, two unconfigured provider checks and three legacy empty-catalog migration tests. Log `.tmp/w64-remediation-final-gate.log` and XML `.tmp/w64-remediation-final-xml/`.
+
+| Finding | Regression tests in the final gate |
+|---|---|
+| F01 | `MultiAgentPlanningStrategyTest.failedCriticStopsBeforeSupervisorCanSubmit`, `criticBusinessErrorsAreDelegationFailuresButPlannerValidationIsRecoverable`, `MultiAgentCriticFailureTest`, and the worker cutoff regression above. |
+| F02 and F03 | `MultiAgentSequentialTest.supervisorRunsPlannerCriticPlannerInOrderWithIsolatedHistories` inspects the native Planner request and selects a second verified reference. `MultiAgentToolIsolationTest.feedbackIsBoundToVerifiedCandidateAndRunAndSummaryUsesVerifiedFacts` checks binding and summary fields. `previouslyAcceptedPilotPolicyCannotExecuteUnderChangedContract` rejects the v1 policy. The full gate includes Single-Agent and replay coverage. |
+| F04 | `MultiAgentPlanningStrategyTest.nativeFailureReasonSurvivesIntoAllowlistedTrace` covers `PROVIDER_FAILED`, `PROTOCOL_ERROR`, `HISTORY_LIMIT`, `RESPONSE_LIMIT`, `STEP_LIMIT`, and `CALLBACK_LIMIT`. `MultiAgentRoleLimitTest`, `MultiAgentProposalCeilingTest`, `MultiAgentExecutorRejectionTest`, `MultiAgentSlotContentionTest`, `MultiAgentTransportCancellationTest` and `PlanningWorkerDeadlineTest` cover recoverable denials, executor behavior and cutoff. |
+
+F03 baseline evidence is source inspection. The initial validation reply held `code` and `candidateRef` only. Its executable evidence is post-fix. External provider canaries and standalone empty-catalog migration reruns were **NOT RUN** during remediation. The existing initial W6.4 migration evidence remains in the preceding section.
+
+#### Native HTTP, SSE and browser
+
+Fixture app and provider used loopback ports 18184 and 19084 with isolated MySQL 8.4.13 at `127.0.0.1:13392/app_test`. The launcher `.tmp/w64-remediation-run.ps1` starts `node BE/EduMate/EduMate/scripts/w64-native-fixture.cjs` and executes `node BE/EduMate/EduMate/scripts/w64-sse-http.cjs`. Each HTTP/SSE result verifies owner isolation, draft before Apply, and persisted active revision after Apply. `.tmp/w64-remediation-*-trace/` and `.tmp/w64-remediation-*-result.json` retain sanitized evidence.
+
+| Fixture | Run | Observed result |
+|---|---:|---|
+| SUCCESS | 9 | **PASS** · `SUCCESS / COMPLETED`, `MULTI_AGENT / AI`, Critic skipped. |
+| PARTIAL | 10 | **PASS** · Verified candidate rescued with `PARTIAL / PROVIDER_FAILED`. |
+| FALLBACK | 11 | **PASS** · Empty pool, `FALLBACK / PROVIDER_FAILED`, `DETERMINISTIC / RULE_BASED`. |
+| CRITIC_FAILURE and CRITIC_BUSINESS_FAILURE | 12, 13 | **PASS** · Both `PARTIAL / DELEGATION_FAILED`, one verified candidate. |
+| FEEDBACK_REPAIR and PARALLEL | 14, 15; final 23, 24 | **PASS** · All `SUCCESS / COMPLETED`. Runs 14 and 23 record a validated observation in the repair Planner request. Runs 15 and 24 have overlapping Planner and Critic HTTP spans. |
+| CRITIC_INVALID_ARGS and CRITIC_INVALID_OBSERVATION | 17, 18 | **PASS** · Both `PARTIAL / DELEGATION_FAILED`, one verified candidate. |
+| PARALLEL_CRITIC_FAILURE | 19 | **PASS** · Overlapping requests, `PARTIAL / DELEGATION_FAILED`, one verified candidate. Five provider tool responses correspond to four admitted tools and one rejected late tool. |
+| PLANNER_REPAIR and FEEDBACK_W5_REJECT | 20, 21; final check 25 | **PASS** · `SUCCESS / COMPLETED`, with one rejected Planner attempt each. Run 25 asserts `PRIORITY_BELOW_FALLBACK` on the feedback-driven proposal before submitting the original verified candidate. It records one delivery of validated feedback and one verified candidate. |
+
+Runs 9–16 used the first remediation jar (`9f61f6141428e0bf3b6200d20ed0651c0e6f12252f12b0f9065eb0ce9076b6f4`). Runs 17 onward used the final clean-gate jar (`6989ace4def99928477e2df7e0e5e4ce99d3d8cc94b7fc6d03eab90a3a0daa58`). `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w64-remediation-verified-run.ps1 -Mode FEEDBACK_W5_REJECT -Outcome SUCCESS -Termination COMPLETED` reran the exact W5 denial check. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w64-remediation-receipt-join.ps1` joined 15 HTTP/SSE artifacts to persisted terminal receipts. Outcome, termination, strategy, provenance and counters matched for all 15. Artifact `.tmp/w64-remediation-receipt-join.json`.
+
+**PASS, browser.** `node FE/scripts/w64-sse-resume-browser.cjs` used the loopback app and Vite fixture. Runs 16 and 22 exercised `/planner`, SSE reconnect after reload mid-run, persisted explicit Apply, and account switch isolation. Run 22 used the final clean-gate jar. Artifacts `.tmp/w64-remediation-browser-*` and `.tmp/w64-remediation-final-browser-*`.
+
 ## W6.3
 
 ### Test Plan

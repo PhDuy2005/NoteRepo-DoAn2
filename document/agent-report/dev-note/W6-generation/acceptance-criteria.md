@@ -1,5 +1,22 @@
 # Acceptance Criteria
 
+## W6.4
+
+The W6.4 AC01–AC09 evidence boundary is recorded in the [T1–T12 report](test-plan-report.md#w64); AC09 remains NOT VERIFIED. The approved criteria are in the [W6.4 plan](../../dev-plan/W6.4-multi-agent/acceptance-criteria.md).
+
+### Review remediation
+
+| Criteria | Status | Evidence |
+|---|---|---|
+| AC01 | PASS | Frozen v2 policy acceptance, v1 incompatibility, and existing replay coverage. |
+| AC02–AC03 | PASS | Native sequential feedback and parallel transport overlap, run-local reference checks, verified candidate selection, and W5 priority rejection after feedback. |
+| AC04–AC05 | PASS | Shared budget, role and child limits, executor rejection, cancellation, worker cutoff and late-candidate protection. |
+| AC06–AC07 | PASS | Critic failure rescues the verified candidate, empty pool falls back, and the HTTP/SSE/browser harness exercises draft publication and explicit Apply. |
+| AC08 | PASS | Normalized failure reasons and receipt, trace, and loopback provider counters were checked on fixture runs. |
+| AC09 | NOT VERIFIED | External provider capabilities require a separate opt-in canary. |
+
+The PASS entries are scoped to the [remediation checks and artifacts](test-plan-report.md#w64-review-remediation).
+
 ## W6.3
 
 [AC của kế hoạch được duyệt](../../dev-plan/W6.3-single-agent/acceptance-criteria.md) · [Test Report W6.3](test-plan-report.md#w63). Các ca red và phạm vi còn thiếu được ghi riêng trong ma trận test.

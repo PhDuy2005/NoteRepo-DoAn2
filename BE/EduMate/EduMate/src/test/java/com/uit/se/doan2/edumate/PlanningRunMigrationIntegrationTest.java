@@ -9,8 +9,23 @@ import java.sql.SQLException;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
+import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 
 class PlanningRunMigrationIntegrationTest {
+    private static final String LEGACY_POLICY = """
+            {"strategy":"WORKFLOW","acceptedAt":"2026-12-14T00:00:00Z",
+             "computeDeadline":"2026-12-14T00:00:55Z","executionDeadline":"2026-12-14T00:01:00Z",
+             "repairCap":3,"provider":"fixture","model":"fixture-model","routeIdentity":"fixture-route",
+             "promptVersion":"w6-v1","promptHash":"fixture-hash","rulesVersion":"W5-1"}
+            """;
+    private static final String LEGACY_AGENT_POLICY = LEGACY_POLICY.replace("WORKFLOW", "SINGLE_AGENT")
+            .replace("\"rulesVersion\":\"W5-1\"}", "\"rulesVersion\":\"W5-1\","
+                    + "\"agentPolicy\":{\"version\":\"w6.3-v1\",\"maxSteps\":12,\"maxOutputTokens\":4096,"
+                    + "\"maxToolBytes\":65536,\"maxHistoryBytes\":262144,\"maxResponseBytes\":262144,"
+                    + "\"maxAllocations\":336,\"maxCandidates\":4,\"repeatThreshold\":3,\"cycleRepetitions\":2}}");
     @Test
     void upgradesV7WithRowsAndEnforcesOwnerKeys() throws Exception {
         String url = System.getenv("W6_UPGRADE_DB_URL");
@@ -79,10 +94,14 @@ class PlanningRunMigrationIntegrationTest {
                 priorPolicy = r.getString(1);
                 priorReceipt = r.getString(2);
             }
+            insertHistoricalPolicy(c, "historical-v9", LEGACY_POLICY);
         }
         Flyway.configure().dataSource(url, user, password).load().migrate();
         try (var c = DriverManager.getConnection(url, user, password);
                 var s = c.createStatement()) {
+            insertHistoricalPolicy(c, "historical-v10", LEGACY_AGENT_POLICY);
+            verifyHistoricalPolicy(s, "historical-v9", PlanningStrategyType.WORKFLOW);
+            verifyHistoricalPolicy(s, "historical-v10", PlanningStrategyType.SINGLE_AGENT);
             try (var r = s.executeQuery("SELECT username FROM app_user WHERE id=99001")) {
                 assertThat(r.next()).isTrue();
                 assertThat(r.getString(1)).isEqualTo("w6_upgrade");
@@ -122,6 +141,35 @@ class PlanningRunMigrationIntegrationTest {
                 r.next();
                 assertThat(r.getInt(1)).isEqualTo(1);
             }
+        }
+    }
+
+    private static void insertHistoricalPolicy(java.sql.Connection connection, String key, String policy)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("INSERT INTO planning_run"
+                + "(owner_id,week_start,idempotency_key,status,deadline_at,created_at,updated_at,policy_json)"
+                + " VALUES(99001,'2026-12-14',?,'SUCCEEDED',NOW(),NOW(),NOW(),?)")) {
+            statement.setString(1, key);
+            statement.setString(2, policy);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void verifyHistoricalPolicy(java.sql.Statement statement, String key, PlanningStrategyType type)
+            throws SQLException {
+        try (var rows = statement.executeQuery("SELECT policy_json FROM planning_run WHERE idempotency_key='"
+                + key + "'")) {
+            assertThat(rows.next()).isTrue();
+            var policy = JsonMapper.builder().findAndAddModules().build()
+                    .readValue(rows.getString(1), PlanningRunPolicy.class);
+            assertThat(policy.strategy()).isEqualTo(type);
+            assertThat(policy.repairCap()).isEqualTo(3);
+            if (type == PlanningStrategyType.SINGLE_AGENT) {
+                assertThat(policy.agentPolicy()).isEqualTo(PlanningRunPolicy.AgentPolicy.current());
+            } else {
+                assertThat(policy.agentPolicy()).isNull();
+            }
+            assertThat(policy.multiAgentPolicy()).isNull();
         }
     }
 }

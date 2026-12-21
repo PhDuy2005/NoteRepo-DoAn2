@@ -1,5 +1,17 @@
 # Detail Design
 
+## W6.4
+
+Implementation evidence for the approved [W6.4 design](../../dev-plan/W6.4-multi-agent/detail-design.md) is summarized in the [W6.4 report](test-plan-report.md#w64); source and test boundaries are in the [QA handoff](handoff-W6.4.md).
+
+### Review remediation
+
+- A completed Critic invocation requires a successful `report_critique` result. A business rejection triggers rescue. A Planner validation rejection can still be returned to Supervisor for repair.
+- A validated observation issues an opaque, run-local `critiqueRef` tied to its verified candidate. Supervisor can pass both references to Planner, which receives the validated observation in its own invocation context. Each parallel child starts with the information available when its batch was admitted.
+- A Multi-Agent validation reply carries verifier-backed allocated and unmet minutes, an ordered prefix of per-task priority minutes, allocation count and warning codes. Supervisor can choose any verified reference. Rescue retains priority comparison and Planner grant-order tie-breaking.
+- Native transport and tool admission preserve normalized terminal causes. The worker retains a cause recorded before cutoff if computation returns late. Recoverable slot, executor, proposal and delegation denials remain visible in the allowlisted trace. A child HTTP provider failure retains the `DELEGATION_FAILED` receipt and records `PROVIDER_FAILED` as its detailed trace cause.
+- The Multi-Agent prompt and pilot identifiers advance to `w6.4-multi-agent-v2` and `w6.4-pilot-v2`. These identify the changed native contracts for newly accepted runs. Runtime policy validation checks the frozen identity before calling the provider. Pilot decisions W6.4-02 through W6.4-04 retain their existing status.
+
 ## W6.3
 
 [Thiết kế đã duyệt](../../dev-plan/W6.3-single-agent/detail-design.md). Các thay đổi runtime đã đối chiếu qua source:

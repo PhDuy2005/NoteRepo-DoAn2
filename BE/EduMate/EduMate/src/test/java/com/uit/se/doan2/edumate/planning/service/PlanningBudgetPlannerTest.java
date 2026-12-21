@@ -36,9 +36,12 @@ class PlanningBudgetPlannerTest {
     @EnumSource(PlanningStrategyType.class)
     void allStrategiesInheritTheDeadlineFromAcceptance(PlanningStrategyType strategy) {
         var clock = new MutableClock(ACCEPTED_AT.plusSeconds(52));
-        var budget = new PlanningBudgetPlanner(policy(strategy, 3), clock);
+        var budget = new PlanningBudgetPlanner(policy(strategy, 3), clock, 4, 2);
         assertEquals(Duration.ofSeconds(3), budget.remainingComputeTime());
         assertTrue(budget.computeOpen());
+        if (strategy == PlanningStrategyType.MULTI_AGENT) {
+            assertTrue(budget.tryStartMultiModel(BranchRole.SUPERVISOR, false).allowed());
+        }
         clock.moveTo(ACCEPTED_AT.plusSeconds(55));
         assertEquals(Duration.ZERO, budget.remainingComputeTime());
         assertFalse(budget.computeOpen());
@@ -166,6 +169,67 @@ class PlanningBudgetPlannerTest {
     }
 
     @Test
+    void multiAgentToolGrantIsScopedToAStartedModelInvocation() {
+        var budget = new PlanningBudgetPlanner(policy(PlanningStrategyType.MULTI_AGENT, 3), liveClock(), 4, 2);
+
+        assertFalse(budget.tryStartMultiTool(1).allowed(), "tool callback cannot precede its model call");
+        assertTrue(budget.tryStartMultiModel(BranchRole.SUPERVISOR, false).allowed());
+        assertTrue(budget.tryStartMultiTool(1).allowed());
+        assertFalse(budget.tryStartMultiTool(1).allowed(), "an invocation gets at most one tool grant");
+
+        assertTrue(budget.tryStartMultiModel(BranchRole.OTHER, false).allowed());
+        assertTrue(budget.tryStartMultiTool(2).allowed(), "a later invocation has its own grant");
+        assertEquals(2, budget.modelCalls());
+        assertEquals(2, budget.toolCalls());
+    }
+
+    @Test
+    void multiAgentEnforcesSharedModelToolAndProposalCeilings() {
+        var budget = new PlanningBudgetPlanner(policy(PlanningStrategyType.MULTI_AGENT, 0), liveClock(), 2, 2);
+
+        assertTrue(budget.tryStartMultiModel(BranchRole.PLANNER, true).allowed());
+        assertEquals("PROPOSAL_LIMIT", budget.tryStartMultiModel(BranchRole.PLANNER, true).reason());
+        assertTrue(budget.tryStartMultiModel(BranchRole.OTHER, false).allowed());
+        assertFalse(budget.tryStartMultiModel(BranchRole.SUPERVISOR, false).allowed());
+        assertTrue(budget.tryStartMultiTool(1).allowed());
+        assertTrue(budget.tryStartMultiTool(2).allowed());
+        assertEquals("CALLBACK_LIMIT", budget.tryStartMultiTool(1).reason());
+        assertEquals(2, budget.modelCalls());
+        assertEquals(2, budget.toolCalls());
+        assertEquals(1, budget.generationAttempts());
+    }
+
+    @Test
+    void multiAgentBatchAdmissionRejectsAtomicallyAndRollbackRestoresReservations() {
+        var multiPolicy = new PlanningRunPolicy.MultiAgentPolicy("test", 4, 4, 4, 4, 3, 1, 3, 1, 2);
+        var runPolicy = policy(PlanningStrategyType.MULTI_AGENT, 0, multiPolicy);
+        var context = new PlanningExecutionContext(runPolicy, null, liveClock());
+
+        assertTrue(context.tryStartMultiDelegationBatch(List.of(true, true)).isEmpty(),
+                "a batch that exceeds the proposal ceiling must not partially reserve a child slot");
+        assertEquals(0, context.delegations());
+        assertEquals(0, context.generationAttempts());
+
+        var accepted = context.tryStartMultiDelegationBatch(List.of(true));
+        assertNotNull(accepted);
+        assertEquals(1, context.delegations());
+        assertEquals(1, context.generationAttempts());
+        context.rollbackMultiDelegationBatch(List.of(true));
+        accepted.forEach(grant -> {
+            try {
+                grant.close();
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+        assertEquals(0, context.delegations());
+        assertEquals(0, context.generationAttempts());
+
+        var retried = context.tryStartMultiDelegationBatch(List.of(true));
+        assertNotNull(retried, "rollback must return the reservations for an executor-rejected batch");
+    }
+
+    @Test
     void closedClaimRejectsLateCallbacksCandidatesAndUsage() {
         var context = new PlanningExecutionContext(policy(PlanningStrategyType.SINGLE_AGENT, 3), null, liveClock());
         var candidate = emptyResult();
@@ -213,9 +277,14 @@ class PlanningBudgetPlannerTest {
     }
 
     private static PlanningRunPolicy policy(PlanningStrategyType strategy, int repairCap) {
+        return policy(strategy, repairCap, null);
+    }
+
+    private static PlanningRunPolicy policy(PlanningStrategyType strategy, int repairCap,
+            PlanningRunPolicy.MultiAgentPolicy multiPolicy) {
         return new PlanningRunPolicy(strategy, ACCEPTED_AT, ACCEPTED_AT.plusSeconds(55), ACCEPTED_AT.plusSeconds(60),
                 repairCap, null, null, null, null, null, PlanningEngine.RULES_VERSION,
-                strategy == PlanningStrategyType.SINGLE_AGENT ? AgentPolicy.current() : null);
+                strategy == PlanningStrategyType.SINGLE_AGENT ? AgentPolicy.current() : null, multiPolicy);
     }
 
     private static Clock liveClock() {

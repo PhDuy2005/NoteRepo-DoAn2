@@ -179,7 +179,8 @@ public class PlanningWorker {
                     return null;
                 }
                 var result = strategy.execute(snapshot, context);
-                if (strategy.type() == PlanningStrategyType.SINGLE_AGENT) {
+                if (strategy.type() == PlanningStrategyType.SINGLE_AGENT
+                        || strategy.type() == PlanningStrategyType.MULTI_AGENT) {
                     result = context.submittedCandidate();
                 }
                 return context.computeOpen() ? result : null;
@@ -188,7 +189,7 @@ public class PlanningWorker {
             var candidate = future.get(remaining, TimeUnit.NANOSECONDS);
             return new Computation(candidate, candidate == null ? computeFailure(strategy, context) : "COMPLETED");
         } catch (TimeoutException timeout) {
-            return new Computation(null, COMPUTE_DEADLINE);
+            return new Computation(null, computeTimeout(strategy, context));
         } catch (ExecutionException failure) {
             return new Computation(null, computeFailure(strategy, context));
         } catch (RejectedExecutionException busy) {
@@ -203,16 +204,22 @@ public class PlanningWorker {
 
     private static String computeFailure(PlanningStrategy strategy, PlanningExecutionContext context) {
         if (!context.computeOpen()) {
-            return COMPUTE_DEADLINE;
+            return computeTimeout(strategy, context);
         }
         var reason = context.stopReason();
         return reason == null ? strategy.failureReason() : reason;
+    }
+
+    private static String computeTimeout(PlanningStrategy strategy, PlanningExecutionContext context) {
+        var recorded = strategy.type() == PlanningStrategyType.MULTI_AGENT ? context.stopReason() : null;
+        return recorded == null ? COMPUTE_DEADLINE : recorded;
     }
 
     private Decision decide(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
             PlanningExecutionContext context) {
         // A pre-cutoff submit records the exact selection before any trailing trace I/O or Future cancellation.
         var result = requested.type() == PlanningStrategyType.SINGLE_AGENT
+                || requested.type() == PlanningStrategyType.MULTI_AGENT
                 ? context.submittedCandidate() : computation.result();
         if (result != null && result.valid()) {
             return new Decision(result, requested, "SUCCESS", "COMPLETED");
@@ -223,6 +230,11 @@ public class PlanningWorker {
                     PlanningEngine.comparePriority(snapshot, next, first) > 0 ? next : first).orElseThrow();
             return new Decision(best, requested, "PARTIAL", computation.termination());
         }
+        return fallbackDecision(requested, computation, snapshot, context);
+    }
+
+    private Decision fallbackDecision(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
+            PlanningExecutionContext context) {
         if (!requested.fallbackOnFailure()) {
             return new Decision(null, null, "FAILED", computation.termination());
         }

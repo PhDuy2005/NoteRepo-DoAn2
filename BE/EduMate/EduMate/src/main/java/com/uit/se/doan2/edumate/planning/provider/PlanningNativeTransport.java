@@ -39,18 +39,28 @@ final class PlanningNativeTransport {
 
     Turn call(List<Message> history, List<ToolCallback> tools,
             PlanningExecutionContext context, TraceRecorder trace) {
+        return call(history, tools, context, trace, null);
+    }
+
+    Turn call(List<Message> history, List<ToolCallback> tools,
+            PlanningExecutionContext context, TraceRecorder trace, String role) {
+        return call(history, tools, context, trace, role, java.util.UUID.randomUUID().toString(), null);
+    }
+
+    Turn call(List<Message> history, List<ToolCallback> tools,
+            PlanningExecutionContext context, TraceRecorder trace, String role, String invocation, String parent) {
         if (!context.computeOpen()) {
             return new Turn(0, null, DEADLINE);
         }
         int step = 0;
         try {
-            var chat = model(tools, context);
+            var chat = model(tools, context, trace, role, invocation, parent);
             var prompt = new Prompt(List.copyOf(history));
-            step = context.tryStartAgentStep();
+            step = role == null ? context.tryStartAgentStep() : context.tryStartMultiStep();
             if (step == 0) {
                 return new Turn(0, null, context.computeOpen() ? "STEP_LIMIT" : DEADLINE);
             }
-            var response = PlanningModelTracer.call(chat, prompt, "single_agent", step,
+            var response = PlanningModelTracer.call(chat, prompt, role == null ? "single_agent" : role, step,
                     trace, context.traceContext(), context);
             return new Turn(step, response, null);
         } catch (RuntimeException failure) {
@@ -58,7 +68,8 @@ final class PlanningNativeTransport {
         }
     }
 
-    private OpenAiChatModel model(List<ToolCallback> tools, PlanningExecutionContext context) {
+    private OpenAiChatModel model(List<ToolCallback> tools, PlanningExecutionContext context,
+            TraceRecorder trace, String role, String invocation, String parent) {
         AgentPolicy policy = context.agentPolicy();
         var options = PlanningProviderConfiguration.options(
                 provider, endpoint, model, key, context.remainingComputeTime())
@@ -67,13 +78,46 @@ final class PlanningNativeTransport {
         return OpenAiChatModel.builder().options(options)
                 .httpClientBuilderCustomizer(builder -> builder.maxIdleConnections(0)
                         .keepAliveDuration(Duration.ofSeconds(1))
-                        .interceptor(chain -> exchange(chain, context, policy)))
+                        .interceptor(chain -> exchange(chain, context, policy, trace, role, invocation, parent)))
                 .build();
     }
 
-    private static Response exchange(Interceptor.Chain chain, PlanningExecutionContext context, AgentPolicy policy)
+    private static Response exchange(Interceptor.Chain chain, PlanningExecutionContext context, AgentPolicy policy,
+            TraceRecorder trace, String role, String invocation, String parent)
             throws IOException {
         var request = chain.request();
+        validateRequest(request, policy, context);
+        var call = chain.call();
+        if (!context.registerTransport(invocation, call)) {
+            throw new Rejection(DEADLINE);
+        }
+        long start = System.nanoTime();
+        var metadata = new java.util.HashMap<String, Object>();
+        metadata.put("role", role == null ? "single_agent" : role);
+        metadata.put("invocation_id", invocation);
+        if (parent != null) {
+            metadata.put("parent_id", parent);
+        }
+        metadata.put("start_ns", start);
+        Response response = null;
+        try {
+            response = chain.proceed(request);
+            inspect(response, policy);
+            finishSpan(trace, context, metadata, "completed");
+            return response;
+        } catch (IOException | RuntimeException failure) {
+            if (response != null) {
+                response.close();
+            }
+            finishSpan(trace, context, metadata, "failed");
+            throw failure;
+        } finally {
+            context.unregisterTransport(invocation, call);
+        }
+    }
+
+    private static void validateRequest(okhttp3.Request request, AgentPolicy policy,
+            PlanningExecutionContext context) throws IOException {
         if (request.body() == null || request.body().contentLength() < 0
                 || request.body().contentLength() > policy.maxHistoryBytes()) {
             throw new Rejection("HISTORY_LIMIT");
@@ -81,13 +125,13 @@ final class PlanningNativeTransport {
         if (!context.computeOpen()) {
             throw new Rejection(DEADLINE);
         }
-        Response response = chain.proceed(request);
-        try {
-            inspect(response, policy);
-            return response;
-        } catch (IOException | RuntimeException failure) {
-            response.close();
-            throw failure;
+    }
+
+    private static void finishSpan(TraceRecorder trace, PlanningExecutionContext context,
+            java.util.Map<String, Object> metadata, String status) {
+        metadata.put("end_ns", System.nanoTime());
+        if (trace != null) {
+            trace.record(context.traceContext(), "transport_span", status, metadata);
         }
     }
 

@@ -82,7 +82,6 @@ public class PlanningRunService {
         if (prior != null) {
             return prior;
         }
-        validateStrategy();
         var current =
                 LocalDate.now(clock.withZone(ZoneId.of(profile.getTimezone())))
                         .with(DayOfWeek.MONDAY);
@@ -98,15 +97,15 @@ public class PlanningRunService {
                     HttpStatus.TOO_MANY_REQUESTS, "PLANNING_QUEUE_FULL", "Planning queue is full");
         }
         var now = clock.instant();
+        var policy = provider.currentPolicy(strategy, now, now.plusSeconds(55), now.plusSeconds(60));
+        validatePolicy(policy);
         return view(
-                runs.saveAndFlush(PlanningRun.queued(owner, week, key,
-                        provider.currentPolicy(strategy, now, now.plusSeconds(55), now.plusSeconds(60)))));
+                runs.saveAndFlush(PlanningRun.queued(owner, week, key, policy)));
     }
 
-    private void validateStrategy() {
-        if (strategy == PlanningStrategyType.MULTI_AGENT) {
-            throw new AppException(
-                    HttpStatus.BAD_REQUEST, "STRATEGY_UNAVAILABLE", "Planning strategy is not available");
+    private void validatePolicy(com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy policy) {
+        if (strategy == PlanningStrategyType.MULTI_AGENT && !provider.policyAvailable(policy)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "POLICY_UNAVAILABLE", "Planning policy is not available");
         }
     }
 

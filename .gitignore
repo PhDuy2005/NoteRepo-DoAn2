@@ -3,3 +3,4 @@
 *.tmp
 
 local-data/
+.gradle-user/

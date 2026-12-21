@@ -1,5 +1,13 @@
 # W6 Generation - development note
 
+## W6.4 — Multi-Agent for Generate
+
+W6.4 implementation and local QA are recorded in the [initial test report](W6-generation/test-plan-report.md#w64) and the [review remediation report](W6-generation/test-plan-report.md#w64-review-remediation). Provider capability is **NOT VERIFIED**.
+
+[W6.4 plan](../dev-plan/W6.4-multi-agent.md) · [Requirements](../dev-plan/W6.4-multi-agent/requirements.md) · [Detail Design](../dev-plan/W6.4-multi-agent/detail-design.md) · [Acceptance Criteria](../dev-plan/W6.4-multi-agent/acceptance-criteria.md) · [Test Plan / Report](W6-generation/test-plan-report.md#w64) · [Minor ADR](../dev-plan/W6.4-multi-agent/minor-adr.md) · [QA handoff](W6-generation/handoff-W6.4.md)
+
+W6.4 scoped sections: [Root Requirements](W6-generation/requirements.md#w64), [Detail Design](W6-generation/detail-design.md#w64), [Evidence](W6-generation/evidence.md#w64), [Acceptance Criteria](W6-generation/acceptance-criteria.md#w64), [Test Plan / Report](W6-generation/test-plan-report.md#w64), and [Minor ADR](W6-generation/minor-adr.md#w64). Current result: local implementation and QA complete; W6.5 remains out of scope; provider capability is NOT VERIFIED.
+
 ## W6.3
 
 `SINGLE_AGENT` đã nối vào Generate với Budget Planner dùng chung. `WORKFLOW` vẫn mặc định và `MULTI_AGENT` vẫn bị chặn ở Generate mới. **PASS** các gate cục bộ trên source đã chốt: backend, migration, FE, HTTP/SSE và browser với provider giả. FE đã kiểm tra reconnect khi reload giữa run, đổi tuần và đổi tài khoản. Canary OpenAI-compatible đạt các ca đã chạy, AC09 còn chờ năng lực Ollama và bằng chứng hủy phía provider thật. Gate B v2 thuộc W6.5.

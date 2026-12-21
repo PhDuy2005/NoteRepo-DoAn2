@@ -29,28 +29,34 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningEngine.Finding;
 public class TraceRecorder {
     private static final Logger LOG = LoggerFactory.getLogger(TraceRecorder.class);
     private static final Set<String> TYPES = Set.of(
-            "model_call", "verifier", "lifecycle", "tool_call", "tool_rejected", "agent_stop");
+            "model_call", "transport_span", "delegation", "verifier", "lifecycle", "tool_call",
+            "tool_rejected", "agent_stop");
     private static final Set<String> STATUSES = Set.of(
-            "started", "success", "failed", "timeout", "rejected", "completed", "skipped");
+            "started", "success", "failed", "timeout", "rejected", "completed", "skipped", "cancelled");
     private static final Set<String> NUMERIC = Set.of("attempt", "duration_ms", "tokens_in", "tokens_out",
             "queue_ms", "compute_ms", "elapsed_ms", "model_calls", "repairs", "candidates",
-            "tool_calls", "delegations", "generation_attempts", "step", "steps_remaining", "order");
+            "tool_calls", "delegations", "generation_attempts", "step", "steps_remaining", "order",
+            "start_ns", "end_ns");
     private static final Set<String> CATEGORICAL = Set.of("role", "decision", "finding", "error", "outcome",
             "termination", "strategy", "requested_strategy", "actual_strategy", "provenance");
     private static final Set<String> VALUES = Set.of(
-            "planner", "critic", "verifier", "profile", "planning", "review", "single_agent", "accepted", "rejected",
+            "supervisor", "planner", "critic", "verifier", "profile", "planning", "review", "single_agent",
+            "accepted", "rejected",
             "accepted_by_validator", "rejected_by_validator", "fallback", "valid", "invalid", "unknown",
             "error", "timeout", "provider_error", "unavailable", "retry", "completed", "started",
             "SUCCESS", "PARTIAL", "FALLBACK", "STALE", "FAILED", "COMPLETED", "COMPUTE_INTERRUPTED",
             "DEADLINE_EXCEEDED", "STALE_PLAN", "PLAN_INVALID", "GENERATION_FAILED", "POLICY_UNAVAILABLE",
             "COMPUTE_DEADLINE_EXCEEDED", "PROVIDER_FAILED", "COMPUTE_BUSY",
-            "DETERMINISTIC", "WORKFLOW", "SINGLE_AGENT", "AI", "RULE_BASED",
+            "DETERMINISTIC", "WORKFLOW", "SINGLE_AGENT", "MULTI_AGENT", "AI", "RULE_BASED", "BUSY",
+            "BUDGET_DENIED", "DELEGATION_FAILED", "SUPERVISOR_STOPPED", "EXECUTOR_REJECTED", "DELEGATION_LIMIT",
+            "RUN_CLOSED", "ROLE_LIMIT",
             "INVALID_ARGUMENTS", "ARGUMENT_LIMIT", "RESULT_LIMIT", "BASELINE_INVALID", "VALIDATION_FAILED",
             "UNKNOWN_CANDIDATE",
             "COMPUTE_DEADLINE", "PROPOSAL_LIMIT", "CALLBACK_LIMIT", "PROTOCOL_ERROR", "SUBMITTED",
             "STEP_LIMIT", "POSSIBLE_LOOP", "RESPONSE_LIMIT", "HISTORY_LIMIT", "INVALID_SNAPSHOT");
     private static final Set<String> TOOLS = Set.of(
-            "read_demand", "read_capacity", "read_baseline", "validate_plan", "submit_plan");
+            "read_demand", "read_capacity", "read_baseline", "validate_plan", "submit_plan", "delegate",
+            "report_critique");
     private static final Set<String> FINDING_PAIRS = Set.of(
             "SNAPSHOT:DUPLICATE_TASK", "SNAPSHOT:DUPLICATE_SESSION", "SNAPSHOT:UNTRUSTED_SESSION_FLAGS",
             "BR-PLAN-008:PROTECTED_CHANGED", "BR-USER:INELIGIBLE_TASK", "BR-PLAN-004:DEADLINE",
@@ -204,6 +210,9 @@ public class TraceRecorder {
                     event.put(key, value);
                 } else if ("usage_available".equals(key) && value instanceof Boolean) {
                     event.put(key, value);
+                } else if (("invocation_id".equals(key) || "parent_id".equals(key)) && value instanceof String id
+                        && id.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")) {
+                    event.put(key, id);
                 } else if ("tool".equals(key) && value instanceof String tool && TOOLS.contains(tool)) {
                     event.put(key, tool);
                 } else if (CATEGORICAL.contains(key) && value instanceof String s && VALUES.contains(s)) {
