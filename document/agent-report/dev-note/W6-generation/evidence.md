@@ -1,5 +1,11 @@
 # Evidence
 
+## W6.3
+
+Baseline triển khai `w6.3` tại `b3c67426f96dbbea791438b54fe891c353f68542`. Source thay đổi và evidence kiểm chứng liên kết trong [Detail Design W6.3](detail-design.md#w63) và [Test Report W6.3](test-plan-report.md#w63). [Evidence của plan](../../dev-plan/W6.3-single-agent/evidence.md) ghi khảo sát trước khi triển khai. Phạm vi source đã rà gồm admission, policy/context, adapter/strategy, engine helper, worker/publish và trace. Kiểm tra `git diff` kết hợp truy vấn ký hiệu `JdbcTemplate`, `EntityManager`, `@Query`, `createQuery`, `createNativeQuery`, `JdbcClient`, `SQL`, `JPQL` trên service/provider/engine/trace không phát hiện query persistence mới trong các tầng này. Worker thực thi model ngoài transaction capture/publish; tool giữ snapshot, không nắm service/repository/HTTP client. Dữ liệu thực thi test là fixture mô phỏng trong catalog MySQL cô lập. Xem các kiểm tra token, trace, secret marker, policy và owner trong report; các giới hạn W6.2 đã ghi vẫn được giữ ở [closure](../W6-generation.md#w62-final-closure--owner-decision).
+
+Đối chiếu độc lập tập file BE/FE thay đổi trong diff, gồm file mới, với manifest `.tmp/w63-qa-final-all-fingerprint.txt` cho kết quả khớp đủ 34/34 path và SHA-256. Ba bootJar dùng bởi browser/API smoke và gate cuối có cùng SHA-256, xem [Test Report](test-plan-report.md#w63). Các liên kết giữa plan và dev-note đã kiểm tra đích file và heading. `git diff --check` exit 0. Working tree của approved application docs sạch.
+
 ## W6.2 final closure evidence
 
 [Owner decision and residual risks](../W6-generation.md#w62-final-closure--owner-decision) · [AC assessment](acceptance-criteria.md#w62-final-closure-assessment) · [Closure test report](test-plan-report.md#w62-final-closure-test-report). The tested implementation HEAD is `02e1cf23f123ad40a44a5d69e96e75d39b763bd9`. Closure changes are documentation and runbook only. The coordinator verifies the publication commit separately. The [MySQL 8.4 full gate](test-plan-report.md#w62-final-closure-test-report) passed. The supplemental W6 opt-in migration check passed. Owner accepted the residual limitations and W6.2 closure on 2026-12-21. Earlier evidence remains historical.

@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { planningApi, type PlanningRun } from '@/services/planningApi';
+import { HttpClientError } from '@/services/httpClient';
+import { useAuthStore } from '@/stores/authStore';
 import PlannerView from '../PlannerView.vue';
 
 const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2, rejectApply: false, rejectDiscard: false }));
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
-vi.mock('@/stores/authStore', async () => { const { reactive } = await import('vue'); const auth = reactive({ token: 'x', user: { id: 1 }, isAuthenticated: true }); return { useAuthStore: () => auth }; });
+vi.mock('@/stores/authStore', async () => {
+  const { reactive } = await import('vue');
+  const auth = reactive({
+    token: 'x', sessionId: 'session-a', user: { id: 1 }, state: 'authenticated',
+    get isAuthenticated() { return this.state === 'authenticated'; },
+  });
+  return { useAuthStore: () => auth };
+});
 vi.mock('@/stores/planStore', () => ({ usePlanStore: () => ({ courses: [], tasks: [], activeSessions: [], draftProposal: null }) }));
 vi.mock('@/services/profileApi', () => ({ profileApi: { get: vi.fn().mockResolvedValue({ timezone: 'Asia/Ho_Chi_Minh' }) } }));
 vi.mock('@/services/coursesApi', () => ({ coursesApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
@@ -32,10 +42,21 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
   apply: vi.fn(async () => { if (fixture.rejectApply) { fixture.stale = true; const { HttpClientError } = await import('@/services/httpClient'); throw new HttpClientError(409, 'stale', { code: 'STALE_PLAN', message: '', requestId: '', fieldErrors: {} }); } }),
   discard: vi.fn(async () => { if (fixture.rejectDiscard) { fixture.stale = true; const { HttpClientError } = await import('@/services/httpClient'); throw new HttpClientError(409, 'stale', { code: 'STALE_PLAN', message: '', requestId: '', fieldErrors: {} }); } }),
   start: vi.fn(async () => ({ runId: 9, status: 'QUEUED', weekStart: '2026-12-14', revisionId: null, errorCode: null })),
+  run: vi.fn(),
   waitForRun: vi.fn(async () => { fixture.draftId = 3; fixture.stale = false; return { runId: 9, status: 'SUCCEEDED', weekStart: '2026-12-14', revisionId: 3, errorCode: null }; }),
 } }));
 
-beforeEach(() => { vi.setSystemTime(new Date('2026-12-16T12:00:00Z')); fixture.provenance = 'RULE_BASED'; fixture.executionOutcome = undefined; fixture.stale = false; fixture.activeId = null; fixture.draftId = 2; fixture.rejectApply = false; fixture.rejectDiscard = false; });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(planningApi.run).mockReset();
+  sessionStorage.clear();
+  useAuthStore().state = 'authenticated';
+  useAuthStore().sessionId = 'session-a';
+  useAuthStore().user!.id = 1;
+  useAuthStore().token = 'x';
+  vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+  Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false });
+});
 afterEach(() => { vi.useRealTimers(); });
 
 describe('planner generation provenance', () => {
@@ -146,12 +167,182 @@ describe('stale draft handling', () => {
     await flushPromises();
     await wrapper.findAll('button').find(b => b.text().includes('Hủy bản nháp'))!.trigger('click');
     expect(wrapper.findAll('button').find(b => b.text().includes('Hủy bản nháp'))!.attributes('disabled')).toBeDefined();
-    useAuthStore().token = 'other';
+    useAuthStore().sessionId = 'session-b';
     await flushPromises();
     expect(wrapper.findAll('button').find(b => b.text().includes('Hủy bản nháp'))!.attributes('disabled')).toBeUndefined();
     finish();
     await flushPromises();
     expect(wrapper.findAll('button').find(b => b.text().includes('Hủy bản nháp'))!.attributes('disabled')).toBeUndefined();
     wrapper.unmount();
+  });
+});
+
+const queuedRun = { runId: 9, status: 'QUEUED', weekStart: '2026-12-14', revisionId: null, errorCode: null } as const;
+const runningRun = { ...queuedRun, status: 'RUNNING' } as const;
+const completedRun = { ...queuedRun, status: 'SUCCEEDED', revisionId: 3 } as const;
+const failedRun = { ...queuedRun, status: 'FAILED', errorCode: 'PLANNING_FAILED' } as const;
+
+function deferRun() {
+  let finish!: (run: PlanningRun) => void;
+  const promise = new Promise<PlanningRun>(resolve => { finish = resolve; });
+  return { promise, finish };
+}
+
+async function beginRun(accepted: PlanningRun = queuedRun) {
+  const pending = deferRun();
+  vi.mocked(planningApi.start).mockResolvedValueOnce(accepted);
+  vi.mocked(planningApi.waitForRun).mockReturnValueOnce(pending.promise);
+  const wrapper = mount(PlannerView);
+  await flushPromises();
+  if (accepted.weekStart === '2026-12-21') {
+    await wrapper.get('select').setValue('2026-W52');
+    await flushPromises();
+  }
+  await wrapper.findAll('button').find(button => button.text().includes('Tạo bản nháp'))!.trigger('click');
+  await flushPromises();
+  const signal = vi.mocked(planningApi.waitForRun).mock.lastCall?.[1];
+  expect(signal?.aborted).toBe(false);
+  return { wrapper, signal, ...pending };
+}
+
+describe('planning run recovery', () => {
+  it('resumes the next-week stream after remount, then clears the terminal receipt', async () => {
+    const weekStart = '2026-12-21';
+    const initial = await beginRun({ ...queuedRun, weekStart });
+    initial.wrapper.unmount();
+    expect(initial.signal?.aborted).toBe(true);
+
+    const resumed = deferRun();
+    const running = { ...runningRun, weekStart };
+    vi.mocked(planningApi.run).mockResolvedValueOnce(running);
+    vi.mocked(planningApi.waitForRun).mockReturnValueOnce(resumed.promise);
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('2026-W52');
+    expect(planningApi.run).toHaveBeenCalledWith('9', expect.any(AbortSignal));
+    expect(planningApi.waitForRun).toHaveBeenLastCalledWith(running, expect.any(AbortSignal));
+    expect(wrapper.get('button[aria-busy]').attributes('disabled')).toBeDefined();
+
+    useAuthStore().token = 'refreshed-token';
+    await flushPromises();
+    expect(vi.mocked(planningApi.waitForRun).mock.lastCall?.[1].aborted).toBe(false);
+    fixture.executionOutcome = 'PARTIAL';
+    fixture.draftId = 3;
+    resumed.finish({ ...completedRun, weekStart });
+    initial.finish(failedRun);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Đề xuất từ kết quả tạm thời');
+    expect(planningApi.start).toHaveBeenCalledExactlyOnceWith(weekStart);
+    expect(planningApi.apply).not.toHaveBeenCalled();
+    wrapper.unmount();
+
+    const terminal = mount(PlannerView);
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(1);
+    expect(terminal.text()).toContain('Đề xuất từ kết quả tạm thời');
+    terminal.unmount();
+  });
+
+  it('recovers an already-terminal run from the persisted GET without opening another stream', async () => {
+    const initial = await beginRun();
+    initial.wrapper.unmount();
+    vi.mocked(planningApi.run).mockImplementationOnce(async () => {
+      fixture.draftId = 3;
+      fixture.executionOutcome = 'FALLBACK';
+      return completedRun;
+    });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Đề xuất dùng phương án dự phòng');
+    expect(planningApi.revision).toHaveBeenLastCalledWith(1, 3);
+    expect(planningApi.waitForRun).toHaveBeenCalledTimes(1);
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    expect(planningApi.apply).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('aborts a stream when choosing another week and resumes it on return', async () => {
+    const initial = await beginRun();
+    await initial.wrapper.get('select').setValue('2026-W52');
+    await flushPromises();
+    expect(initial.signal?.aborted).toBe(true);
+    expect(planningApi.run).not.toHaveBeenCalled();
+    initial.finish(failedRun);
+    await flushPromises();
+    expect(initial.wrapper.text()).not.toContain('Không thể tạo bản nháp');
+
+    vi.mocked(planningApi.run).mockResolvedValueOnce(completedRun);
+    await initial.wrapper.get('select').setValue('2026-W51');
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(1);
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    initial.wrapper.unmount();
+  });
+
+  it.each([true, false])('aborts recovery on session replacement (same account: %s)', async sameAccount => {
+    const initial = await beginRun();
+    const priorSession = useAuthStore().sessionId;
+    initial.wrapper.unmount();
+    const lookup = deferRun();
+    vi.mocked(planningApi.run).mockReturnValueOnce(lookup.promise);
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    const signal = vi.mocked(planningApi.run).mock.lastCall?.[1];
+    expect(signal?.aborted).toBe(false);
+
+    useAuthStore().state = 'unauthenticated';
+    useAuthStore().sessionId = null;
+    if (!sameAccount) useAuthStore().user!.id = 2;
+    useAuthStore().sessionId = `${priorSession}-new`;
+    useAuthStore().state = 'authenticated';
+    await flushPromises();
+    expect(signal?.aborted).toBe(true);
+    lookup.finish(runningRun);
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(1);
+    expect(planningApi.waitForRun).toHaveBeenCalledTimes(1);
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('button[aria-busy]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('keeps a transient lookup failure for retry and drops the receipt on 404', async () => {
+    const initial = await beginRun();
+    initial.wrapper.unmount();
+    vi.mocked(planningApi.run)
+      .mockRejectedValueOnce(new HttpClientError(0, 'Offline'))
+      .mockRejectedValueOnce(new HttpClientError(404, 'Not found'));
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    const retry = wrapper.findAll('button').find(button => button.text().includes('Tải lại kế hoạch'))!;
+    expect(wrapper.text()).toContain('Không thể kết nối máy chủ');
+    await retry.trigger('click');
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain('Không thể kết nối máy chủ');
+    wrapper.unmount();
+
+    const another = mount(PlannerView);
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(2);
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    another.unmount();
+  });
+
+  it.each([{ runId: 10 }, { weekStart: '2026-12-21' }])('drops a mismatched run response %o', async mismatch => {
+    const initial = await beginRun();
+    initial.wrapper.unmount();
+    vi.mocked(planningApi.run).mockResolvedValueOnce({ ...runningRun, ...mismatch });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(1);
+    expect(planningApi.waitForRun).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+
+    const another = mount(PlannerView);
+    await flushPromises();
+    expect(planningApi.run).toHaveBeenCalledTimes(1);
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    another.unmount();
   });
 });

@@ -51,15 +51,20 @@ final class PlanningProviderConfiguration {
     }
 
     static OpenAiChatModel chat(String provider, String endpoint, String model, String key, Instant deadline) {
+        Duration remaining = Duration.between(Instant.now(), deadline);
+        var options = options(provider, endpoint, model, key, remaining).build();
+        return OpenAiChatModel.builder().options(options).build();
+    }
+
+    static OpenAiChatOptions.Builder options(String provider, String endpoint, String model, String key,
+            Duration timeout) {
         if (!validProvider(provider, endpoint, model)) {
             throw new IllegalStateException("Planning provider unavailable");
         }
-        Duration remaining = Duration.between(Instant.now(), deadline);
-        if (remaining.isNegative() || remaining.isZero()) {
+        if (timeout.isNegative() || timeout.isZero()) {
             throw new IllegalStateException("Planning compute deadline reached");
         }
-        var options = OpenAiChatOptions.builder().baseUrl(endpoint).apiKey(key.isBlank() ? "unused" : key)
-                .model(model).maxRetries(0).timeout(remaining).build();
-        return OpenAiChatModel.builder().options(options).build();
+        return OpenAiChatOptions.builder().baseUrl(endpoint).apiKey(key.isBlank() ? "unused" : key)
+                .model(model).maxRetries(0).timeout(timeout);
     }
 }

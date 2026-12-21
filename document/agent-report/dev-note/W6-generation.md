@@ -1,5 +1,11 @@
 # W6 Generation - development note
 
+## W6.3
+
+`SINGLE_AGENT` đã nối vào Generate với Budget Planner dùng chung. `WORKFLOW` vẫn mặc định và `MULTI_AGENT` vẫn bị chặn ở Generate mới. **PASS** các gate cục bộ trên source đã chốt: backend, migration, FE, HTTP/SSE và browser với provider giả. FE đã kiểm tra reconnect khi reload giữa run, đổi tuần và đổi tài khoản. Canary OpenAI-compatible đạt các ca đã chạy, AC09 còn chờ năng lực Ollama và bằng chứng hủy phía provider thật. Gate B v2 thuộc W6.5.
+
+[Kế hoạch W6.3 đã duyệt](../dev-plan/W6.3-single-agent.md) · [Root Requirements](W6-generation/requirements.md#w63) · [Detail Design](W6-generation/detail-design.md#w63) · [Evidence](W6-generation/evidence.md#w63) · [Acceptance Criteria](W6-generation/acceptance-criteria.md#w63) · [Test Plan / Report](W6-generation/test-plan-report.md#w63) · [Minor ADR](W6-generation/minor-adr.md#w63).
+
 ## W6.2 final closure status
 
 **CLOSED.** The owner accepted the documented residual limitations on 2026-12-21. Backend gate, frontend checks, isolated HTTP smoke, migration recovery and the supplemental W6 opt-in check passed. The MySQL commit acknowledgement limitation and best-effort expiry trace delivery remain under [W6.2-CLOSE-01](#w62-final-closure--owner-decision). See the [closure report](W6-generation/test-plan-report.md#w62-final-closure-test-report).

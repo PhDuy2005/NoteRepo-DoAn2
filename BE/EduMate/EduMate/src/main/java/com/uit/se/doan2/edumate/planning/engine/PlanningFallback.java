@@ -126,7 +126,7 @@ final class PlanningFallback {
         }
     }
 
-    private static List<Interval> freeIntervals(PlanningSnapshot s, List<Allocation> allocations,
+    static List<Interval> freeIntervals(PlanningSnapshot s, List<Allocation> allocations,
             LocalDate date, LocalDateTime deadline) {
         LocalDateTime start = date.atStartOfDay();
         LocalDateTime end = date.plusDays(1).atStartOfDay();

@@ -19,17 +19,23 @@ final class PlanningModelTracer {
 
     static String call(OpenAiChatModel chat, String input, String role, int attempt,
             TraceRecorder trace, TraceContext context, PlanningExecutionContext execution) {
+        ChatResponse response = call(chat, new Prompt(new UserMessage(input)), role, attempt,
+                trace, context, execution);
+        return response.getResult() == null ? "" : response.getResult().getOutput().getText();
+    }
+
+    static ChatResponse call(OpenAiChatModel chat, Prompt prompt, String role, int attempt,
+            TraceRecorder trace, TraceContext context, PlanningExecutionContext execution) {
         long started = System.nanoTime();
         try {
-            var response = chat.call(new Prompt(new UserMessage(input)));
+            var response = chat.call(prompt);
             recordUsage(execution, response);
-            String output = response.getResult() == null ? "" : response.getResult().getOutput().getText();
             if (trace != null && context != null) {
                 var data = metadata(role, attempt, started);
                 addUsage(data, response);
                 trace.record(context, "model_call", "success", data);
             }
-            return output;
+            return response;
         } catch (RuntimeException failure) {
             if (trace != null && context != null) {
                 var data = metadata(role, attempt, started);
@@ -72,7 +78,7 @@ final class PlanningModelTracer {
         return data;
     }
 
-    private static boolean isTimeout(Throwable failure) {
+    static boolean isTimeout(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof java.util.concurrent.TimeoutException
                     || cause instanceof java.net.SocketTimeoutException

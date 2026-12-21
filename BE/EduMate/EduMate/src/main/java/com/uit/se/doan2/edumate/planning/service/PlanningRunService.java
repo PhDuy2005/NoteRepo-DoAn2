@@ -104,7 +104,7 @@ public class PlanningRunService {
     }
 
     private void validateStrategy() {
-        if (strategy == PlanningStrategyType.SINGLE_AGENT || strategy == PlanningStrategyType.MULTI_AGENT) {
+        if (strategy == PlanningStrategyType.MULTI_AGENT) {
             throw new AppException(
                     HttpStatus.BAD_REQUEST, "STRATEGY_UNAVAILABLE", "Planning strategy is not available");
         }

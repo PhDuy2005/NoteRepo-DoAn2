@@ -91,7 +91,7 @@ public class PlanningWorker {
             transactions.fail(claim, POLICY_UNAVAILABLE, trace, null);
             return;
         }
-        var context = new PlanningExecutionContext(policy.computeDeadline(), trace, clock, policy.repairCap());
+        var context = new PlanningExecutionContext(policy, trace, clock);
         execute(claim, strategy, context);
     }
 
@@ -148,7 +148,7 @@ public class PlanningWorker {
             fail(claim, context, attempted, EXECUTION_DEADLINE);
             return;
         }
-        var decision = decide(strategy, computation, snapshot, context.candidates(), context.traceContext());
+        var decision = decide(strategy, computation, snapshot, context);
         if (decision.result() == null || !decision.result().valid()) {
             var actual = decision.actual() == null ? attempted : decision.actual().type();
             fail(claim, context, actual, decision.termination());
@@ -179,11 +179,14 @@ public class PlanningWorker {
                     return null;
                 }
                 var result = strategy.execute(snapshot, context);
+                if (strategy.type() == PlanningStrategyType.SINGLE_AGENT) {
+                    result = context.submittedCandidate();
+                }
                 return context.computeOpen() ? result : null;
             });
             long remaining = Math.max(0, Duration.between(clock.instant(), context.computeDeadline()).toNanos());
             var candidate = future.get(remaining, TimeUnit.NANOSECONDS);
-            return new Computation(candidate, candidate == null ? COMPUTE_DEADLINE : "COMPLETED");
+            return new Computation(candidate, candidate == null ? computeFailure(strategy, context) : "COMPLETED");
         } catch (TimeoutException timeout) {
             return new Computation(null, COMPUTE_DEADLINE);
         } catch (ExecutionException failure) {
@@ -202,14 +205,19 @@ public class PlanningWorker {
         if (!context.computeOpen()) {
             return COMPUTE_DEADLINE;
         }
-        return strategy.failureReason();
+        var reason = context.stopReason();
+        return reason == null ? strategy.failureReason() : reason;
     }
 
     private Decision decide(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
-            List<PlanningEngine.Result> candidates, TraceContext trace) {
-        if (computation.result() != null && computation.result().valid()) {
-            return new Decision(computation.result(), requested, "SUCCESS", computation.termination());
+            PlanningExecutionContext context) {
+        // A pre-cutoff submit records the exact selection before any trailing trace I/O or Future cancellation.
+        var result = requested.type() == PlanningStrategyType.SINGLE_AGENT
+                ? context.submittedCandidate() : computation.result();
+        if (result != null && result.valid()) {
+            return new Decision(result, requested, "SUCCESS", "COMPLETED");
         }
+        var candidates = context.candidates();
         if (!candidates.isEmpty()) {
             var best = candidates.stream().reduce((first, next) ->
                     PlanningEngine.comparePriority(snapshot, next, first) > 0 ? next : first).orElseThrow();
@@ -223,7 +231,10 @@ public class PlanningWorker {
         if (fallbackStrategy == null) {
             return new Decision(null, null, "FAILED", "POLICY_UNAVAILABLE");
         }
-        var fallback = provider.fallback(snapshot, trace);
+        if (!context.tryStartFallback()) {
+            return new Decision(null, null, "FAILED", EXECUTION_DEADLINE);
+        }
+        var fallback = provider.fallback(snapshot, context.traceContext());
         return new Decision(fallback, fallbackStrategy, "FALLBACK",
                 fallback.valid() ? computation.termination() : "PLAN_INVALID");
     }
@@ -240,7 +251,8 @@ public class PlanningWorker {
                 Duration.between(claim.policy().acceptedAt(), claim.claimedAt()).toMillis(),
                 Duration.between(claim.claimedAt(), now).toMillis(),
                 Duration.between(claim.policy().acceptedAt(), now).toMillis(),
-                context.modelCalls(), Math.max(0, context.modelCalls() - 1), context.verifiedCandidates(),
-                context.inputTokens(), context.outputTokens(), 0, 0, context.usageAvailable());
+                context.modelCalls(), context.repairs(), context.verifiedCandidates(),
+                context.inputTokens(), context.outputTokens(), context.toolCalls(), context.delegations(),
+                context.usageAvailable(), context.generationAttempts());
     }
 }
