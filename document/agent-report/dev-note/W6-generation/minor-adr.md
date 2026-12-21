@@ -8,6 +8,13 @@ Các quyết định sản phẩm áp dụng theo [W6.2-D01–D06](../../dev-pla
 - Base URL của provider phải là HTTP(S) và có host. URL chứa user-info, query hoặc fragment làm cấu hình provider không khả dụng cho WORKFLOW. API key truyền qua cấu hình riêng.
 - `usageAvailable` cho biết số liệu usage đã thu đủ ở phạm vi run. Các trường token thiếu để trống, còn bộ đếm model call và repair đã quan sát được vẫn lưu. Khi worker dừng giữa lúc tính toán, expiry lưu phần thông tin đã biết từ bản ghi.
 
+### W6.2-P2-01 — Ngưỡng W5 fallback
+
+- **Câu hỏi.** Dùng W5 fallback làm ngưỡng loại lịch hay làm mốc tham chiếu khi xếp hạng các lịch đã qua verifier?
+- **Quyết định.** Owner đã chốt giữ ngưỡng loại hiện hành vì quy tắc đã được triển khai. Nguồn là phản hồi ngày 2026-12-21 trong trao đổi về P2 của PR #8, “giữ như hiện tại, vì đã implement rồi”.
+- **Hệ quả.** Ở task đầu tiên có số phút chênh lệch theo thứ tự ưu tiên BR-PLAN-006, verifier tiếp tục trả `PRIORITY_BELOW_FALLBACK` nếu lịch đề xuất cấp ít phút hơn W5 fallback. [PlanningEngine](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/engine/PlanningEngine.java#L214-L227)
+- **Đồng bộ tài liệu.** Cách diễn đạt về ngưỡng trong [Architecture Document §4–5](../../../approved-application-docs/system-design/05-agent-architecture.md#4-deterministic-constraint-validator) còn chờ cập nhật theo quyết định này.
+
 ## W6 v1 — Quyết định lịch sử
 
 [Index](../W6-generation.md). Owner decisions and sources are in the [plan ADR](../../dev-plan/W6-generation/minor-adr.md) and [contract](../../dev-plan/W6-generation/implementation-contract.md). A bounded executor was added to avoid a provider blocking the scheduler indefinitely; verification is complete for the supported transport. Interrupt alone is not treated as proof of resource release; the final suite also checks a real stalled HTTP connection.
