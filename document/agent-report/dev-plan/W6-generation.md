@@ -55,4 +55,4 @@ Compute deadline is acceptedAt + 55s including queue; execution deadline is acce
 
 ## W6.5 — Đánh giá ban đầu và Gate B v2
 
-[Kế hoạch W6.5](W6.5-initial-evaluation.md) đang chờ owner duyệt. Phạm vi gồm corpus so sánh bốn strategy, kiểm thử lỗi và cạnh tranh, canary provider thật, regression BE/FE và browser Generate/Apply. Kiểm thử W6.5 **NOT RUN**, Gate B v2 **NOT VERIFIED**. [Roadmap đã duyệt](../../approved-application-docs/system-design/06-implementation-roadmap.md)
+[Kế hoạch W6.5](W6.5-initial-evaluation.md) được owner duyệt ngày 2026-12-22. Phạm vi gồm corpus so sánh bốn strategy, kiểm thử lỗi và cạnh tranh, canary provider thật, regression BE/FE và browser Generate/Apply. Kiểm thử W6.5 **NOT RUN**, Gate B v2 **NOT VERIFIED**. [Roadmap đã duyệt](../../approved-application-docs/system-design/06-implementation-roadmap.md)
