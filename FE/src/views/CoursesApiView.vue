@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onUnmounted, ref, watch } from "vue";
 import {
   BaseButton,
@@ -81,6 +81,7 @@ function edit(course: Course) {
   };
   formError.value = "";
 }
+function displayWeek(iso: string) { return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${iso}T00:00:00+07:00`)); }
 function clear() {
   editEpoch++;
   rebaseEpoch++;
@@ -335,14 +336,14 @@ async function retry() {
     </nav>
     <ConfirmationDialog
       :open="!!store.preview"
-      title="Xác nhận lưu trữ môn học"
-      description="Môn học sẽ được ẩn khỏi danh mục đang học và lịch sử được giữ lại."
-      confirm-label="Lưu trữ"
+      title="Lưu trữ môn học cùng lịch học"
+      :description="store.archivePreparation ? 'Khi xác nhận, môn học và công việc chưa hoàn thành sẽ được lưu trữ cùng lúc với các bản nháp đã xem bên dưới. Lịch sử hoàn thành được giữ lại.' : 'Trước tiên, tạo bản nháp cho từng tuần bị ảnh hưởng. Lịch đang áp dụng vẫn giữ nguyên cho đến bước xác nhận cuối.'"
+      :confirm-label="store.archivePreparation ? 'Lưu trữ và áp dụng' : 'Tạo bản nháp xem trước'"
       variant="danger"
       :loading="store.working"
-      :confirm-disabled="store.preview?.blocked"
-      @cancel="store.preview = null"
-      @confirm="store.archive()"
+      :confirm-disabled="store.working"
+      @cancel="store.preview = null; store.archivePreparation = null"
+      @confirm="store.archivePreparation ? store.archive() : store.prepareArchive()"
     >
       <template v-if="store.preview"
         ><p>
@@ -360,8 +361,38 @@ async function retry() {
           </li>
         </ul>
         <p v-if="store.preview.blocked" role="alert">
-          Hiện không thể lưu trữ môn học này.
-        </p></template
+          Lịch học bị ảnh hưởng sẽ được kiểm tra khi tạo bản nháp và xác nhận lưu trữ.
+        </p>
+        <section v-if="store.archivePreparation" class="archive-plan-preview" aria-label="Các tuần bị ảnh hưởng">
+          <h3>Tuần học chịu ảnh hưởng</h3>
+          <p>Các phiên đang áp dụng cho công việc của môn này sẽ được gỡ. Những phiên dưới đây sẽ còn lại sau khi xác nhận.</p>
+          <p>Thời gian khả dụng tối đa là mức trần sau lịch bận, giờ ngủ và giới hạn mỗi ngày; thời lượng phiên tối thiểu, hạn chót và khoảng nghỉ có thể làm thời lượng xếp được thấp hơn.</p>
+          <p v-if="store.archivePreparation.revisions.length === 0">Không có phiên học đang áp dụng bị ảnh hưởng. Môn học vẫn chỉ được lưu trữ sau xác nhận cuối.</p>
+          <section v-for="week in store.archivePlanReviews" :key="week.weekStart" class="archive-week-review">
+            <h4>Tuần bắt đầu {{ displayWeek(week.weekStart) }}</h4>
+            <p v-if="week.demandMinutes !== null && week.capacityMinutes !== null && week.allocatedMinutes !== null && week.shortfallMinutes !== null">
+              Nhu cầu {{ week.demandMinutes }} phút · thời gian khả dụng tối đa {{ week.capacityMinutes }} phút · đã xếp {{ week.allocatedMinutes }} phút · còn thiếu {{ week.shortfallMinutes }} phút.
+            </p>
+            <p v-if="week.preserved.length">{{ week.preserved.length }} phiên liên kết vẫn được giữ trong bản kế hoạch:</p>
+            <ul v-if="week.preserved.length">
+              <li v-for="(session, index) in week.preserved" :key="`preserved-${week.weekStart}-${index}`">{{ session.taskTitle }} · {{ session.startAt }}–{{ session.endAt }} · được giữ nguyên</li>
+            </ul>
+            <p v-if="week.removed.length">{{ week.removed.length }} phiên sẽ được gỡ khỏi lịch đang áp dụng:</p>
+            <p v-else>Không có phiên liên kết môn học cần gỡ.</p>
+            <ul v-if="week.removed.length">
+              <li v-for="(session, index) in week.removed" :key="`removed-${week.weekStart}-${index}`">
+                {{ session.taskTitle }} · {{ session.startAt }}–{{ session.endAt }}<span v-if="session.pinned"> · đã ghim</span>
+              </li>
+            </ul>
+            <p v-if="week.remaining.length">{{ week.remaining.length }} phiên còn lại trong bản kế hoạch sau lưu trữ:</p>
+            <p v-else class="archive-empty-week">Tuần này không còn phiên học sau khi gỡ các phiên liên kết. Số phiên còn lại hợp lệ là 0.</p>
+            <ul v-if="week.remaining.length">
+              <li v-for="(session, index) in week.remaining" :key="`remaining-${week.weekStart}-${index}`">
+                {{ session.taskTitle }} · {{ session.startAt }}–{{ session.endAt }}<span v-if="session.pinned"> · đã ghim</span>
+              </li>
+            </ul>
+          </section>
+        </section></template
       >
     </ConfirmationDialog>
   </div>
@@ -373,6 +404,10 @@ async function retry() {
   max-height: 32vh;
   overflow-y: auto;
 }
+.archive-plan-preview { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.archive-plan-preview ul { max-height: 20vh; overflow: auto; padding-inline-start: var(--space-4); }
+.archive-week-review { border-top: 1px solid var(--border-subtle); margin-top: var(--space-3); padding-top: var(--space-2); }
+.archive-empty-week { font-weight: 600; }
 .courses-page {
   display: flex;
   flex-direction: column;

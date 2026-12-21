@@ -11,8 +11,8 @@ flowchart LR
   Student --> Vue[Vue SPA]
   Vue -->|HTTPS JSON Bearer JWT| BE[Spring Boot modular monolith]
   BE --> DB[(MySQL 8.4)]
-  BE -->|De-identified structured requests| Router[9router]
-  Router --> OpenAI[OpenAI model]
+  BE -->|De-identified structured requests| OpenAI[OpenAI-compatible endpoint]
+  BE -->|De-identified structured requests| Ollama[Ollama]
   BE --> Health[Actuator health / safe metrics]
 ```
 
@@ -28,7 +28,7 @@ flowchart LR
 | plan | WeeklyStudyPlan, PlanRevision, StudySession, PlanSession, warnings, override audit | PlanService, SessionService, PlanQuery, ConstraintValidator |
 | progress | SessionCheckIn, summary | ProgressService, ProgressQuery |
 | planning | PlanningRun, input snapshots, candidate/validation, orchestration | PlanningOrchestrator, PlanningRunService |
-| planning.agent | Profile/Planning/Review adapters, typed output | Agent ports; no persistence writes |
+| planning.agent | Strategy orchestration and provider adapters, native bounded tools and typed output | Agent ports; no persistence writes |
 | explanation | grounded reason rendering | ExplanationService; uses plan evidence |
 
 Each business package uses `controller`, `service`, `repository`, `domain/entity`, `domain/dto/{request,response}` where applicable. Pure algorithms under `domain/policy` or `planning/algorithm`. No controller→repository or cross-module repository access; expose application/query ports with immutable DTOs. Avoid JPA relationships across aggregates in Java: scalar IDs + DB foreign keys. Use Spring constructor injection, transactions at service boundary, dependency rules tested. No global shared business utility dumping ground.
@@ -75,7 +75,7 @@ sequenceDiagram
   participant S as Student
   participant B as API/service
   participant D as MySQL
-  participant A as Multi-Agent
+  participant A as Configured planning strategy
   S->>B: POST planning-runs
   B->>D: lock owner, capture inputs and base active revision, save run
   B-->>S: 202 + runId
@@ -97,4 +97,4 @@ Vue/TS + routing + typed API client; Pinia/Vite proposed, pending D-12. Screens 
 
 ## Deployment and security
 
-One Spring process + MySQL; static Vue via reverse proxy; same-origin `/api` in production, explicit dev CORS; HTTPS, request size/rate limits login/register/planning, DB network isolation/TLS where applicable, external secrets for JWT and 9router. Do not include keys/passwords in Git or agent prompts. Health no details; log requestId/runId/error code and timing, not sensitive payloads. User role only own domain objects; ADMIN account management does not imply access to student data. Authorization from authenticated principal, never body userId. Recovery: DB backups and restore rehearsal; persist revisions/check-ins before HTTP success, no in-memory-only state. CI existing quality gates, add domain tests; require review before merge (branch protection not verified).
+One Spring process + MySQL; static Vue via reverse proxy; same-origin `/api` in production, explicit dev CORS; HTTPS, request size/rate limits login/register/planning, DB network isolation/TLS where applicable, external secrets for JWT and provider authentication where required. Do not include keys/passwords in Git or agent prompts. Health no details; log requestId/runId/error code and timing, not sensitive payloads. User role only own domain objects; ADMIN account management does not imply access to student data. Authorization from authenticated principal, never body userId. Recovery: DB backups and restore rehearsal; persist revisions/check-ins before HTTP success, no in-memory-only state. CI existing quality gates, add domain tests; require review before merge (branch protection not verified).

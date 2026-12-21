@@ -81,6 +81,28 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("Task API and store", () => {
+  it("closes detail before completion confirmation and sends only on confirmation", async () => {
+    const w = open();
+    await flushPromises();
+    const click = async (scope: ReturnType<typeof open>, name: string) => {
+      await scope.findAll("button").find((b) => b.text() === name)!.trigger("click");
+      await flushPromises();
+    };
+    await click(w, "Chi tiết");
+    await click(w, "Hoàn thành");
+    expect(w.find(".task-detail").exists()).toBe(false);
+    expect(w.text()).toContain("Hoàn thành công việc?");
+    await click(w, "Hủy");
+    expect(fetcher.mock.calls.filter(([, o]) => o?.method === "POST")).toHaveLength(0);
+    await click(w, "Chi tiết");
+    await click(w, "Hoàn thành");
+    fetcher.mockResolvedValueOnce(response({ ...task, status: "COMPLETED", completedAt: "2026-01-01T00:00:00Z", remainingMinutes: 0 }));
+    await click(w, "Hoàn thành");
+    const writes = fetcher.mock.calls.filter(([, o]) => o?.method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]![0]).toBe("/api/v1/tasks/7/complete");
+    w.unmount();
+  });
   it("encodes task filters and sends a versioned archive confirmation", async () => {
     await tasksApi.list(0, {
       archived: true,

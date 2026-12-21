@@ -140,6 +140,27 @@ the token and preserves the original session expiration. Reuse of a rotated, sti
 the account's sessions. `REFRESH_TOKEN_TTL` defaults to `P7D`. For local HTTP environments where the
 browser rejects Secure cookies, set `REFRESH_COOKIE_SECURE=false` in the local backend process.
 
+### Upgrading a database missing V7.1
+
+Fresh databases and databases that already applied V7.1 use the default Flyway settings. For an
+existing database at V8 or V9 without V7.1, use the following controlled maintenance procedure:
+
+1. Stop all backend instances and scheduled workers. Confirm the effective application and Flyway
+   datasource points to the intended database, including any environment, profile or deployment
+   overrides of `DB_URL` and Flyway connection settings. Take a restorable backup and inspect
+   `flyway_schema_history` against the migration files: verify V8 or V9 succeeded, version `7.1` is
+   absent, and it is the only missing earlier migration. Investigate any failed migration or other
+   gap before continuing; out-of-order applies to all eligible migrations for that launch.
+2. Start one backend instance with its normal configuration plus the temporary environment variable
+   `SPRING_FLYWAY_OUT_OF_ORDER=true`. Keep Flyway validation enabled. Do not change migration files
+   or edit schema history. If startup or validation fails, stop and investigate; do not repair or
+   retry blindly.
+3. Confirm startup succeeds and `flyway_schema_history` shows successful version `7.1` and all later
+   migrations, including the latest available version. Check application health and representative
+   existing data and authentication flows.
+4. Stop that instance, remove `SPRING_FLYWAY_OUT_OF_ORDER` from the process and deployment
+   configuration, then restart normally. Confirm startup and health before restoring other instances.
+
 Serve the frontend and API on the same origin in production. With separate same-site origins, list the
 frontend origin in `CORS_ALLOWED_ORIGINS`. Credentialed CORS is enabled on login, refresh and logout.
 Production deployments must provide HTTPS, DB TLS, external secret/key management, auth rate limits,

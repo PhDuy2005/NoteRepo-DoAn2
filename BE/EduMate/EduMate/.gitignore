@@ -44,3 +44,6 @@ out/
 
 *.log
 local-data/
+
+# Runtime operational traces
+traces/

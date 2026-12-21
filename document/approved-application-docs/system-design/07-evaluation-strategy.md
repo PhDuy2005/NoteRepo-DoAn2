@@ -4,7 +4,7 @@
 
 ## Test pyramid and reproducibility
 
-JUnit pure unit tests for interval/effort/priority/policies with fixed Clock; MySQL integration tests for migrations, owner authorization, transaction races, idempotency; MVC tests for contracts and auth; mocked structured provider responses for workflow/negative paths; Vue unit/component and browser E2E (tooling proposed D-12); offline dataset-driven agent eval; real 9router model runs separately with explicit opt-in key. CI default offline and deterministic; never fail PR because live LLM unavailable. Live eval evidence separate and required before claims about real model. Fixtures synthetic, no student PII. `./gradlew clean check bootJar` remains gate; create `agentEval` task (proposed) with JSON/JUnit outputs under build/reports/agent-eval. Record commit, dataset hash, prompt/rule/model version, timeouts, random seed where supported, per-scenario input/expected properties and actual outcome. Never count fallback success as AI-path success; report both separately.
+JUnit pure unit tests for interval/effort/priority/policies with fixed Clock; MySQL integration tests for migrations, owner authorization, transaction races, idempotency; MVC tests for contracts and auth; mocked structured provider responses for workflow/negative paths; Vue unit/component and browser E2E (tooling proposed D-12); offline dataset-driven agent eval; real provider model runs separately with explicit opt-in and credentials where required. CI default offline and deterministic; never fail PR because live LLM unavailable. Live eval evidence separate and required before claims about real model. Fixtures synthetic, no student PII. `./gradlew clean check bootJar` remains gate; create `agentEval` task (proposed) with JSON/JUnit outputs under build/reports/agent-eval. Record commit, dataset hash, prompt/rule/model version, timeouts, random seed where supported, per-scenario input/expected properties and actual outcome. Never count fallback success as AI-path success; report both separately.
 
 ## Rule traceability / invariant oracle
 
@@ -49,7 +49,7 @@ Test validator independently with intentionally invalid candidates so passing ge
 | E13 | provider timeout /429 | fallback valid, source visible |
 | E14 | malformed JSON / hallucinated task ID | reject and repair/fallback |
 | E15 | Review ACCEPT but candidate overlaps | validator veto |
-| E16 | 3 repair cycles exhausted | terminate within budget, fallback/fail |
+| E16 | 3 repair cycles exhausted | terminate within budget; rescue a verified AI candidate as PARTIAL, otherwise use validated fallback or fail safely |
 | E17 | generate while active exists | replan required, no active mutation |
 | E18 | task updated mid-run | STALE, no proposal publication |
 | E19 | Apply old inputVersion | 409; old active unchanged |
@@ -77,11 +77,11 @@ Additional required integration cases: V2→latest migration with user records; 
 | Progress correctness | exact nonnegative remaining and unique check-ins | 100% expected cases |
 | Access isolation | unauthorized reads/writes allowed | 0 |
 | Allocation quality | allocated feasible minutes / eligible demand; report capacity separately | compare heuristic baseline, no arbitrary 100% when overload |
-| Priority quality | lexicographic allocation vector in scarcity | candidate ≥ deterministic reference, proposal D-07 |
+| Priority quality | lexicographic allocation vector in scarcity | compare against deterministic reference; rejecting a candidate solely for falling below that reference remains a proposal under D-07, not an accepted hard rule |
 | Preferred period match | minutes in preferred period / allocated mutable minutes | report, no hard threshold |
 | Review repair | invalid first candidates repaired by cycle / invalid first candidates | measure, not gate unless unsafe publication |
 | AI path / fallback rate | successful real agent vs fallback vs failed / runs | report separately; do not hide outages |
-| Latency | request→draft rendered, end-to-end; p50/p95/max and success rate | approved NFR <15s at 10 courses/25 tasks; proposed p95<15s with at least 30 runs, report any violations |
+| Latency | request→draft rendered, end-to-end; p50/p95/max and success rate | 60s end-to-end target at up to 10 courses/25 tasks; backend acceptedAt + 55s compute and + 60s execution deadlines include queue; measure UI separately. Strategy p95 targets remain open tuning parameters |
 | Check-in latency | click→confirmed response/render | approved <500ms; proposed p95 and max on demo-like environment |
 | Usability | time from ready inputs→explicit Apply | <5min NFR; observed small user test, not fake claim |
 | Explanation fidelity | factual claims supported by persisted reason facts, Vietnamese 20–60 words/1–2 sentences | 100% facts grounded in deterministic template; human rubric for clarity |
@@ -96,7 +96,7 @@ Benchmark fixed synthetic workload 10 courses, 25 tasks, multiple recurring busy
 | UC-02 | FR-SCHEDULE-001–003 | E02/E03/E21 + recurrence/exception UI |
 | UC-03 | FR-TASK-001 | course CRUD/color/archive impact and isolation |
 | UC-04 | FR-TASK-002–004, UN-11/12 | E08/E09/E10/E11/E24, effort/importance/bounds/status/estimate decision |
-| UC-05 | FR-PLAN-001–004 | E01–E16, E18, hard oracle, benchmark |
+| UC-05 | FR-PLAN-001–004, 006 | E01–E16, E18, hard oracle, benchmark |
 | UC-06 | FR-PLAN-003, BR-USER-005 | E17/E19/E20, review stats + explicit Apply |
 | UC-07 | FR-MODIFY-001–002, FR-PLAN-005 | E21/E22/E26/E27, pin & audit |
 | UC-08 | FR-PROGRESS-001–003 | E23/E24/E25, summary no duplicate revisions |
@@ -104,3 +104,11 @@ Benchmark fixed synthetic workload 10 courses, 25 tasks, multiple recurring busy
 | UC-10 | FR-EXPLAIN-001–002 | E30, fact/word count/weekly summary |
 
 All 10 NFR: USAB-01/02 user journey/time-grid; PERF-01/02 benchmarks; REL-01 restart, reload, transaction; AI-01 validator and zero invalid publish; AI-02 E13–16; EXPL-01 E30; PRIV-01 payload inspection/log redaction and E29; MAINT-01 dependency/architecture tests. Mark PASS/FAIL/NOT VERIFIED per evidence, not assumptions. No production claims from static design alone.
+
+## W6 initial comparison and W11 full benchmark
+
+W6 starts with the existing W5/W6 validator corpus and a compact comparative set covering: one task; multiple tasks with ample capacity; scarcity and competing deadlines; cutoff; protected rows; preference conflict and fragmentation; malformed model or tool output; timeout before candidate; Critic failure after a valid candidate and PARTIAL rescue; and parallel budget, late result and stale snapshot. Extend existing fault and race tests. W6 v1 reports remain historical; Gate B v2.0 is NOT VERIFIED until new evidence exists.
+
+W11 runs paired synthetic snapshots under the same business rules, model/provider and versioned quality policy: E0 deterministic, E1 workflow, E2 single-agent, E3 multi-agent sequential, E4 multi-agent parallel. Record repeated runs, equivalent and product budgets separately, actual delegation and overlap, first-pass validity, demand and priority, preference and fragmentation, tokens, p50/p95/max latency, available cost, and full/partial/fallback/failure rates. Separate raw AI outcomes, final product outcomes and full architecture completion; do not count rescue or fallback as full AI success or exclude failures indiscriminately from latency. Soft metric formulas and order must be versioned before evaluation; unapproved weights and thresholds remain open.
+
+Queue, model, tools, delegation and repairs consume the same 55s compute budget from acceptance; reserve 5s for finalization. Reject late results and do not publish after the backend execution deadline. Test offline deterministic behavior separately from real OpenAI-compatible and Ollama provider capability canaries, including tool round trip, malformed arguments, concurrency and timeout/cancellation. Mark unsupported or untested capability NOT VERIFIED; simulated calls are not live evidence.

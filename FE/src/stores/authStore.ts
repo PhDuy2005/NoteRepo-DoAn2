@@ -55,7 +55,8 @@ export const useAuthStore = defineStore('auth', () => {
         clearSession();
         return null;
       }
-      user.value = response.user;
+      if (user.value) Object.assign(user.value, response.user);
+      else user.value = response.user;
       token.value = response.accessToken;
       setStoredToken(response.accessToken, id);
       return response.accessToken;

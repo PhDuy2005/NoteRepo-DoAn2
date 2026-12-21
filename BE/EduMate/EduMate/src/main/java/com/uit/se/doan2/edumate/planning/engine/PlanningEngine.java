@@ -17,7 +17,8 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.TaskDemand;
 
 /** Pure planning and validation; no allocation credits task effort. */
 public final class PlanningEngine {
-    private static final Comparator<TaskDemand> PRIORITY = Comparator.comparing(TaskDemand::deadline)
+    public static final String RULES_VERSION = "W5-1";
+    public static final Comparator<TaskDemand> PRIORITY = Comparator.comparing(TaskDemand::deadline)
             .thenComparing(Comparator.comparingInt(TaskDemand::importance).reversed())
             .thenComparingLong(TaskDemand::id);
 
@@ -38,6 +39,10 @@ public final class PlanningEngine {
 
     /** Produce a deterministic proposal and run exactly the public validator on it. */
     public static Result generate(PlanningSnapshot snapshot) {
+        return generate(snapshot, ignored -> { });
+    }
+
+    public static Result generate(PlanningSnapshot snapshot, java.util.function.Consumer<Result> observer) {
         List<Allocation> base = new ArrayList<>(snapshot.protectedAllocations());
         List<Finding> errors = structural(snapshot, base);
         if (!errors.isEmpty()) {
@@ -45,6 +50,7 @@ public final class PlanningEngine {
         }
         List<Allocation> proposal = PlanningFallback.baseline(snapshot);
         Result validated = validate(snapshot, proposal);
+        observer.accept(validated);
         return validated.valid() ? validated
                 : new Result(snapshot.rulesVersion(), List.of(), validated.warnings(), validated.violations());
     }
@@ -223,6 +229,18 @@ public final class PlanningEngine {
     static List<TaskDemand> eligible(PlanningSnapshot s) {
         return s.tasks().stream().filter(task -> task.ownerId() == s.ownerId())
                 .filter(task -> task.remainingMinutes() > task.reservedOtherWeeksMinutes()).sorted(PRIORITY).toList();
+    }
+
+    public static int comparePriority(PlanningSnapshot snapshot, Result first, Result second) {
+        var left = totals(snapshot, first.allocations());
+        var right = totals(snapshot, second.allocations());
+        for (var task : eligible(snapshot)) {
+            int comparison = Integer.compare(left.getOrDefault(task.id(), 0), right.getOrDefault(task.id(), 0));
+            if (comparison != 0) {
+                return comparison;
+            }
+        }
+        return 0;
     }
 
     private static List<Finding> warnings(PlanningSnapshot s, List<Allocation> allocations) {

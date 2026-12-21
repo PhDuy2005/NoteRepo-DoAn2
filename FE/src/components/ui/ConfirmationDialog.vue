@@ -116,6 +116,9 @@ const { dialog, onKeydown } = useDialogFocus(() => {
 .sf-dialog {
   width: 100%;
   max-width: 480px;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  display: flex;
+  flex-direction: column;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -155,6 +158,8 @@ const { dialog, onKeydown } = useDialogFocus(() => {
 }
 
 .sf-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--space-4) var(--space-6);
   display: flex;
   flex-direction: column;

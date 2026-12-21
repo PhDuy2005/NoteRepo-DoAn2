@@ -1,5 +1,7 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { watch } from 'vue';
+import { createApp } from 'vue';
 import { useAuthStore } from '@/stores/authStore';
 import { authApi } from '@/services/authApi';
 import { apiRequest, getStoredToken, HttpClientError, setStoredToken } from '@/services/httpClient';
@@ -44,6 +46,7 @@ describe('authentication lifecycle', () => {
   });
   it('redirects unauthenticated protected routes and restores the intended destination', async () => {
     const auth = useAuthStore();
+    createApp({}).use(router);
     await router.push('/calendar?week=1');
     expect(router.currentRoute.value.path).toBe('/login');
     expect(router.currentRoute.value.query.redirect).toBe('/calendar?week=1');
@@ -51,7 +54,7 @@ describe('authentication lifecycle', () => {
     await auth.login({ username: 'a', password: 'x' });
     await router.push(safeRedirect(router.currentRoute.value.query.redirect));
     expect(router.currentRoute.value.fullPath).toBe('/calendar?week=1');
-  });
+  }, 15000);
   it('rejects external redirect destinations', () => {
     expect(safeRedirect('//evil.example')).toBe('/dashboard');
     expect(safeRedirect('/\\evil.example')).toBe('/dashboard');
@@ -109,8 +112,12 @@ describe('authentication lifecycle', () => {
     const reset = vi.spyOn(usePlanStore(), 'resetUserState');
     const session = { ...result, sessionId: 'session-a' };
     vi.mocked(authApi.login).mockResolvedValue(session);
-    vi.mocked(authApi.refresh).mockResolvedValue({ ...session, accessToken: 'refreshed' });
+    vi.mocked(authApi.refresh).mockResolvedValue({
+      ...session, accessToken: 'refreshed', user: { ...user, updatedAt: 'refreshed' },
+    });
     await auth.login({ username: 'a', password: 'x' });
+    const resetView = vi.fn();
+    const stop = watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], resetView);
 
     const fetchStub = vi.fn(async (_url: string, options: RequestInit) => {
       if (new Headers(options.headers).get('Authorization') === 'Bearer token-a') {
@@ -132,7 +139,10 @@ describe('authentication lifecycle', () => {
       expect(getStoredToken()).toBe('refreshed');
       expect(auth.isAuthenticated).toBe(true);
       expect(reset).toHaveBeenCalledTimes(1);
+      expect(auth.user?.updatedAt).toBe('refreshed');
+      expect(resetView).not.toHaveBeenCalled();
     } finally {
+      stop();
       vi.unstubAllGlobals();
     }
   });

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue';
+import { isMockMode } from '@/config/runtimeMode';
+import { planningApi } from '@/services/planningApi';
+import { coursesApi } from '@/services/coursesApi';
+import { tasksApi } from '@/services/tasksApi';
+import { profileApi } from '@/services/profileApi';
+import { formatPlanningInstant } from '@/utils/planningTime';
+import { currentDateInTimeZone } from '@/utils/planningTime';
+import { useAuthStore } from '@/stores/authStore';
 import { addCalendarDays, formatISOWeekLabel, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
 import {
   AiExplanationPanel,
@@ -15,8 +23,35 @@ import type { ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
 import { validateSession, suggestAlternatives, type SessionCandidate } from '@/utils/scheduleValidation';
 
 const planStore = usePlanStore();
+const auth = useAuthStore();
+const calendarLoading = ref(false);
+const calendarError = ref('');
+let calendarEpoch = 0;
+async function loadActiveWeek() {
+  if (isMockMode) return;
+  const epoch = ++calendarEpoch; const monday = getISOWeekStartDate(selectedWeek.value); calendarLoading.value = true; calendarError.value = '';
+  try {
+    const [week, taskPage, profile] = await Promise.all([planningApi.week(monday), tasksApi.list(0, { archived: false }), profileApi.get()]);
+    if (epoch !== calendarEpoch || !week.value.planId || !week.value.activeRevisionId) { if (epoch === calendarEpoch) planStore.activeSessions = []; return; }
+    const courses: Awaited<ReturnType<typeof coursesApi.list>>['value']['items'] = [];
+    for (const archived of [false, true]) { let pages = 1; for (let page=0; page<pages; page++) { const result = await coursesApi.list(page,100,archived); if (epoch !== calendarEpoch) return; if (!page) pages=result.value.totalPages; courses.push(...result.value.items); } }
+    const tasks = [...taskPage.value.items]; let taskPages = taskPage.value.totalPages;
+    for (const archived of [true]) for (let page=0; page<taskPages; page++) { const result = await tasksApi.list(page,{ archived }); if (epoch !== calendarEpoch) return; if (!page && archived) taskPages=result.value.totalPages; tasks.push(...result.value.items); }
+    for (let page=1; page<taskPage.value.totalPages; page++) { const result = await tasksApi.list(page,{ archived:false }); if (epoch !== calendarEpoch) return; tasks.push(...result.value.items); }
+    const revision = (await planningApi.revision(week.value.planId,week.value.activeRevisionId)).value;
+    if (epoch !== calendarEpoch) return;
+    planStore.courses = courses.map(c => ({ id:String(c.id), code:c.code ?? '', name:c.name, color:c.color }));
+    planStore.tasks = tasks.map(t => ({ id:String(t.id), courseId:String(t.courseId), title:t.title, category:t.type==='PROJECT'?'Project':t.type==='EXAM_PREP'?'Quiz/Exam':t.type==='OTHER'?'Other':'Assignment', deadline:t.deadlineAt, estimatedMinutes:t.estimatedMinutes, remainingMinutes:t.remainingMinutes, importance:t.importance, status:t.status==='COMPLETED'?'completed':t.status==='IN_PROGRESS'?'in_progress':t.status==='OVERDUE'?'overdue':'pending' }));
+    planStore.activeSessions = revision.sessions.map(a => { const task=tasks.find(t=>t.id===a.taskId); const course=courses.find(c=>c.id===task?.courseId); const start=formatPlanningInstant(a.startAt,profile.timezone), end=formatPlanningInstant(a.endAt,profile.timezone); return { id:String(a.logicalSessionId), taskId:String(a.taskId), courseId:String(task?.courseId ?? ''), taskTitle:task?.title ?? `Công việc #${a.taskId}`, courseCode:course?.code ?? 'Môn học', courseColor:course?.color ?? '#64748b', date:start.date, dayOfWeek:start.dayOfWeek, startTime:start.time, endTime:end.time, durationMinutes:Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status:'planned' as const, locked:a.pinned }; });
+  } catch { if (epoch === calendarEpoch) calendarError.value = 'Không thể tải lịch tuần. Dữ liệu đang hiển thị vẫn được giữ lại; hãy thử tải lại.'; }
+  finally { if (epoch === calendarEpoch) calendarLoading.value = false; }
+}
 const viewMode = ref('grid');
-const selectedWeek = ref(getISOWeekKey(new Date()));
+const selectedWeek = ref(getISOWeekKey(currentDateInTimeZone('Asia/Ho_Chi_Minh')));
+onMounted(() => void loadActiveWeek());
+watch(selectedWeek, () => { calendarEpoch++; void loadActiveWeek(); });
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
+onBeforeUnmount(() => { calendarEpoch++; });
 const weekStart = computed(() => getISOWeekStartDate(selectedWeek.value));
 const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));
 function changeWeek(offset: number) { selectedWeek.value = getISOWeekKey(addCalendarDays(weekStart.value, offset * 7)); }
@@ -41,6 +76,7 @@ const allocatedMinutes = computed(() =>
 );
 
 function handleSelectSession(session: StudySession) {
+  if (!isMockMode) { selectedSession.value = session; return; }
   selectedSession.value = session;
   editTarget.value = session;
 }
@@ -68,6 +104,7 @@ function inspect(payload: SessionCandidate): ConflictDetail | null {
 }
 
 function handleSaveSession(payload: NonNullable<typeof pendingEditPatch.value>) {
+  if (!isMockMode) return;
   editError.value = '';
   const conflict = inspect(payload);
   if (conflict) {
@@ -124,6 +161,7 @@ function handleConfirmOverride(_reason: string) {
 }
 
 function handleDeleteSession(sessionId: string) {
+  if (!isMockMode) return;
   if (!planStore.deleteSession(sessionId)) {
     editError.value = 'Không thể xóa phiên đã ghi nhận tiến độ.';
     return;
@@ -139,6 +177,7 @@ function handleCheckInSubmit(payload: {
   outcome: 'completed' | 'partial' | 'missed';
   actualMinutes?: number;
 }) {
+  if (!isMockMode) return;
   planStore.checkInSession(payload.sessionId, payload.outcome, payload.actualMinutes);
   checkInTarget.value = null;
 }
@@ -146,6 +185,10 @@ function handleCheckInSubmit(payload: {
 
 <template>
   <div class="sf-calendar-page">
+    <FeedbackBanner v-if="calendarError" variant="danger" title="Không tải được lịch tuần" :description="calendarError">
+      <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử tải lại</BaseButton></template>
+    </FeedbackBanner>
+    <p v-if="calendarLoading" class="sf-text-secondary" role="status">Đang tải lịch tuần…</p>
     <div class="sf-calendar-page__bar">
       <div class="sf-week-nav">
         <BaseButton variant="secondary" aria-label="Tuần trước" @click="changeWeek(-1)">←</BaseButton>
@@ -184,6 +227,7 @@ function handleCheckInSubmit(payload: {
         v-for="session in visibleSessions"
         :key="session.id"
         :session="session"
+        :read-only="!isMockMode"
         @checkin="checkInTarget = $event"
         @edit="editTarget = $event"
         @explain="selectedSession = $event"

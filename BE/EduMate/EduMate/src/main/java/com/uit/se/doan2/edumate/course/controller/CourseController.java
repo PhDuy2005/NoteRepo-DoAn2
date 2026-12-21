@@ -25,13 +25,18 @@ import com.uit.se.doan2.edumate.security.CurrentUser;
 @PreAuthorize("hasRole('USER')")
 public class CourseController {
     private final CourseService service;
+    private final com.uit.se.doan2.edumate.planning.service.ArchivePreparationService preparation;
 
-    public CourseController(CourseService service) {
+    public CourseController(
+            CourseService service,
+            com.uit.se.doan2.edumate.planning.service.ArchivePreparationService preparation) {
         this.service = service;
+        this.preparation = preparation;
     }
 
     @GetMapping
-    public ResponseEntity<Object> list(@AuthenticationPrincipal CurrentUser user,
+    public ResponseEntity<Object> list(
+            @AuthenticationPrincipal CurrentUser user,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestParam(name = "archived", defaultValue = "false") boolean archived) {
@@ -39,19 +44,23 @@ public class CourseController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Object> get(@AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id) {
+    public ResponseEntity<Object> get(
+            @AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id) {
         return response(service.get(user.id(), id));
     }
 
     @PostMapping
-    public ResponseEntity<Object> create(@AuthenticationPrincipal CurrentUser user,
+    public ResponseEntity<Object> create(
+            @AuthenticationPrincipal CurrentUser user,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
             @RequestBody Map<String, Object> body) {
         return response(service.create(user.id(), key, body));
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<Object> patch(@AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id,
+    public ResponseEntity<Object> patch(
+            @AuthenticationPrincipal CurrentUser user,
+            @PathVariable("id") long id,
             @RequestHeader(value = "If-Match", required = false) String match,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
             @RequestBody Map<String, Object> body) {
@@ -59,13 +68,38 @@ public class CourseController {
     }
 
     @GetMapping("/{id}/archive-impact")
-    public ResponseEntity<Object> archiveImpact(@AuthenticationPrincipal CurrentUser user,
-            @PathVariable("id") long id) {
+    public ResponseEntity<Object> archiveImpact(
+            @AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id) {
         return response(service.archiveImpact(user.id(), id));
     }
 
+    @PostMapping("/{id}/archive-plan-drafts")
+    public ResponseEntity<Object> archiveDrafts(
+            @AuthenticationPrincipal CurrentUser user,
+            @PathVariable("id") long id,
+            @RequestHeader(value = "If-Match", required = false) String match,
+            @RequestBody Map<String, Object> body) {
+        var result = preparation.prepare(user.id(), id, match, body);
+        return response(new Result(200, result.inputVersion(), result));
+    }
+
+    @PostMapping("/{id}/archive-and-apply")
+    public ResponseEntity<Object> archiveAndApply(
+            @AuthenticationPrincipal CurrentUser user,
+            @PathVariable("id") long id,
+            @RequestHeader(value = "If-Match", required = false) String match,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            @RequestBody
+                    com.uit.se.doan2.edumate.planning.service.ArchivePreparationService.Confirmation
+                            body) {
+        var result = preparation.archiveAndApply(user.id(), id, match, key, body);
+        return response(new Result(200, result.inputVersion(), result));
+    }
+
     @PostMapping("/{id}/archive")
-    public ResponseEntity<Object> archive(@AuthenticationPrincipal CurrentUser user, @PathVariable("id") long id,
+    public ResponseEntity<Object> archive(
+            @AuthenticationPrincipal CurrentUser user,
+            @PathVariable("id") long id,
             @RequestHeader(value = "If-Match", required = false) String match,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
             @RequestBody Map<String, Object> body) {
@@ -73,7 +107,9 @@ public class CourseController {
     }
 
     private ResponseEntity<Object> response(Result result) {
-        return ResponseEntity.status(result.status()).cacheControl(CacheControl.noStore())
-                .header("X-Input-Version", String.valueOf(result.version())).body(result.body());
+        return ResponseEntity.status(result.status())
+                .cacheControl(CacheControl.noStore())
+                .header("X-Input-Version", String.valueOf(result.version()))
+                .body(result.body());
     }
 }

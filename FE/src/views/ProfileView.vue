@@ -154,7 +154,10 @@ async function handleSave() {
       <div v-if="!isMockMode" class="sf-form-grid">
         <BaseTextField v-model="form.sleepStart" :disabled="saving" type="text" inputmode="numeric" pattern="^(?:[01]?\d|2[0-3]):[0-5]\d|24:00$" label="Giờ đi ngủ" hint="Mặc định 23:00. Có thể chọn 24:00 (nửa đêm). Dùng định dạng HH:mm." :error="fields.sleepStartMinute" required />
         <BaseTextField v-model="form.wake" :disabled="saving" type="text" inputmode="numeric" pattern="^(?:[01]?\d|2[0-3]):[0-5]\d$" label="Giờ thức dậy" hint="Mặc định 07:00. Dùng định dạng HH:mm." :error="fields.wakeMinute" required />
-        <p>Thời lượng ngủ: {{ sleepDurationLabel }} (tối thiểu 6 tiếng).</p>
+        <div class="sf-sleep-duration">
+          <span class="sf-sleep-duration__label">Thời lượng ngủ</span>
+          <p>{{ sleepDurationLabel }} (tối thiểu 6 tiếng).</p>
+        </div>
       </div>
       <p v-if="fields.preferredPeriod || fields.timezone" role="alert">{{ fields.preferredPeriod || fields.timezone }}</p>
       <div class="sf-form-actions"><BaseButton type="submit" :loading="saving" :disabled="loading || saving || conflictRequired">Lưu thay đổi</BaseButton></div>
@@ -164,6 +167,9 @@ async function handleSave() {
 
 <style scoped>
 .sf-profile-page, .sf-profile-form { display: flex; flex-direction: column; gap: var(--space-4); }
-.sf-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
+.sf-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--space-4); }
+.sf-sleep-duration { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sf-sleep-duration__label { font-size: var(--text-label); font-weight: 500; color: var(--text-primary); }
+.sf-sleep-duration p { min-height: 38px; display: flex; align-items: center; }
 .sf-form-actions { display: flex; justify-content: flex-end; }
 </style>

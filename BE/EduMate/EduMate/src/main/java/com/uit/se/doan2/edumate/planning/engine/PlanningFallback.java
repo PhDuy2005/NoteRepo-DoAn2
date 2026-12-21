@@ -54,7 +54,8 @@ final class PlanningFallback {
                 }
             }
             free = candidates;
-            free.sort(Comparator.comparingInt(interval -> preferenceRank(s.preferredPeriod(), interval.start())));
+            free.sort(Comparator.comparingInt(
+                    interval -> matchesPreferredPeriod(s.preferredPeriod(), interval.start()) ? 0 : 1));
         }
         int dailyUsed = allocations.stream().filter(a -> a.start().toLocalDate().equals(date))
                 .mapToInt(PlanningEngine::duration).sum();
@@ -103,20 +104,14 @@ final class PlanningFallback {
         return new int[] {remaining, budget};
     }
 
-    private static int preferenceRank(String period, LocalDateTime time) {
-        int start = switch (period) {
-            case "MORNING" -> 5;
-            case "AFTERNOON" -> 12;
-            case "EVENING" -> 18;
-            default -> -1;
+    static boolean matchesPreferredPeriod(String period, LocalDateTime time) {
+        int hour = time.getHour();
+        return switch (period) {
+            case "MORNING" -> hour >= 5 && hour < 12;
+            case "AFTERNOON" -> hour >= 12 && hour < 18;
+            case "EVENING" -> hour >= 18;
+            default -> false;
         };
-        int end = switch (period) {
-            case "MORNING" -> 12;
-            case "AFTERNOON" -> 18;
-            case "EVENING" -> 24;
-            default -> 25;
-        };
-        return time.getHour() >= start && time.getHour() < end ? 0 : 1;
     }
 
     private static long stableId(long taskId, LocalDateTime start, LocalDateTime end) {

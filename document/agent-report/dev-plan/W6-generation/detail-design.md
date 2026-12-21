@@ -6,14 +6,14 @@
 |---|---|---|
 | W6-A | Freeze run/status/apply DTO + envelope, state machine, provider-safe payload | W5 AC và ADR |
 | W6-B | PlanningRun DB queue/lease/CAS, snapshot capture, polling, bounded concurrency | Durable recovery/race tests |
-| W6-C | Spring AI Profile/Planning/Review adapters + typed schema, validator và fallback | Fake provider trước, model thật spike sau |
+| W6-C | Four strategies, bounded native tools, typed schema, verifier and fallback | Fake provider and live capability tests |
 | W6-D | Publish draft, live Apply/discard, receipts, stale protection; archive+Apply transaction | Rollback/replay/concurrency proof |
 | W6-E | FE API/store/state tích hợp, review và confirmation | Contract tests + browser thật |
 | W6-F | Fault injection, provider spike, latency report và handover | Gate B không còn acceptance blocker |
 
 Run đề xuất QUEUED→RUNNING→SUCCEEDED/FAILED/STALE, atomic claim, lease và deadline; chỉ worker giữ claim hợp lệ được publish, unique run→revision. Transaction chụp snapshot ngắn, gọi provider ngoài lock, transaction publish recheck inputVersion/baseActiveRevision/rules/digest. Failure không thay active hay phá draft cũ còn hợp lệ. Restart/late response không publish hai lần; expired run terminal, không retry vô hạn. Poll terminal thì dừng; component unmount/week change hủy polling và bỏ response cũ.
 
-AI path phải có ba role thực, không chỉ đổi tên Java functions. Input tối thiểu aliases task/slot + số liệu, không title/notes/email/JWT/DB IDs. Output allowlist enum/schema, unknown refs/duplicates/oversize/invalid timestamps bị reject. Review không miễn hard rule. Final assembled candidate và fallback đều qua validator W5 trước persist. Chỉ đánh dấu AI khi đủ ba role và exact candidate hợp lệ; fallback/MIXED hiển thị trung thực. Budget đề xuất 12s compute/15s UI target, 1 initial+max3 repair còn chờ ADR và đo thật. Không coi NFR đạt từ mock latency.
+Four genuine strategies share the verifier, snapshot and business rules. Single-Agent selects tools; Multi-Agent dynamically delegates to Planner and optional Critic, at most two simultaneous subagents. Record requested and actual strategy, outcome and provenance. One initial generation plus at most three repairs share the run budget: 55s compute including queue and 60s execution from acceptedAt. Rescue a verified candidate as PARTIAL or use validated fallback. Gate B v2.0 remains pending.
 
 API đề xuất giữ đường dẫn nguồn: POST /planning-runs (202, key), GET /planning-runs/{runId}, GET tuần/revision, POST revision/apply (200, If-Match+key), POST revision/discard (204, If-Match). DTO response theo envelope hiện hành, 204 không body. Freeze ý nghĩa If-Match, inputVersion, conflict details/error codes trước implement; không copy đề xuất direct DTO cũ trong D-10.
 
@@ -23,3 +23,5 @@ D-09 integrated archive: impact xác nhận gắn course/task/session fingerprin
 
 FE dùng PlannerView/WeeklyCalendarView, BaseButton/BaseSelect/ConfirmationDialog/FeedbackBanner/StateView/StudySessionCard hiện có. Hiển thị active riêng draft, tổng demand/capacity/allocated/shortfall nhất quán, task không xếp kèm lý do. Stale yêu cầu refresh/generate; busy/apply lỗi giữ active. Wireframe là dữ liệu mô phỏng và đề xuất UX, không implementation evidence.
 
+
+Phạm vi provider: quyết định [W6-02](minor-adr.md) của owner ngày 2026-12-16 chọn OpenAI qua endpoint tương thích OpenAI và Ollama. Dự kiến cấu hình tích hợp cho cả hai; chi tiết cấu hình, model cụ thể, cách chọn hoặc chuyển provider vẫn để mở. Chưa kiểm chứng tích hợp runtime.

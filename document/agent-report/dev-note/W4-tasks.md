@@ -4,7 +4,7 @@
 
 **Trạng thái: IMPLEMENTED / LOCAL VERIFICATION COMPLETE**, với T07 bổ sung **DEFERRED BY OWNER / NOT RUN**. W4-01–07 và implementation được owner duyệt; goal được tiếp tục sau checkpoint tạm dừng. Đây là kết quả thực thi/kiểm chứng cục bộ, không thay owner acceptance, CI hoặc nghiệm thu các module tương lai. **Chưa commit/push.**
 
-**Follow-up code changes:** two FE review findings and the task drawer/detail interaction have since been implemented after the recorded final gate. Their FE regression, type-check, build, and browser verification are **NOT RUN**; see [follow-up evidence](W4-tasks/test-plan-report.md#follow-up-source-changes-after-the-recorded-final-gate). The historical gate results below do not verify these later edits.
+**Follow-up code changes:** FE regression, type-check and build passed after the later edits. Focused browser verification used simulated HTTP; the W4 live browser suite remains **NOT RUN** for these edits. See [follow-up evidence](W4-tasks/test-plan-report.md#follow-up-source-changes-after-the-recorded-final-gate).
 
 1. [Root Requirements](W4-tasks/requirements.md)
 2. [Detail Design và thay đổi](W4-tasks/detail-design.md)
@@ -12,6 +12,8 @@
 4. [Acceptance Criteria](W4-tasks/acceptance-criteria.md)
 5. [Test Plan / Test Report](W4-tasks/test-plan-report.md)
 6. [Minor ADR](W4-tasks/minor-adr.md)
+
+**Đã sửa popup hoàn thành.** Popup chi tiết đóng trước khi mở xác nhận; kiểm tra FE và browser với HTTP mô phỏng đã PASS. Lưu trạng thái qua backend thật chưa được kiểm tra. Xem [báo cáo](W4-tasks/test-plan-report.md#popup-xác-nhận-hoàn-thành-bị-che).
 
 [Plan W4](../dev-plan/W4-tasks.md) giữ scope/design/test intent. Note này sở hữu actual results và remaining limitations.
 

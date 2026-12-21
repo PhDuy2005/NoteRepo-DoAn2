@@ -1,4 +1,4 @@
-﻿import { defineStore } from "pinia";
+import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 import {
   coursesApi,
@@ -6,11 +6,18 @@ import {
   type CoursePatch,
   type Course,
   type Impact,
+  type ArchivePlanPreparation,
 } from "@/services/coursesApi";
 import { HttpClientError } from "@/services/httpClient";
 import { useAuthStore } from "@/stores/authStore";
 import { tasksApi, type Task } from "@/services/tasksApi";
 import type { PageResponse } from "@/types/api";
+import { planningApi } from "@/services/planningApi";
+import { profileApi } from "@/services/profileApi";
+import { formatPlanningInstant } from "@/utils/planningTime";
+
+export interface ArchiveSessionReview { taskTitle: string; startAt: string; endAt: string; pinned: boolean; }
+export interface ArchiveWeekReview { weekStart: string; removed: ArchiveSessionReview[]; preserved: ArchiveSessionReview[]; remaining: ArchiveSessionReview[]; demandMinutes: number | null; capacityMinutes: number | null; allocatedMinutes: number | null; shortfallMinutes: number | null; }
 
 type Command = () => Promise<unknown>;
 const messages: Record<string, string> = {
@@ -20,6 +27,10 @@ const messages: Record<string, string> = {
   COURSE_ARCHIVED: "Môn học đã được lưu trữ. Hãy tải lại danh sách.",
   STALE_INPUT: "Dữ liệu đã thay đổi. Hãy tải lại và xem lại nội dung trước khi gửi.",
   ARCHIVE_CONFIRMATION_REQUIRED: "Tác động đã thay đổi. Hãy tải lại và xem trước lần nữa.",
+  ARCHIVE_IMPACT_STALE: "Tác động lưu trữ đã thay đổi. Hãy tải lại trước khi tạo lại bản nháp.",
+  DRAFT_ALREADY_EXISTS: "Tuần bị ảnh hưởng đã có bản nháp. Hãy xem và hủy bản nháp đó trước.",
+  ARCHIVE_BLOCKED: "Có phiên đang diễn ra nên chưa thể lưu trữ môn học.",
+  ARCHIVE_APPLY_UNAVAILABLE: "Tính năng lưu trữ cùng lịch học chưa sẵn sàng. Không có thay đổi nào được lưu.",
   IDEMPOTENCY_CONFLICT: "Yêu cầu lưu không khớp với yêu cầu trước.",
   VALIDATION_FAILED: "Thông tin môn học không hợp lệ. Hãy kiểm tra lại.",
 };
@@ -42,6 +53,8 @@ export const useCoursesStore = defineStore("courses", () => {
   const stale = ref(true);
   const retryable = ref(false);
   const preview = ref<(Impact & { linkedTasks: Task[] }) | null>(null);
+  const archivePreparation = ref<ArchivePlanPreparation | null>(null);
+  const archivePlanReviews = ref<ArchiveWeekReview[]>([]);
   const pendingKind = ref<"save" | "archive" | null>(null);
   let epoch = 0;
   let loadId = 0;
@@ -59,6 +72,8 @@ export const useCoursesStore = defineStore("courses", () => {
     stale.value = true;
     retryable.value = false;
     preview.value = null;
+    archivePreparation.value = null;
+    archivePlanReviews.value = [];
     pending = null;
     pendingKind.value = null;
   }
@@ -114,6 +129,7 @@ export const useCoursesStore = defineStore("courses", () => {
       pending = null;
       pendingKind.value = null;
       preview.value = null;
+      archivePreparation.value = null;
       stale.value = true;
       await load();
       if (g !== epoch) return false;
@@ -130,6 +146,7 @@ export const useCoursesStore = defineStore("courses", () => {
         pendingKind.value = kind;
         retryable.value = true;
         preview.value = null;
+        archivePreparation.value = null;
       } else {
         pending = null;
         pendingKind.value = null;
@@ -144,6 +161,7 @@ export const useCoursesStore = defineStore("courses", () => {
       ) {
         stale.value = true;
         preview.value = null;
+        archivePreparation.value = null;
       }
       return false;
     } finally {
@@ -168,6 +186,8 @@ export const useCoursesStore = defineStore("courses", () => {
     error.value = "";
     errorCode.value = "";
     preview.value = null;
+    archivePreparation.value = null;
+    archivePlanReviews.value = [];
     try {
       const result = await coursesApi.impact(id);
       if (g === epoch) {
@@ -207,18 +227,52 @@ export const useCoursesStore = defineStore("courses", () => {
       if (g === epoch) working.value = false;
     }
   }
-  function archive() {
+  async function prepareArchive() {
     const snapshot = preview.value;
-    if (!snapshot || snapshot.blocked) return Promise.resolve(false);
+    if (!snapshot || working.value || loading.value || stale.value) return false;
+    archivePreparation.value = null; archivePlanReviews.value = [];
+    const g = epoch; working.value = true; error.value = ""; errorCode.value = "";
+    try {
+      const result = await coursesApi.prepareArchivePlans(snapshot.courseId, snapshot.confirmationFingerprint, snapshot.inputVersion);
+      if (g !== epoch) return false;
+      if (result.inputVersion !== snapshot.inputVersion || result.value.confirmationFingerprint !== snapshot.confirmationFingerprint) throw new Error("Tác động lưu trữ đã thay đổi.");
+      const timezone = (await profileApi.get()).timezone;
+      if (g !== epoch) return false;
+      const archivedTaskIds = new Set(snapshot.affectedTaskIds);
+      const knownTasks = new Map(snapshot.linkedTasks.map(task => [task.id, task.title]));
+      const reviews: ArchiveWeekReview[] = [];
+      for (const revision of result.value.revisions) {
+        const candidateResult = await planningApi.revision(revision.planId, revision.revisionId);
+        const candidate = candidateResult.value;
+        if (g !== epoch || candidateResult.inputVersion !== result.inputVersion || candidate.inputVersion !== result.inputVersion || candidate.stale || candidate.planId !== revision.planId || candidate.revisionId !== revision.revisionId || candidate.weekStart !== revision.weekStart || candidate.summary.archivePreparation !== true || candidate.summary.courseId !== snapshot.courseId || candidate.summary.confirmationFingerprint !== snapshot.confirmationFingerprint) throw new Error('Một bản nháp lưu trữ không khớp với tác động đã xem.');
+        const baseResult = revision.baseActiveRevisionId ? await planningApi.revision(revision.planId, revision.baseActiveRevisionId) : null;
+        const base = baseResult?.value ?? null;
+        if (g !== epoch || (baseResult && (baseResult.inputVersion !== result.inputVersion || base?.revisionId !== revision.baseActiveRevisionId || base.planId !== revision.planId || base.weekStart !== revision.weekStart))) throw new Error('Lịch đang áp dụng đã thay đổi. Hãy tải lại tác động.');
+        const ids = new Set([...candidate.sessions, ...(base?.sessions ?? [])].map(session => session.taskId).filter(id => !knownTasks.has(id)));
+        for (const id of ids) { const task = await tasksApi.detail(id); if (g !== epoch) return false; if (task.inputVersion !== result.inputVersion) throw new Error('Dữ liệu công việc đã thay đổi.'); knownTasks.set(id, task.value.title); }
+        const display = (session: typeof candidate.sessions[number]): ArchiveSessionReview => {
+          const start = formatPlanningInstant(session.startAt, timezone); const end = formatPlanningInstant(session.endAt, timezone);
+          const date = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyle:'short', timeZone:'UTC' }).format(new Date(`${value}T12:00:00Z`));
+          return { taskTitle: knownTasks.get(session.taskId) ?? 'Công việc học tập', startAt: `${date(start.date)} ${start.time}`, endAt: `${date(end.date)} ${end.time}`, pinned: session.pinned };
+        };
+        const currentByLogicalId = new Map(candidate.sessions.map(session => [session.logicalSessionId, session]));
+        const linkedBase = (base?.sessions ?? []).filter(session => archivedTaskIds.has(session.taskId));
+        const removed = linkedBase.filter(session => !currentByLogicalId.has(session.logicalSessionId) || currentByLogicalId.get(session.logicalSessionId)?.taskId !== session.taskId);
+        const preserved = linkedBase.filter(session => currentByLogicalId.get(session.logicalSessionId)?.taskId === session.taskId);
+        reviews.push({ weekStart: revision.weekStart, removed: removed.map(display), preserved: preserved.map(display), remaining: candidate.sessions.map(display), demandMinutes: candidate.summary.demandMinutes, capacityMinutes: candidate.summary.capacityMinutes, allocatedMinutes: candidate.summary.allocatedMinutes, shortfallMinutes: candidate.summary.shortfallMinutes });
+      }
+      if (g !== epoch || reviews.length !== result.value.revisions.length) return false;
+      archivePlanReviews.value = reviews; archivePreparation.value = result.value; return true;
+    } catch (e) {
+      if (g === epoch) { archivePreparation.value = null; archivePlanReviews.value = []; errorCode.value = e instanceof HttpClientError ? e.apiError?.code || "" : ""; error.value = messageFor(e, "Không thể tạo bản nháp lưu trữ. Hãy tải lại tác động rồi thử lại."); }
+      return false;
+    } finally { if (g === epoch) working.value = false; }
+  }
+  function archive() {
+    const snapshot = preview.value; const prepared = archivePreparation.value;
+    if (working.value || loading.value || stale.value || !snapshot || !prepared || archivePlanReviews.value.length !== prepared.revisions.length || prepared.courseId !== snapshot.courseId || prepared.confirmationFingerprint !== snapshot.confirmationFingerprint || prepared.inputVersion !== snapshot.inputVersion || prepared.revisions.some(revision => !archivePlanReviews.value.some(review => review.weekStart === revision.weekStart))) return Promise.resolve(false);
     const key = crypto.randomUUID();
-    return execute(() =>
-      coursesApi.archive(
-        snapshot.courseId,
-        snapshot.confirmationFingerprint,
-        key,
-        snapshot.inputVersion,
-      ),
-    false, "archive");
+    return execute(() => coursesApi.archiveAndApply(snapshot.courseId, prepared, key), false, "archive");
   }
   function retry() {
     return pending && retryable.value
@@ -236,10 +290,13 @@ export const useCoursesStore = defineStore("courses", () => {
     stale,
     retryable,
     preview,
+    archivePreparation,
+    archivePlanReviews,
     pendingKind,
     load,
     save,
     loadImpact,
+    prepareArchive,
     archive,
     retry,
     reset,

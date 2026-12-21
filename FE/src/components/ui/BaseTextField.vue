@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed, useId, ref, watchEffect, nextTick } from 'vue';
 import { VueDatePicker } from '@vuepic/vue-datepicker';
 import { vi } from 'date-fns/locale';
 import '@vuepic/vue-datepicker/dist/main.css';
@@ -32,6 +32,18 @@ const emit = defineEmits<{
 }>();
 
 const inputId = useId();
+const fieldRoot = ref<HTMLElement | null>(null);
+// Datepicker renders a text input, so browser native date range validation does not apply.
+watchEffect(() => {
+  const isDate = props.type === 'date';
+  const value = String(props.modelValue || '');
+  const min = String(props.min || '');
+  const max = String(props.max || '');
+  void nextTick(() => {
+    const input = fieldRoot.value?.querySelector<HTMLInputElement>('input');
+    if (input) input.setCustomValidity(isDate && value && ((min && value < min) || (max && value > max)) ? '\u004e\u0067\u00e0y n\u1eb1m ngo\u00e0i kho\u1ea3ng cho ph\u00e9p.' : '');
+  });
+});
 const pickerKind = computed(() => props.pickerMode || (props.type === 'date' || props.type === 'time' || props.type === 'datetime-local' ? props.type : null));
 const pickerPattern = computed(() => pickerKind.value === 'time' ? 'HH:mm' : pickerKind.value === 'datetime-local' ? "yyyy-MM-dd'T'HH:mm" : 'yyyy-MM-dd');
 // 24:00 is a valid end-of-day boundary in availability, but not a clock time.
@@ -66,7 +78,7 @@ function onInput(event: Event) {
 </script>
 
 <template>
-  <div class="sf-field">
+  <div ref="fieldRoot" class="sf-field">
     <label v-if="label" :for="inputId" class="sf-field__label">
       <span>{{ label }}</span>
       <span v-if="required" class="sf-field__req" aria-hidden="true">*</span>
@@ -101,8 +113,10 @@ function onInput(event: Event) {
       :auto-apply="Boolean(pickerKind)"
       :time-config="{ enableTimePicker: pickerKind === 'datetime-local' || pickerKind === 'time', is24: true }"
       :disabled="disabled"
+      :min-date="type === 'date' && min ? new Date(String(min) + 'T00:00:00') : undefined"
+      :max-date="type === 'date' && max ? new Date(String(max) + 'T23:59:59') : undefined"
       :locale="vi"
-      :aria-labels="pickerAria"
+      :aria-labels="{ ...pickerAria, input: label || (pickerKind === 'time' ? '\u0047i\u1edd' : 'Ng\u00e0y') }"
       :week-start="1"
       :action-row="{ showNow: false, showSelect: false, showCancel: false }"
       @update:model-value="emit('update:modelValue', typeof $event === 'string' ? $event : '')"

@@ -2,7 +2,7 @@
 
 **Trạng thái:** PROPOSED — bản thiết kế hoàn chỉnh để review, chưa được phê duyệt.  
 **Baseline:** [NoteRepo-DoAn2 @ e8aaea7](https://github.com/PhDuy2005/NoteRepo-DoAn2/tree/e8aaea780d756e2cd46721249620010870383158), `main`.  
-**Phạm vi:** MVP UC-01–UC-10; một sinh viên quản lý lịch học cá nhân; Java 21/Spring Boot 4/Gradle, Vue/TypeScript, MySQL, Spring AI và OpenAI qua 9router.
+**Phạm vi:** MVP UC-01–UC-10; một sinh viên quản lý lịch học cá nhân; Java 21/Spring Boot 4/Gradle, Vue/TypeScript, MySQL, Spring AI và OpenAI via an OpenAI-compatible endpoint and Ollama.
 
 ## 1. Đọc theo thứ tự
 
@@ -12,7 +12,7 @@
 | [02-domain-model.md](02-domain-model.md) | Aggregate, entity/value object, vòng đời, invariants, domain events |
 | [03-database-design.md](03-database-design.md) | ERD vật lý, schema, FK ownership, indexes, migration, locks |
 | [04-api-contract.md](04-api-contract.md) | REST, request/response, errors, concurrency, idempotency |
-| [05-agent-architecture.md](05-agent-architecture.md) | Multi-agent, structured output, validator, fallback, privacy |
+| [05-agent-architecture.md](05-agent-architecture.md) | Four strategies, native tools, validator, fallback, privacy |
 | [06-implementation-roadmap.md](06-implementation-roadmap.md) | Dependency graph, work packages, acceptance gates |
 | [07-evaluation-strategy.md](07-evaluation-strategy.md) | Test, eval, business-rule traceability, performance |
 | [08-decision-register.md](08-decision-register.md) | Decisions, contradictions, owner approval, source links |

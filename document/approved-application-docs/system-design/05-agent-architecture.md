@@ -2,30 +2,17 @@
 
 [Entry point](00-SYSTEM-DESIGN.md) · [Domain](02-domain-model.md) · [Eval](07-evaluation-strategy.md)
 
-## 1. Agent topology
+<a id="1-agent-topology"></a>
+## 1. Strategy topology (W6 v2.0)
 
-Preserve approved Profile Agent → Planning Agent → Review Agent and orchestrator (requirements §12). Replan is a mode of same pipeline, not a fourth independent planner. Explanation is a read-side module using facts from decisions, not a mandatory extra LLM call. Effort suggestion optionally uses isolated estimate adapter (D-11). Spring AI `ChatClient` adapters with explicit per-role prompt and structured response; actual model/provider/9router endpoint and authentication pending integration spike. Agents cannot invoke write tools, access DB, read JWTs, or change user data. No framework-specific multi-agent runtime needed beyond orchestration service and Spring AI.
+Owner decisions D-14–D-17 (2026-12-20) replace the fixed three-role pipeline. Four strategies share snapshot, aliases, business rules, verifier, fallback, budget, tracing, persistence, draft publication and explicit Human Apply. Replan uses the same contracts. Git history preserves the v1 pipeline; it is not a fifth runtime strategy.
 
-```mermaid
-flowchart TD
-  R[PlanningRun GENERATE / REPLAN] --> S[Capture immutable snapshot]
-  S --> P[Profile Agent: workload insight]
-  S --> B[Deterministic budget / slots]
-  P --> O[Orchestrator]
-  B --> O
-  O --> G[Planning Agent: candidate sessions]
-  G --> V[Deterministic Validator]
-  V --> H[Review Agent: critique / targeted feedback]
-  H --> J{Valid and quality adequate?}
-  J -->|yes| L[Revalidate exact candidate]
-  J -->|no; retry budget| G
-  J -->|budget exhausted / provider failure| F[Rule-based fallback]
-  F --> L
-  L -->|pass and fresh snapshot| D[Persist DRAFT]
-  L -->|fail / stale| X[FAILED / STALE; retain active plan]
-  D --> U[Student review and explicit Apply]
-  U --> C[Revalidate live inputs and commit ACTIVE]
-```
+- **DETERMINISTIC:** W5 scheduler, no LLM; distinguish intentional selection from AI fallback.
+- **WORKFLOW:** code controls fixed conditional flow, Planner generation, deterministic validation and bounded repair. Profile and Review LLM calls are optional; code computes capacity and risk.
+- **SINGLE_AGENT:** model chooses read-only tools and submit in a bounded loop; Java-controlled retries alone do not qualify.
+- **MULTI_AGENT:** Supervisor dynamically delegates to Planner and optional Critic, sequentially or in parallel. Only Planner generates or changes allocations; Supervisor selects candidate IDs. Critic is advisory, never overrides hard rules.
+
+Backend configuration `edumate.planning.strategy` defaults to WORKFLOW; capture strategy and execution policy at enqueue, immutable throughout the run. No UI selector or automatic router. Reassess after W11. Actual delegation and parallel overlap require evidence, not role labels.
 
 ## 2. Shared deterministic input contract
 
@@ -41,13 +28,9 @@ Aliases per run (T1/S1/P1), no names/notes/lecturer/email/username/DB IDs/raw bu
 
 ## 3. Roles and contracts
 
-| Role | Receives | Produces | Trust boundary |
-|---|---|---|---|
-| Profile Agent | numeric workload/budget/preferences | `{focusHints:[enum],riskHints:[{taskRef,code}]}` | advisory only; exact budget/overload computed in Java |
-| Planning Agent | snapshot + hints + structured repair feedback | `{sessions:[{taskRef,start,end,existingRef?,reasonCodes:[]}],notesCodes:[]}` | no writes; unknown refs, extra fields, invalid times rejected |
-| Review Agent | same snapshot + candidate + deterministic violations | `{verdict:ACCEPT/REVISE,issues:[{code,taskRef?,sessionRef?,suggestionCode}]}` | cannot waive hard constraints; verdict advisory |
-| Orchestrator | trusted services + results | validated immutable draft or failure | only service with proposal persistence authority |
-| ExplanationService | verified allocation reason facts | Vietnamese 20–60 words, 1–2 sentences | template default; optional LLM paraphrase validated against facts |
+Planner returns typed candidates with task aliases and session intervals; reject invented references, malformed timestamps and duplicate mappings. Supervisor selects candidates or delegates generation/repair; it cannot contribute allocations. Critic evaluates soft quality only. The deterministic verifier alone enforces hard rules. Context/risk analysis is deterministic, not a required Profile LLM. Explanation remains grounded in verified facts.
+
+Spring AI native tool callbacks and an application-controlled bounded loop provide role-allowlisted free-slot/demand/capacity, validation, optional score, baseline, delegation and submit operations. Validate arguments and preserve tool-call/response messages; system instructions and user context use separate messages. No DB query, arbitrary owner, credentials, network, write or Apply tools. Trace actual calls; verify tool round trips, malformed arguments, concurrency and cancellation on each real provider. OpenAI-compatible and Ollama remain supported; unsupported or untested capabilities are NOT VERIFIED.
 
 Use strict typed DTO deserialization, enum allowlist, no markdown wrapping required, bounded candidate count (e.g. 336 maximum for 7*24*60/30; actual budget lowers this), response bytes and token caps. Reject invented references, non-minute-aligned timestamps, malformed/duplicate entries, conflicting retained IDs. Reason codes e.g. `EARLIER_DEADLINE`, `IMPORTANCE_TIEBREAK`, `TASK_SPLIT`, `PREFERRED_PERIOD_MATCH`, `CAPACITY_LIMIT`, `MANUAL_EDIT`, `PRESERVED_PIN`; Java verifies each before persistence, discards unsupported reason. Explanations never cite course weight. Manual edit must regenerate factual reason or label as student-selected; no stale AI explanation after move.
 
@@ -60,7 +43,7 @@ Input: exact assembled candidate, snapshot, generation mode, provenance. Output 
 - task split (005) follows size and remaining; priority ordering under scarcity (006) lexicographic deadline ASC, importance DESC, stable task ID ASC, not course weight; 15-min buffer (007), immutable historical/pinned/checked-in sessions (008, BR-USER-004, BR-PROGRESS-004);
 - immutable task title/deadline (BR-USER-002), no completed task new session (BR-PROGRESS-001). Protected past can violate today's changed inputs; do not retroactively invalidate history. Future pinned conflict is explicit blocking condition. Existing confirmed manual busy override is exempt only for identical audited allocation & conflicts, never created or extended by AI.
 
-Priority under scarcity is not simply chronological session order: earlier-deadline task must not be displaced by lower-priority feasible work in scarce compatible capacity. Proposed deterministic acceptance benchmark: compare candidate allocation by priority vector against deterministic fallback allocation; reject candidate when lexicographic vector is worse (D-07). This guarantees no regression against reference heuristic, not global optimality. Review Agent critiques fragmentation, distribution, preference match and explanation adequacy. Unscheduled residual <30 min flagged `BELOW_MIN_SESSION`; do not break min to fill it. Warnings include remaining demand, effective capacity, allocated minutes, shortfall, overdue tasks and deadline-specific risks; avoid double counting missed allocation (already in remaining).
+Priority under scarcity is not simply chronological session order: earlier-deadline task must not be displaced by lower-priority feasible work in scarce compatible capacity. D-07 compares verified candidates by the BR-PLAN-006 priority vector before soft metrics. Comparison against deterministic fallback as a rejection threshold remains a proposal, not an approved hard rule; it would guarantee no regression against the reference heuristic, not global optimality. Critic may critique fragmentation, distribution, preference match and explanation adequacy. Unscheduled residual <30 min flagged `BELOW_MIN_SESSION`; do not break min to fill it. Warnings include remaining demand, effective capacity, allocated minutes, shortfall, overdue tasks and deadline-specific risks; avoid double counting missed allocation (already in remaining).
 
 ## 5. Rule-based fallback
 
@@ -68,10 +51,16 @@ Deterministic greedy with stable tie-break. Normalize free slots (merge busy, su
 
 ## 6. Bounded orchestration and failure
 
-Proposed interpretation FR-PLAN-003: 1 initial Planning+Review cycle and at most 3 repair cycles (D-08); deadline takes precedence over iteration count. One Profile call, max 4 Planning and 4 Review calls logically, but 15s target implies most runs ≤1 repair; call budget stops earlier. Set end-to-end worker deadline relative to accepted time (proposed 12s processing budget, reserve 3s for queue/poll/persistence); bounded request timeout based on remaining deadline, no nested transport retries that exceed deadline. If provider timeout/429/invalid JSON or deadline exhausted, use precomputed validated fallback; if no usable fallback, FAILED with safe message. Max tokens and model IDs configurable; record latency/call count/usage/attempts. No unbounded agent recursion. Profile failure skips hints and continues fallback or planner within budget; review outage defaults to fallback if real multi-agent path not complete. Only mark source AI when Profile/Planning/Review completed and exact candidate passed; MIXED for hybrid where appropriate, explain fallback clearly. Never claim benchmark achieved until measured.
+From acceptedAt, compute deadline is 55s including queue; execution deadline is 60s. Reserve five seconds for closing the candidate pool, rescue/fallback, live validation and persistence. No new reasoning after compute deadline; reject late results and never publish after execution deadline. One initial generation and at most three repair rounds share the global run budget. Call counts and strategy p95 are tuning parameters, not approved thresholds.
+
+Multi-Agent allows at most two simultaneous subagent invocations per run, bounded globally, without recursive delegation or holding a DB transaction during model calls. Share an immutable snapshot, isolate invocation contexts, atomically account budgets and register immutable candidate IDs. Cancel or ignore late completions. No blind merge of independently allocated subject partitions.
+
+Keep verified candidates in run-local memory. On Critic failure or compute exhaustion, rescue the best verified candidate as PARTIAL, ordered by BR-PLAN-006 priority vector, then versioned soft metrics and deterministic tie-break. If none exists, use validated W5 fallback; invalid fallback means FAILED. Stale input means STALE and no publication. Optional Critic omission alone may still be SUCCESS. Final validation and explicit Apply remain mandatory. Quality weights and soft metric ordering remain open until versioned before evaluation.
+
+Run lifecycle remains QUEUED, RUNNING, SUCCEEDED, FAILED, STALE; execution outcome separately records SUCCESS, PARTIAL, FALLBACK, FAILED, STALE. Record requested and actual strategy, provenance, termination, versions, elapsed, calls, tools, roles, delegation and parallel evidence. Fallback is not AI success. Terminal results are immutable; Apply revalidates live constraints.
 
 Run claim: QUEUED→RUNNING atomic compare-and-set; finish only if still RUNNING and before lease recovery, using unique run→revision constraint. A superseded or input-changed run → STALE, no draft. New run may supersede latest draft only on successful publication (old active untouched); terminal failure retains prior draft if still valid. On process restart mark expired in-flight run FAILED; queued jobs not past deadline may be dispatched. No provider response can publish after terminal status. Apply is independent student command; revalidate live constraints. Check-in or task edit during LLM compute makes proposal stale. Capture evidence in deterministic tests.
 
 ## 7. Security and explainability
 
-No tools on agent; treat input and model output as untrusted data. Prompt injection in title/notes cannot enter LLM baseline; aliases map only at service boundary. No model-side direct network or code execution. Validate output schema plus semantic invariants, rate limit generation per owner and global concurrency; optional cancellation is deferred unless API contract added. Logs safe metadata. Template example (Vietnamese): “Phiên học này được xếp vào buổi tối phù hợp với thời gian bạn ưu tiên. Task có hạn nộp gần nên được bố trí trước các công việc ít cấp bách hơn.” Render only if both facts true; fallback explanation from verified deadline and actual duration, manual sessions labeled clearly. Weekly summary optional ≤100 words. UI warning/overload computed without asking LLM to invent totals.
+Business-data tools are read-only; delegation and submit are role-allowlisted orchestration operations, not direct writes or Apply. Treat input and model output as untrusted data. Prompt injection in title/notes cannot enter LLM baseline; aliases map only at service boundary. No model-side direct network or code execution. Validate output schema plus semantic invariants, rate limit generation per owner and global concurrency; optional cancellation is deferred unless API contract added. Logs safe metadata. Template example (Vietnamese): “Phiên học này được xếp vào buổi tối phù hợp với thời gian bạn ưu tiên. Task có hạn nộp gần nên được bố trí trước các công việc ít cấp bách hơn.” Render only if both facts true; fallback explanation from verified deadline and actual duration, manual sessions labeled clearly. Weekly summary optional ≤100 words. UI warning/overload computed without asking LLM to invent totals.

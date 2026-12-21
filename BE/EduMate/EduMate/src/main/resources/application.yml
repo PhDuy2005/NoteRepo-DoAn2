@@ -61,4 +61,12 @@ edumate:
   course:
     archive-impact:
       task: INTEGRATED
-      session: READ_ONLY
+      session: ${COURSE_ARCHIVE_SESSION_STATE:READ_ONLY}
+
+  planning:
+    strategy: ${PLANNING_STRATEGY:WORKFLOW}
+    archive-apply-enabled: ${PLANNING_ARCHIVE_APPLY_ENABLED:false}
+    trace:
+      enabled: ${PLANNING_TRACE_ENABLED:false}
+      directory: ${PLANNING_TRACE_DIRECTORY:./local-data/operational-traces}
+      retention: ${PLANNING_TRACE_RETENTION:PT0S}

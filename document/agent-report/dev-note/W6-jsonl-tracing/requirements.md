@@ -1,0 +1,3 @@
+# Root Requirements
+
+[Index](../W6-jsonl-tracing.md). Sources: [task prompt](../../prompts/agentic-ai-jsonl-trace-logging.md), [W6 plan](../../dev-plan/W6-generation.md), [approved decision register](../../../approved-application-docs/system-design/08-decision-register.md) and [W6 decisions](../../dev-plan/W6-generation/minor-adr.md). The task requests JSONL model/tool/verifier events and trajectory evaluation. W6-02 prohibits raw prompts and PII; D-13 retention, deletion and deployment controls remain open. These constraints limit evidence and prevent a full compliance claim.

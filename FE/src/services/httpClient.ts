@@ -35,6 +35,9 @@ export function getStoredSession(): StoredSession | null {
 export function getStoredToken(): string | null {
   return getStoredSession()?.accessToken ?? null;
 }
+export function getRequestSessionKey(): string | null {
+  return requestSession?.sessionId ?? requestSession?.accessToken ?? null;
+}
 export function setStoredToken(token: string | null, sessionId: string | null = null): void {
   setRequestToken(token, sessionId);
   if (memoryOnly) return;

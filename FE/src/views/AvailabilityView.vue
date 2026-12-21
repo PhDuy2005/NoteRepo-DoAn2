@@ -68,6 +68,7 @@ watch(
   () => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated] as const,
   () => {
     viewGeneration++;
+    drawerVersion.value++;
     clearForm();
     drawerOpen.value = false;
     drawerDraft.value = null;

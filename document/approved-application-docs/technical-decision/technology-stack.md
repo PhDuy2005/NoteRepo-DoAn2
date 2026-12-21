@@ -22,14 +22,14 @@ Tài liệu này ghi nhận các công nghệ được chọn cho hệ thống t
 | TECH-02 | Frontend | Vue với TypeScript | Xây dựng giao diện và logic phía máy khách | Được ghi nhận; chỉ đạo trực tiếp của người dùng |
 | TECH-03 | Cơ sở dữ liệu | MySQL | Lưu trữ dữ liệu ứng dụng | Được ghi nhận; chỉ đạo trực tiếp của người dùng |
 | TECH-04 | Framework agent | Spring AI | Tích hợp năng lực agent/AI trong ứng dụng Spring | Được ghi nhận; chỉ đạo trực tiếp của người dùng |
-| TECH-05 | Nhà cung cấp LLM / gateway | OpenAI thông qua 9router | Cung cấp quyền truy cập mô hình ngôn ngữ lớn qua 9router | Được ghi nhận; chỉ đạo trực tiếp của người dùng |
+| TECH-05 | Nhà cung cấp LLM | OpenAI qua endpoint tương thích OpenAI và Ollama | Cung cấp mô hình ngôn ngữ lớn; tích hợp runtime chưa được kiểm chứng | Owner quyết định ngày 2026-12-16 |
 
 ## Các quyết định còn bỏ ngỏ
 
 Các nội dung sau chưa được chốt trong chỉ đạo hiện tại:
 
 - Phiên bản cụ thể của Vue, TypeScript và MySQL.
-- Phiên bản Spring AI, mô hình OpenAI cụ thể, API tương thích được sử dụng qua 9router và cấu hình xác thực/kết nối.
+- Phiên bản Spring AI, model cụ thể, cấu hình endpoint và xác thực, cách chọn hoặc chuyển provider.
 - Công cụ quản lý dependency và quy trình build cho frontend.
 - Thư viện frontend bổ trợ, chiến lược quản lý trạng thái và thư viện UI.
 - Cấu hình kết nối, migration, backup và môi trường triển khai MySQL.

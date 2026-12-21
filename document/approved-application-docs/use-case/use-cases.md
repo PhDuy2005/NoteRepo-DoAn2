@@ -88,13 +88,13 @@
 - **ID:** UC-05
 - **Name:** Generate Weekly Study Plan
 - **Actor:** Sinh viên
-- **Description:** Hệ thống tự động kích hoạt tiến trình Multi-Agent để phân tích công việc, đối chiếu thời gian rảnh và sinh ra kế hoạch học tập theo tuần.
+- **Description:** Chiến lược lập kế hoạch được cấu hình phân tích công việc và thời gian rảnh để sinh kế hoạch học tập tuần.
 - **Preconditions:** Sinh viên đã cấu hình availability và có ít nhất một task học thuật chưa hoàn thành.
 - **Trigger:** Sinh viên bấm nút "Tạo kế hoạch tuần" (Generate Weekly Plan).
 - **Main Flow:**
   1. Sinh viên chọn tuần cần lập lịch (mặc định là tuần hiện tại hoặc tuần kế tiếp).
   2. Hệ thống thu thập dữ liệu: Profile/Preferences, Danh sách Available Slots trong tuần, Danh sách Task chưa hoàn thành kèm Deadline và Remaining Effort.
-  3. Hệ thống kích hoạt quy trình Multi-Agent (Profile Agent đánh giá workload, Planning Agent xếp lịch, Review Agent kiểm thử ràng buộc).
+  3. Chiến lược được cấu hình sinh candidate; deterministic verifier kiểm tra mọi candidate trước công bố. Multi-Agent dùng Supervisor, Planner và Critic tùy chọn theo D-15.
   4. Hệ thống sinh ra bản dự thảo kế hoạch học tập (Draft Study Plan) bao gồm danh sách các Study Sessions phân bổ vào các ngày.
   5. Hệ thống hiển thị bản kế hoạch trên giao diện lịch tuần kèm bản tóm tắt phân bổ công việc.
 - **Alternative Flow:**
@@ -181,7 +181,7 @@
   1. Hệ thống xác định thời điểm hiện tại và giữ nguyên các phiên học đã hoàn thành (Completed) trong quá khứ.
   2. Hệ thống thu thập các task chưa hoàn thành và khối lượng công việc còn lại (Remaining Effort).
   3. Hệ thống cập nhật danh sách các slot rảnh từ thời điểm hiện tại đến hết tuần.
-  4. Hệ thống kích hoạt Multi-Agent để phân bổ lại các phiên học vào các slot rảnh còn lại.
+  4. Chiến lược lập kế hoạch được cấu hình phân bổ lại các phiên học vào các slot rảnh còn lại.
   5. Hệ thống hiển thị bản kế hoạch điều chỉnh (Updated Plan) kèm thông báo những phiên học nào đã được chuyển dời.
   6. Sinh viên xem xét và xác nhận áp dụng kế hoạch mới.
 - **Alternative Flow:**
