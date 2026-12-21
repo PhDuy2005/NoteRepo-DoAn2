@@ -1,5 +1,9 @@
 # Evidence
 
+## W6.4
+
+See the [W6.4 test report](test-plan-report.md#w64) for actual Gradle, FE, isolated migration, HTTP/SSE and browser evidence, with artifacts under ignored `.tmp/`. The [approved plan evidence baseline](../../dev-plan/W6.4-multi-agent/evidence.md) remains the source for pre-implementation observations.
+
 ## W6.3
 
 Baseline triển khai `w6.3` tại `b3c67426f96dbbea791438b54fe891c353f68542`. Source thay đổi và evidence kiểm chứng liên kết trong [Detail Design W6.3](detail-design.md#w63) và [Test Report W6.3](test-plan-report.md#w63). [Evidence của plan](../../dev-plan/W6.3-single-agent/evidence.md) ghi khảo sát trước khi triển khai. Phạm vi source đã rà gồm admission, policy/context, adapter/strategy, engine helper, worker/publish và trace. Kiểm tra `git diff` kết hợp truy vấn ký hiệu `JdbcTemplate`, `EntityManager`, `@Query`, `createQuery`, `createNativeQuery`, `JdbcClient`, `SQL`, `JPQL` trên service/provider/engine/trace không phát hiện query persistence mới trong các tầng này. Worker thực thi model ngoài transaction capture/publish; tool giữ snapshot, không nắm service/repository/HTTP client. Dữ liệu thực thi test là fixture mô phỏng trong catalog MySQL cô lập. Xem các kiểm tra token, trace, secret marker, policy và owner trong report; các giới hạn W6.2 đã ghi vẫn được giữ ở [closure](../W6-generation.md#w62-final-closure--owner-decision).

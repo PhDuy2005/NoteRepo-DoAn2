@@ -1,5 +1,9 @@
 # Acceptance Criteria
 
+## W6.4
+
+The W6.4 AC01–AC09 evidence boundary is recorded in the [T1–T12 report](test-plan-report.md#w64); AC09 remains NOT VERIFIED. The approved criteria are in the [W6.4 plan](../../dev-plan/W6.4-multi-agent/acceptance-criteria.md).
+
 ## W6.3
 
 [AC của kế hoạch được duyệt](../../dev-plan/W6.3-single-agent/acceptance-criteria.md) · [Test Report W6.3](test-plan-report.md#w63). Các ca red và phạm vi còn thiếu được ghi riêng trong ma trận test.

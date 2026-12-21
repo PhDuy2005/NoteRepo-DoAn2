@@ -4,6 +4,8 @@
 
 Khảo sát đọc source tại main 93c5dfd, merge W6.3. Đây là baseline của kế hoạch. [Dev-note W6.3](../../dev-note/W6-generation.md#w63) giữ kết quả thực thi và giới hạn của bằng chứng phase trước.
 
+Kết quả triển khai và bằng chứng mới của W6.4 được ghi tại [dev-note W6.4](../../dev-note/W6-generation.md) và [báo cáo kiểm thử](../../dev-note/W6-generation/test-plan-report.md#w64); các nhận xét bên dưới mô tả baseline, không phải trạng thái code hiện tại.
+
 | ID | Source tại baseline | Điểm cần xử lý |
 |---|---|---|
 | E1 | [PlanningRunService](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningRunService.java#L69-L111) replay trước khi kiểm tra strategy và chặn MULTI_AGENT khi nhận run mới. [Cấu hình](../../../../BE/EduMate/EduMate/src/main/resources/application.yml#L66-L67) mặc định WORKFLOW. | Mở nhánh accept khi runtime đã sẵn sàng. Kiểm tra receipt cùng key và các scope owner/tuần cũ. |

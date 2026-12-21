@@ -2,6 +2,8 @@
 
 [Chỉ mục W6.4](../W6.4-multi-agent.md) · [Acceptance Criteria](acceptance-criteria.md) · [Baseline](evidence.md)
 
+Kết quả thực tế và giới hạn kiểm thử W6.4 được cập nhật trong [báo cáo dev-note](../../dev-note/W6-generation/test-plan-report.md#w64); kế hoạch bên dưới giữ nội dung tại thời điểm phê duyệt.
+
 ## Test Plan
 
 Dùng fixture tổng hợp, clock cố định và barrier/latch để điều khiển các cửa sổ quyết định. HTTP fixture phải đi qua Spring AI adapter và giữ cặp native call/result. DB dùng MySQL test riêng, đọc lại dữ liệu đã commit cho test lifecycle. [Test pyramid](../../../approved-application-docs/system-design/07-evaluation-strategy.md#test-pyramid-and-reproducibility) · [Báo cáo W6.3 tham chiếu](../../dev-note/W6-generation/test-plan-report.md#w63)

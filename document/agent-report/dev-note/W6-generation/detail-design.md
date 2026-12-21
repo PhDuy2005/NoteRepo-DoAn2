@@ -1,5 +1,9 @@
 # Detail Design
 
+## W6.4
+
+Implementation evidence for the approved [W6.4 design](../../dev-plan/W6.4-multi-agent/detail-design.md) is summarized in the [W6.4 report](test-plan-report.md#w64); source and test boundaries are in the [QA handoff](handoff-W6.4.md).
+
 ## W6.3
 
 [Thiết kế đã duyệt](../../dev-plan/W6.3-single-agent/detail-design.md). Các thay đổi runtime đã đối chiếu qua source:

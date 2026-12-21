@@ -1,5 +1,9 @@
 # Minor ADR
 
+## W6.4
+
+W6.4 owner decisions W6.4-02, W6.4-03 and W6.4-04 remain OPEN in the [approved decision record](../../dev-plan/W6.4-multi-agent/minor-adr.md). Verified implementation outcomes are in the [W6.4 test report](test-plan-report.md#w64); no proposal here resolves those decisions.
+
 ## W6.3
 
 Quyết định owner áp dụng theo [W6.3-01–06](../../dev-plan/W6.3-single-agent/minor-adr.md), phê duyệt ngày 2026-12-21.

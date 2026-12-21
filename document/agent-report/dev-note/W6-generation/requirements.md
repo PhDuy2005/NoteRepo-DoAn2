@@ -1,5 +1,9 @@
 # Root Requirements
 
+## W6.4
+
+W6.4 implementation status and evidence are recorded in the [W6.4 test report](test-plan-report.md#w64) against the [approved W6.4 requirements](../../dev-plan/W6.4-multi-agent/requirements.md). Product requirements remain unchanged.
+
 [Index](../W6-generation.md). Trace [requirements](../../dev-plan/W6-generation/requirements.md), [AC](../../dev-plan/W6-generation/acceptance-criteria.md), and [implementation contract](../../dev-plan/W6-generation/implementation-contract.md). Generate must validate, Apply must be explicit, and archive must be atomic and owner scoped.
 
 ## W6.3
