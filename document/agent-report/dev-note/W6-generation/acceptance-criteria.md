@@ -1,5 +1,23 @@
 # Acceptance Criteria
 
+## W6.3
+
+[AC của kế hoạch được duyệt](../../dev-plan/W6.3-single-agent/acceptance-criteria.md) · [Test Report W6.3](test-plan-report.md#w63). Các ca red và phạm vi còn thiếu được ghi riêng trong ma trận test.
+
+| AC | Đối chiếu checkpoint |
+|---|---|
+| AC01 | **PASS** với policy/replay và smoke. `PlanningRunAcceptPolicyTest`, `PlanningCommandIntegrationTest`, `PlanningWorkerIntegrationTest` và T9 đối chiếu mặc định, cấu hình đổi sau enqueue, admission, scope owner và đọc JSON cũ. |
+| AC02 | **PASS** với adapter fixture. `SingleAgentNativeRoundTripTest` kiểm tra hai trình tự do model fixture chọn, ghép ID, schema, chọn candidate đầu và đúng số native request. |
+| AC03 | **PASS** cho strict parsing, batch, ID thiếu/trùng, tool giả/ngoài allowlist, mã claim khác và giới hạn response/argument được kiểm thử. Tool không giữ service/repository để ghi DB hoặc Apply. `SingleAgentNativeRoundTripTest`, `SingleAgentLimitsTest`, `SingleAgentProtocolRejectionTest`. |
+| AC04 | **PASS** cho verifier/priority của W5, tool facts từ snapshot phức hợp, giữ protected/reserved và cutoff, live verifier trước publish. `SingleAgentToolFactsTest`, W5 tests và các DB suite T6. |
+| AC05 | **PASS**. `PlanningBudgetPlannerTest`, `PlanningWorkerDeadlineTest`, `SingleAgentLimitsTest` và regression worker/queue đối chiếu bộ đếm, cutoff, executor bận, claim và terminal. Giới hạn commit acknowledgement đã được owner ghi ở closure W6.2. |
+| AC06 | **PASS** cho submit chọn đúng candidate trước cutoff, cứu candidate tốt nhất, fallback qua verifier, invalid W5 thành FAILED, và stale/mất claim không đưa draft mới. Bằng chứng gồm worker tests, DB và T9 smoke theo từng ca. |
+| AC07 | **PASS** cho các ca đã chạy, gồm prompt theo policy claim, usage, trace allowlist, privacy markers và retest `read_baseline` invalid ghi `failed` với mã an toàn. Expiry trace tiếp tục best effort theo closure W6.2. |
+| AC08 | **PASS** cho browser reconnect sau khi đã có run ID, đổi tuần/tài khoản, PARTIAL/FALLBACK sau reload và ACTIVE chỉ sau Apply. Regression backend/FE giữ API/SSE, replay, conflict, owner, archive, hai baseline và nguyên tắc query thuộc repository. |
+| AC09 | **PENDING một phần theo kế hoạch**. OpenAI-compatible đã có round trip, đối số lỗi thật, hai request độc lập đồng thời và adapter timeout + yêu cầu kế tiếp. Chưa có telemetry nhận request, hủy phía provider, giải phóng tài nguyên và phản hồi muộn. Toàn bộ Ollama NOT RUN vì thiếu endpoint/model chạy được. Gate B v2 ở W6.5. |
+| AC10 | **PASS** với fixture 12 bước, không có bước 13, chu kỳ AAA/ABAB và lần đọc lại đơn lẻ. Worker giữ đường cứu/fallback. |
+| AC11 | **PASS** với deadline/lượt chung trên bốn strategy, mô phỏng cạnh tranh proposal/delegation và đóng pool. Admission mới cho MULTI_AGENT vẫn bị chặn. |
+
 ## W6.2 final closure assessment
 
 Owner accepted the residual limitations and W6.2 closure on 2026-12-21 under [W6.2-CLOSE-01](../W6-generation.md#w62-final-closure--owner-decision). AC03 remains PARTIAL. **OWNER-ACCEPTED LIMITATION:** MySQL commit acknowledgement and lock waits are not strictly bounded. The historical-catalog procedure passed on isolated MySQL 8.4.13. The supplemental W6 opt-in migration test also passed. AC07 remains PARTIAL. **OWNER-ACCEPTED LIMITATION:** expiry trace delivery remains best effort. Prior findings and the historical assessment below remain evidence, not final-tree gate results. See the [closure test report](test-plan-report.md#w62-final-closure-test-report).

@@ -1,5 +1,17 @@
 # Minor ADR
 
+## W6.3
+
+Quyết định owner áp dụng theo [W6.3-01–06](../../dev-plan/W6.3-single-agent/minor-adr.md), phê duyệt ngày 2026-12-21.
+
+| ID, trạng thái | Câu hỏi / lựa chọn | Hệ quả và nguồn |
+|---|---|---|
+| W6.3-I01 · Đã chọn khi triển khai | Chu kỳ ngắn nào coi là có khả năng lặp? Phát hiện `AAA`, `ABAB` không tiến triển theo đề xuất W6.3-05, thay vì đợi hết bước. | `SingleAgentLoop` chuẩn hóa dấu hiệu cục bộ, bỏ call ID và candidate ID phát sinh; ghi `POSSIBLE_LOOP`. Hai ngưỡng 3/2 nằm trong agentPolicy. Đây là lựa chọn chi tiết triển khai theo plan, ngày 2026-12-21. |
+| W6.3-I02 · Đã chọn khi triển khai | Future hoàn tất muộn sau submit hợp lệ xử lý ra sao? | Context lưu đúng kết quả đã submit dưới khóa đồng bộ trước cutoff. Worker dùng kết quả đó và vẫn giữ execution deadline cùng kiểm tra live/CAS. Test clock kiểm chứng trước/vào cutoff, xem report. |
+| W6.3-I03 · Đã chọn khi sửa T9 | Dùng server endpoint mới để tìm run đang chạy hay lưu ID đã biết ở tab Planner? | Dùng `sessionStorage` sau receipt hợp lệ, với scope phiên/tài khoản/tuần và GET/SSE hiện có. Giữ tách phiên và tránh thay đổi protocol. Phạm vi phục hồi bắt đầu sau receipt. [Test Report](test-plan-report.md#w63). |
+| W6.3-06 · OPEN cho W6.4 | Tổng lượt model/delegation cho multi-agent thực tế chưa chốt. | Budget Planner hỗ trợ hạn mức tham số mô phỏng; giữ trần hai nhánh đồng thời và ngân sách repair chung. Dừng ở phạm vi W6.3. |
+| W6.3-VER-01 · PENDING phần thiếu | Năng lực tool calling thật đã được chứng minh cho từng provider/model chưa? | Chỉ ghi PASS từng phép thử có bằng chứng thật; model giả dùng cho kiểm chứng adapter và workflow. Phần còn thiếu giữ chờ theo AC09, Gate B v2 ở W6.5. [Report](test-plan-report.md#w63). |
+
 ## W6.2
 
 Các quyết định sản phẩm áp dụng theo [W6.2-D01–D06](../../dev-plan/W6.2-shared-harness/minor-adr.md).

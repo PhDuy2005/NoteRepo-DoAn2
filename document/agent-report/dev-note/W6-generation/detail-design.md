@@ -1,5 +1,14 @@
 # Detail Design
 
+## W6.3
+
+[Thiết kế đã duyệt](../../dev-plan/W6.3-single-agent/detail-design.md). Các thay đổi runtime đã đối chiếu qua source:
+
+- `PlanningBudgetPlanner`, `PlanningExecutionContext` cấp lượt theo deadline từ policy và đóng quyền reasoning với pool dưới cơ chế đồng bộ. Giữ riêng giới hạn từng strategy, gồm grant dự phòng một lần trong execution deadline. Nhánh tranh ngân sách MULTI_AGENT chỉ xuất hiện trong test hợp đồng.
+- `SingleAgentPlanningStrategy`, `PlanningNativeTransport`, `SingleAgentTools` và `SingleAgentLoop` dùng Spring AI native một request mỗi bước. Tool đọc snapshot alias hóa, kiểm tra JSON nghiêm ngặt, bảo toàn candidate bất biến và chỉ cho submit mã thuộc claim. Các phép tính tool đọc dùng `PlanningAgentFacts` với `PlanningEngine` và `PlanningFallback` hiện hành. Transport kiểm tra giới hạn byte và cấu trúc trước khi phản hồi vào history.
+- `PlanningProvider` lưu `agentPolicy` với prompt version/hash và limits; worker kiểm lại policy trước compute, `PlanningRunService` nhận SINGLE_AGENT và vẫn chặn run MULTI_AGENT mới. `PlanningWorker` phân biệt SUCCESS, PARTIAL, FALLBACK, FAILED, giữ candidate đã submit hợp lệ trước compute cutoff ngay cả khi Future hoàn tất muộn, dùng cùng transaction xuất bản, live verifier và CAS của W6.2. `PlanningWorkerTransactions`, `PlanningSummary`, `PlanningRunTerminal` và `TraceRecorder` giữ nguồn, outcome, usage, phiên bản prompt theo claim và trace đã lọc; các trường JSON bổ sung tương thích với dữ liệu cũ. Backend không thêm migration.
+- `PlannerView.vue` ghi tuần đã chọn và ID của run đang chờ vào `sessionStorage`, theo tab, tài khoản, phiên xác thực và tuần của run. Khi reload, `planningApi.run(id, signal)` lấy trạng thái qua GET owner-scoped hiện có. View kiểm ID và tuần, mở lại SSE nếu run còn chạy hoặc tải draft nếu đã terminal. Epoch và AbortSignal loại kết quả của tuần hoặc phiên cũ. Bản ghi được dọn sau terminal, 404 hay sai ID/tuần và giữ khi lỗi kết nối để retry. Khôi phục này bắt đầu sau khi FE biết ID từ POST thành công; reload trước receipt cần quy trình phát hiện run khác. Không lưu bearer token hoặc nội dung kế hoạch trong phần tracking. Hợp đồng API, trạng thái SSE và Apply tường minh theo kế hoạch giữ nguyên.
+
 ## W6.2
 
 - `PlanningRunService`, `PlanningRunPolicy`, `PlanningRunRepository` và `V9__planning_run_policy.sql` lưu policy khi nhận Generate, giữ replay theo owner và ghi terminal metadata cùng revision receipt.

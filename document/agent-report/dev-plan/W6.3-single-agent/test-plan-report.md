@@ -59,4 +59,6 @@ npm.cmd run build
 
 ## Test Report
 
-**NOT RUN** cho T1–T13 trong lượt lập kế hoạch. Năng lực thực tế của từng provider, performance và Gate B v2 **NOT VERIFIED**. [Báo cáo W6 hiện hành](../../dev-note/W6-generation/test-plan-report.md) chỉ có bằng chứng các phase trước. Khi có kết quả W6.3, bổ sung vào dev-note W6 và liên kết ngược, ghi PASS/FAIL/NOT RUN từng ca kèm lệnh thực tế, môi trường, log/XML đã lọc, lý do skip, sai lệch và blocker. Không tính fallback hay partial thành thành công trọn vẹn của agent.
+**NOT RUN** cho T1–T13 trong lượt lập kế hoạch. Tại mốc này, năng lực thực tế của từng provider, performance và Gate B v2 **NOT VERIFIED**. [Báo cáo W6.2](../../dev-note/W6-generation/test-plan-report.md#w62-final-closure-test-report) chỉ đối chiếu phase trước. Kết quả W6.3 được ghi tại dev-note W6 theo từng ca PASS/FAIL/NOT RUN, kèm lệnh thực tế, môi trường, log/XML đã lọc, lý do skip, sai lệch và blocker. Không tính fallback hay partial thành thành công trọn vẹn của agent.
+
+[Báo cáo triển khai và kiểm thử W6.3 hiện hành trong dev-note W6](../../dev-note/W6-generation/test-plan-report.md#w63).
