@@ -48,3 +48,7 @@ Compute deadline is acceptedAt + 55s including queue; execution deadline is acce
 ## W6.3 — Single-Agent
 
 [Kế hoạch W6.3](W6.3-single-agent.md) được owner duyệt ngày 2026-12-21. SINGLE_AGENT có tối đa 12 bước và phát hiện khả năng lặp. Budget Planner dùng chung cho bốn strategy. W6.3 tích hợp ba strategy và kiểm thử hợp đồng ngân sách của MULTI_AGENT. W6.4 mới bật điều phối đa agent.
+
+## W6.4 — Multi-Agent
+
+[Kế hoạch W6.4](W6.4-multi-agent.md) được owner duyệt ngày 2026-12-21. W6.4 triển khai Supervisor, Planner và Critic trên luồng Generate chung. Các tham số ngân sách, giới hạn slot dùng chung và cách phá hòa rescue đang chờ chốt. Kiểm thử W6.4 ở trạng thái **NOT RUN** tại mốc lập kế hoạch. W6.5 phụ trách đánh giá ban đầu và Gate B v2.
