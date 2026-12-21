@@ -171,7 +171,7 @@ public class PlanningProvider {
                     PlanningRunPolicy.AgentPolicy.current());
         }
         if (strategy == PlanningStrategyType.MULTI_AGENT) {
-            var pilot = new PlanningRunPolicy.MultiAgentPolicy("w6.4-pilot-v1", multiModelCalls,
+            var pilot = new PlanningRunPolicy.MultiAgentPolicy("w6.4-pilot-v2", multiModelCalls,
                     multiToolCalls, multiDelegations, multiSupervisorTurns, multiPlannerTurns,
                     multiCriticTurns, multiPlannerDelegations, multiCriticDelegations, multiAppSlots);
             return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, maxRepairs,
@@ -192,7 +192,7 @@ public class PlanningProvider {
     }
 
     private static boolean validPilot(PlanningRunPolicy.MultiAgentPolicy p) {
-        return p != null && "w6.4-pilot-v1".equals(p.version()) && p.maxModelCalls() > 0
+        return p != null && "w6.4-pilot-v2".equals(p.version()) && p.maxModelCalls() > 0
                 && p.maxToolCalls() > 0 && p.maxDelegations() > 0 && p.maxSupervisorTurns() > 0
                 && p.maxPlannerTurns() > 0 && p.maxCriticTurns() > 0 && p.maxPlannerDelegations() > 0
                 && p.maxCriticDelegations() > 0 && p.appSlots() > 0 && p.appSlots() <= 64;

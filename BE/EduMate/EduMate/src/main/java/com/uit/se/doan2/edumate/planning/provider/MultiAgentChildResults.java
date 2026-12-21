@@ -29,4 +29,15 @@ final class MultiAgentChildResults {
     static boolean isFinalTool(String name) {
         return "validate_plan".equals(name) || "report_critique".equals(name);
     }
+
+    static boolean successful(String name, String result) {
+        if (!"report_critique".equals(name)) {
+            return true;
+        }
+        try {
+            return "OK".equals(SingleAgentTools.JSON.readTree(result).path("code").asString());
+        } catch (RuntimeException invalid) {
+            return false;
+        }
+    }
 }

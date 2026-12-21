@@ -37,6 +37,7 @@ class MultiAgentSequentialTest {
         var supervisor = new AtomicInteger();
         var planner = new AtomicInteger();
         var ref = new AtomicReference<String>();
+        var selected = new AtomicReference<String>();
         var histories = new ArrayList<String>();
         server.createContext("/v1/chat/completions", exchange -> {
             try (exchange) {
@@ -58,10 +59,18 @@ class MultiAgentSequentialTest {
                         args = jobs("CRITIC", ref.get());
                     } else if (turn == 2) {
                         name = "delegate";
-                        args = jobs("PLANNER", ref.get());
+                        var critique = SingleAgentTools.JSON.readTree(
+                                toolResult(request, 5).path("results").get(0).asString());
+                        args = SingleAgentTools.JSON.writeValueAsString(Map.of("jobs", List.of(Map.of(
+                                "role", "PLANNER", REF, ref.get(),
+                                "critiqueRef", critique.path("critiqueRef").asString()))));
                     } else {
                         name = "submit_plan";
-                        args = SingleAgentTools.JSON.writeValueAsString(Map.of(REF, ref.get()));
+                        var result = SingleAgentTools.JSON.readTree(
+                                toolResult(request, 7).path("results").get(0).asString());
+                        assertThat(result.path("summary").path("allocatedMinutes").asInt()).isEqualTo(60);
+                        selected.set(result.path(REF).asString());
+                        args = SingleAgentTools.JSON.writeValueAsString(Map.of(REF, selected.get()));
                     }
                 } else {
                     histories.add(messages.toString());
@@ -97,6 +106,8 @@ class MultiAgentSequentialTest {
             assertThat(histories.get(0)).doesNotContain(ref.get());
             assertThat(histories.get(1)).contains(ref.get()).doesNotContain("validate_plan");
             assertThat(histories.get(2)).contains(ref.get()).doesNotContain("report_critique");
+            assertThat(histories.get(2)).contains("BALANCE", "observation");
+            assertThat(selected.get()).startsWith("c_").isNotEqualTo(ref.get());
             var spans = Files.readAllLines(directory.resolve(traceContext.id() + ".jsonl")).stream()
                     .map(SingleAgentTools.JSON::readTree)
                     .filter(e -> "transport_span".equals(e.path("type").asString()))

@@ -32,6 +32,132 @@ import com.uit.se.doan2.edumate.planning.trace.TraceVersions;
 
 
 class MultiAgentPlanningStrategyTest {
+    private static final String HOST = "127.0.0.1";
+    private static final String CHAT_PATH = "/v1/chat/completions";
+    private static final String CONTENT_TYPE = "Content-Type";
+    private static final String APPLICATION_JSON = "application/json";
+    private static final String REPORT_CRITIQUE = "report_critique";
+    private static final String TOOL_CALLS = "tool_calls";
+    private static final String PLANNER_JOB = "{\"jobs\":[{\"role\":\"PLANNER\"}]}";
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"500,PROVIDER_FAILED", "200,PROTOCOL_ERROR",
+            "200,HISTORY_LIMIT", "200,RESPONSE_LIMIT", "200,STEP_LIMIT", "200,CALLBACK_LIMIT"})
+    void nativeFailureReasonSurvivesIntoAllowlistedTrace(int status, String expected, @TempDir Path directory)
+            throws Exception {
+        var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
+        server.createContext(CHAT_PATH, exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                List<Map<String, ?>> calls = "CALLBACK_LIMIT".equals(expected)
+                        ? List.of(function("call", DELEGATE, PLANNER_JOB)) : List.of();
+                byte[] body = status == 500 ? "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                        : SingleAgentTools.JSON.writeValueAsBytes(completion("stop", calls));
+                exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
+                exchange.sendResponseHeaders(status, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        var trace = new TraceRecorder(true, directory.toString(), Duration.ofDays(1));
+        var traceContext = trace.start(new TraceVersions("fixture", null, MODEL));
+        var provider = provider(server);
+        var strategy = new MultiAgentPlanningStrategy(provider, trace);
+        try {
+            var now = Instant.now();
+            var policy = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, now,
+                    now.plusSeconds(15), now.plusSeconds(20));
+            var agent = policy.agentPolicy();
+            var multi = policy.multiAgentPolicy();
+            var limitedAgent = new com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy.AgentPolicy(
+                    agent.version(), agent.maxSteps(), agent.maxOutputTokens(), agent.maxToolBytes(),
+                    "HISTORY_LIMIT".equals(expected) ? 1 : agent.maxHistoryBytes(),
+                    "RESPONSE_LIMIT".equals(expected) ? 1 : agent.maxResponseBytes(), agent.maxAllocations(),
+                    agent.maxCandidates(), agent.repeatThreshold(), agent.cycleRepetitions());
+            var limitedMulti = new com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy.MultiAgentPolicy(
+                    multi.version(), "STEP_LIMIT".equals(expected) ? 0 : multi.maxModelCalls(),
+                    "CALLBACK_LIMIT".equals(expected) ? 0 : multi.maxToolCalls(), multi.maxDelegations(),
+                    multi.maxSupervisorTurns(), multi.maxPlannerTurns(), multi.maxCriticTurns(),
+                    multi.maxPlannerDelegations(), multi.maxCriticDelegations(), multi.appSlots());
+            policy = new com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy(policy.strategy(),
+                    policy.acceptedAt(), policy.computeDeadline(), policy.executionDeadline(), policy.repairCap(),
+                    policy.provider(), policy.model(), policy.routeIdentity(), policy.promptVersion(),
+                    policy.promptHash(), policy.rulesVersion(), limitedAgent, limitedMulti);
+            var context = new PlanningExecutionContext(policy, traceContext, Clock.systemUTC());
+            assertThat(strategy.execute(snapshot(1, 91237, 540), context)).isNull();
+            assertThat((String) org.springframework.test.util.ReflectionTestUtils.invokeMethod(context, "stopReason"))
+                    .isEqualTo(expected);
+            var lines = java.nio.file.Files.readString(directory.resolve(traceContext.id() + ".jsonl"));
+            assertThat(lines).doesNotContain("fixture-secret");
+            if (!"CALLBACK_LIMIT".equals(expected)) {
+                assertThat(lines).contains("\"type\":\"agent_stop\"", "\"error\":\"" + expected + "\"");
+            }
+        } finally {
+            strategy.shutdown();
+            server.stop(0);
+        }
+    }
+    @Test
+    void failedCriticStopsBeforeSupervisorCanSubmit(@TempDir Path directory) throws Exception {
+        var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
+        var requests = new AtomicInteger();
+        server.createContext(CHAT_PATH, exchange -> {
+            try (exchange) {
+                var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
+                int turn = requests.getAndIncrement();
+                String name;
+                String args;
+                if (turn == 0) {
+                    name = DELEGATE;
+                    args = PLANNER_JOB;
+                } else if (turn == 1) {
+                    name = VALIDATE;
+                    args = allocation(540, 600);
+                } else if (turn == 2) {
+                    var first = toolResult(request, 3).path("results").get(0).asString();
+                    var result = SingleAgentTools.JSON.readTree(first);
+                    name = DELEGATE;
+                    args = SingleAgentTools.JSON.writeValueAsString(Map.of("jobs",
+                            List.of(Map.of(ROLE, "CRITIC", REF, result.path(REF).asString()))));
+                } else {
+                    name = REPORT_CRITIQUE;
+                    args = "{\"candidateRef\":\"c_unknown\",\"observation\":\"NONE\"}";
+                }
+                var body = SingleAgentTools.JSON.writeValueAsBytes(completion(TOOL_CALLS,
+                        List.of(function("call" + turn, name, args))));
+                exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        var provider = provider(server);
+        var trace = new TraceRecorder(false, directory.toString(), Duration.ofDays(1));
+        var strategy = new MultiAgentPlanningStrategy(provider, trace);
+        try {
+            var now = Instant.now();
+            var policy = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, now,
+                    now.plusSeconds(15), now.plusSeconds(20));
+            var context = new PlanningExecutionContext(policy, null, Clock.systemUTC());
+            assertThat(strategy.execute(snapshot(1, 91237, 540), context)).isNull();
+            assertThat(requests.get()).isEqualTo(4);
+            var candidates = org.springframework.test.util.ReflectionTestUtils.invokeMethod(context, "candidates");
+            assertThat((List<?>) candidates).hasSize(1);
+        } finally {
+            strategy.shutdown();
+            server.stop(0);
+        }
+    }
+    @Test
+    void criticBusinessErrorsAreDelegationFailuresButPlannerValidationIsRecoverable() {
+        assertThat(MultiAgentChildResults.successful(REPORT_CRITIQUE, "{\"code\":\"INVALID_ARGUMENTS\"}"))
+                .isFalse();
+        assertThat(MultiAgentChildResults.successful(REPORT_CRITIQUE, "{\"code\":\"UNKNOWN_CANDIDATE\"}"))
+                .isFalse();
+        assertThat(MultiAgentChildResults.successful(REPORT_CRITIQUE, "{\"code\":\"OK\"}"))
+                .isTrue();
+        assertThat(MultiAgentChildResults.successful("validate_plan", "{\"code\":\"INVALID_ARGUMENTS\"}"))
+                .isTrue();
+    }
     private static final String DELEGATE = "delegate";
     private static final String ROLE = "role";
     private static final String START_NS = "start_ns";
@@ -56,17 +182,17 @@ class MultiAgentPlanningStrategyTest {
 
     @Test
     void rejectsMalformedNativeBatchBeforeAnyDelegation(@TempDir Path directory) throws Exception {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
         var requests = new AtomicInteger();
-        server.createContext("/v1/chat/completions", exchange -> {
+        server.createContext(CHAT_PATH, exchange -> {
             try (exchange) {
                 exchange.getRequestBody().readAllBytes();
                 requests.incrementAndGet();
-                var response = completion("tool_calls", List.of(
-                        function("a", DELEGATE, "{\"jobs\":[{\"role\":\"PLANNER\"}]}"),
+                var response = completion(TOOL_CALLS, List.of(
+                        function("a", DELEGATE, PLANNER_JOB),
                         function("b", SUBMIT, "{\"candidateRef\":\"c_bad\"}")));
                 byte[] body = SingleAgentTools.JSON.writeValueAsBytes(response);
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);
             }
@@ -93,12 +219,12 @@ class MultiAgentPlanningStrategyTest {
     void shutdownDuringChildRequestCannotRegisterLateCandidate(@TempDir Path directory) throws Exception {
         try (var serverThreads = java.util.concurrent.Executors.newCachedThreadPool();
                 var runner = java.util.concurrent.Executors.newSingleThreadExecutor()) {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
         var childStarted = new java.util.concurrent.CountDownLatch(1);
         var release = new java.util.concurrent.CountDownLatch(1);
         var turns = new AtomicInteger();
         server.setExecutor(serverThreads);
-        server.createContext("/v1/chat/completions", exchange -> {
+        server.createContext(CHAT_PATH, exchange -> {
             try (exchange) {
                 exchange.getRequestBody().readAllBytes();
                 int turn = turns.getAndIncrement();
@@ -112,11 +238,11 @@ class MultiAgentPlanningStrategyTest {
                     }
                 }
                 String name = turn == 0 ? "delegate" : VALIDATE;
-                String args = turn == 0 ? "{\"jobs\":[{\"role\":\"PLANNER\"}]}" : allocation(540, 600);
+                String args = turn == 0 ? PLANNER_JOB : allocation(540, 600);
                 var tool = function("call" + turn, name, args);
                 byte[] body = SingleAgentTools.JSON.writeValueAsBytes(
-                        completion("tool_calls", List.of(tool)));
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                        completion(TOOL_CALLS, List.of(tool)));
+                exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);
             }
@@ -150,14 +276,14 @@ class MultiAgentPlanningStrategyTest {
     @Test
     void plannerRepairAndCriticOverlapAtTransport(@TempDir Path directory) throws Exception {
         try (var executor = java.util.concurrent.Executors.newCachedThreadPool()) {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
         server.setExecutor(executor);
         var supervisorTurns = new AtomicInteger();
         var plannerTurns = new AtomicInteger();
         var gate = new java.util.concurrent.CountDownLatch(2);
         var criticFinished = new java.util.concurrent.CountDownLatch(1);
         var candidate = new java.util.concurrent.atomic.AtomicReference<String>();
-        server.createContext("/v1/chat/completions", exchange -> {
+        server.createContext(CHAT_PATH, exchange -> {
             try (exchange) {
                 var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
                 String system = request.path("messages").get(0).path("content").asString();
@@ -167,7 +293,7 @@ class MultiAgentPlanningStrategyTest {
                     int turn = supervisorTurns.getAndIncrement();
                     if (turn == 0) {
                         name = DELEGATE;
-                        args = "{\"jobs\":[{\"role\":\"PLANNER\"}]}";
+                        args = PLANNER_JOB;
                     } else if (turn == 1) {
                         var first = toolResult(request, 3);
                         var result = SingleAgentTools.JSON.readTree(first.path("results").get(0).asString());
@@ -197,14 +323,14 @@ class MultiAgentPlanningStrategyTest {
                     args = allocation(turn == 0 ? 540 : 600, turn == 0 ? 600 : 660);
                 } else {
                     awaitOverlap(gate);
-                    name = "report_critique";
+                    name = REPORT_CRITIQUE;
                     args = SingleAgentTools.JSON.writeValueAsString(
                             Map.of(REF, candidate.get(), "observation", "BALANCE"));
                 }
                 var call = function(java.util.UUID.randomUUID().toString(), name, args);
                 byte[] response = SingleAgentTools.JSON.writeValueAsBytes(
-                        completion("tool_calls", List.of(call)));
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                        completion(TOOL_CALLS, List.of(call)));
+                exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
                 if (system.startsWith("Report one structured")) {
@@ -253,9 +379,9 @@ class MultiAgentPlanningStrategyTest {
 
     @Test
     void supervisorDelegatesPlannerAndSubmitsVerifiedCandidate(@TempDir Path directory) throws Exception {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
         var requests = new AtomicInteger();
-        server.createContext("/v1/chat/completions", exchange -> {
+        server.createContext(CHAT_PATH, exchange -> {
             try (exchange) {
                 var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
                 int turn = requests.getAndIncrement();
@@ -263,7 +389,7 @@ class MultiAgentPlanningStrategyTest {
                 String args;
                 if (turn == 0) {
                     name = DELEGATE;
-                    args = "{\"jobs\":[{\"role\":\"PLANNER\"}]}";
+                    args = PLANNER_JOB;
                 } else if (turn == 1) {
                     name = VALIDATE;
                     args = allocation(540, 600);
@@ -275,8 +401,8 @@ class MultiAgentPlanningStrategyTest {
                 }
                 var call = function(turn == 0 ? "SimulatedPrivateMarker927" : "call" + turn, name, args);
                 byte[] response = SingleAgentTools.JSON.writeValueAsBytes(
-                        completion("tool_calls", List.of(call)));
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                        completion(TOOL_CALLS, List.of(call)));
+                exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
             }

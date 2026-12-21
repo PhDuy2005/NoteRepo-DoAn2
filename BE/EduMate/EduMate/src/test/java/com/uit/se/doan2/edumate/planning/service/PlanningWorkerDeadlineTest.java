@@ -501,8 +501,9 @@ class PlanningWorkerDeadlineTest {
         }
     }
 
-    @Test
-    void multiAgentRescueBreaksEqualPriorityTieByGrantOrderNotCompletionOrder() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void multiAgentRescuePreservesFirstFailureAndBreaksTiesByGrantOrder(boolean finishAfterCutoff) {
         var fixture = fixture(BASE_TIME, BASE_TIME.plusSeconds(55), BASE_TIME.plusSeconds(60),
                 PlanningStrategyType.MULTI_AGENT, List.of(new TaskDemand(1, 1,
                         LocalDate.of(2026, 12, 14).atTime(18, 0), 30, 60, 0)));
@@ -518,6 +519,9 @@ class PlanningWorkerDeadlineTest {
         var tx = mock(PlanningWorkerTransactions.class);
         var provider = mock(PlanningProvider.class);
         var strategy = mock(PlanningStrategy.class);
+        var now = new AtomicReference<>(BASE_TIME);
+        var clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> now.get());
         when(tx.claim()).thenReturn(fixture.claim());
         when(tx.capture(fixture.claim())).thenReturn(fixture.capture());
         when(provider.policyAvailable(fixture.claim().policy())).thenReturn(true);
@@ -530,9 +534,12 @@ class PlanningWorkerDeadlineTest {
             assertTrue(context.registerCandidate(firstGranted, 1));
             context.recordStopReason("DELEGATION_FAILED");
             assertFalse(context.registerCandidate(firstGranted, 3));
+            if (finishAfterCutoff) {
+                now.set(BASE_TIME.plusSeconds(55));
+            }
             return null;
         });
-        var worker = new PlanningWorker(tx, provider, Clock.fixed(BASE_TIME, ZoneOffset.UTC),
+        var worker = new PlanningWorker(tx, provider, clock,
                 List.of(strategy), mock(TraceRecorder.class));
         try {
             worker.poll();
@@ -542,6 +549,8 @@ class PlanningWorkerDeadlineTest {
                     isNull(), terminal.capture());
             assertEquals(PARTIAL, terminal.getValue().outcome());
             assertEquals("DELEGATION_FAILED", terminal.getValue().termination());
+            assertEquals(PlanningStrategyType.MULTI_AGENT, terminal.getValue().actualStrategy());
+            assertEquals(AGENT_PROVENANCE, terminal.getValue().provenance());
             assertEquals(firstGranted.allocations(), proposal.getValue().allocations());
         } finally {
             worker.shutdown();

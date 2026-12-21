@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID, randomBytes } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const base = process.argv[2] || 'http://127.0.0.1:18184';
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
 async function call(path, { data, auth, status, extra = {} } = {}) {
@@ -66,6 +68,36 @@ async function main() {
   await call(applyPath, { auth, status: 200, data: {}, extra: { ...key(), 'If-Match': `"input-${applyVersion}"` } });
   const afterApply = (await (await call('/weeks/' + weekStart + '/plan', { auth, status: 200 })).json()).data;
   assert.equal(afterApply.activeRevisionId, terminal.revisionId);
-  console.log(JSON.stringify({ base, runId: run.runId, weekStart, initialMs, statuses: events.map(e => e.status), revisionId: terminal.revisionId, sessions: revision.sessions.length, lateReplay: 200, unauthenticated: 401, otherOwner: 404, persistedDraft: true, activeRevision: afterApply.activeRevisionId }));
+  let evidence;
+  if (process.env.W64_EXPECT_OUTCOME) {
+    const files = fs.readdirSync(process.env.W64_TRACE_DIR).filter(name => name.endsWith('.jsonl'));
+    const trace = files.flatMap(file => fs.readFileSync(path.join(process.env.W64_TRACE_DIR, file), 'utf8').trim().split(/\r?\n/).map(JSON.parse));
+    const receipts = trace.filter(event => event.type === 'lifecycle' && event.outcome && event.model_calls != null);
+    assert.equal(receipts.length, 1, 'Expected one execution receipt in fresh trace directory');
+    const receipt = receipts[0];
+    assert.equal(receipt.outcome, process.env.W64_EXPECT_OUTCOME);
+    const fallback = receipt.outcome === 'FALLBACK';
+    assert.equal(receipt.actual_strategy, fallback ? 'DETERMINISTIC' : 'MULTI_AGENT');
+    assert.equal(receipt.provenance, fallback ? 'RULE_BASED' : 'AI');
+    if (process.env.W64_EXPECT_TERMINATION) assert.equal(receipt.termination, process.env.W64_EXPECT_TERMINATION);
+    const stats = await (await fetch(process.env.W64_FIXTURE_STATS)).json();
+    const runTrace = trace.filter(event => event.run_id === receipt.run_id);
+    const count = type => runTrace.filter(event => event.type === type).length;
+    assert.equal(receipt.model_calls, stats.requestCount, 'Receipt model calls versus provider requests');
+    assert.equal(receipt.model_calls, count('transport_span'), 'Receipt model calls versus transport spans');
+    assert.equal(receipt.tool_calls, count('tool_call'), 'Receipt tool calls versus admitted tool events');
+    assert.equal(receipt.tool_calls + count('tool_rejected'), stats.toolCalls,
+      'Admitted and rejected tool events versus provider tool responses');
+    if (process.env.W64_EXPECT_CANDIDATES) assert.equal(receipt.candidates, Number(process.env.W64_EXPECT_CANDIDATES));
+    if (process.env.W64_EXPECT_PLANNER_REJECTED) {
+      assert.equal(stats.plannerRejected, Number(process.env.W64_EXPECT_PLANNER_REJECTED));
+    }
+    if (process.env.W64_EXPECT_FEEDBACK === '1') assert.ok(stats.feedbackAccepted > 0);
+    if (process.env.W64_EXPECT_OVERLAP === '1') {
+      assert.ok(stats.spans.some(a => a.role === 'planner' && stats.spans.some(b => b.role === 'critic' && a.startMs < b.endMs && b.startMs < a.endMs)), 'Planner and Critic transport did not overlap');
+    }
+    evidence = { outcome: receipt.outcome, termination: receipt.termination, actualStrategy: receipt.actual_strategy, provenance: receipt.provenance, modelCalls: receipt.model_calls, toolCalls: receipt.tool_calls, rejectedTools: count('tool_rejected'), stats };
+  }
+  console.log(JSON.stringify({ base, runId: run.runId, weekStart, initialMs, statuses: events.map(e => e.status), revisionId: terminal.revisionId, sessions: revision.sessions.length, lateReplay: 200, unauthenticated: 401, otherOwner: 404, persistedDraft: true, activeRevision: afterApply.activeRevisionId, evidence }));
 }
 main().catch(e => { console.error(e.message); process.exitCode = 1; });

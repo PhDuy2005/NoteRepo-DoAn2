@@ -21,23 +21,49 @@ final class MultiAgentDelegationParser {
     private static final String ROLE = "role";
     private static final String CANDIDATE_REF = "candidateRef";
     private static final String ATTEMPT_REF = "attemptRef";
+    private static final String CRITIQUE_REF = "critiqueRef";
     private MultiAgentDelegationParser() { }
+
+    static final class RoleLimit extends RuntimeException {
+        private final List<Job> jobs;
+
+        RoleLimit(List<Job> jobs) {
+            this.jobs = List.copyOf(jobs);
+        }
+
+        List<Job> jobs() {
+            return jobs;
+        }
+    }
 
     static AssistantMessage.ToolCall next(PlanningNativeTransport transport, List<Message> history,
             List<ToolCallback> callbacks, PlanningExecutionContext context, TraceRecorder trace,
             String role, Set<String> ids, String invocation, String parent) {
         var turn = transport.call(history, callbacks, context, trace, role, invocation, parent);
         if (turn.reason() != null || turn.response() == null || turn.response().getResults().size() != 1) {
+            recordFailure(turn.reason(), context, trace, role, invocation);
             return null;
         }
         var calls = turn.response().getResult().getOutput().getToolCalls();
         if (calls.size() != 1) {
+            context.recordStopReason("PROTOCOL_ERROR");
             return null;
         }
         var call = calls.get(0);
         boolean admitted = validCall(call, callbacks, ids, context, turn.step());
         recordTool(trace, context, role, invocation, parent, call.name(), turn.step(), admitted);
         return admitted ? call : null;
+    }
+
+    private static void recordFailure(String cause, PlanningExecutionContext context, TraceRecorder trace,
+            String role, String invocation) {
+        String reason = cause == null ? "PROTOCOL_ERROR" : cause;
+        context.recordStopReason(!"supervisor".equals(role) && "PROVIDER_FAILED".equals(reason)
+                ? "DELEGATION_FAILED" : reason);
+        if (trace != null && context.traceContext() != null) {
+            trace.record(context.traceContext(), "agent_stop", "failed",
+                    java.util.Map.of("role", role, "invocation_id", invocation, "error", reason));
+        }
     }
 
     private static void recordTool(TraceRecorder trace, PlanningExecutionContext context, String role,
@@ -59,13 +85,23 @@ final class MultiAgentDelegationParser {
 
     static boolean validCall(AssistantMessage.ToolCall call, List<ToolCallback> callbacks,
             Set<String> ids, PlanningExecutionContext context, int step) {
-        if (call.id() == null || !call.id().matches("[A-Za-z0-9_.:-]{1,128}") || !ids.add(call.id())
-                || !"function".equals(call.type()) || call.arguments() == null
-                || SingleAgentTools.bytes(call.arguments()) > context.agentPolicy().maxToolBytes()
-                || callbacks.stream().noneMatch(c -> c.getToolDefinition().name().equals(call.name()))) {
+        if (!validEnvelope(call, callbacks, ids, context)) {
+            context.recordStopReason("PROTOCOL_ERROR");
             return false;
         }
-        return context.tryStartMultiTool(step).allowed();
+        var grant = context.tryStartMultiTool(step);
+        if (!grant.allowed()) {
+            context.recordStopReason("DEADLINE".equals(grant.reason()) ? "COMPUTE_DEADLINE" : grant.reason());
+        }
+        return grant.allowed();
+    }
+
+    private static boolean validEnvelope(AssistantMessage.ToolCall call, List<ToolCallback> callbacks,
+            Set<String> ids, PlanningExecutionContext context) {
+        return !(call.id() == null || !call.id().matches("[A-Za-z0-9_.:-]{1,128}") || !ids.add(call.id())
+                || !"function".equals(call.type()) || call.arguments() == null
+                || SingleAgentTools.bytes(call.arguments()) > context.agentPolicy().maxToolBytes()
+                || callbacks.stream().noneMatch(c -> c.getToolDefinition().name().equals(call.name())));
     }
 
     static List<Job> parse(JsonNode args, MultiAgentTools tools, MultiAgentPolicy policy,
@@ -81,14 +117,28 @@ final class MultiAgentDelegationParser {
             String ref = reference(item, role, tools);
             long previous = parsed.stream().filter(job -> job.role() == role).count();
             int count = role == Role.PLANNER ? plannerCount : criticCount;
-            parsed.add(new Job(role, ref, count + (int) previous + 1));
+            String critiqueRef = critiqueReference(item, role, ref, tools);
+            parsed.add(new Job(role, ref, count + (int) previous + 1, critiqueRef));
         }
         validateBatch(parsed, policy);
         return parsed;
     }
 
+    private static String critiqueReference(JsonNode item, Role role, String ref, MultiAgentTools tools) {
+        if (!item.has(CRITIQUE_REF)) {
+            return null;
+        }
+        var node = item.get(CRITIQUE_REF);
+        if (!node.isTextual() || node.asString().length() > 38 || role != Role.PLANNER || ref == null
+                || tools.critiqueContext(node.asString(), ref) == null) {
+            throw new IllegalArgumentException();
+        }
+        return node.asString();
+    }
+
     private static Role role(JsonNode item) {
-        Set<String> fields = item.has(CANDIDATE_REF) ? Set.of(ROLE, CANDIDATE_REF)
+        Set<String> fields = item.has(CRITIQUE_REF) ? Set.of(ROLE, CANDIDATE_REF, CRITIQUE_REF)
+                : item.has(CANDIDATE_REF) ? Set.of(ROLE, CANDIDATE_REF)
                 : item.has(ATTEMPT_REF) ? Set.of(ROLE, ATTEMPT_REF) : Set.of(ROLE);
         PlanningProviderRows.exact(item, fields);
         return Role.valueOf(item.get(ROLE).asString());
@@ -120,14 +170,14 @@ final class MultiAgentDelegationParser {
     }
 
     private static void validateBatch(List<Job> jobs, MultiAgentPolicy policy) {
+        if (jobs.size() == 2) {
+            validatePair(jobs.get(0), jobs.get(1));
+        }
         for (var job : jobs) {
             int maximum = job.role() == Role.PLANNER ? policy.maxPlannerDelegations() : policy.maxCriticDelegations();
             if (job.ordinal() > maximum) {
-                throw new IllegalArgumentException();
+                throw new RoleLimit(jobs);
             }
-        }
-        if (jobs.size() == 2) {
-            validatePair(jobs.get(0), jobs.get(1));
         }
     }
 

@@ -30,7 +30,9 @@ import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 /** Supervisor controls a bounded, run-local pool of verifier-backed candidates. */
 @Component
 public final class MultiAgentPlanningStrategy implements PlanningStrategy {
-    public static final String PROMPT_VERSION = "w6.4-multi-agent-v1";
+    public static final String PROMPT_VERSION = "w6.4-multi-agent-v2";
+    private static final String SUPERVISOR_ROLE = "supervisor";
+    private static final String ERROR = "error";
     private static final String CODE = "code";
     private static final String ROLE = "role";
     private static final String INVOCATION_ID = "invocation_id";
@@ -38,16 +40,21 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
     private static final String DELEGATION_FAILED = "DELEGATION_FAILED";
     private static final String SUPERVISOR = "Delegate planning or critique, then submit a verified "
             + "candidate reference. "
-            + "For parallel work provide one planner and one critic using the same verified reference.";
+            + "For parallel work provide one planner and one critic using the same verified reference. "
+            + "Compare verified candidate summaries; priorityMinutes follow eligible task priority order, "
+            + "compare the first differing entry; larger values follow the W5 priority comparator. "
+            + "priorityTruncated indicates an omitted tail. Consider unmet demand and verifier warnings. "
+            + "You may select any verified candidate. For repair, pass its candidateRef and critiqueRef.";
     private static final String PLANNER = "Use snapshot facts and validate_plan to propose a schedule. "
-            + "Never submit a plan. Respect all returned verifier errors.";
+            + "Never submit a plan. Respect all returned verifier errors and validated critique feedback.";
     private static final String CRITIC = "Report one structured observation for the supplied "
             + "verified candidate reference.";
     private static final String DELEGATE_SCHEMA = "{\"type\":\"object\",\"properties\":{\"jobs\":{\"type\":\"array\","
             + "\"minItems\":1,\"maxItems\":2,\"items\":{\"type\":\"object\",\"properties\":{"
             + "\"role\":{\"type\":\"string\","
             + "\"enum\":[\"PLANNER\",\"CRITIC\"]},\"candidateRef\":{\"type\":\"string\",\"maxLength\":38},"
-            + "\"attemptRef\":{\"type\":\"string\",\"maxLength\":38}},\"required\":[\"role\"],"
+            + "\"attemptRef\":{\"type\":\"string\",\"maxLength\":38},"
+            + "\"critiqueRef\":{\"type\":\"string\",\"maxLength\":38}},\"required\":[\"role\"],"
             + "\"additionalProperties\":false}}},\"required\":[\"jobs\"],\"additionalProperties\":false}";
     private static final String SUBMIT_SCHEMA = "{\"type\":\"object\",\"properties\":{"
             + "\"candidateRef\":{\"type\":\"string\","
@@ -140,7 +147,7 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         int[] delegationCounts = {0, 0};
         for (int i = 0; i < context.multiAgentPolicy().maxSupervisorTurns() && context.computeOpen(); i++) {
             var call = MultiAgentDelegationParser.next(transport, history, SUPERVISOR_TOOLS, context, trace,
-                    "supervisor", ids, supervisorId, null);
+                    SUPERVISOR_ROLE, ids, supervisorId, null);
             if (call == null) {
                 break;
             }
@@ -176,6 +183,11 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
             }
             context.recordStopReason("PROTOCOL_ERROR");
             return new SupervisorTurn(null, null);
+        } catch (MultiAgentDelegationParser.RoleLimit limit) {
+            var planners = limit.jobs().stream().map(job -> job.role() == MultiAgentTools.Role.PLANNER).toList();
+            trace.record(context.traceContext(), DELEGATION, "rejected", Map.of(ROLE, SUPERVISOR_ROLE,
+                    INVOCATION_ID, supervisorId, ERROR, context.multiRoleLimitReason(planners)));
+            return new SupervisorTurn(null, json(Map.of(CODE, "BUDGET_DENIED")));
         } catch (RuntimeException invalid) {
             return new SupervisorTurn(null, json(Map.of(CODE, "INVALID_ARGUMENTS")));
         }
@@ -206,20 +218,26 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         return reply;
     }
 
-    record Job(MultiAgentTools.Role role, String ref, int ordinal) { }
+    record Job(MultiAgentTools.Role role, String ref, int ordinal, String critiqueRef) {
+        Job(MultiAgentTools.Role role, String ref, int ordinal) {
+            this(role, ref, ordinal, null);
+        }
+    }
     private String delegate(List<Job> jobs, MultiAgentTools tools, PlanningExecutionContext context, String parent) {
         Semaphore permit = slots(context.multiAgentPolicy().appSlots());
         if (permit == null || !permit.tryAcquire(jobs.size())) {
             trace.record(context.traceContext(), DELEGATION, "rejected",
-                    Map.of(ROLE, "supervisor", INVOCATION_ID, parent, "error", "BUSY"));
+                    Map.of(ROLE, SUPERVISOR_ROLE, INVOCATION_ID, parent, ERROR, "BUSY"));
             return json(Map.of(CODE, "BUSY"));
         }
         var planners = jobs.stream().map(job -> job.role() == MultiAgentTools.Role.PLANNER).toList();
-        var grants = context.tryStartMultiDelegationBatch(planners);
+        var batch = context.reserveMultiDelegationBatch(planners);
+        var grants = batch.grants();
         if (grants.isEmpty()) {
             permit.release(jobs.size());
             trace.record(context.traceContext(), DELEGATION, "rejected",
-                    Map.of(ROLE, "supervisor", INVOCATION_ID, parent, "error", "BUDGET_DENIED"));
+                    Map.of(ROLE, SUPERVISOR_ROLE, INVOCATION_ID, parent, ERROR,
+                            batch.denial()));
             return json(Map.of(CODE, "BUDGET_DENIED"));
         }
         var barrier = new CountDownLatch(1);
@@ -244,8 +262,7 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
             return json(Map.of(CODE, "OK", "results", results));
         } catch (Exception failure) {
             recordBatchFailure(context, accepted.get(), planners);
-            trace.record(context.traceContext(), DELEGATION, "failed",
-                    Map.of(ROLE, "supervisor", INVOCATION_ID, parent, "error", DELEGATION_FAILED));
+            traceBatchFailure(context, parent, failure);
             cancelChildren(new BatchState(jobs, grants, futures, claimed, invocations, permit), context, parent);
             if (failure instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -255,6 +272,13 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         } finally {
             barrier.countDown();
         }
+    }
+
+    private void traceBatchFailure(PlanningExecutionContext context, String parent, Exception failure) {
+        String reason = failure instanceof java.util.concurrent.RejectedExecutionException
+                ? "EXECUTOR_REJECTED" : DELEGATION_FAILED;
+        trace.record(context.traceContext(), DELEGATION, "failed",
+                Map.of(ROLE, SUPERVISOR_ROLE, INVOCATION_ID, parent, ERROR, reason));
     }
 
     private static void recordBatchFailure(PlanningExecutionContext context, boolean accepted,
@@ -301,7 +325,7 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
                 trace.record(context.traceContext(), DELEGATION, "cancelled",
                         Map.of(ROLE, state.jobs().get(i).role().name().toLowerCase(java.util.Locale.ROOT),
                                 INVOCATION_ID, state.invocations().get(i), "parent_id", parent,
-                                "error", context.computeOpen() ? DELEGATION_FAILED : "COMPUTE_DEADLINE"));
+                                ERROR, context.computeOpen() ? DELEGATION_FAILED : "COMPUTE_DEADLINE"));
             }
             if (state.claimed().get(i).compareAndSet(false, true)) {
                 close(state.grants().get(i));
@@ -353,6 +377,9 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
     private static ArrayList<Message> childHistory(Job job, MultiAgentTools tools) {
         String instructions = job.role() == MultiAgentTools.Role.PLANNER ? PLANNER : CRITIC;
         String details = job.ref() == null ? "" : "\nVerified context: " + json(tools.repairContext(job.ref()));
+        if (job.critiqueRef() != null) {
+            details += "\nValidated critique: " + json(tools.critiqueContext(job.critiqueRef(), job.ref()));
+        }
         return new ArrayList<>(List.of(new SystemMessage(instructions),
                 new UserMessage(tools.userContext() + details)));
     }
@@ -363,7 +390,12 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
             context.recordStopReason(DELEGATION_FAILED);
             return null;
         }
-        return tools.dispatch(job.role(), call.name(), call.arguments(), job.ordinal(), job.ref());
+        String result = tools.dispatch(job.role(), call.name(), call.arguments(), job.ordinal(), job.ref());
+        if (!MultiAgentChildResults.successful(call.name(), result)) {
+            context.recordStopReason(DELEGATION_FAILED);
+            return null;
+        }
+        return result;
     }
 
     private static void append(List<Message> history, AssistantMessage.ToolCall call, String response) {

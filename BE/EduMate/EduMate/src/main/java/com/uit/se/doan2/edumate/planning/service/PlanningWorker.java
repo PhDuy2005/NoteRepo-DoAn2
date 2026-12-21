@@ -189,7 +189,7 @@ public class PlanningWorker {
             var candidate = future.get(remaining, TimeUnit.NANOSECONDS);
             return new Computation(candidate, candidate == null ? computeFailure(strategy, context) : "COMPLETED");
         } catch (TimeoutException timeout) {
-            return new Computation(null, COMPUTE_DEADLINE);
+            return new Computation(null, computeTimeout(strategy, context));
         } catch (ExecutionException failure) {
             return new Computation(null, computeFailure(strategy, context));
         } catch (RejectedExecutionException busy) {
@@ -204,10 +204,15 @@ public class PlanningWorker {
 
     private static String computeFailure(PlanningStrategy strategy, PlanningExecutionContext context) {
         if (!context.computeOpen()) {
-            return COMPUTE_DEADLINE;
+            return computeTimeout(strategy, context);
         }
         var reason = context.stopReason();
         return reason == null ? strategy.failureReason() : reason;
+    }
+
+    private static String computeTimeout(PlanningStrategy strategy, PlanningExecutionContext context) {
+        var recorded = strategy.type() == PlanningStrategyType.MULTI_AGENT ? context.stopReason() : null;
+        return recorded == null ? COMPUTE_DEADLINE : recorded;
     }
 
     private Decision decide(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,

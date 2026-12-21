@@ -191,12 +191,13 @@ public final class PlanningBudgetPlanner {
         return grant;
     }
 
-    synchronized List<AutoCloseable> tryStartDelegationBatch(List<Boolean> planners) {
+    synchronized PlanningExecutionContext.DelegationBatch tryStartDelegationBatch(List<Boolean> planners) {
         long plannerCount = planners.stream().filter(Boolean::booleanValue).count();
         if (planners.isEmpty() || !computeOpen() || delegations + planners.size() > maxDelegations
                 || activeDelegations + planners.size() > MAX_CONCURRENT_SUBAGENTS
                 || proposals + plannerCount > maxProposals) {
-            return List.of();
+            return PlanningDelegationDenial.batch(List.of(), computeOpen(), planners, proposals, maxProposals,
+                    delegations, maxDelegations);
         }
         activeDelegations += planners.size();
         delegations += planners.size();
@@ -205,7 +206,7 @@ public final class PlanningBudgetPlanner {
         for (int i = 0; i < planners.size(); i++) {
             grants.add(new Delegation());
         }
-        return grants;
+        return new PlanningExecutionContext.DelegationBatch(grants, null);
     }
 
     synchronized void rollbackDelegationBatch(List<Boolean> planners) {

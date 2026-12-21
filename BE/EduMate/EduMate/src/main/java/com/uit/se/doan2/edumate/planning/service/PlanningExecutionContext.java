@@ -69,8 +69,12 @@ public final class PlanningExecutionContext {
         return multiPolicy;
     }
 
+    private boolean multiClosed() {
+        return submittedCandidate != null || stopReason != null;
+    }
+
     public synchronized int tryStartMultiStep() {
-        if (submittedCandidate != null || stopReason != null) {
+        if (multiClosed()) {
             return 0;
         }
         var grant = budget.tryStartMultiModel(PlanningBudgetPlanner.BranchRole.OTHER, false);
@@ -78,26 +82,42 @@ public final class PlanningExecutionContext {
     }
 
     public synchronized Grant tryStartMultiTool(int step) {
-        return submittedCandidate != null || stopReason != null ? budget.denied("RUN_CLOSED")
+        return multiClosed() ? budget.denied("RUN_CLOSED")
                 : budget.tryStartMultiTool(step);
     }
 
     public synchronized AutoCloseable tryStartMultiDelegation(boolean planner) {
-        if (submittedCandidate != null || stopReason != null) {
+        if (multiClosed()) {
             return null;
         }
         return planner ? budget.tryStartPlannerDelegation() : budget.tryStartDelegation();
     }
 
     public synchronized java.util.List<AutoCloseable> tryStartMultiDelegationBatch(java.util.List<Boolean> planners) {
-        if (submittedCandidate != null || stopReason != null) {
+        if (multiClosed()) {
             return java.util.List.of();
         }
-        return budget.tryStartDelegationBatch(planners);
+        return budget.tryStartDelegationBatch(planners).grants();
     }
 
     public synchronized void rollbackMultiDelegationBatch(java.util.List<Boolean> planners) {
         budget.rollbackDelegationBatch(planners);
+    }
+
+    public record DelegationBatch(java.util.List<AutoCloseable> grants, String denial) { }
+
+    public synchronized String multiRoleLimitReason(java.util.List<Boolean> planners) {
+        synchronized (budget) {
+            return PlanningDelegationDenial.roleLimit(planners, budget.denied(null).remainingProposals(),
+                    budget.delegations(), multiPolicy.maxDelegations());
+        }
+    }
+
+    public synchronized DelegationBatch reserveMultiDelegationBatch(java.util.List<Boolean> planners) {
+        if (multiClosed()) {
+            return new DelegationBatch(java.util.List.of(), "RUN_CLOSED");
+        }
+        return budget.tryStartDelegationBatch(planners);
     }
 
     public synchronized Duration remainingComputeTime() {
