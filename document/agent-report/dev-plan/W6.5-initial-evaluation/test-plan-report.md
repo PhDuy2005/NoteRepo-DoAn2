@@ -4,6 +4,8 @@
 
 ## Test Plan
 
+F01 chạy regression planning và chạy lại Multi Agent native canary bằng policy do Spring nạp, với các mặc định runtime. Ca hồi quy phải hoàn tất ba lần đọc rồi validate và submit. Đối chiếu phiên bản policy, cap Planner và rào 55/60 giây trong log canary. [Quyết định F01](minor-adr.md) · [Báo cáo F01](../../dev-note/W6.5-initial-evaluation/test-plan-report.md#f01)
+
 Dùng MySQL cô lập và JVM UTC, catalog trống riêng cho migration, tài khoản và dữ liệu tổng hợp cho HTTP/browser. Cài cấu hình live opt-in riêng với các lượt offline. Ghi phiên bản công cụ, app/DB target, commit, artifact hash, lệnh thực tế, exit code, XML, run/revision ID và artifact đã lọc. Các lệnh dưới đây giả định PowerShell; lệnh Gradle từ `BE/EduMate/EduMate`, npm từ `FE`, đường dẫn script đầy đủ từ root. [Môi trường và lệnh W6.4](../../dev-note/W6-generation/test-plan-report.md#w64-review-remediation)
 
 | ID | Kiểm tra dự kiến |

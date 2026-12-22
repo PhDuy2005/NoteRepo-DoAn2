@@ -40,3 +40,8 @@
 
 - Capture và số liệu từng trial nằm tại `.tmp/w65-multi-io/2026-12-22T06-42-47-908Z/`, gồm `provider-io.jsonl`, `metrics.json`, `gradle.log`, JUnit và JSONL trace.
 - Tất cả 60 request dùng `cx/gpt-6.1-terra`. Đối chiếu với Sol xác nhận cùng prompt, schema, các giá trị snapshot, generation options và cap Planner 6. Capture không chứa API key đang cấu hình. [Kết quả](test-plan-report.md#chạy-lại-với-gpt-61-terra)
+
+## F01
+
+- Regression log `.tmp/w65-f01-regression-default-cache.log` và XML dưới `.tmp/w65-reference-regression-clean-build/test-results/test/`. XML của `MultiAgentPlanningStrategyTest` xác nhận ca ba lần đọc trước validate/submit. XML của `PlanningRunAcceptPolicyTest` ghi ca từ chối phiên bản policy v2.
+- Canary XML tại `.tmp/w65-openai-preflight-build/test-results/test/TEST-com.uit.se.doan2.edumate.planning.provider.MultiAgentNativeCanaryTest.xml`. Log, capture và trace nằm trong `.tmp/w65-multi-io/2026-12-22T07-31-48-036Z/`. Trace `a0f791db-6070-4467-8644-3a7562c38a20` ghi chuỗi `delegate → read_demand → read_capacity → read_baseline → validate_plan → submit_plan`. Capture ghi sáu response HTTP 200. [Kết quả F01](test-plan-report.md#f01)

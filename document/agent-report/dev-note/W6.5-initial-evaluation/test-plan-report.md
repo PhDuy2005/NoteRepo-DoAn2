@@ -8,6 +8,8 @@ Thực hiện preflight bằng hai suite T3 hiện có. [Ma trận T3 đầy đ�
 
 ## Test Report
 
+Các lệnh trong phần lịch sử ghi lại harness tại thời điểm thu thập. Biến override lượt Planner dùng trong các cohort chẩn đoán đã được gỡ khỏi harness hiện tại. [Lượt chạy với policy runtime](#f01)
+
 Lệnh chạy từ `BE/EduMate/EduMate`, với cả hai biến `W63_NATIVE_CANARY_PROVIDER` và `W64_NATIVE_CANARY_PROVIDER` bằng `openai`.
 
 ```powershell
@@ -139,3 +141,28 @@ Cohort Sol **PASS** 10/10, mỗi lượt 6 model call. Gradle exit 0 trong 2m08s
 | Candidate nộp có verifier warning | 0/10 | 0/10 |
 
 Cohort Terra **PASS** 10/10, mỗi lượt 6 model call. Gradle exit 0 trong 2m31s. Có đủ 60 response HTTP 200 và 60 bản ghi token usage. Terra không gọi Critic trong fixture này. [Evidence](evidence.md#chạy-lại-với-gpt-61-terra)
+
+### F01
+
+Regression chạy từ `BE/EduMate/EduMate` bằng cache Gradle mặc định trên máy.
+
+```powershell
+Remove-Item Env:W63_NATIVE_CANARY_PROVIDER,Env:W64_NATIVE_CANARY_PROVIDER -ErrorAction SilentlyContinue
+.\gradlew.bat -I D:/CodeLearning/NoteRepo/.tmp/w65-reference-regression-clean.init.gradle --project-cache-dir D:/CodeLearning/NoteRepo/.tmp/w65-reference-regression-project-cache test --tests '*planning*' checkstyleMain checkstyleTest pmdMain pmdTest --continue --max-workers=2 --offline --no-daemon --console=plain
+```
+
+Live canary chạy từ repo root, dùng model GPT-6.2 Sol đã cấu hình trong `.env` cục bộ.
+
+```powershell
+Remove-Item Env:W65_MULTI_TRIALS,Env:W64_NATIVE_CANARY_PLANNER_TURNS -ErrorAction SilentlyContinue
+node .tmp/w65-multi-io.cjs
+```
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Regression package planning | **PASS** 157 ca, 0 lỗi, 6 ca live opt-in **NOT RUN**. Ca ba lần đọc trước validate/submit và kiểm tra từ chối policy v2 đều đạt. Gradle exit 0. |
+| Checkstyle và PMD main/test | **PASS**, cả bốn task hoàn tất. |
+| Multi Agent native canary với policy runtime | **PASS** 1/1, không skip, Gradle exit 0. Policy `w6.4-pilot-v3`, Planner 6 lượt, compute 55 giây, execution 60 giây. Planner gọi `validate_plan` ở lượt thứ tư. Supervisor nộp candidate hợp lệ sau 12,576 giây với 60/60 phút demand và không có verifier warning. |
+| Ma trận live đầy đủ, Critic/topology song song và Generate/Apply qua browser | **NOT RUN** trong F01. Gate B v2 **NOT VERIFIED**. |
+
+Lượt đầu dùng cache `.gradle-user` dừng khi cấu hình Gradle do thiếu dependency ở chế độ offline. Cả hai lượt xác minh lại hoàn tất với cache Gradle mặc định. [Log, XML và trace](evidence.md#f01)

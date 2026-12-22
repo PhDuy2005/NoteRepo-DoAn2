@@ -16,6 +16,8 @@
 
 ## Đề xuất chờ chốt
 
+W6.5-F01 cập nhật riêng mặc định runtime từ 3 lên 6 lượt mỗi lần giao việc Planner. Dòng W6.4-02 ghi lại đề xuất ban đầu. [Quyết định W6.5-F01](../W6.5-initial-evaluation/minor-adr.md)
+
 | ID và trạng thái | Câu hỏi, lựa chọn và đề xuất | Hệ quả và nguồn |
 |---|---|---|
 | W6.4-02 · OPEN | Ngân sách bao nhiêu? Đề xuất cấu hình thử **20 model calls, tối đa 20 tool calls, 6 delegation/run**, với tối đa 8 lượt Supervisor, 3 lượt mỗi Planner invocation, 1 lượt mỗi Critic invocation, 4 lần giao Planner và 2 lần giao Critic. Giữ giới hạn thấp hơn nếu config repair hiện hành thấp hơn 3. Cấp chỗ ở một Budget Planner và tính lượt sinh/sửa khi nhận việc Planner. Phương án chặt hơn giảm lượt để đo nhanh, phương án nới cần thêm evidence chi phí và deadline. | Một đường gồm bốn Planner chạy đủ 3 lượt, hai Critic và năm lượt Supervisor cần 19 model calls. Các trần role vẫn chịu trần tổng và deadline. Đề xuất dùng byte/token cap W6.3 làm điểm xuất phát, pool tối đa bốn candidate. Đây là tham số chạy thử. [W6.3 handoff](../../dev-note/W6-generation/minor-adr.md#w63) · [NFR-PERF-01](../../../approved-application-docs/requirements_analysis.md#nfr-perf-01-performance--thời-gian-sinh-kế-hoạch) |
