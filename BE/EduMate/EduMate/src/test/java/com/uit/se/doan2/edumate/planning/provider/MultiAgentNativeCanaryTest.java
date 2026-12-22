@@ -14,6 +14,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
@@ -21,6 +24,7 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningAgentFacts;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 import com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext;
+import com.uit.se.doan2.edumate.planning.trace.TraceContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.planning.trace.TraceVersions;
 
@@ -37,34 +41,46 @@ class MultiAgentNativeCanaryTest {
         assumeTrue(!endpoint.isBlank() && !model.isBlank(), "Provider endpoint and model are required");
         String repeats = env("W65_MULTI_TRIALS");
         if (repeats.isBlank()) {
-            assertTrue(runTrial(directory, new PlanningProvider(kind, endpoint, model, key), model, 1));
+            assertTrue(runTrial(directory, kind, endpoint, model, key, 1), "Canary needs a valid submission");
             return;
         }
         int trials = Integer.parseInt(repeats);
         assertTrue(trials >= 10 && trials <= 20, "Evaluation requires 10 to 20 trials");
         assertTrue(endpoint.matches("http://127\\.0\\.0\\.1:[0-9]+/v1"), "Evaluation needs the local capture proxy");
         for (int trial = 1; trial <= trials; trial++) {
-            var provider = new PlanningProvider(kind, endpoint + "/trial/" + trial, model, key);
-            runTrial(directory, provider, model, trial);
+            runTrial(directory, kind, endpoint + "/trial/" + trial, model, key, trial);
         }
     }
 
-    private static boolean runTrial(Path directory, PlanningProvider provider, String model, int trial)
+    private static boolean runTrial(Path directory, String kind, String endpoint, String model, String key, int trial)
             throws Exception {
-        String plannerTurns = env("W64_NATIVE_CANARY_PLANNER_TURNS");
-        if (!plannerTurns.isBlank()) {
-            int limit = Integer.parseInt(plannerTurns);
-            assertTrue(limit > 0, "Planner turn limit must be positive");
-            ReflectionTestUtils.setField(provider, "multiPlannerTurns", limit);
-        }
         var trace = new TraceRecorder(true, directory.toString(), Duration.ofDays(1));
         var traceContext = trace.start(new TraceVersions("w6.4-canary", null, model));
+        try (var runtime = new AnnotationConfigApplicationContext()) {
+            runtime.getEnvironment().getPropertySources().addFirst(new MapPropertySource("canaryProvider", Map.of(
+                    "edumate.planning.provider", kind,
+                    "edumate.planning.endpoint", endpoint,
+                    "edumate.planning.model", model,
+                    "edumate.planning.api-key", key)));
+            runtime.registerBean(PropertySourcesPlaceholderConfigurer.class);
+            runtime.registerBean(TraceRecorder.class, () -> trace);
+            runtime.register(PlanningProvider.class);
+            runtime.refresh();
+            return executeTrial(directory, runtime.getBean(PlanningProvider.class), trace, traceContext, trial);
+        }
+    }
+
+    private static boolean executeTrial(Path directory, PlanningProvider provider, TraceRecorder trace,
+            TraceContext traceContext, int trial) throws Exception {
         var strategy = new MultiAgentPlanningStrategy(provider, trace);
         try {
             Instant now = Instant.now();
             var policy = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, now,
                     now.plusSeconds(55), now.plusSeconds(60));
-            System.out.printf("W6.4_NATIVE plannerTurns=%d%n", policy.multiAgentPolicy().maxPlannerTurns());
+            System.out.printf("W6.4_NATIVE policyVersion=%s plannerTurns=%d computeSeconds=%d executionSeconds=%d%n",
+                    policy.multiAgentPolicy().version(), policy.multiAgentPolicy().maxPlannerTurns(),
+                    Duration.between(now, policy.computeDeadline()).toSeconds(),
+                    Duration.between(now, policy.executionDeadline()).toSeconds());
             var snapshot = SingleAgentHttpFixture.snapshot(11, 90231, 540);
             var context = new PlanningExecutionContext(policy, traceContext, Clock.systemUTC());
             long started = System.nanoTime();
@@ -77,9 +93,6 @@ class MultiAgentNativeCanaryTest {
             System.out.printf("W6.4_NATIVE provider=%s calls=%d critic=%s submitted=%s%n",
                     env("W64_NATIVE_CANARY_PROVIDER"), calls, critic, result != null);
             reportTrial(trial, traceContext.id(), elapsedMs, context, snapshot, result);
-            if (env("W65_MULTI_TRIALS").isBlank()) {
-                assumeTrue(result != null, "Provider did not complete the supervisor round trip");
-            }
             return result != null && result.valid();
         } finally {
             strategy.shutdown();

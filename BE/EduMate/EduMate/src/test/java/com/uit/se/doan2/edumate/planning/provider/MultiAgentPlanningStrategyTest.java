@@ -378,9 +378,10 @@ class MultiAgentPlanningStrategyTest {
     }
 
     @Test
-    void supervisorDelegatesPlannerAndSubmitsVerifiedCandidate(@TempDir Path directory) throws Exception {
+    void defaultPlannerBudgetAllowsThreeReadsBeforeValidationAndSubmission(@TempDir Path directory) throws Exception {
         var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
         var requests = new AtomicInteger();
+        var plannerReads = List.of("read_demand", "read_capacity", "read_baseline");
         server.createContext(CHAT_PATH, exchange -> {
             try (exchange) {
                 var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
@@ -390,7 +391,10 @@ class MultiAgentPlanningStrategyTest {
                 if (turn == 0) {
                     name = DELEGATE;
                     args = PLANNER_JOB;
-                } else if (turn == 1) {
+                } else if (turn <= plannerReads.size()) {
+                    name = plannerReads.get(turn - 1);
+                    args = "{}";
+                } else if (turn == plannerReads.size() + 1) {
                     name = VALIDATE;
                     args = allocation(540, 600);
                 } else {
@@ -410,24 +414,25 @@ class MultiAgentPlanningStrategyTest {
         server.start();
         var trace = new TraceRecorder(true, directory.toString(), Duration.ofDays(1));
         var traceContext = trace.start(new TraceVersions("fixture", null, MODEL));
-            var provider = provider(server);
+        var provider = provider(server);
         var strategy = new MultiAgentPlanningStrategy(provider, trace);
         try {
             var now = Instant.now();
             var policy = provider.currentPolicy(
                     PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(15), now.plusSeconds(20));
+            assertThat(policy.multiAgentPolicy().maxPlannerTurns()).isEqualTo(6);
             var context = new PlanningExecutionContext(policy, traceContext, Clock.systemUTC());
             var result = strategy.execute(snapshot(1, 91237, 540), context);
             assertThat(result).isNotNull();
             assertThat(result.valid()).isTrue();
-            assertThat(requests.get()).isEqualTo(3);
+            assertThat(requests.get()).isEqualTo(6);
             var lines = java.nio.file.Files.readString(directory.resolve(traceContext.id() + ".jsonl"));
             assertThat(lines).contains("\"type\":\"transport_span\"", "\"parent_id\"",
                     "\"role\":\"planner\"")
                     .doesNotContain("fixture-secret", "candidateRef", "SimulatedPrivateMarker927");
             var events = lines.lines().map(SingleAgentTools.JSON::readTree)
                     .filter(event -> "tool_call".equals(event.path("type").asString())).toList();
-            assertThat(events).hasSize(3);
+            assertThat(events).hasSize(6);
             assertThat((Integer) org.springframework.test.util.ReflectionTestUtils.invokeMethod(context, "toolCalls"))
                     .isEqualTo(events.size());
             assertThat(events).allSatisfy(event -> {
