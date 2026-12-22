@@ -2,6 +2,8 @@
 
 [Chỉ mục](../W7-manual-edit.md)
 
+Bằng chứng triển khai và lượt kiểm chứng thực tế nằm trong [Test Report W7](../../dev-note/W7-manual-edit/test-plan-report.md#test-report).
+
 ## Baseline tại 5b6781d · 2026-12-22
 
 [Migration V7](../../../../BE/EduMate/EduMate/src/main/resources/db/migration/V7__planning_foundation.sql) tách study_session và plan_session. [Thư mục migration](../../../../BE/EduMate/EduMate/src/main/resources/db/migration) hiện tới V10. Đối chiếu [schema dự kiến](../../../approved-application-docs/system-design/03-database-design.md) trước khi thêm ràng buộc.

@@ -32,4 +32,4 @@ Pop-Location
 
 ## Test Report
 
-NOT RUN — giai đoạn lập kế hoạch. Khi có kết quả, ghi lệnh thực tế, fixture, PASS/FAIL/NOT RUN và bằng chứng từng ca trong dev-note.
+[Test Report thực tế](../../dev-note/W8-progress/test-plan-report.md#test-report)
