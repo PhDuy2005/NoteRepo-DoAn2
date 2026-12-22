@@ -23,7 +23,7 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
   week: vi.fn(async (weekStart: string) => ({ value: { planId: 1, weekStart, activeRevisionId: fixture.activeId, draftRevisionId: fixture.draftId }, inputVersion: 1 })),
   revision: vi.fn(async (_planId: number, revisionId: number) => ({
     value: {
-      planId: 1, revisionId, weekStart: '2026-12-14', source: 'GENERATE', inputVersion: 1,
+      planId: 1, revisionId, weekStart: vi.mocked(planningApi.week).mock.lastCall?.[0], source: 'GENERATE', inputVersion: 1,
       stale: revisionId === fixture.draftId && fixture.stale,
       sessions: [{
         logicalSessionId: 1, taskId: 1,
@@ -220,8 +220,9 @@ describe('planning run recovery', () => {
     await flushPromises();
     expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('2026-W52');
     expect(planningApi.run).toHaveBeenCalledWith('9', expect.any(AbortSignal));
-    expect(planningApi.waitForRun).toHaveBeenLastCalledWith(running, expect.any(AbortSignal));
-    expect(wrapper.get('button[aria-busy]').attributes('disabled')).toBeDefined();
+    expect(planningApi.waitForRun).toHaveBeenLastCalledWith(running, expect.any(AbortSignal), expect.any(Object));
+    expect(wrapper.findAll('button').find(b => b.text() === 'Tạo bản nháp')?.attributes('disabled')).toBeDefined();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
     useAuthStore().token = 'refreshed-token';
     await flushPromises();
@@ -314,7 +315,7 @@ describe('planning run recovery', () => {
       .mockRejectedValueOnce(new HttpClientError(404, 'Not found'));
     const wrapper = mount(PlannerView);
     await flushPromises();
-    const retry = wrapper.findAll('button').find(button => button.text().includes('Tải lại kế hoạch'))!;
+    const retry = wrapper.findAll('button').find(button => button.text() === 'Tiếp tục theo dõi')!;
     expect(wrapper.text()).toContain('Không thể kết nối máy chủ');
     await retry.trigger('click');
     await flushPromises();
@@ -327,6 +328,56 @@ describe('planning run recovery', () => {
     expect(planningApi.run).toHaveBeenCalledTimes(2);
     expect(planningApi.start).toHaveBeenCalledTimes(1);
     another.unmount();
+  });
+
+  it('tracks the next snapshot while closed and offers the matching draft without reopening', async () => {
+    const { wrapper, finish } = await beginRun();
+    const { onSnapshot } = vi.mocked(planningApi.waitForRun).mock.lastCall![2]!;
+    const dialog = () => document.body.querySelector('[role="dialog"]');
+    const progress = (seq: number, phase: 'BUILD' | 'CHECK') => ({
+      ...runningRun,
+      progress: { seq, phase, completed: ['PREPARE' as const], activeRoles: [], activity: null, fallback: false },
+    });
+    onSnapshot?.(progress(2, 'BUILD'));
+    await flushPromises();
+    expect(dialog()?.textContent).toContain('Xây dựng phương án');
+    dialog()?.querySelector<HTMLButtonElement>('button')?.click();
+    await flushPromises();
+    expect(dialog()).toBeNull();
+    onSnapshot?.(progress(3, 'CHECK'));
+    onSnapshot?.(progress(2, 'BUILD'));
+    await flushPromises();
+    expect(wrapper.text()).toContain('Kiểm tra kết quả');
+    await wrapper.findAll('button').find(button => button.text() === 'Xem tiến trình')!.trigger('click');
+    expect(dialog()?.querySelector('[aria-current="step"]')?.textContent).toContain('Kiểm tra kết quả');
+    dialog()?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.draftId = 3;
+    finish(completedRun);
+    await flushPromises();
+    expect(dialog()).toBeNull();
+    expect(wrapper.text()).toContain('Xem bản nháp');
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    expect(planningApi.waitForRun).toHaveBeenCalledTimes(1);
+    expect(planningApi.apply).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('retries draft loading without starting another run or binding a changed pointer to the old run', async () => {
+    const { wrapper, finish } = await beginRun();
+    fixture.draftId = 3;
+    vi.mocked(planningApi.revision).mockRejectedValueOnce(new Error('offline'));
+    finish(completedRun);
+    await flushPromises();
+    const dialog = () => document.body.querySelector('[role="dialog"]');
+    expect(dialog()?.textContent).toContain('Tải lại bản nháp');
+    fixture.draftId = 4;
+    Array.from(dialog()?.querySelectorAll('button') ?? []).find(button => button.textContent?.trim() === 'Tải lại bản nháp')!.click();
+    await flushPromises();
+    expect(dialog()?.textContent).toContain('bản nháp mới hơn');
+    expect(dialog()?.textContent).not.toContain('Xem bản nháp');
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    expect(planningApi.apply).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it.each([{ runId: 10 }, { weekStart: '2026-12-21' }])('drops a mismatched run response %o', async mismatch => {

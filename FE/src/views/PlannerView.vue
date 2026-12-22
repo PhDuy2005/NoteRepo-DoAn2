@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue';
+import { computed, nextTick, ref, watch, onBeforeUnmount, onMounted } from 'vue';
 import { isMockMode } from '@/config/runtimeMode';
-import { planningApi, type PlanningRevision, type PlanningWeek } from '@/services/planningApi';
+import { planningApi, type PlanningRevision, type PlanningRun, type PlanningWeek } from '@/services/planningApi';
 import { coursesApi } from '@/services/coursesApi';
 import { tasksApi } from '@/services/tasksApi';
 import { HttpClientError } from '@/services/httpClient';
@@ -11,6 +11,13 @@ import { formatPlanningInstant } from '@/utils/planningTime';
 import { currentDateInTimeZone } from '@/utils/planningTime';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import { AiExplanationPanel, StudySessionCard } from '@/components/domain';
+import PlanningRunProgress from '@/components/domain/PlanningRunProgress.vue';
+import {
+  planningRunProgressConnection,
+  planningRunProgressStatus,
+  type PlanningRunProgressConnection,
+  type PlanningRunProgressStatus,
+} from '@/components/domain/planningRunProgress';
 import {
   BaseButton,
   BaseSelect,
@@ -21,7 +28,7 @@ import {
 } from '@/components/ui';
 import { usePlanStore } from '@/stores/planStore';
 import type { StudySession } from '@/types/study';
-import { formatLocalDate, getAdjacentISOWeekOptions, getISOWeekKey } from '@/utils/localDate';
+import { formatISOWeekLabel, formatLocalDate, getAdjacentISOWeekOptions, getISOWeekKey } from '@/utils/localDate';
 
 const planStore = usePlanStore();
 const auth = useAuthStore();
@@ -44,6 +51,20 @@ const realBusy = ref(false);
 const catalogLoaded = ref(false);
 let viewEpoch = 0;
 let runStream: AbortController | undefined;
+const startingRuns = new Map<string | undefined, Promise<PlanningRun>>();
+const progressOpen = ref(false);
+const progressStatus = ref<PlanningRunProgressStatus | null>(null);
+const connection = ref<PlanningRunProgressConnection | null>(null);
+const trackedRun = ref<PlanningRun | null>(null);
+const progressError = ref('');
+const reopenButton = ref<InstanceType<typeof BaseButton> | null>(null);
+const generateButton = ref<InstanceType<typeof BaseButton> | null>(null);
+const draftHeading = ref<HTMLElement | null>(null);
+let dialogOpener: HTMLElement | null = null;
+const weekLabel = computed(() => formatISOWeekLabel(selectedWeek.value));
+const compactStatus = computed(() => progressStatus.value
+  ? planningRunProgressStatus(progressStatus.value, trackedRun.value?.progress)
+  : '');
 
 function trackingKey(name: string) {
   if (!auth.isAuthenticated || !auth.user || !auth.sessionId) return undefined;
@@ -99,16 +120,28 @@ function mapAllocations(revision: PlanningRevision | null, draft = false): Study
     return [{ id: String(a.logicalSessionId), taskId: task?.id ?? `task-${a.taskId}`, courseId: course?.id ?? '', courseCode: course?.code ?? 'Môn học', courseColor: course?.color ?? '#64748b', taskTitle: task?.title ?? `Công việc #${a.taskId}`, date: start.date, dayOfWeek: start.dayOfWeek, startTime: start.time, endTime: end.time, durationMinutes: Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status: draft ? 'draft' as const : 'planned' as const, locked: a.pinned, explanation: { summary: reason || 'Chưa có thông tin giải thích cho phiên này.', deadlineFactor: '', priorityFactor: '', availabilityFactor: '', preferenceFactor: '' } }];
   });
 }
-async function refreshReal(week: string, epoch = viewEpoch) {
+async function refreshReal(week: string, epoch = viewEpoch, expectedDraft?: number) {
   if (isMockMode) return;
   const mondayDate = monday(week); const result = await planningApi.week(mondayDate);
   if (epoch !== viewEpoch || selectedWeek.value !== week) return;
-  realWeek.value = result.value; const p = result.value;
+  const p = result.value;
   const [active, draft] = await Promise.all([
     p.planId && p.activeRevisionId ? planningApi.revision(p.planId, p.activeRevisionId) : Promise.resolve(null),
     p.planId && p.draftRevisionId ? planningApi.revision(p.planId, p.draftRevisionId) : Promise.resolve(null),
   ]);
   if (epoch !== viewEpoch || selectedWeek.value !== week) return;
+  if (expectedDraft !== undefined && p.draftRevisionId === expectedDraft) {
+    if (draft?.value.revisionId !== expectedDraft || draft.value.planId !== p.planId || draft.value.weekStart !== p.weekStart) {
+      throw new Error('Unexpected planning revision');
+    }
+    const current = (await planningApi.week(mondayDate)).value;
+    if (epoch !== viewEpoch || selectedWeek.value !== week) return;
+    if (current.planId !== p.planId || current.draftRevisionId !== expectedDraft || current.activeRevisionId !== p.activeRevisionId) {
+      await refreshReal(week, epoch);
+      return;
+    }
+  }
+  realWeek.value = p;
   activeRevision.value = active?.value ?? null; draftRevision.value = draft?.value ?? null;
   planStore.activeSessions = mapAllocations(activeRevision.value);
 }
@@ -134,6 +167,13 @@ function clearVisibleWeek() {
   activeRevision.value = null;
   draftRevision.value = null;
   realWeek.value = null;
+  planStore.activeSessions = [];
+  progressOpen.value = false;
+  progressStatus.value = null;
+  trackedRun.value = null;
+  connection.value = null;
+  progressError.value = '';
+  dialogOpener = null;
 }
 async function loadRealWeek(restoreWeek = false) {
   const epoch = ++viewEpoch;
@@ -154,12 +194,17 @@ async function loadRealWeek(restoreWeek = false) {
         ?? weekOptions.value[0]!.value;
     }
     const week = selectedWeek.value;
-    await refreshReal(week, epoch);
-    if (epoch !== viewEpoch) return;
     const storageKey = trackingKey(`run:${monday(week)}`);
     const runId = readTracking(storageKey);
-    if (runId) await trackRealRun(epoch, week, storageKey, runId);
-    else plannerMode.value = 'ready';
+    if (runId) {
+      await refreshReal(week, epoch).catch(() => {
+        // The run or its recovery action can still be available.
+      });
+      if (epoch === viewEpoch) await trackRealRun(epoch, week, storageKey, runId);
+    } else {
+      await refreshReal(week, epoch);
+      if (epoch === viewEpoch) plannerMode.value = 'ready';
+    }
   } catch {
     if (epoch === viewEpoch) {
       realError.value = 'Không thể tải dữ liệu học tập và kế hoạch tuần. Hãy tải lại rồi thử lại.';
@@ -188,39 +233,70 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
   const stream = new AbortController();
   runStream = stream;
   realBusy.value = true;
+  plannerMode.value = 'ready';
+  if (rememberedId) progressStatus.value ??= 'tracking';
   const weekStart = monday(week);
+  let runId = rememberedId;
+  const isCurrent = () => epoch === viewEpoch && !stream.signal.aborted;
+  function receive(snapshot: PlanningRun) {
+    if (!isCurrent() || snapshot.weekStart !== weekStart || String(snapshot.runId) !== runId) return;
+    const previous = trackedRun.value;
+    const pending = snapshot.status === 'QUEUED' || snapshot.status === 'RUNNING';
+    if (pending && previous) {
+      if (previous.status !== 'QUEUED' && previous.status !== 'RUNNING') return;
+      if (previous.status === 'RUNNING' && snapshot.status === 'QUEUED') return;
+      if (previous.progress && (!snapshot.progress || snapshot.progress.seq <= previous.progress.seq)) return;
+    }
+    trackedRun.value = snapshot;
+    if (snapshot.status === 'QUEUED') progressStatus.value = 'queued';
+    if (snapshot.status === 'RUNNING') progressStatus.value = 'running';
+  }
   try {
     const accepted = rememberedId
       ? await planningApi.run(rememberedId, stream.signal).catch(error => {
         if (error instanceof HttpClientError && error.status === 404) return null;
         throw error;
       })
-      : await planningApi.start(weekStart);
-    if (epoch !== viewEpoch) return;
+      : await startTrackedRun(weekStart, storageKey);
+    if (!isCurrent()) return;
     if (rememberedId && (!accepted || String(accepted.runId) !== rememberedId || accepted.weekStart !== weekStart)) {
       writeTracking(storageKey, null);
-      plannerMode.value = 'ready';
+      trackedRun.value = null;
+      connection.value = null;
+      progressStatus.value = 'failed';
+      progressError.value = 'Không tìm thấy lượt tạo lịch cho tuần này. Bạn có thể tạo bản nháp mới.';
       return;
     }
     if (!accepted || accepted.weekStart !== weekStart) throw new Error('Unexpected planning week');
+    runId = String(accepted.runId);
+    receive(accepted);
     const pending = accepted.status === 'QUEUED' || accepted.status === 'RUNNING';
-    if (pending) writeTracking(storageKey, String(accepted.runId));
-    const run = pending ? await planningApi.waitForRun(accepted, stream.signal) : accepted;
-    if (epoch !== viewEpoch) return;
-    writeTracking(storageKey, null);
+    const run = pending ? await planningApi.waitForRun(trackedRun.value ?? accepted, stream.signal, {
+      onSnapshot: receive,
+      onReconnect: () => { if (isCurrent()) connection.value = 'reconnecting'; },
+      onConnected: () => { if (isCurrent()) connection.value = null; },
+    }) : accepted;
+    if (!isCurrent()) return;
+    receive(run);
+    connection.value = null;
     if (run.status === 'SUCCEEDED') {
-      await refreshReal(week, epoch);
-      if (epoch === viewEpoch) plannerMode.value = 'ready';
+      await loadGeneratedDraft(run, week, epoch, storageKey);
     } else {
-      realError.value = run.status === 'STALE'
-        ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại và tạo bản nháp mới.'
-        : 'Không thể tạo bản nháp. Hãy thử lại sau.';
-      plannerMode.value = 'error';
+      writeTracking(storageKey, null);
+      progressStatus.value = run.status === 'STALE' ? 'stale' : 'failed';
+      progressError.value = run.status === 'STALE'
+        ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại trước khi tạo bản nháp mới.'
+        : planningFailureMessage(run.errorCode);
     }
   } catch (error) {
-    if (epoch !== viewEpoch) return;
-    plannerMode.value = 'error';
-    realError.value = localizedError(error, 'Không thể hoàn tất tạo bản nháp. Hãy tải lại rồi thử lại.');
+    if (!isCurrent()) return;
+    if (runId) {
+      connection.value = 'interrupted';
+      progressError.value = localizedError(error, 'Không thể cập nhật tiến trình. Hãy tiếp tục theo dõi.');
+    } else {
+      progressStatus.value = 'submit-error';
+      progressError.value = localizedError(error, 'Không thể gửi yêu cầu tạo bản nháp. Hãy thử lại.');
+    }
   } finally {
     if (epoch === viewEpoch) {
       runStream = undefined;
@@ -229,13 +305,103 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
   }
 }
 
-async function handleGenerate() {
+function planningFailureMessage(code: string | null) {
+  switch (code) {
+    case 'DEADLINE_EXCEEDED': return 'Đã hết thời gian xử lý. Hãy thử tạo lại.';
+    case 'PLAN_INVALID': return 'Không tìm được phương án hợp lệ. Hãy kiểm tra dữ liệu học tập và thời gian rảnh.';
+    case 'PROFILE_REQUIRED': return 'Hãy hoàn tất hồ sơ trước khi lập kế hoạch.';
+    default: return 'Hệ thống chưa thể hoàn tất yêu cầu. Hãy thử tạo lại.';
+  }
+}
+
+function startTrackedRun(weekStart: string, storageKey: string | undefined) {
+  const inFlight = startingRuns.get(storageKey);
+  if (inFlight) return inFlight;
+  const request = planningApi.start(weekStart).then(run => {
+    if (run.weekStart === weekStart) writeTracking(storageKey, String(run.runId));
+    return run;
+  }).finally(() => startingRuns.delete(storageKey));
+  startingRuns.set(storageKey, request);
+  return request;
+}
+
+async function loadGeneratedDraft(run: PlanningRun, week: string, epoch: number, storageKey: string | undefined) {
+  progressStatus.value = 'loading-draft';
+  progressError.value = '';
+  try {
+    await refreshReal(week, epoch, run.revisionId ?? undefined);
+    if (epoch !== viewEpoch) return;
+    progressStatus.value = run.revisionId !== null && draftRevision.value?.revisionId === run.revisionId
+      ? 'draft-ready'
+      : 'draft-replaced';
+    if (progressStatus.value === 'draft-replaced') {
+      progressError.value = draftRevision.value
+        ? 'Có bản nháp mới hơn. Tải lại lịch để xem bản nháp hiện hành.'
+        : 'Tải lại lịch để xem trạng thái hiện hành.';
+    }
+    writeTracking(storageKey, null);
+  } catch {
+    if (epoch === viewEpoch) progressStatus.value = 'draft-error';
+  }
+}
+
+function showProgress(event?: Event) {
+  if (!progressOpen.value) dialogOpener = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  progressOpen.value = true;
+}
+
+function closeProgress() {
+  const opener = dialogOpener;
+  progressOpen.value = false;
+  dialogOpener = null;
+  void nextTick(() => {
+    if (progressOpen.value) return;
+    if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
+    else (reopenButton.value?.$el ?? generateButton.value?.$el)?.focus();
+  });
+}
+
+function viewGeneratedDraft() {
+  if (progressStatus.value !== 'draft-ready' || draftRevision.value?.revisionId !== trackedRun.value?.revisionId) return;
+  closeProgress();
+  void nextTick(() => draftHeading.value?.focus());
+}
+
+function resumeProgress() {
+  if (realBusy.value || connection.value !== 'interrupted') return;
+  const week = selectedWeek.value;
+  const storageKey = trackingKey(`run:${monday(week)}`);
+  const runId = trackedRun.value ? String(trackedRun.value.runId) : readTracking(storageKey);
+  if (!runId) return;
+  connection.value = 'reconnecting';
+  progressError.value = '';
+  void trackRealRun(++viewEpoch, week, storageKey, runId);
+}
+
+async function retryGeneratedDraft() {
+  if (realBusy.value || !trackedRun.value || progressStatus.value !== 'draft-error') return;
+  const week = selectedWeek.value;
+  const epoch = viewEpoch;
+  realBusy.value = true;
+  await loadGeneratedDraft(trackedRun.value, week, epoch, trackingKey(`run:${monday(week)}`));
+  if (epoch === viewEpoch) realBusy.value = false;
+}
+
+function reloadProgressData() {
+  clearVisibleWeek();
+  void loadRealWeek().then(() => nextTick(() => generateButton.value?.$el.focus()));
+}
+
+async function handleGenerate(event?: Event) {
   if (!isMockMode) {
-    if (!auth.isAuthenticated || realBusy.value || plannerMode.value === 'loading') return;
+    if (!auth.isAuthenticated || generationDisabled.value) return;
     const epoch = ++viewEpoch;
     stopRunStream();
     realError.value = '';
-    plannerMode.value = 'loading';
+    trackedRun.value = null;
+    progressError.value = '';
+    progressStatus.value = 'submitting';
+    showProgress(event);
     const week = selectedWeek.value;
     const storageKey = trackingKey(`run:${monday(week)}`);
     await trackRealRun(epoch, week, storageKey, readTracking(storageKey));
@@ -258,6 +424,16 @@ async function handleGenerate() {
     plannerMode.value = 'error';
   }
 }
+
+const generationDisabled = computed(() => realBusy.value || plannerMode.value === 'loading'
+  || connection.value === 'interrupted' || progressStatus.value === 'stale' || progressStatus.value === 'draft-error');
+
+watch(draftRevision, (draft) => {
+  if (progressStatus.value === 'draft-ready' && draft?.revisionId !== trackedRun.value?.revisionId) {
+    progressStatus.value = null;
+    progressOpen.value = false;
+  }
+});
 
 function handleConfirmApply() {
   if (!isMockMode && archiveOnlyDraft.value) { applyDialogOpen.value = false; realError.value = 'Bản nháp này chỉ được áp dụng cùng bước xác nhận lưu trữ môn học. Hãy tiếp tục trong mục Môn học.'; return; }
@@ -302,16 +478,31 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
           :options="weekOptions"
           @update:model-value="selectWeek"
         />
-          <BaseButton
+        <BaseButton
+          ref="generateButton"
           variant="primary"
           :loading="plannerMode === 'loading'"
-          :disabled="realBusy"
+          :disabled="generationDisabled"
           @click="handleGenerate"
         >
           <template #icon><AppIcon name="sparkles" :size="15" /></template>
           {{ isMockMode ? 'Tạo đề xuất mẫu' : 'Tạo bản nháp' }}
         </BaseButton>
       </div>
+    </section>
+
+    <section v-if="progressStatus && !progressOpen" class="sf-card sf-card-body sf-planner__progress">
+      <p role="status">
+        <strong>{{ weekLabel }}</strong> · {{ compactStatus }}
+        <span v-if="connection"> · {{ planningRunProgressConnection(connection) }}</span>
+        <span v-if="connection === 'interrupted' && progressError"> · {{ progressError }}</span>
+      </p>
+      <BaseButton ref="reopenButton" variant="secondary" @click="showProgress">Xem tiến trình</BaseButton>
+      <BaseButton v-if="connection === 'interrupted'" variant="primary" @click="resumeProgress">Tiếp tục theo dõi</BaseButton>
+      <BaseButton v-else-if="progressStatus === 'draft-ready' && draftRevision?.revisionId === trackedRun?.revisionId" variant="primary" @click="viewGeneratedDraft">Xem bản nháp</BaseButton>
+      <BaseButton v-else-if="progressStatus === 'draft-error'" variant="primary" @click="retryGeneratedDraft">Tải lại bản nháp</BaseButton>
+      <BaseButton v-else-if="progressStatus === 'stale' || progressStatus === 'draft-replaced'" variant="primary" @click="reloadProgressData">Tải lại dữ liệu</BaseButton>
+      <BaseButton v-else-if="progressStatus === 'failed' || progressStatus === 'submit-error'" variant="primary" :disabled="realBusy" @click="handleGenerate">Tạo lịch lại</BaseButton>
     </section>
 
     <section v-if="!isMockMode && activeRevision" class="sf-card sf-card-body sf-stack" aria-label="Kế hoạch đang áp dụng">
@@ -339,17 +530,17 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
     </StateView>
 
     <!-- Screen 03: Draft Review -->
-    <template v-else-if="isMockMode ? !!planStore.draftProposal : !!draftRevision">
+    <template v-else-if="isMockMode ? !!planStore.draftProposal : !!draftRevision && progressStatus !== 'loading-draft' && progressStatus !== 'draft-error'">
       <FeedbackBanner
         variant="info"
         title="Bản nháp đang chờ phê duyệt (Draft ≠ Active)"
         description="Kế hoạch hiện tại của bạn vẫn giữ nguyên cho tới khi bạn bấm 'Áp dụng kế hoạch (Apply)'."
       >
         <template #actions>
-        <BaseButton size="sm" variant="secondary" :disabled="realBusy || (!isMockMode && !!draftRevision?.stale)" @click="isMockMode ? planStore.discardDraftProposal() : discardReal()">
+          <BaseButton size="sm" variant="secondary" :disabled="realBusy || connection === 'interrupted' || (!isMockMode && !!draftRevision?.stale)" @click="isMockMode ? planStore.discardDraftProposal() : discardReal()">
           Hủy bản nháp
           </BaseButton>
-          <BaseButton size="sm" variant="primary" :disabled="realBusy || reviewSessions.length === 0 || !!draftRevision?.stale || archiveOnlyDraft" @click="openApplyDialog">
+          <BaseButton size="sm" variant="primary" :disabled="realBusy || connection === 'interrupted' || reviewSessions.length === 0 || !!draftRevision?.stale || archiveOnlyDraft" @click="openApplyDialog">
             Áp dụng
           </BaseButton>
         </template>
@@ -360,7 +551,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
           <FeedbackBanner v-if="draftRevision?.stale" variant="warning" title="Bản nháp đã cũ" description="Dữ liệu đầu vào đã thay đổi sau khi tạo bản nháp. Bản này không thể áp dụng hoặc hủy. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại; kế hoạch đang áp dụng vẫn được giữ nguyên." />
           <FeedbackBanner v-if="archiveOnlyDraft" variant="info" title="Bản nháp lưu trữ" description="Bản này chỉ có thể áp dụng cùng thao tác lưu trữ môn học. Hãy hoàn tất xác nhận trong mục Môn học." />
           <div class="sf-row-between">
-            <h3>Các phiên đề xuất ({{ reviewSessions.length }})</h3>
+            <h3 ref="draftHeading" tabindex="-1">Các phiên đề xuất ({{ reviewSessions.length }})</h3>
             <StatusBadge status="draft" />
           </div>
           <dl v-if="summary && summary.demandMinutes !== null && summary.capacityMinutes !== null && summary.allocatedMinutes !== null && summary.shortfallMinutes !== null" class="sf-planner__summary">
@@ -411,13 +602,13 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
     </template>
 
     <StateView
-      v-else
+      v-else-if="!progressStatus"
       state="empty"
       title="Chưa có bản nháp kế hoạch tuần"
       :description="!isMockMode && catalogLoaded && planStore.tasks.length === 0 ? 'Chưa có công việc học tập để xếp lịch. Hãy thêm công việc rồi thử lại.' : 'Chọn tuần rồi tạo bản nháp để xem các phiên phù hợp với lịch hiện tại.'"
     >
       <template #actions>
-        <BaseButton variant="primary" :disabled="realBusy" @click="handleGenerate">{{ isMockMode ? 'Tạo đề xuất mẫu' : 'Tạo bản nháp' }}</BaseButton>
+        <BaseButton variant="primary" :disabled="generationDisabled" @click="handleGenerate">{{ isMockMode ? 'Tạo đề xuất mẫu' : 'Tạo bản nháp' }}</BaseButton>
       </template>
     </StateView>
 
@@ -429,6 +620,22 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       confirm-label="Áp dụng kế hoạch"
       @cancel="applyDialogOpen = false"
       @confirm="handleConfirmApply"
+    />
+    <PlanningRunProgress
+      v-if="progressStatus"
+      :open="progressOpen"
+      :week-label="weekLabel.toLocaleLowerCase('vi')"
+      :status="progressStatus"
+      :progress="trackedRun?.progress"
+      :connection="connection"
+      :failure-message="progressError"
+      :can-retry="!realBusy"
+      @close="closeProgress"
+      @resume="resumeProgress"
+      @reload-data="reloadProgressData"
+      @retry-generate="handleGenerate()"
+      @retry-draft="retryGeneratedDraft"
+      @view-draft="viewGeneratedDraft"
     />
   </div>
 </template>
@@ -466,6 +673,18 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
   align-items: flex-end;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.sf-planner__progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.sf-planner__progress p {
+  flex: 1 1 15rem;
+  margin: 0;
 }
 
 .sf-planner__review-grid {
