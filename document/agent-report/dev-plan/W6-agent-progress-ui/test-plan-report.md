@@ -32,4 +32,4 @@ Pop-Location
 
 ## Test Report
 
-NOT RUN — mới lập plan. Khi triển khai, lưu lệnh, kết quả PASS/FAIL/NOT RUN theo ca, ảnh và bằng chứng API đã lọc dữ liệu trong dev-note. Phân biệt fixture, provider thật và kiểm thử trình duyệt.
+[Kết quả theo ca và lệnh đã chạy](../../dev-note/W6-agent-progress-ui/test-plan-report.md#test-report) được ghi trong dev-note.

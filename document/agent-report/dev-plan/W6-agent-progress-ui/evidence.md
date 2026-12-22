@@ -2,6 +2,8 @@
 
 [Chỉ mục](../W6-agent-progress-ui.md)
 
+[Bằng chứng triển khai](../../dev-note/W6-agent-progress-ui/evidence.md)
+
 ## Đối chiếu source · 5b6781d · 2026-12-22
 
 | Nguồn hiện hành | Kết luận cho thiết kế |
