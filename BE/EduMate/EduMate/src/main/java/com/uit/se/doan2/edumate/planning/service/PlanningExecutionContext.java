@@ -22,6 +22,8 @@ public final class PlanningExecutionContext {
     private final AgentPolicy agentPolicy;
     private final boolean multiAgent;
     private final PlanningRunPolicy.MultiAgentPolicy multiPolicy;
+    @lombok.Getter
+    private final PlanningProgressTracker progress;
     private final List<PlanningEngine.Result> candidates = new ArrayList<>();
     private final Map<PlanningEngine.Result, Integer> candidateOrder = new IdentityHashMap<>();
     private final PlanningTransportCalls activeCalls = new PlanningTransportCalls();
@@ -41,9 +43,15 @@ public final class PlanningExecutionContext {
         this.agentPolicy = null;
         this.multiAgent = false;
         this.multiPolicy = null;
+        this.progress = PlanningProgressTracker.INACTIVE;
     }
 
     public PlanningExecutionContext(PlanningRunPolicy policy, TraceContext trace, Clock clock) {
+        this(policy, trace, clock, PlanningProgressTracker.INACTIVE);
+    }
+
+    PlanningExecutionContext(PlanningRunPolicy policy, TraceContext trace, Clock clock,
+            PlanningProgressTracker progress) {
         this.deadline = policy.computeDeadline();
         this.trace = trace;
         this.budget = new PlanningBudgetPlanner(policy, clock);
@@ -51,6 +59,7 @@ public final class PlanningExecutionContext {
         this.multiAgent = policy.strategy()
                 == com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType.MULTI_AGENT;
         this.multiPolicy = policy.multiAgentPolicy();
+        this.progress = progress;
     }
 
     public Instant computeDeadline() {
@@ -146,11 +155,11 @@ public final class PlanningExecutionContext {
     }
 
     synchronized boolean tryStartStrategy() {
-        if (started || !computeOpen()) {
+        if (started) {
             return false;
         }
-        started = true;
-        return true;
+        started = computeOpen();
+        return started;
     }
 
     synchronized boolean started() {

@@ -1,7 +1,25 @@
 import { apiJson, apiResponse, getRequestSessionKey, HttpClientError } from '@/services/httpClient';
 
 export type PlanningRunStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'STALE';
-export interface PlanningRun { runId: string | number; status: PlanningRunStatus; weekStart: string; revisionId: number | null; errorCode: string | null }
+const runPhases = ['PREPARE', 'BUILD', 'CHECK', 'SAVE'] as const;
+const runRoles = ['SUPERVISOR', 'PLANNER', 'CRITIC'] as const;
+export type PlanningRunPhase = typeof runPhases[number];
+export type PlanningRunRole = typeof runRoles[number];
+export type PlanningRunActivity = 'REFINE' | 'SINGLE_AGENT';
+export interface PlanningRunProgress {
+  seq: number;
+  phase: PlanningRunPhase;
+  completed: PlanningRunPhase[];
+  activeRoles: PlanningRunRole[];
+  activity: PlanningRunActivity | null;
+  fallback: boolean;
+}
+export interface PlanningRun { runId: string | number; status: PlanningRunStatus; weekStart: string; revisionId: number | null; errorCode: string | null; progress?: PlanningRunProgress }
+interface RunStreamCallbacks {
+  onSnapshot?: (run: PlanningRun) => void;
+  onReconnect?: () => void;
+  onConnected?: () => void;
+}
 export interface PlanningWeek { planId: number | null; weekStart: string; activeRevisionId: number | null; draftRevisionId: number | null }
 export interface PlanningAllocation { allocationId: number; logicalSessionId: number; taskId: number; startAt: string; endAt: string; pinned: boolean; source: string; reasonFacts: unknown; overrideOriginAllocationId: number | null }
 export interface PlanningWarning { code: string; severity: string; taskId: number | null; minutes: number | null; evidence: unknown }
@@ -14,21 +32,44 @@ export interface PlanningApplyReceipt { planId: number; revisionId: number; inpu
 function obj(x: unknown): x is Record<string, unknown> { return !!x && typeof x === 'object' && !Array.isArray(x); }
 function id(x: unknown): x is number { return Number.isSafeInteger(x) && (x as number) > 0; }
 function nullableId(x: unknown): x is number | null { return x === null || id(x); }
+function enumValue<T extends string>(value: unknown, allowed: readonly T[]): value is T {
+  return allowed.some(option => value === option);
+}
+function enumList<T extends string>(value: unknown, allowed: readonly T[]): value is T[] {
+  return Array.isArray(value) && value.length <= allowed.length
+    && new Set(value).size === value.length && value.every(item => enumValue(item, allowed));
+}
+function parseProgress(value: unknown): PlanningRunProgress | undefined {
+  if (!obj(value)) return undefined;
+  const { seq, phase, completed, activeRoles, activity, fallback } = value;
+  if (!id(seq) || !enumValue(phase, runPhases) || !enumList(completed, runPhases)
+      || !enumList(activeRoles, runRoles) || typeof fallback !== 'boolean'
+      || (activity != null && activity !== 'REFINE' && activity !== 'SINGLE_AGENT')) return undefined;
+  return { seq, phase, completed, activeRoles, activity: activity ?? null, fallback };
+}
 function parseRun(x: unknown): PlanningRun {
-  if (!obj(x) || !(typeof x.runId === 'string' || id(x.runId)) || !x.runId || typeof x.weekStart !== 'string' || !['QUEUED','RUNNING','SUCCEEDED','FAILED','STALE'].includes(String(x.status)) || !nullableId(x.revisionId) || !(x.errorCode === null || typeof x.errorCode === 'string')) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
+  if (!obj(x) || !(typeof x.runId === 'string' || id(x.runId)) || !x.runId || typeof x.weekStart !== 'string' || !enumValue(x.status, ['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'STALE']) || !nullableId(x.revisionId) || !(x.errorCode === null || typeof x.errorCode === 'string')) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
   if (x.status === 'SUCCEEDED' ? !id(x.revisionId) || x.errorCode !== null : x.revisionId !== null) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
-  return x as unknown as PlanningRun;
+  const progress = parseProgress(x.progress);
+  const { runId, status, weekStart, revisionId, errorCode } = x;
+  return { runId, status, weekStart, revisionId, errorCode, ...(progress && { progress }) };
 }
 
-const streamError = 'Luồng trạng thái kế hoạch bị gián đoạn. Hãy tải lại kế hoạch.';
+const streamError = 'Luồng trạng thái kế hoạch bị gián đoạn. Vui lòng tiếp tục theo dõi.';
+const isPending = (run: PlanningRun) => run.status === 'QUEUED' || run.status === 'RUNNING';
 
-async function streamRun(run: PlanningRun, signal: AbortSignal): Promise<PlanningRun | undefined> {
+async function streamRun(run: PlanningRun, signal: AbortSignal, onStatus: (run: PlanningRun) => void): Promise<PlanningRun | undefined> {
+  signal.throwIfAborted();
   const path = `/planning-runs/${encodeURIComponent(run.runId)}/events`;
   const response = await apiResponse(path, {
     headers: { Accept: 'text/event-stream' },
     cache: 'no-store',
     signal,
+  }).catch(error => {
+    if (error instanceof HttpClientError && error.status === 0) return undefined;
+    throw error;
   });
+  if (!response) return undefined;
   if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) {
     throw new HttpClientError(response.status, streamError);
   }
@@ -43,6 +84,7 @@ async function streamRun(run: PlanningRun, signal: AbortSignal): Promise<Plannin
         if (signal.aborted) throw error;
         return { done: true, value: undefined } as const;
       });
+      signal.throwIfAborted();
       if (done) return undefined;
       pending += decoder.decode(value, { stream: true });
       const frames = pending.split(/\r?\n\r?\n/);
@@ -57,7 +99,9 @@ async function streamRun(run: PlanningRun, signal: AbortSignal): Promise<Plannin
         if (String(status.runId) !== String(run.runId) || status.weekStart !== run.weekStart) {
           throw new HttpClientError(response.status, streamError);
         }
-        if (status.status !== 'QUEUED' && status.status !== 'RUNNING') return status;
+        signal.throwIfAborted();
+        onStatus(status);
+        if (!isPending(status)) return status;
       }
     }
   } finally {
@@ -116,15 +160,31 @@ export const planningApi = {
     const { data } = await apiJson(`/planning-runs/${encodeURIComponent(runId)}`, { cache: 'no-store', signal });
     return parseRun(data);
   },
-  async waitForRun(run: PlanningRun, signal: AbortSignal): Promise<PlanningRun> {
-    if (run.status !== 'QUEUED' && run.status !== 'RUNNING') return run;
-    const result = await streamRun(run, signal);
-    if (result) return result;
-    // The new stream starts with the persisted state, even if completion happened during reconnect.
-    signal.throwIfAborted();
-    const resumed = await streamRun(run, signal);
-    if (!resumed) throw new HttpClientError(0, streamError);
-    return resumed;
+  async waitForRun(run: PlanningRun, signal: AbortSignal, callbacks: RunStreamCallbacks = {}): Promise<PlanningRun> {
+    if (!isPending(run)) return run;
+    let latest = run;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let connected = false;
+      const result = await streamRun(run, signal, status => {
+        if (!connected) {
+          connected = true;
+          callbacks.onConnected?.();
+          signal.throwIfAborted();
+        }
+        if (isPending(status)) {
+          if (latest.status === 'RUNNING' && status.status === 'QUEUED') return;
+          const latestSeq = latest.progress?.seq ?? 0;
+          if (latest.status === status.status && (status.progress?.seq ?? 0) <= latestSeq) return;
+        }
+        latest = status;
+        callbacks.onSnapshot?.(status);
+      });
+      if (result) return result;
+      signal.throwIfAborted();
+      // A new stream starts with persisted state, including completion during reconnect.
+      if (attempt === 0) callbacks.onReconnect?.();
+    }
+    throw new HttpClientError(0, streamError);
   },
   async apply(planId: number, revisionId: number, inputVersion: number, idempotencyKey?: string): Promise<unknown> {
     const scope = `${getRequestSessionKey() ?? 'anonymous'}:apply:${planId}:${revisionId}:${inputVersion}`;

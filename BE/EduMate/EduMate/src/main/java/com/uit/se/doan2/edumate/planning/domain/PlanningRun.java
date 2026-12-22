@@ -58,6 +58,13 @@ public class PlanningRun {
     @Column(name = "terminal_json")
     private PlanningRunTerminal terminal;
 
+    @Column(name = "progress_seq")
+    private Long progressSeq;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "progress_json")
+    private PlanningRunProgress progress;
+
     @Column(name = "revision_id")
     private Long revisionId;
 

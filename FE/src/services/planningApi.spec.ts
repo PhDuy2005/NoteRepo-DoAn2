@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onUnauthorized, setRequestToken } from './httpClient';
-import { planningApi, type PlanningRun } from './planningApi';
+import { planningApi, type PlanningRun, type PlanningRunProgress } from './planningApi';
 
 const accepted: PlanningRun = {
   runId: 9, weekStart: '2026-12-14', status: 'QUEUED', revisionId: null, errorCode: null,
 };
 const terminal: PlanningRun = { ...accepted, status: 'SUCCEEDED', revisionId: 7 };
 const sse = (body: BodyInit) => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+const statusFrame = (run: PlanningRun) => `event:status\ndata:${JSON.stringify(run)}\n\n`;
+const progress: PlanningRunProgress = {
+  seq: 3, phase: 'BUILD', completed: ['PREPARE'], activeRoles: ['PLANNER', 'CRITIC'],
+  activity: 'REFINE', fallback: false,
+};
+const building: PlanningRun = { ...accepted, status: 'RUNNING', progress };
 
 describe('planningApi', () => {
   afterEach(() => {
@@ -55,6 +61,61 @@ describe('planningApi', () => {
     vi.stubGlobal('fetch', fetcher);
     await expect(planningApi.waitForRun(accepted, new AbortController().signal)).resolves.toEqual(terminal);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it('delivers only newer snapshots across reconnect and prioritizes the terminal state', async () => {
+    const checking: PlanningRun = { ...building, progress: {
+      seq: 5, phase: 'CHECK', completed: ['PREPARE', 'BUILD'], activeRoles: [], activity: null, fallback: false,
+    } };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(sse([
+        statusFrame(building), ': heartbeat\n\n', statusFrame(building),
+        statusFrame({ ...building, progress: { ...progress, seq: 2 } }), statusFrame(accepted),
+        statusFrame(checking),
+      ].join('')))
+      .mockResolvedValueOnce(sse(statusFrame(checking) + statusFrame(terminal) + statusFrame(building)));
+    vi.stubGlobal('fetch', fetcher);
+    const snapshots: PlanningRun[] = [];
+    const connection: string[] = [];
+    await expect(planningApi.waitForRun(accepted, new AbortController().signal, {
+      onSnapshot: run => snapshots.push(run),
+      onConnected: () => connection.push('connected'),
+      onReconnect: () => connection.push('reconnecting'),
+    })).resolves.toEqual(terminal);
+    expect(snapshots).toEqual([building, checking, terminal]);
+    expect(connection).toEqual(['connected', 'reconnecting', 'connected']);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('/api/v1/planning-runs/9/events'));
+  });
+  it.each([null, { ...progress, activity: 'UNRECOGNIZED' }, { ...progress, activeRoles: ['PLANNER', 'PLANNER'] }])(
+    'keeps a valid GET status when optional progress is unavailable or invalid (%j)', async extension => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...building, progress: extension })));
+      await expect(planningApi.run('9')).resolves.toEqual({ ...accepted, status: 'RUNNING' });
+    },
+  );
+  it('keeps only allowlisted progress fields when restoring from GET', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      ...building, progress: { ...progress, internalJobId: 3 },
+    })));
+    await expect(planningApi.run('9')).resolves.toEqual(building);
+  });
+  it('stops after two interrupted attempts with the last confirmed progress intact', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(sse(statusFrame(building))).mockRejectedValueOnce(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetcher);
+    const onSnapshot = vi.fn();
+    const onReconnect = vi.fn();
+    await expect(planningApi.waitForRun(accepted, new AbortController().signal, { onSnapshot, onReconnect })).rejects.toThrow('gián đoạn');
+    expect(onSnapshot).toHaveBeenCalledExactlyOnceWith(building);
+    expect(onReconnect).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it.each([{ runId: 10 }, { weekStart: '2026-12-21' }])('rejects snapshots outside the tracked run (%j)', async wrongScope => {
+    const fetcher = vi.fn().mockResolvedValue(sse(statusFrame({ ...building, ...wrongScope })));
+    vi.stubGlobal('fetch', fetcher);
+    const onSnapshot = vi.fn();
+    const onConnected = vi.fn();
+    await expect(planningApi.waitForRun(accepted, new AbortController().signal, { onSnapshot, onConnected })).rejects.toThrow('gián đoạn');
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect(onConnected).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledOnce();
   });
   it('reopens a stream rejected by the auth filter after refreshing its access token', async () => {
     const fetcher = vi.fn()

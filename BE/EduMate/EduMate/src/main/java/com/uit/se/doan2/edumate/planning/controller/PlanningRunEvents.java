@@ -66,16 +66,16 @@ class PlanningRunEvents {
     public void stateChanged(View view) {
         for (var subscription : subscriptions) {
             if (subscription.id == view.runId()) {
-                delivery.execute(() -> deliver(subscription, view));
+                delivery.execute(() -> deliver(subscription));
             }
         }
     }
 
-    private void deliver(Subscription subscription, View view) {
+    private void deliver(Subscription subscription) {
         synchronized (subscription) {
             // Read durable state on the delivery thread so delayed notifications cannot
             // replace a newer snapshot or execute in the worker's completed transaction.
-            refresh(subscription, view.terminal() ? view : null);
+            refresh(subscription, null);
         }
     }
 

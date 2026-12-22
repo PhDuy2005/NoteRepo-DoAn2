@@ -112,6 +112,7 @@ public final class SingleAgentPlanningStrategy implements PlanningStrategy {
                 new SystemMessage(INSTRUCTIONS), new UserMessage(tools.userContext())));
         Set<String> ids = new HashSet<>();
         int step = 0;
+        context.getProgress().singleAgentStarted();
         while (true) {
             var turn = transport.call(history, tools.callbacks(), context, trace);
             step = Math.max(step, turn.step());

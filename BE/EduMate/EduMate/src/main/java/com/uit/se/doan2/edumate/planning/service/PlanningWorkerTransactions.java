@@ -33,6 +33,7 @@ import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 import com.uit.se.doan2.edumate.planning.domain.PlanWarning;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.domain.StudySession;
@@ -127,6 +128,16 @@ public class PlanningWorkerTransactions {
 
     public record Captured(PlanningSnapshotService.Result inputs, Long draft) { }
 
+    @Transactional(timeout = 1)
+    public void recordProgress(Claim claim, PlanningRunProgress progress) {
+        int updated = runs.updateProgress(
+                claim.id(), claim.owner(), claim.token(), progress.seq(), progress, clock.instant());
+        if (updated == 1) {
+            events.publishEvent(new PlanningRunService.View(
+                    claim.id(), claim.week(), "RUNNING", null, null, progress));
+        }
+    }
+
     @Transactional
     public Claim claim() {
         var candidates = runs.findTop20ByStatusOrderByCreatedAtAsc("QUEUED");
@@ -162,6 +173,9 @@ public class PlanningWorkerTransactions {
                     queued ? elapsed : Duration.between(accepted, expired.getClaimedAt()).toMillis(),
                     queued ? 0L : null, elapsed, knownCount, knownCount, knownCount, null, null,
                     knownTools, 0, queued, knownCount);
+            if (expired.getProgress() != null) {
+                terminal = terminal.withProgress(expired.getProgress().terminal(false, false));
+            }
             if (runs.expireOne(expired.getId(), terminal, now) == 1) {
                 traceTerminalAfterCommit(null, expired.getTraceCorrelationId(), requested, terminal, true);
                 events.publishEvent(new PlanningRunService.View(expired.getId(), expired.getWeekStart(),
@@ -314,6 +328,9 @@ public class PlanningWorkerTransactions {
         if (c.policy() != null) {
             receipt = receipt.withElapsed(Duration.between(c.policy().acceptedAt(), now).toMillis());
         }
+        if (receipt.progress() != null) {
+            receipt = receipt.withProgress(receipt.progress().terminal(true, "FALLBACK".equals(receipt.outcome())));
+        }
         int finished = runs.finishWithTerminal(
                 c.id(), c.token(), "SUCCEEDED", revision, null, receipt, now);
         if (finished != 1) {
@@ -388,11 +405,13 @@ public class PlanningWorkerTransactions {
                     status, error, null, null, null, null, elapsed, null, null, null,
                     null, null, null, null, false);
         }
-        return new PlanningRunTerminal(
+        var terminal = new PlanningRunTerminal(
                 status, error, previous.actualStrategy(), null, previous.queueMillis(), previous.computeMillis(),
                 elapsed, previous.modelCalls(), previous.repairs(), previous.verifiedCandidates(),
                 previous.inputTokens(), previous.outputTokens(), previous.toolCalls(), previous.delegations(),
                 previous.usageAvailable(), previous.generationAttempts());
+        return previous.progress() == null ? terminal
+                : terminal.withProgress(previous.progress().terminal(false, false));
     }
 
     private static PlanningStrategyType requestedStrategy(PlanningRunPolicy policy) {

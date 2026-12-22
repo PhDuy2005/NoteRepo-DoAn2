@@ -5,12 +5,14 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 import com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository;
@@ -38,7 +40,12 @@ public class PlanningRunService {
     }
 
     public record View(
-            long runId, LocalDate weekStart, String status, Long revisionId, String errorCode) {
+            long runId, LocalDate weekStart, String status, Long revisionId, String errorCode,
+            @JsonInclude(JsonInclude.Include.NON_NULL) PlanningRunProgress progress) {
+        public View(long runId, LocalDate weekStart, String status, Long revisionId, String errorCode) {
+            this(runId, weekStart, status, revisionId, errorCode, null);
+        }
+
         public boolean terminal() {
             return switch (status) {
                 case "SUCCEEDED", "FAILED", "STALE" -> true;
@@ -48,12 +55,17 @@ public class PlanningRunService {
     }
 
     private View view(PlanningRun run) {
+        var progress = run.getProgress();
+        if (run.getTerminal() != null && run.getTerminal().progress() != null) {
+            progress = run.getTerminal().progress();
+        }
         return new View(
                 run.getId(),
                 run.getWeekStart(),
                 run.getStatus(),
                 run.getRevisionId(),
-                run.getErrorCode());
+                run.getErrorCode(),
+                progress);
     }
 
     private static boolean invalidRequest(LocalDate week, String key) {

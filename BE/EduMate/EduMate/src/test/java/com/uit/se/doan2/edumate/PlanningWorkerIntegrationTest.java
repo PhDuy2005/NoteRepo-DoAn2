@@ -32,6 +32,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress.Activity;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress.Phase;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress.Role;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
@@ -110,17 +114,34 @@ class PlanningWorkerIntegrationTest {
         assertThat(runRows.findById(runId).orElseThrow().getPolicy()).isEqualTo(policy);
         var claim = worker.claim();
         assertThat(claim.policy()).isEqualTo(policy);
+        var building = new PlanningRunProgress(4, Phase.BUILD, List.of(Phase.PREPARE),
+                List.of(Role.PLANNER, Role.CRITIC), Activity.REFINE, false);
+        worker.recordProgress(claim, building);
+        worker.recordProgress(claim, new PlanningRunProgress(
+                3, Phase.PREPARE, List.of(), List.of(), null, false));
+        entityManager.clear();
+        assertThat(runs.get(owner, runId).progress()).isEqualTo(building);
         var captured = worker.capture(claim);
         var candidate = PlanningEngine.generate(captured.inputs().snapshot());
         assertThat(candidate.valid()).isTrue();
         var receipt = new PlanningRunTerminal(SUCCESS, COMPLETED, PlanningStrategyType.MULTI_AGENT,
-                "AI", 1L, 2L, 3L, 3, 1, 2, 10L, 4L, 3, 2, false, 2);
+                "AI", 1L, 2L, 3L, 3, 1, 2, 10L, 4L, 3, 2, false, 2)
+                .withProgress(new PlanningRunProgress(5, Phase.SAVE,
+                        List.of(Phase.PREPARE, Phase.BUILD, Phase.CHECK), List.of(), null, false));
         var proposal = new PlanningProvider.Result(candidate.allocations(), "AI");
         worker.publish(claim, captured, proposal, null, receipt);
+        worker.recordProgress(claim, new PlanningRunProgress(
+                7, Phase.BUILD, List.of(Phase.PREPARE), List.of(Role.PLANNER), null, false));
         worker.publish(claim, captured, proposal, null, receipt);
         entityManager.flush();
         entityManager.clear();
         var persisted = runRows.findById(runId).orElseThrow();
+        assertThat(persisted.getProgress()).isEqualTo(building);
+        assertThat(runs.get(owner, runId).progress()).satisfies(snapshot -> {
+            assertThat(snapshot.seq()).isEqualTo(6);
+            assertThat(snapshot.completed()).containsExactly(Phase.values());
+            assertThat(snapshot.activeRoles()).isEmpty();
+        });
         assertThat(persisted.getPolicy().strategy()).isEqualTo(PlanningStrategyType.MULTI_AGENT);
         assertThat(persisted.getTerminal()).isNotNull().satisfies(saved -> {
             assertThat(saved.actualStrategy()).isEqualTo(PlanningStrategyType.MULTI_AGENT);
