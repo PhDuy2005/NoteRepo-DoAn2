@@ -5,10 +5,9 @@ import { planningApi } from '@/services/planningApi';
 import { coursesApi } from '@/services/coursesApi';
 import { tasksApi } from '@/services/tasksApi';
 import { profileApi } from '@/services/profileApi';
-import { formatPlanningInstant } from '@/utils/planningTime';
-import { currentDateInTimeZone } from '@/utils/planningTime';
+import { currentDateInTimeZone, formatPlanningInstant } from '@/utils/planningTime';
 import { useAuthStore } from '@/stores/authStore';
-import { addCalendarDays, formatISOWeekLabel, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
+import { addCalendarDays, formatISOWeekLabel, formatLocalDate, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
 import {
   AiExplanationPanel,
   ConflictAlertDialog,
@@ -17,9 +16,11 @@ import {
   StudySessionCard,
   WeekCalendar,
 } from '@/components/domain';
-import { BaseButton, FeedbackBanner, TabBar } from '@/components/ui';
+import AppIcon from '@/components/icons/AppIcon.vue';
+import { BaseButton, FeedbackBanner, StatusBadge, TabBar } from '@/components/ui';
+import { useDialogFocus } from '@/composables/useDialogFocus';
 import { usePlanStore } from '@/stores/planStore';
-import type { ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
+import type { AiExplanation, ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
 import { validateSession, suggestAlternatives, type SessionCandidate } from '@/utils/scheduleValidation';
 
 const planStore = usePlanStore();
@@ -27,6 +28,23 @@ const auth = useAuthStore();
 const calendarLoading = ref(false);
 const calendarError = ref('');
 let calendarEpoch = 0;
+
+function allocationExplanation(value: unknown, timezone: string): AiExplanation | undefined {
+  if (!value || typeof value !== 'object') return;
+  const facts = value as Record<string, unknown>;
+  const text = (key: string) => typeof facts[key] === 'string' ? facts[key].trim() : '';
+  const deadlineAt = text('deadlineAt');
+  const deadline = Number.isFinite(Date.parse(deadlineAt)) ? formatPlanningInstant(deadlineAt, timezone) : null;
+  const explanation = {
+    summary: text('text') || text('rationale'),
+    deadlineFactor: deadline ? `${deadline.time} · ${formatLocalDate(deadline.date)}` : text('deadline'),
+    priorityFactor: text('priority'),
+    availabilityFactor: text('availability'),
+    preferenceFactor: text('preference'),
+  };
+  if (Object.values(explanation).some(Boolean)) return explanation;
+}
+
 async function loadActiveWeek() {
   if (isMockMode) return;
   const epoch = ++calendarEpoch; const monday = getISOWeekStartDate(selectedWeek.value); calendarLoading.value = true; calendarError.value = '';
@@ -42,21 +60,45 @@ async function loadActiveWeek() {
     if (epoch !== calendarEpoch) return;
     planStore.courses = courses.map(c => ({ id:String(c.id), code:c.code ?? '', name:c.name, color:c.color }));
     planStore.tasks = tasks.map(t => ({ id:String(t.id), courseId:String(t.courseId), title:t.title, category:t.type==='PROJECT'?'Project':t.type==='EXAM_PREP'?'Quiz/Exam':t.type==='OTHER'?'Other':'Assignment', deadline:t.deadlineAt, estimatedMinutes:t.estimatedMinutes, remainingMinutes:t.remainingMinutes, importance:t.importance, status:t.status==='COMPLETED'?'completed':t.status==='IN_PROGRESS'?'in_progress':t.status==='OVERDUE'?'overdue':'pending' }));
-    planStore.activeSessions = revision.sessions.map(a => { const task=tasks.find(t=>t.id===a.taskId); const course=courses.find(c=>c.id===task?.courseId); const start=formatPlanningInstant(a.startAt,profile.timezone), end=formatPlanningInstant(a.endAt,profile.timezone); return { id:String(a.logicalSessionId), taskId:String(a.taskId), courseId:String(task?.courseId ?? ''), taskTitle:task?.title ?? `Công việc #${a.taskId}`, courseCode:course?.code ?? 'Môn học', courseColor:course?.color ?? '#64748b', date:start.date, dayOfWeek:start.dayOfWeek, startTime:start.time, endTime:end.time, durationMinutes:Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status:'planned' as const, locked:a.pinned }; });
+    planStore.activeSessions = revision.sessions.map((allocation) => {
+      const task = tasks.find(t => t.id === allocation.taskId);
+      const course = courses.find(c => c.id === task?.courseId);
+      const start = formatPlanningInstant(allocation.startAt, profile.timezone);
+      const end = formatPlanningInstant(allocation.endAt, profile.timezone);
+      return {
+        id: String(allocation.logicalSessionId),
+        taskId: String(allocation.taskId),
+        courseId: String(task?.courseId ?? ''),
+        taskTitle: task?.title ?? `Công việc #${allocation.taskId}`,
+        courseCode: course?.code ?? 'Môn học',
+        courseColor: course?.color ?? '#64748b',
+        date: start.date,
+        dayOfWeek: start.dayOfWeek,
+        startTime: start.time,
+        endTime: end.time,
+        durationMinutes: Math.round((Date.parse(allocation.endAt) - Date.parse(allocation.startAt)) / 60000),
+        status: 'planned' as const,
+        locked: allocation.pinned,
+        explanation: allocationExplanation(allocation.reasonFacts, profile.timezone),
+      };
+    });
   } catch { if (epoch === calendarEpoch) calendarError.value = 'Không thể tải lịch tuần. Dữ liệu đang hiển thị vẫn được giữ lại; hãy thử tải lại.'; }
   finally { if (epoch === calendarEpoch) calendarLoading.value = false; }
 }
 const viewMode = ref('grid');
 const selectedWeek = ref(getISOWeekKey(currentDateInTimeZone('Asia/Ho_Chi_Minh')));
+const selectedSessionId = ref<string | null>(null);
+function closeSessionDetails() { selectedSessionId.value = null; }
+const { dialog: sessionDetails, onKeydown: onDetailsKeydown } = useDialogFocus(closeSessionDetails);
 onMounted(() => void loadActiveWeek());
-watch(selectedWeek, () => { calendarEpoch++; void loadActiveWeek(); });
-watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
+watch(selectedWeek, () => { closeSessionDetails(); calendarEpoch++; void loadActiveWeek(); });
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { closeSessionDetails(); calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
 onBeforeUnmount(() => { calendarEpoch++; });
 const weekStart = computed(() => getISOWeekStartDate(selectedWeek.value));
 const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));
 function changeWeek(offset: number) { selectedWeek.value = getISOWeekKey(addCalendarDays(weekStart.value, offset * 7)); }
 const editError = ref('');
-const selectedSession = ref<StudySession | null>(planStore.activeSessions[0] ?? null);
+const selectedSession = computed(() => visibleSessions.value.find(item => item.id === selectedSessionId.value));
 const editTarget = ref<StudySession | null>(null);
 const checkInTarget = ref<StudySession | null>(null);
 const conflictDetail = ref<ConflictDetail | null>(null);
@@ -76,9 +118,8 @@ const allocatedMinutes = computed(() =>
 );
 
 function handleSelectSession(session: StudySession) {
-  if (!isMockMode) { selectedSession.value = session; return; }
-  selectedSession.value = session;
-  editTarget.value = session;
+  if (isMockMode) editTarget.value = session;
+  else selectedSessionId.value = session.id;
 }
 
 function context() {
@@ -166,9 +207,6 @@ function handleDeleteSession(sessionId: string) {
     editError.value = 'Không thể xóa phiên đã ghi nhận tiến độ.';
     return;
   }
-  if (selectedSession.value?.id === sessionId) {
-    selectedSession.value = null;
-  }
   editTarget.value = null;
 }
 
@@ -228,14 +266,44 @@ function handleCheckInSubmit(payload: {
         :key="session.id"
         :session="session"
         :read-only="!isMockMode"
+        show-details
         @checkin="checkInTarget = $event"
         @edit="editTarget = $event"
-        @explain="selectedSession = $event"
+        @explain="selectedSessionId = $event.id"
         @toggle-pin="planStore.togglePinSession($event.id)"
       />
     </div>
 
-    <AiExplanationPanel :session="selectedSession" />
+    <Teleport to="body">
+      <div v-if="selectedSession" class="sf-session-details-backdrop" @click.self="closeSessionDetails">
+        <section
+          ref="sessionDetails"
+          class="sf-session-details"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sf-session-details-title"
+          tabindex="-1"
+          @keydown="onDetailsKeydown"
+        >
+          <header class="sf-session-details__header">
+            <h2 id="sf-session-details-title">{{ selectedSession.taskTitle }}</h2>
+            <BaseButton variant="ghost" size="sm" aria-label="Đóng chi tiết phiên học" @click="closeSessionDetails">
+              <template #icon><AppIcon name="close" :size="18" /></template>
+            </BaseButton>
+          </header>
+          <p class="sf-text-secondary">
+            {{ selectedSession.courseCode }} · {{ formatLocalDate(selectedSession.date) }} ·
+            {{ selectedSession.startTime }}–{{ selectedSession.endTime }} · {{ selectedSession.durationMinutes }} phút
+          </p>
+          <div class="sf-session-details__status">
+            <StatusBadge :status="selectedSession.status" size="sm" />
+            <span v-if="selectedSession.locked">Đã khóa</span>
+            <span v-if="selectedSession.hasConflict">{{ selectedSession.conflictReason || 'Xung đột lịch bận' }}</span>
+          </div>
+          <AiExplanationPanel :session="selectedSession" hide-session-label />
+        </section>
+      </div>
+    </Teleport>
 
     <SessionEditDialog
       :open="Boolean(editTarget)"
@@ -245,7 +313,11 @@ function handleCheckInSubmit(payload: {
       @close="editTarget = null"
       @save="handleSaveSession"
       @delete="handleDeleteSession"
-    />
+    >
+      <template #explanation>
+        <AiExplanationPanel :session="editTarget" />
+      </template>
+    </SessionEditDialog>
 
     <ConflictAlertDialog
       :open="Boolean(conflictDetail)"
@@ -275,13 +347,47 @@ function handleCheckInSubmit(payload: {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 .sf-week-nav { display: flex; align-items: center; gap: var(--space-3); }
 
 .sf-session-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: var(--space-3);
 }
+
+.sf-session-details-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(28, 41, 56, 0.45);
+}
+
+.sf-session-details {
+  display: grid;
+  gap: var(--space-3);
+  width: min(100%, 520px);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.sf-session-details__header,
+.sf-session-details__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sf-session-details__header { justify-content: space-between; }
+.sf-session-details__status { flex-wrap: wrap; }
 </style>

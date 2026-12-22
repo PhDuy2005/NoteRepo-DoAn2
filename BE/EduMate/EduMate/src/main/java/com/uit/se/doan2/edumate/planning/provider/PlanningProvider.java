@@ -31,6 +31,8 @@ public class PlanningProvider {
     private static final String FIELD_END = "end";
 
     public static final String PROMPT_VERSION = "w6.2-workflow-v1";
+    private static final String MULTI_AGENT_POLICY_VERSION = "w6.4-pilot-v3";
+    private static final int DEFAULT_MULTI_PLANNER_TURNS = 6;
     private static final String RETRY_INSTRUCTION =
             "Previous attempt was invalid. Follow the schema and constraints exactly.";
 
@@ -104,8 +106,8 @@ public class PlanningProvider {
     private int multiDelegations = 6;
     @Value("${edumate.planning.multi-agent.max-supervisor-turns:8}")
     private int multiSupervisorTurns = 8;
-    @Value("${edumate.planning.multi-agent.max-planner-turns:3}")
-    private int multiPlannerTurns = 3;
+    @Value("${edumate.planning.multi-agent.max-planner-turns:" + DEFAULT_MULTI_PLANNER_TURNS + "}")
+    private int multiPlannerTurns = DEFAULT_MULTI_PLANNER_TURNS;
     @Value("${edumate.planning.multi-agent.max-critic-turns:1}")
     private int multiCriticTurns = 1;
     @Value("${edumate.planning.multi-agent.max-planner-delegations:4}")
@@ -171,7 +173,7 @@ public class PlanningProvider {
                     PlanningRunPolicy.AgentPolicy.current());
         }
         if (strategy == PlanningStrategyType.MULTI_AGENT) {
-            var pilot = new PlanningRunPolicy.MultiAgentPolicy("w6.4-pilot-v2", multiModelCalls,
+            var pilot = new PlanningRunPolicy.MultiAgentPolicy(MULTI_AGENT_POLICY_VERSION, multiModelCalls,
                     multiToolCalls, multiDelegations, multiSupervisorTurns, multiPlannerTurns,
                     multiCriticTurns, multiPlannerDelegations, multiCriticDelegations, multiAppSlots);
             return new PlanningRunPolicy(strategy, acceptedAt, computeDeadline, executionDeadline, maxRepairs,
@@ -192,7 +194,7 @@ public class PlanningProvider {
     }
 
     private static boolean validPilot(PlanningRunPolicy.MultiAgentPolicy p) {
-        return p != null && "w6.4-pilot-v2".equals(p.version()) && p.maxModelCalls() > 0
+        return p != null && MULTI_AGENT_POLICY_VERSION.equals(p.version()) && p.maxModelCalls() > 0
                 && p.maxToolCalls() > 0 && p.maxDelegations() > 0 && p.maxSupervisorTurns() > 0
                 && p.maxPlannerTurns() > 0 && p.maxCriticTurns() > 0 && p.maxPlannerDelegations() > 0
                 && p.maxCriticDelegations() > 0 && p.appSlots() > 0 && p.appSlots() <= 64;

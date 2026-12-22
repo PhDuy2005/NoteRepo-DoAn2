@@ -163,13 +163,15 @@ class PlanningRunAcceptPolicyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"promptVersion", "promptHash", "rulesVersion", "budget"})
+    @ValueSource(strings = {"promptVersion", "promptHash", "rulesVersion", "budget", "policyVersion"})
     void multiAgentFrozenPromptRulesAndBudgetDriftAreUnavailable(String field) {
         var provider = new PlanningProvider(PROVIDER, ROUTE, MODEL, FIXTURE_KEY);
         var accepted = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT, ACCEPTED,
                 ACCEPTED.plusSeconds(55), ACCEPTED.plusSeconds(60));
         var pilot = accepted.multiAgentPolicy();
-        var changedPilot = new MultiAgentPolicy(pilot.version(), pilot.maxModelCalls() + 1,
+        assertThat(pilot).isEqualTo(new MultiAgentPolicy("w6.4-pilot-v3", 20, 20, 6, 8, 6, 1, 4, 2, 2));
+        var changedPilot = new MultiAgentPolicy("policyVersion".equals(field) ? "w6.4-pilot-v2" : pilot.version(),
+                "budget".equals(field) ? pilot.maxModelCalls() + 1 : pilot.maxModelCalls(),
                 pilot.maxToolCalls(), pilot.maxDelegations(), pilot.maxSupervisorTurns(),
                 pilot.maxPlannerTurns(), pilot.maxCriticTurns(), pilot.maxPlannerDelegations(),
                 pilot.maxCriticDelegations(), pilot.appSlots());
@@ -178,7 +180,7 @@ class PlanningRunAcceptPolicyTest {
                 accepted.routeIdentity(), "promptVersion".equals(field) ? CHANGED : accepted.promptVersion(),
                 "promptHash".equals(field) ? CHANGED : accepted.promptHash(),
                 "rulesVersion".equals(field) ? CHANGED : accepted.rulesVersion(),
-                accepted.agentPolicy(), "budget".equals(field) ? changedPilot : pilot);
+                accepted.agentPolicy(), changedPilot);
 
         assertThat(provider.policyAvailable(accepted)).isTrue();
         assertThat(provider.policyAvailable(changed)).isFalse();

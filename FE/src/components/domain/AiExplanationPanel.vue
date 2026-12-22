@@ -1,60 +1,46 @@
 <script setup lang="ts">
-import AppIcon from '@/components/icons/AppIcon.vue';
+import { computed } from 'vue';
 import type { AiExplanation, StudySession } from '@/types/study';
 
-defineProps<{
+const props = defineProps<{
   session?: StudySession | null;
   weeklyStrategySummary?: string;
   explanation?: AiExplanation | null;
+  hideSessionLabel?: boolean;
 }>();
+
+const reason = computed(() => props.session?.explanation ?? props.explanation);
+const summary = computed(() => reason.value?.summary.trim());
+const factors = computed(() => [
+  { label: 'Hạn nộp', value: reason.value?.deadlineFactor.trim() },
+  { label: 'Mức độ quan trọng', value: reason.value?.priorityFactor.trim() },
+  { label: 'Thời gian rảnh', value: reason.value?.availabilityFactor.trim() },
+  { label: 'Buổi học ưu tiên', value: reason.value?.preferenceFactor.trim() },
+].filter(factor => factor.value));
 </script>
 
 <template>
-  <aside class="sf-explain sf-card" aria-label="Giải thích quyết định của AI">
-    <div class="sf-explain__head">
-      <div class="sf-explain__title-row">
-        <span class="sf-explain__badge">
-          <AppIcon name="sparkles" :size="14" />
-          <span>AI Transparency</span>
-        </span>
-        <h3>Giải thích quyết định phân bổ</h3>
-      </div>
-      <p class="sf-text-caption">
-        Lý do ngắn gọn bằng tiếng Việt theo FR-EXPLAIN-001 &amp; FR-EXPLAIN-002.
-      </p>
-    </div>
+  <aside class="sf-explain sf-card" aria-label="Lý do xếp lịch">
+    <h3>{{ session ? 'Vì sao phiên này được xếp vào giờ này?' : 'Lý do xếp lịch' }}</h3>
 
     <div v-if="weeklyStrategySummary" class="sf-explain__strategy">
       <p class="sf-explain__label">Chiến lược tuần</p>
       <p class="sf-explain__text">{{ weeklyStrategySummary }}</p>
     </div>
 
-    <div v-if="session && (session.explanation || explanation)" class="sf-explain__session">
-      <p class="sf-explain__label">
+    <div v-if="session" class="sf-explain__session">
+      <p v-if="!hideSessionLabel" class="sf-explain__label">
         Phiên học: [{{ session.courseCode }}] {{ session.taskTitle }} ({{ session.startTime }} – {{ session.endTime }})
       </p>
-      <p class="sf-explain__summary">
-        {{ (session.explanation || explanation)?.summary }}
-      </p>
+      <p v-if="summary" class="sf-explain__text">{{ summary }}</p>
 
-      <dl class="sf-explain__factors">
-        <div>
-          <dt>Hạn chót (Deadline)</dt>
-          <dd>{{ (session.explanation || explanation)?.deadlineFactor }}</dd>
-        </div>
-        <div>
-          <dt>Mức độ quan trọng</dt>
-          <dd>{{ (session.explanation || explanation)?.priorityFactor }}</dd>
-        </div>
-        <div>
-          <dt>Quỹ giờ rảnh</dt>
-          <dd>{{ (session.explanation || explanation)?.availabilityFactor }}</dd>
-        </div>
-        <div>
-          <dt>Sở thích học tập</dt>
-          <dd>{{ (session.explanation || explanation)?.preferenceFactor }}</dd>
+      <dl v-if="factors.length" class="sf-explain__factors">
+        <div v-for="factor in factors" :key="factor.label">
+          <dt>{{ factor.label }}</dt>
+          <dd>{{ factor.value }}</dd>
         </div>
       </dl>
+      <p v-if="!summary && !factors.length" class="sf-explain__empty">Chưa có lý do xếp lịch cho phiên này.</p>
     </div>
 
     <p v-else class="sf-explain__empty">
@@ -71,31 +57,6 @@ defineProps<{
   gap: var(--space-4);
 }
 
-.sf-explain__head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.sf-explain__title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.sf-explain__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  background-color: var(--bg-draft);
-  color: var(--text-accent);
-  font-size: var(--text-caption);
-  font-weight: 600;
-}
-
 .sf-explain__strategy {
   padding: var(--space-3);
   border-radius: var(--radius-md);
@@ -110,8 +71,7 @@ defineProps<{
   margin-bottom: 4px;
 }
 
-.sf-explain__text,
-.sf-explain__summary {
+.sf-explain__text {
   font-size: var(--text-body);
   color: var(--text-primary);
 }
@@ -125,7 +85,7 @@ defineProps<{
 .sf-explain__factors {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: var(--space-2);
 }
 

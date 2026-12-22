@@ -22,7 +22,9 @@ final class MultiAgentTools {
     private static final String CANDIDATE_REF = "candidateRef";
     private static final ToolDefinition CRITIQUE = ToolDefinition.builder().name("report_critique")
             .description("Report a structured observation about a verified candidate.")
-            .inputSchema("{\"type\":\"object\",\"properties\":{\"candidateRef\":{\"type\":\"string\",\"maxLength\":38},"
+            .inputSchema("{\"type\":\"object\",\"properties\":{\"candidateRef\":{\"type\":\"string\",\"maxLength\":38,"
+                    + "\"description\":\"Copy the opaque verified candidate reference supplied for this "
+                    + "critique in the current run.\"},"
                     + "\"observation\":{\"type\":\"string\",\"enum\":[\"FRAGMENTATION\",\"PREFERENCE\",\"BALANCE\","
                     + "\"NONE\"]}},\"required\":[\"candidateRef\",\"observation\"],\"additionalProperties\":false}")
             .build();
@@ -43,6 +45,10 @@ final class MultiAgentTools {
 
     PlanningEngine.Result lookup(String ref) {
         return planner.candidate(ref);
+    }
+
+    boolean hasVerifiedCandidate() {
+        return planner.hasVerifiedCandidate();
     }
 
     Map<String, Object> repairContext(String ref) {

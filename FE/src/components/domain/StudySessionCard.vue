@@ -10,6 +10,7 @@ const props = withDefaults(
     session: StudySession;
     compact?: boolean;
     readOnly?: boolean;
+    showDetails?: boolean;
   }>(),
   {
     compact: false,
@@ -71,36 +72,35 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
         <span>Xung đột lịch bận: {{ session.conflictReason || 'Trùng khung giờ bận cố định (đã ghi đè thủ công)' }}</span>
       </p>
 
-      <div v-if="!compact && !readOnly" class="sf-session-card__actions">
+      <div v-if="!compact && (!readOnly || showDetails)" class="sf-session-card__actions">
+        <template v-if="!readOnly">
+          <BaseButton
+            v-if="session.status !== 'draft'"
+            size="sm"
+            variant="secondary"
+            @click="emit('checkin', session)"
+          >
+            <template #icon><AppIcon name="check" :size="14" /></template>
+            Check-in
+          </BaseButton>
+          <BaseButton size="sm" variant="ghost" @click="emit('edit', session)">
+            <template #icon><AppIcon name="edit" :size="14" /></template>
+            Chỉnh sửa
+          </BaseButton>
+          <BaseButton size="sm" variant="ghost" @click="emit('toggle-pin', session)">
+            <template #icon><AppIcon :name="session.locked ? 'unlock' : 'lock'" :size="14" /></template>
+            {{ session.locked ? 'Bỏ khóa' : 'Khóa' }}
+          </BaseButton>
+        </template>
         <BaseButton
-          v-if="session.status !== 'draft'"
-          size="sm"
-          variant="secondary"
-          @click="emit('checkin', session)"
-        >
-          <template #icon><AppIcon name="check" :size="14" /></template>
-          Check-in
-        </BaseButton>
-        <BaseButton size="sm" variant="ghost" @click="emit('edit', session)">
-          <template #icon><AppIcon name="edit" :size="14" /></template>
-          Chỉnh sửa
-        </BaseButton>
-        <BaseButton
-          size="sm"
-          variant="ghost"
-          @click="emit('toggle-pin', session)"
-        >
-          <template #icon><AppIcon :name="session.locked ? 'unlock' : 'lock'" :size="14" /></template>
-          {{ session.locked ? 'Bỏ khóa' : 'Khóa' }}
-        </BaseButton>
-        <BaseButton
-          v-if="session.explanation"
+          v-if="showDetails || session.explanation"
           size="sm"
           variant="ghost"
+          :aria-haspopup="showDetails ? 'dialog' : undefined"
           @click="emit('explain', session)"
         >
           <template #icon><AppIcon name="sparkles" :size="14" /></template>
-          Lý do AI
+          {{ showDetails ? 'Chi tiết phiên học' : 'Lý do xếp lịch' }}
         </BaseButton>
       </div>
     </div>

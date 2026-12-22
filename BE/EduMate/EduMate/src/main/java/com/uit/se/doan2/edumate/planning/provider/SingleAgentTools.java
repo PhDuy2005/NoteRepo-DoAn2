@@ -154,6 +154,10 @@ final class SingleAgentTools {
         return candidates.get(reference);
     }
 
+    synchronized boolean hasVerifiedCandidate() {
+        return !candidates.isEmpty();
+    }
+
     synchronized Map<String, Object> repairContext(String reference) {
         var candidate = candidates.get(reference);
         if (candidate != null) {

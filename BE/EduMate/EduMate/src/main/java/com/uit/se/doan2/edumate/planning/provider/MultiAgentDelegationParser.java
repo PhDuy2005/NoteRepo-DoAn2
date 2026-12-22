@@ -3,6 +3,7 @@ package com.uit.se.doan2.edumate.planning.provider;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -11,6 +12,7 @@ import org.springframework.ai.tool.ToolCallback;
 import tools.jackson.databind.JsonNode;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunPolicy.MultiAgentPolicy;
+import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategy.Job;
 import com.uit.se.doan2.edumate.planning.provider.MultiAgentTools.Role;
 import com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext;
@@ -24,6 +26,36 @@ final class MultiAgentDelegationParser {
     private static final String CRITIQUE_REF = "critiqueRef";
     private MultiAgentDelegationParser() { }
 
+    enum ArgumentProblem {
+        INVALID_TOOL_ARGUMENTS("Copy any needed valid reference exactly from a tool result in the current run."),
+        UNKNOWN_CANDIDATE_REF("Copy a verified candidateRef exactly from a tool result in the current run."),
+        UNKNOWN_ATTEMPT_REF("For Planner repair, copy an attemptRef from a rejected validation in this run."),
+        UNKNOWN_CRITIQUE_REF("For Planner repair, copy the critiqueRef returned for that candidateRef in this run."),
+        PARALLEL_REFERENCE_REQUIRED("Copy the same verified candidateRef for one PLANNER and one CRITIC.");
+
+        private final String hint;
+
+        ArgumentProblem(String hint) {
+            this.hint = hint;
+        }
+
+        String hint() {
+            return hint;
+        }
+    }
+
+    static final class InvalidReference extends IllegalArgumentException {
+        private final ArgumentProblem problem;
+
+        InvalidReference(ArgumentProblem problem) {
+            this.problem = problem;
+        }
+
+        ArgumentProblem problem() {
+            return problem;
+        }
+    }
+
     static final class RoleLimit extends RuntimeException {
         private final List<Job> jobs;
 
@@ -34,6 +66,23 @@ final class MultiAgentDelegationParser {
         List<Job> jobs() {
             return jobs;
         }
+    }
+
+    static String invalidArguments(MultiAgentTools tools, ArgumentProblem problem) {
+        String hint = tools.hasVerifiedCandidate() ? problem.hint()
+                : "Delegate exactly one PLANNER job without references.";
+        return SingleAgentTools.JSON.writeValueAsString(
+                Map.of("code", "INVALID_ARGUMENTS", "reason", problem.name(), "hint", hint));
+    }
+
+    static PlanningEngine.Result candidateToSubmit(JsonNode args, MultiAgentTools tools) {
+        PlanningProviderRows.exact(args, Set.of(CANDIDATE_REF));
+        var ref = args.get(CANDIDATE_REF);
+        var result = ref.isTextual() ? tools.lookup(ref.asString()) : null;
+        if (result == null) {
+            throw new InvalidReference(ArgumentProblem.UNKNOWN_CANDIDATE_REF);
+        }
+        return result;
     }
 
     static AssistantMessage.ToolCall next(PlanningNativeTransport transport, List<Message> history,
@@ -131,7 +180,7 @@ final class MultiAgentDelegationParser {
         var node = item.get(CRITIQUE_REF);
         if (!node.isTextual() || node.asString().length() > 38 || role != Role.PLANNER || ref == null
                 || tools.critiqueContext(node.asString(), ref) == null) {
-            throw new IllegalArgumentException();
+            throw new InvalidReference(ArgumentProblem.UNKNOWN_CRITIQUE_REF);
         }
         return node.asString();
     }
@@ -146,14 +195,20 @@ final class MultiAgentDelegationParser {
 
     private static String reference(JsonNode item, Role role, MultiAgentTools tools) {
         var node = item.has(CANDIDATE_REF) ? item.get(CANDIDATE_REF) : item.get(ATTEMPT_REF);
-        if (node != null && (!node.isTextual() || node.asString().length() > 38)) {
-            throw new IllegalArgumentException();
+        var problem = item.has(ATTEMPT_REF) ? ArgumentProblem.UNKNOWN_ATTEMPT_REF
+                : ArgumentProblem.UNKNOWN_CANDIDATE_REF;
+        if (!validReferenceShape(node)) {
+            throw new InvalidReference(problem);
         }
         String ref = node == null ? null : node.asString();
         if (!validReference(item, role, tools, ref)) {
-            throw new IllegalArgumentException();
+            throw new InvalidReference(problem);
         }
         return ref;
+    }
+
+    private static boolean validReferenceShape(JsonNode node) {
+        return node == null || node.isTextual() && node.asString().length() <= 38;
     }
 
     private static boolean validReference(JsonNode item, Role role, MultiAgentTools tools, String ref) {
@@ -183,7 +238,7 @@ final class MultiAgentDelegationParser {
 
     private static void validatePair(Job first, Job second) {
         if (first.role() == second.role() || first.ref() == null || !first.ref().equals(second.ref())) {
-            throw new IllegalArgumentException();
+            throw new InvalidReference(ArgumentProblem.PARALLEL_REFERENCE_REQUIRED);
         }
     }
 }
