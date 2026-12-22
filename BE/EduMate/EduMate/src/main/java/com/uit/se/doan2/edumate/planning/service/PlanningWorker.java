@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -22,6 +23,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress.Phase;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
@@ -54,6 +57,10 @@ public class PlanningWorker {
     private final Clock clock;
     private final List<PlanningStrategy> strategies;
     private final TraceRecorder recorder;
+    private final ExecutorService progressWrites = new ThreadPoolExecutor(
+            1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64),
+            Thread.ofPlatform().name("planning-progress").daemon().factory(),
+            new ThreadPoolExecutor.DiscardOldestPolicy());
     // A stalled transport occupies at most one thread, without a queue of pending model calls.
     private final ExecutorService compute = new ThreadPoolExecutor(
             1, 1, 0, TimeUnit.MILLISECONDS, new SynchronousQueue<>(),
@@ -75,6 +82,7 @@ public class PlanningWorker {
     @PreDestroy
     public void shutdown() {
         compute.shutdownNow();
+        progressWrites.shutdownNow();
     }
 
     @Scheduled(fixedDelayString = "${edumate.planning.poll-delay-ms:500}")
@@ -91,8 +99,19 @@ public class PlanningWorker {
             transactions.fail(claim, POLICY_UNAVAILABLE, trace, null);
             return;
         }
-        var context = new PlanningExecutionContext(policy, trace, clock);
-        execute(claim, strategy, context);
+        var progress = new PlanningProgressTracker(snapshot ->
+                progressWrites.execute(() -> storeProgress(claim, snapshot)));
+        var context = new PlanningExecutionContext(policy, trace, clock, progress);
+        execute(claim, strategy, context, progress);
+    }
+
+    private void storeProgress(Claim claim, PlanningRunProgress progress) {
+        try {
+            transactions.recordProgress(claim, progress);
+        } catch (RuntimeException failure) {
+            LOG.debug("Planning progress write failed runId={} type={}",
+                    claim.id(), failure.getClass().getSimpleName());
+        }
     }
 
     @Scheduled(fixedDelayString = "${edumate.planning.poll-delay-ms:500}",
@@ -114,18 +133,20 @@ public class PlanningWorker {
         return trace;
     }
 
-    private void execute(Claim claim, PlanningStrategy strategy, PlanningExecutionContext context) {
+    private void execute(Claim claim, PlanningStrategy strategy, PlanningExecutionContext context,
+            PlanningProgressTracker progress) {
         if (!clock.instant().isBefore(claim.deadline())) {
             transactions.fail(claim, EXECUTION_DEADLINE, context.traceContext(), null);
             return;
         }
         try {
+            progress.phase(Phase.PREPARE, false);
             var capture = transactions.capture(claim);
             if (!claim.policy().rulesVersion().equals(capture.inputs().snapshot().rulesVersion())) {
                 transactions.fail(claim, POLICY_UNAVAILABLE, context.traceContext(), null);
                 return;
             }
-            complete(claim, strategy, context, capture);
+            complete(claim, strategy, context, capture, progress);
         } catch (InterruptedException interrupted) {
             context.close();
             try {
@@ -140,25 +161,29 @@ public class PlanningWorker {
     }
 
     private void complete(Claim claim, PlanningStrategy strategy, PlanningExecutionContext context,
-            PlanningWorkerTransactions.Captured capture) throws InterruptedException {
+            PlanningWorkerTransactions.Captured capture, PlanningProgressTracker progress)
+            throws InterruptedException {
         var snapshot = capture.inputs().snapshot();
-        var computation = compute(strategy, snapshot, context);
+        var computation = compute(strategy, snapshot, context, progress);
         var attempted = context.started() ? strategy.type() : null;
         if (!clock.instant().isBefore(claim.deadline())) {
             fail(claim, context, attempted, EXECUTION_DEADLINE);
             return;
         }
-        var decision = decide(strategy, computation, snapshot, context);
+        progress.checking(computation.result() != null || context.submittedCandidate() != null
+                || !context.candidates().isEmpty());
+        var decision = decide(strategy, computation, snapshot, context, progress);
         if (decision.result() == null || !decision.result().valid()) {
             var actual = decision.actual() == null ? attempted : decision.actual().type();
             fail(claim, context, actual, decision.termination());
             return;
         }
-        var metadata = terminal(claim, context, decision.actual().type(), decision.actual().provenance(),
-                decision.outcome(), decision.termination());
         var proposal = new PlanningProvider.Result(decision.result().allocations(), decision.actual().provenance(),
                 decision.actual().usesModel() ? claim.policy().model() : null,
                 "FALLBACK".equals(decision.outcome()) ? decision.termination() : null);
+        progress.phase(Phase.SAVE, "FALLBACK".equals(decision.outcome()));
+        var metadata = terminal(claim, context, decision.actual().type(), decision.actual().provenance(),
+                decision.outcome(), decision.termination());
         try {
             transactions.publish(claim, capture, proposal, context.traceContext(), metadata);
         } catch (RuntimeException failure) {
@@ -166,7 +191,8 @@ public class PlanningWorker {
         }
     }
 
-    private Computation compute(PlanningStrategy strategy, PlanningSnapshot snapshot, PlanningExecutionContext context)
+    private Computation compute(PlanningStrategy strategy, PlanningSnapshot snapshot, PlanningExecutionContext context,
+            PlanningProgressTracker progress)
             throws InterruptedException {
         if (!context.computeOpen()) {
             context.close();
@@ -178,6 +204,7 @@ public class PlanningWorker {
                 if (!context.tryStartStrategy()) {
                     return null;
                 }
+                progress.phase(Phase.BUILD, false);
                 var result = strategy.execute(snapshot, context);
                 if (strategy.type() == PlanningStrategyType.SINGLE_AGENT
                         || strategy.type() == PlanningStrategyType.MULTI_AGENT) {
@@ -216,7 +243,7 @@ public class PlanningWorker {
     }
 
     private Decision decide(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
-            PlanningExecutionContext context) {
+            PlanningExecutionContext context, PlanningProgressTracker progress) {
         // A pre-cutoff submit records the exact selection before any trailing trace I/O or Future cancellation.
         var result = requested.type() == PlanningStrategyType.SINGLE_AGENT
                 || requested.type() == PlanningStrategyType.MULTI_AGENT
@@ -230,11 +257,11 @@ public class PlanningWorker {
                     PlanningEngine.comparePriority(snapshot, next, first) > 0 ? next : first).orElseThrow();
             return new Decision(best, requested, "PARTIAL", computation.termination());
         }
-        return fallbackDecision(requested, computation, snapshot, context);
+        return fallbackDecision(requested, computation, snapshot, context, progress);
     }
 
     private Decision fallbackDecision(PlanningStrategy requested, Computation computation, PlanningSnapshot snapshot,
-            PlanningExecutionContext context) {
+            PlanningExecutionContext context, PlanningProgressTracker progress) {
         if (!requested.fallbackOnFailure()) {
             return new Decision(null, null, "FAILED", computation.termination());
         }
@@ -246,6 +273,7 @@ public class PlanningWorker {
         if (!context.tryStartFallback()) {
             return new Decision(null, null, "FAILED", EXECUTION_DEADLINE);
         }
+        progress.phase(Phase.BUILD, true);
         var fallback = provider.fallback(snapshot, context.traceContext());
         return new Decision(fallback, fallbackStrategy, "FALLBACK",
                 fallback.valid() ? computation.termination() : "PLAN_INVALID");
@@ -265,6 +293,6 @@ public class PlanningWorker {
                 Duration.between(claim.policy().acceptedAt(), now).toMillis(),
                 context.modelCalls(), context.repairs(), context.verifiedCandidates(),
                 context.inputTokens(), context.outputTokens(), context.toolCalls(), context.delegations(),
-                context.usageAvailable(), context.generationAttempts());
+                context.usageAvailable(), context.generationAttempts(), context.getProgress().seal());
     }
 }

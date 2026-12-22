@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRun;
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
 
 public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> {
@@ -29,6 +30,15 @@ public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> 
     List<Long> lockActiveRunIds(@Param(NOW) Instant now);
 
     List<PlanningRun> findTop20ByStatusOrderByCreatedAtAsc(String status);
+
+    @Modifying
+    @Query("update PlanningRun r set r.progressSeq=:seq, r.progress=:progress where r.id=:id"
+            + " and r.ownerId=:owner and r.status='RUNNING' and r.claimToken=:token"
+            + " and r.leaseUntil>:now and r.deadlineAt>:now"
+            + " and (r.progressSeq is null or r.progressSeq<:seq)")
+    int updateProgress(@Param("id") long id, @Param("owner") long owner,
+            @Param("token") String token, @Param("seq") long seq,
+            @Param("progress") PlanningRunProgress progress, @Param(NOW) Instant now);
 
     @Modifying(flushAutomatically = true)
     @Query(

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -12,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 import jakarta.annotation.PreDestroy;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.AssistantMessage.ToolCall;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -20,6 +22,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.stereotype.Component;
 
+import com.uit.se.doan2.edumate.planning.domain.PlanningRunProgress.Role;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
@@ -159,8 +162,7 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         String supervisorId = java.util.UUID.randomUUID().toString();
         int[] delegationCounts = {0, 0};
         for (int i = 0; i < context.multiAgentPolicy().maxSupervisorTurns() && context.computeOpen(); i++) {
-            var call = MultiAgentDelegationParser.next(transport, history, SUPERVISOR_TOOLS, context, trace,
-                    SUPERVISOR_ROLE, ids, supervisorId, null);
+            var call = supervisorCall(history, context, ids, supervisorId);
             if (call == null) {
                 break;
             }
@@ -175,6 +177,17 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         }
         context.recordStopReason("SUPERVISOR_STOPPED");
         return null;
+    }
+
+    private ToolCall supervisorCall(
+            List<Message> history, PlanningExecutionContext context, Set<String> ids, String invocation) {
+        context.getProgress().jobStarted(invocation, Role.SUPERVISOR, false);
+        try {
+            return MultiAgentDelegationParser.next(transport, history, SUPERVISOR_TOOLS, context, trace,
+                    SUPERVISOR_ROLE, ids, invocation, null);
+        } finally {
+            context.getProgress().jobFinished(invocation);
+        }
     }
 
     private record SupervisorTurn(PlanningEngine.Result result, String reply) { }
@@ -313,11 +326,15 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
             if (!task.accepted().get() || !registerChild(task.invocation(), task.context())) {
                 return null;
             }
+            boolean planner = task.job().role() == MultiAgentTools.Role.PLANNER;
+            task.context().getProgress().jobStarted(task.invocation(), planner ? Role.PLANNER : Role.CRITIC,
+                    planner && task.job().ref() != null);
             trace.record(task.context().traceContext(), DELEGATION, "started",
                     Map.of(ROLE, task.job().role().name().toLowerCase(java.util.Locale.ROOT),
                             INVOCATION_ID, task.invocation(), "parent_id", task.parent()));
             return child(task.job(), task.tools(), task.context(), task.invocation(), task.parent());
         } finally {
+            task.context().getProgress().jobFinished(task.invocation());
             unregisterChild(task.invocation());
             close(task.grant());
             task.permit().release();
@@ -331,6 +348,7 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         for (int i = 0; i < state.futures().size(); i++) {
             context.cancelTransport(state.invocations().get(i));
             if (state.futures().get(i).cancel(true)) {
+                context.getProgress().jobCancelled(state.invocations().get(i));
                 trace.record(context.traceContext(), DELEGATION, "cancelled",
                         Map.of(ROLE, state.jobs().get(i).role().name().toLowerCase(java.util.Locale.ROOT),
                                 INVOCATION_ID, state.invocations().get(i), "parent_id", parent,
