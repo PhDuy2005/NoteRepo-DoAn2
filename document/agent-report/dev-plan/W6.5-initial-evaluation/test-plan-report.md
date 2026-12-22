@@ -49,4 +49,4 @@ Ba lượt tối thiểu áp dụng cho từng ô comparative live. Canary dùng
 
 ## Test Report
 
-N/A tại mốc lập kế hoạch. T1–T9 **NOT RUN** cho W6.5. Gate B v2 **NOT VERIFIED**. Kết quả thực thi và sai lệch so với kế hoạch sẽ được ghi trong dev-note sau khi có bằng chứng.
+N/A tại mốc lập kế hoạch. [Kết quả thực thi và sai lệch so với kế hoạch](../../dev-note/W6.5-initial-evaluation/test-plan-report.md#test-report)

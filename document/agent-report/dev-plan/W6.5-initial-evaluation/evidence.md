@@ -1,6 +1,6 @@
 # Evidence
 
-[Chỉ mục W6.5](../W6.5-initial-evaluation.md) · [Test Plan](test-plan-report.md)
+[Chỉ mục W6.5](../W6.5-initial-evaluation.md) · [Test Plan](test-plan-report.md) · [Kết quả thực thi](../../dev-note/W6.5-initial-evaluation/test-plan-report.md#test-report)
 
 | ID | Baseline tại mốc lập kế hoạch | Việc cần kiểm chứng trong W6.5 |
 |---|---|---|
