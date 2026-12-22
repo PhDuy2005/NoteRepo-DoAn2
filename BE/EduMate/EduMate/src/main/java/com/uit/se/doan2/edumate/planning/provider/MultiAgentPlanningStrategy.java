@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -24,13 +23,14 @@ import org.springframework.stereotype.Component;
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
+import com.uit.se.doan2.edumate.planning.provider.MultiAgentDelegationParser.ArgumentProblem;
 import com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 
 /** Supervisor controls a bounded, run-local pool of verifier-backed candidates. */
 @Component
 public final class MultiAgentPlanningStrategy implements PlanningStrategy {
-    public static final String PROMPT_VERSION = "w6.4-multi-agent-v2";
+    public static final String PROMPT_VERSION = "w6.4-multi-agent-v3";
     private static final String SUPERVISOR_ROLE = "supervisor";
     private static final String ERROR = "error";
     private static final String CODE = "code";
@@ -38,13 +38,18 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
     private static final String INVOCATION_ID = "invocation_id";
     private static final String DELEGATION = "delegation";
     private static final String DELEGATION_FAILED = "DELEGATION_FAILED";
-    private static final String SUPERVISOR = "Delegate planning or critique, then submit a verified "
-            + "candidate reference. "
-            + "For parallel work provide one planner and one critic using the same verified reference. "
+    private static final String SUPERVISOR = "Delegate planning or critique, then submit a verified candidate. "
+            + "For initial planning, delegate exactly one PLANNER job with no references. "
+            + "candidateRef, attemptRef, and critiqueRef are opaque values issued by backend tools in this run. "
+            + "Use only exact references returned by those tools. Never invent, guess, modify, or reuse "
+            + "a reference from another run. A candidateRef is issued only after verification. "
+            + "With a verified candidate you may submit, critique, repair, or delegate in parallel. "
+            + "For parallel work provide one PLANNER and one CRITIC using the same verified candidateRef. "
             + "Compare verified candidate summaries; priorityMinutes follow eligible task priority order, "
             + "compare the first differing entry; larger values follow the W5 priority comparator. "
             + "priorityTruncated indicates an omitted tail. Consider unmet demand and verifier warnings. "
-            + "You may select any verified candidate. For repair, pass its candidateRef and critiqueRef.";
+            + "You may select any verified candidate. For Planner repair, use the attemptRef returned for "
+            + "a rejected validation, or a candidateRef with its matching critiqueRef if available.";
     private static final String PLANNER = "Use snapshot facts and validate_plan to propose a schedule. "
             + "Never submit a plan. Respect all returned verifier errors and validated critique feedback.";
     private static final String CRITIC = "Report one structured observation for the supplied "
@@ -52,13 +57,21 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
     private static final String DELEGATE_SCHEMA = "{\"type\":\"object\",\"properties\":{\"jobs\":{\"type\":\"array\","
             + "\"minItems\":1,\"maxItems\":2,\"items\":{\"type\":\"object\",\"properties\":{"
             + "\"role\":{\"type\":\"string\","
-            + "\"enum\":[\"PLANNER\",\"CRITIC\"]},\"candidateRef\":{\"type\":\"string\",\"maxLength\":38},"
-            + "\"attemptRef\":{\"type\":\"string\",\"maxLength\":38},"
-            + "\"critiqueRef\":{\"type\":\"string\",\"maxLength\":38}},\"required\":[\"role\"],"
+            + "\"enum\":[\"PLANNER\",\"CRITIC\"]},"
+            + "\"candidateRef\":{\"type\":\"string\",\"maxLength\":38,\"description\":"
+            + "\"Copy the opaque reference from a verified candidate returned in this run. Omit for initial "
+            + "planning. Required for CRITIC and both jobs in a parallel pair.\"},"
+            + "\"attemptRef\":{\"type\":\"string\",\"maxLength\":38,\"description\":"
+            + "\"For PLANNER repair only. Copy the opaque reference returned by a rejected validation "
+            + "in this run.\"},"
+            + "\"critiqueRef\":{\"type\":\"string\",\"maxLength\":38,\"description\":"
+            + "\"For PLANNER repair only. Copy the opaque critique reference returned in this run "
+            + "for the same candidateRef.\"}},\"required\":[\"role\"],"
             + "\"additionalProperties\":false}}},\"required\":[\"jobs\"],\"additionalProperties\":false}";
     private static final String SUBMIT_SCHEMA = "{\"type\":\"object\",\"properties\":{"
             + "\"candidateRef\":{\"type\":\"string\","
-            + "\"maxLength\":38}},\"required\":[\"candidateRef\"],\"additionalProperties\":false}";
+            + "\"maxLength\":38,\"description\":\"Copy the opaque reference returned for a verified candidate "
+            + "in this run.\"}},\"required\":[\"candidateRef\"],\"additionalProperties\":false}";
     private static final List<ToolCallback> SUPERVISOR_TOOLS = List.of(
             callback("delegate", DELEGATE_SCHEMA), callback("submit_plan", SUBMIT_SCHEMA));
     private final PlanningNativeTransport transport;
@@ -171,7 +184,8 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
         try {
             var args = SingleAgentTools.JSON.readTree(call.arguments());
             if ("submit_plan".equals(call.name())) {
-                var result = submit(args, tools, context);
+                var candidate = MultiAgentDelegationParser.candidateToSubmit(args, tools);
+                var result = context.trySubmitCandidate(candidate) ? candidate : null;
                 return new SupervisorTurn(result, json(Map.of(CODE, "UNKNOWN_CANDIDATE")));
             }
             if ("delegate".equals(call.name())) {
@@ -188,22 +202,17 @@ public final class MultiAgentPlanningStrategy implements PlanningStrategy {
             trace.record(context.traceContext(), DELEGATION, "rejected", Map.of(ROLE, SUPERVISOR_ROLE,
                     INVOCATION_ID, supervisorId, ERROR, context.multiRoleLimitReason(planners)));
             return new SupervisorTurn(null, json(Map.of(CODE, "BUDGET_DENIED")));
+        } catch (MultiAgentDelegationParser.InvalidReference invalid) {
+            return new SupervisorTurn(null, MultiAgentDelegationParser.invalidArguments(tools, invalid.problem()));
         } catch (RuntimeException invalid) {
-            return new SupervisorTurn(null, json(Map.of(CODE, "INVALID_ARGUMENTS")));
+            return new SupervisorTurn(null,
+                    MultiAgentDelegationParser.invalidArguments(tools, ArgumentProblem.INVALID_TOOL_ARGUMENTS));
         }
     }
 
     private boolean ready(PlanningExecutionContext context) {
         return !shuttingDown.get() && transport != null && context.multiAgentPolicy() != null
                 && context.agentPolicy() != null;
-    }
-
-    private static PlanningEngine.Result submit(tools.jackson.databind.JsonNode args, MultiAgentTools tools,
-            PlanningExecutionContext context) {
-        PlanningProviderRows.exact(args, Set.of("candidateRef"));
-        var ref = args.get("candidateRef");
-        var result = ref.isTextual() ? tools.lookup(ref.asString()) : null;
-        return result != null && context.trySubmitCandidate(result) ? result : null;
     }
 
     private String supervisorDelegate(tools.jackson.databind.JsonNode args, MultiAgentTools tools,

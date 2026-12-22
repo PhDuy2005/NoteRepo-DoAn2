@@ -70,6 +70,19 @@ final class SingleAgentHttpFixture implements AutoCloseable {
         return List.copyOf(requests);
     }
 
+    PlanningEngine.Result executeMultiAgent(TraceRecorder trace, TraceContext traceContext) {
+        var now = Instant.now();
+        var policy = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT,
+                now, now.plusSeconds(15), now.plusSeconds(20));
+        var strategy = new MultiAgentPlanningStrategy(provider, trace);
+        try {
+            return strategy.execute(snapshot(1, 91237, 540),
+                    new PlanningExecutionContext(policy, traceContext, Clock.systemUTC()));
+        } finally {
+            strategy.shutdown();
+        }
+    }
+
     private void answer(HttpExchange exchange) throws IOException {
         try (exchange) {
             var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
