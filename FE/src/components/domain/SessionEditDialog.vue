@@ -109,6 +109,7 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
         </div>
 
         <form class="sf-dialog__body" @submit.prevent="handleSave">
+          <slot name="explanation" />
           <BaseSelect v-model="taskId" label="Công việc (Task)" :options="taskOptions" required />
 
           <div class="sf-edit-grid">
@@ -176,7 +177,8 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow: auto;
 }
 
 .sf-dialog__header {

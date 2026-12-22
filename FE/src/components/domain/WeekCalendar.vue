@@ -7,6 +7,7 @@ import '@fullcalendar/vue3/skeleton.css';
 import '@fullcalendar/vue3/themes/classic/theme.css';
 import '@fullcalendar/vue3/themes/classic/palette.css';
 import viLocale from '@fullcalendar/vue3/locales/vi';
+import AppIcon from '@/components/icons/AppIcon.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import type { BusySlot, StudySession } from '@/types/study';
 import { addCalendarDays, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
@@ -33,12 +34,17 @@ const options = computed(() => ({
   firstDay: 1,
   headerToolbar: false as const,
   allDaySlot: false,
-  height: 'auto',
+  height: 'clamp(360px, 62dvh, 680px)',
   slotMinTime: `${String(props.startHour).padStart(2, '0')}:00:00`,
   slotMaxTime: `${String(Math.min(props.endHour + 1, 24)).padStart(2, '0')}:00:00`,
   slotDuration: '01:00:00',
+  slotMinHeight: 64,
   slotHeaderFormat: { hour: '2-digit' as const, minute: '2-digit' as const, hour12: false },
-  dayHeaderFormat: { weekday: 'long' as const },
+  dayHeaderFormat: { weekday: 'short' as const, day: 'numeric' as const, month: 'numeric' as const },
+  eventMinHeight: 30,
+  slotEventOverlap: false,
+  eventColor: 'transparent',
+  eventInnerClass: 'sf-calendar__event-content',
   displayEventTime: false,
   events: [
     ...props.busySlots.map((busy) => {
@@ -72,30 +78,50 @@ const options = computed(() => ({
 
       <div class="sf-calendar__legend">
         <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--study" /> Phiên học</span>
-        <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--draft" /> Bản nháp (Draft)</span>
+        <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--draft" /> Bản nháp</span>
         <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--completed" /> Hoàn thành</span>
         <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--busy" /> Lịch bận cố định</span>
       </div>
     </div>
 
-    <div class="sf-calendar__scroll">
-      <FullCalendar :key="monday" :options="options">
-        <template #eventContent="{ event }">
-          <button v-if="event.extendedProps.session" type="button"
-            :class="['sf-cal-block', `sf-cal-block--${event.extendedProps.session.status}`, { 'sf-cal-block--conflict': event.extendedProps.session.hasConflict }]"
-            :style="{ borderLeftColor: event.extendedProps.session.courseColor }"
-            @click.stop="emit('select-session', event.extendedProps.session)">
-            <span class="sf-cal-block__time">{{ event.extendedProps.session.startTime }} – {{ event.extendedProps.session.endTime }}</span>
-            <span class="sf-cal-block__title">{{ event.title }}</span>
-            <span v-if="event.extendedProps.session.locked">Đã khóa</span>
-            <span v-if="event.extendedProps.session.hasConflict">Xung đột</span>
-          </button>
-          <div v-else class="sf-cal-block sf-cal-block--busy">
-            <span class="sf-cal-block__time">{{ event.extendedProps.busy.startTime }} – {{ event.extendedProps.busy.endTime }}</span>
-            <span class="sf-cal-block__title">{{ event.title }}</span>
-          </div>
-        </template>
-      </FullCalendar>
+    <div class="sf-calendar__scroll" tabindex="0" role="region" aria-label="Cuộn lưới lịch theo ngày">
+      <div class="sf-calendar__grid">
+        <FullCalendar :key="monday" :options="options">
+          <template #eventContent="{ event }">
+            <button
+              v-if="event.extendedProps.session"
+              type="button"
+              :class="[
+                'sf-cal-block',
+                `sf-cal-block--${event.extendedProps.session.status}`,
+                { 'sf-cal-block--conflict': event.extendedProps.session.hasConflict },
+              ]"
+              :style="{ borderLeftColor: event.extendedProps.session.courseColor }"
+              :title="event.title"
+              aria-haspopup="dialog"
+              @click.stop="emit('select-session', event.extendedProps.session)"
+            >
+              <span class="sf-cal-block__label">
+                <span class="sf-cal-block__title">{{ event.extendedProps.session.taskTitle }}</span>
+                <span class="sf-cal-block__time">{{ event.extendedProps.session.startTime }}–{{ event.extendedProps.session.endTime }}</span>
+              </span>
+              <span class="sf-sr-only">{{ event.extendedProps.session.courseCode }}</span>
+              <span v-if="event.extendedProps.session.locked" class="sf-cal-block__flag" title="Đã khóa">
+                <AppIcon name="lock" :size="12" /> <span class="sf-sr-only">Đã khóa</span>
+              </span>
+              <span v-if="event.extendedProps.session.hasConflict" class="sf-cal-block__flag" title="Xung đột">
+                <AppIcon name="alert" :size="12" /> <span class="sf-sr-only">Xung đột</span>
+              </span>
+            </button>
+            <div v-else class="sf-cal-block sf-cal-block--busy" :title="event.title">
+              <span class="sf-cal-block__label">
+                <span class="sf-cal-block__title">{{ event.title }}</span>
+                <span class="sf-cal-block__time">{{ event.extendedProps.busy.startTime }}–{{ event.extendedProps.busy.endTime }}</span>
+              </span>
+            </div>
+          </template>
+        </FullCalendar>
+      </div>
     </div>
   </section>
 </template>
@@ -176,17 +202,48 @@ const options = computed(() => ({
 }
 
 .sf-calendar__scroll { overflow-x: auto; }
-.sf-calendar__scroll :deep(.fc) { min-width: 988px; }
-.sf-calendar__scroll :deep(.fc-timegrid-slot) { height: 44px; }
-.sf-calendar__scroll :deep(.fc-timegrid-event) { background: transparent; border: 0; }
-.sf-calendar__scroll :deep(.fc-event-main) { height: 100%; }
-.sf-cal-block { width: 100%; height: 100%; border-radius: var(--radius-sm); padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; text-align: left; overflow: hidden; border: 1px solid var(--border-subtle); border-left-width: 3px; color: var(--text-primary); }
+.sf-calendar__grid { min-width: 1040px; }
+.sf-calendar__grid :deep(.sf-calendar__event-content) { padding: 0; }
+.sf-cal-block {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  color: var(--text-primary);
+}
+button.sf-cal-block { cursor: pointer; }
+button.sf-cal-block:focus-visible { outline-offset: -2px; }
 .sf-cal-block--busy { background: var(--bg-subtle); border-color: var(--border-strong); color: var(--text-secondary); }
 .sf-cal-block--planned { background: var(--bg-surface); border-color: #c8d7fb; }
 .sf-cal-block--draft { background: var(--bg-draft); border-style: dashed; border-color: var(--action-primary); }
 .sf-cal-block--completed { background: var(--bg-success); border-color: var(--border-success); color: var(--text-success); }
 .sf-cal-block--partial { background: var(--bg-warning); border-color: var(--border-warning); color: var(--text-warning); }
 .sf-cal-block--missed, .sf-cal-block--conflict { background: var(--bg-danger); border-color: #ebc2c6; color: var(--text-danger); }
-.sf-cal-block__time { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sf-cal-block__title { font-size: var(--text-caption); font-weight: 500; line-height: 1.25; }
+.sf-cal-block__label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-caption);
+  line-height: 12px;
+}
+.sf-cal-block__time {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sf-cal-block__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.sf-cal-block__flag { flex: none; display: flex; }
 </style>

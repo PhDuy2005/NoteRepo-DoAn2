@@ -174,4 +174,26 @@ describe('StudyFlow Domain Components', () => {
     expect(wrapper.text()).toContain('Ưu tiên xếp tối Thứ 4');
     expect(wrapper.text()).toContain('4.8/5.0');
   });
+
+  it('shows only available explanation factors and handles an unexplained session', async () => {
+    const wrapper = mount(AiExplanationPanel, {
+      props: {
+        session: {
+          ...sampleSession,
+          explanation: {
+            summary: 'Phiên kết thúc kịp hạn nộp.',
+            deadlineFactor: '15:59 · 22/12/2026',
+            priorityFactor: '',
+            availabilityFactor: ' ',
+            preferenceFactor: '',
+          },
+        },
+      },
+    });
+    expect(wrapper.findAll('dt').map(term => term.text())).toEqual(['Hạn nộp']);
+    expect(wrapper.get('dd').text()).toBe('15:59 · 22/12/2026');
+    await wrapper.setProps({ session: { ...sampleSession, explanation: undefined } });
+    expect(wrapper.find('dl').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Chưa có lý do xếp lịch cho phiên này.');
+  });
 });
