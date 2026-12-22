@@ -97,6 +97,11 @@ public class PlanSession {
     }
   }
 
+  public boolean sameExecution(PlanSession other) {
+    return other != null && logicalSessionId.equals(other.logicalSessionId) && taskId.equals(other.taskId)
+        && startAt.equals(other.startAt) && endAt.equals(other.endAt);
+  }
+
   private static void validateContent(Instant startAt, Instant endAt, String source, Instant createdAt) {
     if (startAt == null || endAt == null || !startAt.isBefore(endAt) || createdAt == null
         || !java.util.Set.of("AI", "RULE_BASED", "MANUAL").contains(source)) {

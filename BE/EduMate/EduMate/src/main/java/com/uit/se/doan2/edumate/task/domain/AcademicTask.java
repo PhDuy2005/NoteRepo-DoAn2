@@ -127,6 +127,19 @@ public class AcademicTask {
         completedAt = now;
     }
 
+    /** Credits only outstanding effort, while preserving actual minutes in the ledger. */
+    public int creditProgress(int actualMinutes, Instant now) {
+        if (actualMinutes < 0 || now == null) {
+            throw new IllegalStateException("Invalid task state or progress");
+        }
+        int credited = Math.min(actualMinutes, remainingMinutes);
+        remainingMinutes -= credited;
+        if (remainingMinutes == 0 && completedAt == null) {
+            completedAt = now;
+        }
+        return credited;
+    }
+
     public void archive(Instant now) {
         if (archivedAt != null || now == null) {
             throw new IllegalStateException();

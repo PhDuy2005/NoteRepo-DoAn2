@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
+import com.uit.se.doan2.edumate.planning.service.ManualSessionService;
+import com.uit.se.doan2.edumate.planning.service.ManualSessionService.Action;
+import com.uit.se.doan2.edumate.planning.service.ManualSessionService.Input;
 import com.uit.se.doan2.edumate.planning.service.PlanningCommandService;
 import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
@@ -47,6 +50,7 @@ class PlanningCommandIntegrationTest {
     @Autowired PlanningRunService runs;
     @Autowired PlanningWorkerTransactions worker;
     @Autowired PlanningCommandService commands;
+    @Autowired ManualSessionService manual;
     @MockitoBean Clock clock;
 
     @DynamicPropertySource
@@ -115,6 +119,63 @@ class PlanningCommandIntegrationTest {
                         Long.class,
                         plan);
         return new Setup(owner, plan, rev);
+    }
+
+    @Test
+    void manualPastEditPreservesOriginalActiveSnapshotAndLogicalIdentity() {
+        var s = setup();
+        commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "manual-base");
+        var row = firstAllocation(s.revision());
+        when(clock.instant()).thenReturn(row.end());
+        var earlier = row.start().minusSeconds(1800);
+        var result = manual.edit(s.owner(), s.plan(), s.revision(), row.logical(), match(s.revision()),
+                "manual-past", Action.EDIT, new Input(null, earlier, row.end().minusSeconds(1800), null, null, null));
+        em.flush();
+        em.clear();
+        assertThat(result.state()).isEqualTo("ACTIVE");
+        assertThat(firstAllocation(s.revision())).isEqualTo(row);
+        assertThat(firstAllocation(result.revisionId()).start()).isEqualTo(earlier);
+        assertThat(firstAllocation(result.revisionId()).logical()).isEqualTo(row.logical());
+        assertThat(jdbc.queryForObject("SELECT remaining_minutes FROM academic_task WHERE owner_id=?",
+                Integer.class, s.owner())).isEqualTo(120);
+    }
+
+    @Test
+    void manualOngoingAndPinnedSessionRequireProtection() {
+        var s = setup();
+        var row = firstAllocation(s.revision());
+        when(clock.instant()).thenReturn(row.start().minusSeconds(60));
+        var pin = manual.edit(s.owner(), s.plan(), s.revision(), row.logical(), match(s.revision()),
+                "pin-draft", Action.EDIT, new Input(null, null, null, true, null, null));
+        assertThatThrownBy(() -> manual.edit(s.owner(), s.plan(), pin.revisionId(), row.logical(),
+                match(pin.revisionId()), "delete-pinned", Action.REMOVE, null))
+                .isInstanceOf(AppException.class).hasMessageContaining("bỏ ghim");
+        assertThatThrownBy(() -> manual.edit(s.owner(), s.plan(), pin.revisionId(), row.logical(),
+                match(pin.revisionId()), "move-pinned", Action.EDIT,
+                new Input(null, row.start().minusSeconds(60), row.end(), false, null, null)))
+                .isInstanceOf(AppException.class).hasMessageContaining("bỏ ghim");
+        var unpin = manual.edit(s.owner(), s.plan(), pin.revisionId(), row.logical(), match(pin.revisionId()),
+                "unpin-draft", Action.EDIT, new Input(null, null, null, false, null, null));
+        commands.apply(s.owner(), s.plan(), unpin.revisionId(), INPUT_VERSION, "apply-unpinned");
+        when(clock.instant()).thenReturn(row.start());
+        assertThatThrownBy(() -> manual.edit(s.owner(), s.plan(), unpin.revisionId(), row.logical(),
+                match(unpin.revisionId()), "remove-ongoing", Action.REMOVE, null))
+                .isInstanceOf(AppException.class).extracting("code").isEqualTo("PROTECTED_SESSION");
+    }
+
+    private record AllocationFixture(long logical, Instant start, Instant end) {}
+
+    private AllocationFixture firstAllocation(long revision) {
+        em.flush();
+        return jdbc.queryForObject("""
+                SELECT logical_session_id,start_at,end_at FROM plan_session
+                WHERE revision_id=? ORDER BY start_at,id LIMIT 1
+                """, (rs, index) -> new AllocationFixture(rs.getLong(1),
+                rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant()), revision);
+    }
+
+    private static String match(long revision) {
+        return "\"" + revision + "\"";
     }
 
     @Test

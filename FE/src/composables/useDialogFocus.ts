@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 
 const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]';
 
@@ -14,6 +14,13 @@ export function useDialogFocus(dismiss: () => void) {
       previousFocus.focus();
     }
   }, { flush: 'post' });
+
+  // A parent v-if can unmount the dialog before the ref watcher observes its removal.
+  onUnmounted(() => {
+    if (document.activeElement === document.body && previousFocus?.isConnected) {
+      previousFocus.focus();
+    }
+  });
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {

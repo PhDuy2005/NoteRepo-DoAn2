@@ -66,6 +66,29 @@ public final class PlanningEngine {
     }
 
     static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate) {
+        return structural(s, candidate, false, Set.of());
+    }
+
+    public static Result validateManual(PlanningSnapshot snapshot, List<Allocation> candidate,
+            Set<Long> authorizedBusyOverrides) {
+        return validateManual(snapshot, candidate, authorizedBusyOverrides, Set.of());
+    }
+
+    public static Result validateManual(PlanningSnapshot snapshot, List<Allocation> candidate,
+            Set<Long> authorizedBusyOverrides, Set<Long> historicalEdits) {
+        var warnings = new ArrayList<>(warnings(snapshot, candidate));
+        SessionSpacing.check(candidate, a -> historical(snapshot, a), SessionSpacing.Mode.MANUAL_WARNING, warnings);
+        return new Result(snapshot.rulesVersion(), candidate, warnings,
+                structural(snapshot, candidate, true, authorizedBusyOverrides, historicalEdits));
+    }
+
+    private static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate,
+            boolean manual, Set<Long> authorizedBusyOverrides) {
+        return structural(s, candidate, manual, authorizedBusyOverrides, Set.of());
+    }
+
+    private static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate,
+            boolean manual, Set<Long> authorizedBusyOverrides, Set<Long> historicalEdits) {
         List<Finding> errors = new ArrayList<>();
         Map<Long, TaskDemand> tasks = new HashMap<>();
         for (TaskDemand task : s.tasks()) {
@@ -78,20 +101,32 @@ public final class PlanningEngine {
             if (!ids.add(allocation.id())) {
                 add(errors, "SNAPSHOT", "DUPLICATE_SESSION", allocation.id());
             }
-            checkTrustedFlags(s, allocation, errors);
-            if (!historical(s, allocation)) {
-                checkAllocation(s, allocation, tasks.get(allocation.taskId()), errors);
-            }
+            checkCandidate(s, allocation, tasks.get(allocation.taskId()), errors,
+                    manual, authorizedBusyOverrides, historicalEdits);
         }
         for (Allocation allocation : s.protectedAllocations()) {
             if (!candidate.contains(allocation)) {
                 add(errors, "BR-PLAN-008", "PROTECTED_CHANGED", allocation.id());
             }
         }
-        checkPairs(s, candidate, errors);
+        var mode = manual ? SessionSpacing.Mode.MANUAL_ERROR : SessionSpacing.Mode.STRICT;
+        SessionSpacing.check(candidate, a -> historical(s, a), mode, errors);
         checkDaily(s, candidate, errors);
-        checkDemand(s, candidate, errors);
+        checkDemand(s, candidate.stream().filter(a -> !historicalEdits.contains(a.id())).toList(), errors);
         return errors;
+    }
+
+    private static void checkCandidate(PlanningSnapshot s, Allocation allocation, TaskDemand task,
+            List<Finding> errors, boolean manual, Set<Long> authorizedBusyOverrides, Set<Long> historicalEdits) {
+        if (!manual) {
+            checkTrustedFlags(s, allocation, errors);
+        }
+        if (!historical(s, allocation)) {
+            boolean authorizedBusyOverride = authorizedBusyOverrides.contains(allocation.id())
+                    || s.allowsOriginalBusyOverride(allocation);
+            checkAllocation(s, allocation, task, errors, authorizedBusyOverride,
+                    historicalEdits.contains(allocation.id()));
+        }
     }
 
     private static void checkTrustedFlags(PlanningSnapshot s, Allocation allocation, List<Finding> errors) {
@@ -104,17 +139,20 @@ public final class PlanningEngine {
         return s.protectedAllocations().contains(a) && (!a.start().isAfter(s.cutoff()) || a.checkedIn());
     }
 
-    private static void checkAllocation(PlanningSnapshot s, Allocation a, TaskDemand task, List<Finding> errors) {
+    private static void checkAllocation(PlanningSnapshot s, Allocation a, TaskDemand task,
+            List<Finding> errors, boolean authorizedBusyOverride, boolean historicalEdit) {
         if (task == null || task.ownerId() != s.ownerId()) {
             add(errors, "BR-USER", "INELIGIBLE_TASK", a.taskId());
         } else if (a.end().isAfter(task.deadline())) {
             add(errors, "BR-PLAN-004", "DEADLINE", a.id());
         }
-        checkTime(s, a, errors);
-        checkUnavailable(s, a, errors);
+        checkTime(s, a, errors, historicalEdit);
+        if (!authorizedBusyOverride) {
+            checkUnavailable(s, a, errors);
+        }
     }
 
-    private static void checkTime(PlanningSnapshot s, Allocation a, List<Finding> errors) {
+    private static void checkTime(PlanningSnapshot s, Allocation a, List<Finding> errors, boolean historicalEdit) {
         long minutes = Duration.between(a.start(), a.end()).toMinutes();
         if (!aligned(a.start()) || !aligned(a.end()) || minutes < 30 || minutes > 180) {
             add(errors, "BR-PLAN-003", "DURATION_OR_ALIGNMENT", a.id());
@@ -122,7 +160,7 @@ public final class PlanningEngine {
         if (!withinWeekAndDay(s, a)) {
             add(errors, "TIME", "DAY_OR_WEEK", a.id());
         }
-        if (a.start().isBefore(s.cutoff())) {
+        if (a.start().isBefore(s.cutoff()) && !historicalEdit) {
             add(errors, "TIME", "CUTOFF", a.id());
         }
         if (!unambiguous(s, a.start(), a.end())) {
@@ -157,23 +195,6 @@ public final class PlanningEngine {
                 end.atZone(s.zone()).toInstant()));
     }
 
-    private static void checkPairs(PlanningSnapshot s, List<Allocation> candidate, List<Finding> errors) {
-        List<Allocation> sorted = candidate.stream().sorted(Comparator.comparing(Allocation::start)).toList();
-        for (int i = 0; i < sorted.size(); i++) {
-            Allocation previous = sorted.get(i);
-            for (int j = i + 1; j < sorted.size(); j++) {
-                Allocation next = sorted.get(j);
-                if (!next.start().isBefore(previous.end().plusMinutes(15))) {
-                    break;
-                }
-                if (!(historical(s, previous) && historical(s, next))
-                        && previous.start().toLocalDate().equals(next.start().toLocalDate())) {
-                    add(errors, "BR-PLAN-007", "BREAK_OR_OVERLAP", next.id());
-                }
-            }
-        }
-    }
-
     private static void checkDaily(PlanningSnapshot s, List<Allocation> candidate, List<Finding> errors) {
         Map<LocalDate, Integer> historic = new HashMap<>();
         Map<LocalDate, Integer> added = new HashMap<>();
@@ -200,7 +221,7 @@ public final class PlanningEngine {
     static Map<Long, Integer> totals(PlanningSnapshot s, List<Allocation> allocations) {
         Map<Long, Integer> totals = new HashMap<>();
         for (Allocation allocation : allocations) {
-            if (!historical(s, allocation) || (allocation.end().isAfter(s.cutoff()) && !allocation.checkedIn())) {
+            if (allocation.end().isAfter(s.cutoff()) && !allocation.checkedIn()) {
                 totals.merge(allocation.taskId(), duration(allocation), Integer::sum);
             }
         }

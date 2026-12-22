@@ -9,3 +9,6 @@ app:
     access-token-ttl: PT15M
   cors:
     allowed-origins: https://client.example.test
+edumate:
+  progress:
+    finalization-enabled: false

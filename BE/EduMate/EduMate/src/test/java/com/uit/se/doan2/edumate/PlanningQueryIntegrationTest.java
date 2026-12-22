@@ -1,5 +1,6 @@
 package com.uit.se.doan2.edumate;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -7,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
@@ -27,6 +29,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
+import com.uit.se.doan2.edumate.progress.service.WeeklyProgressReader;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -35,6 +41,8 @@ import tools.jackson.databind.ObjectMapper;
 class PlanningQueryIntegrationTest {
   private static final String AUTH = "Authorization";
   private static final String INSERT_INTO = "INSERT INTO";
+  private static final String REVISION_PATH = "/api/v1/plans/{planId}/revisions/{revisionId}";
+  private static final String HISTORY_PATH = "/api/v1/plans/{planId}/revisions";
   private static final String PASSWORD = UUID.randomUUID().toString();
   private static final byte[] JWT_KEY = new byte[32];
 
@@ -46,6 +54,8 @@ class PlanningQueryIntegrationTest {
   @Autowired private ObjectMapper mapper;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private Environment environment;
+  @Autowired private PlanSessionRepository allocations;
+  @Autowired private WeeklyProgressReader progress;
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -66,6 +76,21 @@ class PlanningQueryIntegrationTest {
           connection.getMetaData().getURL(),
           connection.getCatalog());
     }
+  }
+
+  private void verifyHistory(String owner, String other, long planId, long latest, long previous) throws Exception {
+    mvc.perform(get(HISTORY_PATH, planId).param("size", "1").header(AUTH, owner))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.data.items[0].revisionId").value(latest))
+        .andExpect(jsonPath("$.data.totalElements").value(2));
+    mvc.perform(get(HISTORY_PATH, planId).param("page", "1").param("size", "1").header(AUTH, owner))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].revisionId").value(previous));
+    mvc.perform(get(HISTORY_PATH, planId).param("size", "101").header(AUTH, owner))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get(HISTORY_PATH, planId).header(AUTH, other)).andExpect(status().isNotFound());
+    mvc.perform(get(HISTORY_PATH, planId)).andExpect(status().isUnauthorized());
   }
 
   private String user(String username) throws Exception {
@@ -212,8 +237,9 @@ class PlanningQueryIntegrationTest {
         .andExpect(header().exists("X-Input-Version"))
         .andExpect(jsonPath("$.data.planId").value(planId))
         .andExpect(jsonPath("$.data.draftRevisionId").value(revisionId));
+    verifyHistory(owner, other, planId, baseId, revisionId);
     mvc.perform(
-            get("/api/v1/plans/{planId}/revisions/{revisionId}", planId, revisionId)
+            get(REVISION_PATH, planId, revisionId)
                 .header(AUTH, owner))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.revisionId").value(revisionId))
@@ -224,13 +250,13 @@ class PlanningQueryIntegrationTest {
         .andExpect(jsonPath("$.data.warnings[0].evidence.fixture").value(true))
         .andExpect(jsonPath("$.data.diff.moved[0]").value(logicalId));
     mvc.perform(
-            get("/api/v1/plans/{planId}/revisions/{revisionId}", planId, revisionId)
+            get(REVISION_PATH, planId, revisionId)
                 .header(AUTH, other))
         .andExpect(status().isNotFound());
     mvc.perform(get("/api/v1/weeks/2026-12-14/plan").header(AUTH, other))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.planId").doesNotExist());
-    mvc.perform(get("/api/v1/plans/{planId}/revisions/{revisionId}", planId, revisionId))
+    mvc.perform(get(REVISION_PATH, planId, revisionId))
         .andExpect(status().isUnauthorized());
     jdbc.update(
         "INSERT INTO weekly_study_plan(owner_id,week_start,created_at,updated_at) "
@@ -242,10 +268,66 @@ class PlanningQueryIntegrationTest {
             Long.class,
             ownerId);
     mvc.perform(
-            get("/api/v1/plans/{planId}/revisions/{revisionId}", otherPlan, revisionId)
+            get(REVISION_PATH, otherPlan, revisionId)
                 .header(AUTH, owner))
         .andExpect(status().isNotFound());
     mvc.perform(get("/api/v1/weeks/2026-12-15/plan").header(AUTH, owner))
         .andExpect(status().isBadRequest());
+    checkLedgerProjection(owner, ownerId, planId, baseId, revisionId, logicalId);
+    assertThat(progress.read(otherId, planId, Instant.parse("2026-12-14T00:00:00Z"),
+        Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-14T11:00:00Z"))
+        .eligibleAllocations()).isEmpty();
+  }
+
+  private void checkLedgerProjection(String token, long ownerId, long planId, long activeId,
+      long draftId, long logicalId) throws Exception {
+    long executedId = jdbc.queryForObject("SELECT id FROM plan_session WHERE revision_id=?",
+        Long.class, activeId);
+    jdbc.update("UPDATE plan_revision SET applied_at='2026-12-14 08:00:00' WHERE id=?", activeId);
+    jdbc.update("""
+        INSERT INTO session_check_in(owner_id,plan_id,logical_session_id,executed_allocation_id,outcome,
+          actual_minutes,credited_minutes,remaining_before,remaining_after,recorded_at)
+        VALUES (?,?,?,?,'PARTIALLY_COMPLETED',12,12,60,48,'2026-12-14 10:30:00')
+        """, ownerId, planId, logicalId, executedId);
+
+    mvc.perform(get(REVISION_PATH, planId, activeId).header(AUTH, token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.sessions[0].checkIn.outcome").value("PARTIALLY_COMPLETED"))
+        .andExpect(jsonPath("$.data.sessions[0].checkIn.actualMinutes").value(12));
+    mvc.perform(get(REVISION_PATH, planId, draftId).header(AUTH, token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.sessions[0].checkIn").doesNotExist());
+
+    var weekStart = Instant.parse("2026-12-14T00:00:00Z");
+    var weekEnd = Instant.parse("2026-12-21T00:00:00Z");
+    assertThat(allocations.startedAtEffectiveRevision(ownerId, planId, weekStart, weekEnd,
+        Instant.parse("2026-12-14T08:59:59Z"))).isEmpty();
+    assertThat(allocations.startedAtEffectiveRevision(ownerId, planId, weekStart, weekEnd,
+        Instant.parse("2026-12-14T09:00:00Z"))).extracting(PlanSession::getId).containsExactly(executedId);
+
+    // A later applied revision must not rewrite the allocation effective at the original start.
+    jdbc.update("UPDATE plan_revision SET state='SUPERSEDED' WHERE id=?", activeId);
+    jdbc.update("UPDATE plan_revision SET state='ACTIVE',applied_at='2026-12-14 09:30:00' WHERE id=?", draftId);
+    jdbc.update("UPDATE weekly_study_plan SET active_revision_id=?,draft_revision_id=null WHERE id=?", draftId, planId);
+    var effective = allocations.startedAtEffectiveRevision(ownerId, planId, weekStart, weekEnd,
+        Instant.parse("2026-12-14T11:00:00Z"));
+    assertThat(effective.getFirst().getId()).isEqualTo(executedId);
+
+    var beforeEnd = progress.read(ownerId, planId, weekStart, weekEnd,
+        Instant.parse("2026-12-14T09:59:59Z"));
+    assertThat(beforeEnd.eligibleSessionCount()).isZero();
+    assertThat(beforeEnd.completionRate()).isNull();
+    var beforeReport = progress.read(ownerId, planId, weekStart, weekEnd,
+        Instant.parse("2026-12-14T10:29:59Z"));
+    assertThat(beforeReport.eligibleAllocations()).containsExactlyEntriesOf(Map.of(logicalId, executedId));
+    assertThat(beforeReport.partialActualMinutes()).isZero();
+    assertThat(beforeReport.missedCount()).isZero();
+    assertThat(beforeReport.completionRate()).isZero();
+    var atReport = progress.read(ownerId, planId, weekStart, weekEnd,
+        Instant.parse("2026-12-14T10:30:00Z"));
+    assertThat(atReport.eligibleAllocations()).isEqualTo(beforeReport.eligibleAllocations());
+    assertThat(atReport.partialActualMinutes()).isEqualTo(12);
+    assertThat(atReport.missedCount()).isZero();
+    assertThat(atReport.completionRate()).isZero();
   }
 }

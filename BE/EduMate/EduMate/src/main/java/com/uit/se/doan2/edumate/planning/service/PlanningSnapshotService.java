@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,8 @@ public class PlanningSnapshotService {
     private final AcademicTaskRepository tasks;
     private final PlanningSessionImpactRepository sessions;
     private final WeeklyStudyPlanRepository plans;
+    private final CheckedInSessions checkIns;
+    private final ManualSessionValidation manualValidation;
     private final Clock clock;
 
     public PlanningSnapshotService(
@@ -43,12 +46,16 @@ public class PlanningSnapshotService {
             AcademicTaskRepository tasks,
             PlanningSessionImpactRepository sessions,
             WeeklyStudyPlanRepository plans,
+            CheckedInSessions checkIns,
+            ManualSessionValidation manualValidation,
             Clock clock) {
         this.profiles = profiles;
         this.blocks = blocks;
         this.tasks = tasks;
         this.sessions = sessions;
         this.plans = plans;
+        this.checkIns = checkIns;
+        this.manualValidation = manualValidation;
         this.clock = clock;
     }
 
@@ -81,8 +88,9 @@ public class PlanningSnapshotService {
         if (restrictWeeks && !week.equals(current) && !week.equals(current.plusWeeks(1))) {
             throw new IllegalArgumentException("Invalid week");
         }
+        var busyRows = blocks.findByOwnerIdAndArchivedAtIsNull(owner);
         var busy =
-                blocks.findByOwnerIdAndArchivedAtIsNull(owner).stream()
+                busyRows.stream()
                         .map(
                                 b ->
                                         new AvailabilityEngine.BusyInterval(
@@ -108,7 +116,9 @@ public class PlanningSnapshotService {
                         .toList();
         Map<Long, Integer> reservations = new HashMap<>();
         List<Allocation> protectedSessions = new ArrayList<>();
-        classifySessions(active, week, zone, now, reservations, protectedSessions);
+        Set<Long> checkedIn = checkIns.findLogicalIds(owner, active.stream().map(PlanSession::getLogicalSessionId)
+                .toList());
+        classifySessions(active, week, zone, now, checkedIn, reservations, protectedSessions);
         var demand =
                 tasks.findByOwnerIdAndArchivedAtIsNullAndCompletedAtIsNull(owner).stream()
                         .filter(t -> !archivedTaskIds.contains(t.getId()))
@@ -134,7 +144,8 @@ public class PlanningSnapshotService {
                         p.getPreferredPeriod(),
                         unavailable,
                         demand,
-                        protectedSessions);
+                        protectedSessions,
+                        manualValidation.preservedOrigins(owner, p, active, protectedSessions, busyRows, now, zone));
         Long baseRevision =
                 plans.findByOwnerIdAndWeekStart(owner, week)
                         .map(plan -> plan.getActiveRevisionId())
@@ -160,6 +171,7 @@ public class PlanningSnapshotService {
             LocalDate week,
             ZoneId zone,
             Instant now,
+            Set<Long> checkedIn,
             Map<Long, Integer> reservations,
             List<Allocation> protectedSessions) {
         for (var s : active) {
@@ -168,7 +180,8 @@ public class PlanningSnapshotService {
             boolean inWeek =
                     !start.toLocalDate().isBefore(week)
                             && start.toLocalDate().isBefore(week.plusWeeks(1));
-            if (inWeek && (!s.getStartAt().isAfter(now) || s.isPinned())) {
+            boolean hasCheckIn = checkedIn.contains(s.getLogicalSessionId());
+            if (inWeek && (!s.getStartAt().isAfter(now) || s.isPinned() || hasCheckIn)) {
                 protectedSessions.add(
                         new Allocation(
                                 s.getLogicalSessionId(),
@@ -176,8 +189,8 @@ public class PlanningSnapshotService {
                                 start,
                                 end,
                                 s.isPinned(),
-                                false));
-            } else if (!inWeek && s.getEndAt().isAfter(now)) {
+                                hasCheckIn));
+            } else if (!inWeek && !hasCheckIn && s.getEndAt().isAfter(now)) {
                 int minutes =
                         Math.toIntExact(ChronoUnit.MINUTES.between(s.getStartAt(), s.getEndAt()));
                 reservations.merge(s.getTaskId(), minutes, Math::addExact);

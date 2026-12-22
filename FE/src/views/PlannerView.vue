@@ -11,6 +11,9 @@ import { formatPlanningInstant } from '@/utils/planningTime';
 import { currentDateInTimeZone } from '@/utils/planningTime';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import { AiExplanationPanel, StudySessionCard } from '@/components/domain';
+import ManualSessionEditor from '@/components/domain/ManualSessionEditor.vue';
+import PlanRevisionHistory from '@/components/domain/PlanRevisionHistory.vue';
+import { newSessionForm } from '@/services/manualSessionApi';
 import PlanningRunProgress from '@/components/domain/PlanningRunProgress.vue';
 import {
   planningRunProgressConnection,
@@ -46,6 +49,7 @@ const inspectedSession = ref<StudySession | null>(
 const realWeek = ref<PlanningWeek | null>(null);
 const activeRevision = ref<PlanningRevision | null>(null);
 const draftRevision = ref<PlanningRevision | null>(null);
+const manualTarget = ref<StudySession | null>(null);
 const realError = ref('');
 const realBusy = ref(false);
 const catalogLoaded = ref(false);
@@ -92,6 +96,41 @@ const summary = computed(() => draftRevision.value?.summary ?? null);
 const fallbackDraft = computed(() => summary.value?.executionOutcome === 'FALLBACK'
   || (summary.value?.executionOutcome === undefined && summary.value?.provenance === 'RULE_BASED'));
 const archiveOnlyDraft = computed(() => draftRevision.value?.summary.archivePreparation === true);
+const canEditDraft = computed(() => !isMockMode && !!draftRevision.value && !draftRevision.value.stale
+  && !archiveOnlyDraft.value && !realBusy.value);
+const emptyManualDraft = computed(() => !isMockMode && draftRevision.value?.source === 'MANUAL_DRAFT'
+  && reviewSessions.value.length === 0);
+function canEditDraftSession(session: StudySession) {
+  const row = draftRevision.value?.sessions.find(a => String(a.logicalSessionId) === session.id);
+  return canEditDraft.value && !!row && Date.parse(row.startAt) > Date.now();
+}
+function addDraftSession() {
+  const today = currentDateInTimeZone(profileTimezone.value);
+  const week = monday(selectedWeek.value);
+  manualTarget.value = newSessionForm(week > today ? week : today);
+}
+function pinDraftSession(session: StudySession) {
+  if (isMockMode) session.locked = !session.locked;
+  else manualTarget.value = { ...session, locked: !session.locked };
+}
+async function refreshManualDraft() {
+  const epoch = viewEpoch;
+  realBusy.value = true;
+  try {
+    await refreshReal(selectedWeek.value, epoch);
+  } catch {
+    if (epoch === viewEpoch) realError.value = 'Không thể tải lại bản nháp. Hãy tải lại trang để xem phiên bản hiện tại.';
+  } finally {
+    if (epoch === viewEpoch) realBusy.value = false;
+  }
+}
+function manualDraftSaved() {
+  manualTarget.value = null;
+  void refreshManualDraft();
+}
+watch(() => [selectedWeek.value, auth.sessionId ?? auth.token, auth.user?.id], () => {
+  manualTarget.value = null;
+}, { flush: 'sync' });
 const noCapacity = computed(() => summary.value?.capacityMinutes === 0 || draftRevision.value?.warnings.some(w => w.code === 'NO_CAPACITY') === true);
 const unscheduledCount = computed(() => summary.value?.tasks.filter(t => t.shortfallMinutes > 0).length ?? draftRevision.value?.warnings.filter(w => w.code === 'UNSCHEDULED_DEMAND').length ?? 0);
 function warningText(code: string) { return ({ NO_CAPACITY: 'Tuần này không có khung giờ phù hợp.', UNSCHEDULED_DEMAND: 'Một số công việc chưa thể xếp vào lịch.', RESIDUAL_BELOW_MINIMUM: 'Thời lượng còn lại thấp hơn thời lượng tối thiểu của một phiên.' } as Record<string,string>)[code] ?? 'Có cảnh báo cần xem lại trong kế hoạch.'; }
@@ -446,7 +485,7 @@ function handleConfirmApply() {
     plannerMode.value = 'error';
   }
 }
-async function applyReal() { const d = draftRevision.value; const w = realWeek.value; if (!d || !w?.planId || !d.sessions.length || d.stale) { applyDialogOpen.value = false; realError.value = d?.stale ? 'Bản nháp đã cũ. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại.' : d && !d.sessions.length ? 'Không thể áp dụng bản nháp rỗng. Hãy điều chỉnh dữ liệu rồi tạo lại.' : 'Bản nháp không còn khả dụng.'; if (d?.stale) await refreshAfterConflict(viewEpoch); return; }
+async function applyReal() { const d = draftRevision.value; const w = realWeek.value; if (!d || !w?.planId || (!d.sessions.length && !emptyManualDraft.value) || d.stale) { applyDialogOpen.value = false; realError.value = d?.stale ? 'Bản nháp đã cũ. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại.' : d && !d.sessions.length ? 'Không thể áp dụng bản nháp rỗng. Hãy điều chỉnh dữ liệu rồi tạo lại.' : 'Bản nháp không còn khả dụng.'; if (d?.stale) await refreshAfterConflict(viewEpoch); return; }
   if (d.summary.archivePreparation) { applyDialogOpen.value = false; realError.value = 'Bản nháp này chỉ được áp dụng cùng bước xác nhận lưu trữ môn học. Hãy tiếp tục trong mục Môn học.'; return; }
   if (d.weekStart !== monday(selectedWeek.value) || w.weekStart !== monday(selectedWeek.value)) { applyDialogOpen.value = false; realError.value = 'Tuần hoặc bản nháp đã thay đổi. Hãy kiểm tra lại trước khi áp dụng.'; return; }
   const epoch = viewEpoch; realBusy.value = true; try { await planningApi.apply(w.planId, d.revisionId, d.inputVersion); if (epoch !== viewEpoch) return; applyDialogOpen.value = false; await refreshReal(selectedWeek.value, epoch); if (epoch !== viewEpoch) return; plannerMode.value = 'ready'; } catch (e) { if (epoch !== viewEpoch) return; realError.value = 'Bản nháp có thể đã cũ hoặc máy chủ từ chối áp dụng. Tải lại để kiểm tra trạng thái rồi thử lại.'; const code = e instanceof HttpClientError ? e.apiError?.code : undefined; if (code === 'STALE_PLAN' || code === 'DRAFT_NOT_CURRENT' || code === 'EMPTY_DRAFT') { applyDialogOpen.value = false; await refreshAfterConflict(epoch); if (epoch !== viewEpoch) return; } } finally { if (epoch === viewEpoch) realBusy.value = false; } }
@@ -540,7 +579,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
           <BaseButton size="sm" variant="secondary" :disabled="realBusy || connection === 'interrupted' || (!isMockMode && !!draftRevision?.stale)" @click="isMockMode ? planStore.discardDraftProposal() : discardReal()">
           Hủy bản nháp
           </BaseButton>
-          <BaseButton size="sm" variant="primary" :disabled="realBusy || connection === 'interrupted' || reviewSessions.length === 0 || !!draftRevision?.stale || archiveOnlyDraft" @click="openApplyDialog">
+          <BaseButton size="sm" variant="primary" :disabled="realBusy || connection === 'interrupted' || (reviewSessions.length === 0 && !emptyManualDraft) || !!draftRevision?.stale || archiveOnlyDraft" @click="openApplyDialog">
             Áp dụng
           </BaseButton>
         </template>
@@ -549,10 +588,13 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       <div class="sf-planner__review-grid">
         <section class="sf-card sf-card-body sf-stack">
           <FeedbackBanner v-if="draftRevision?.stale" variant="warning" title="Bản nháp đã cũ" description="Dữ liệu đầu vào đã thay đổi sau khi tạo bản nháp. Bản này không thể áp dụng hoặc hủy. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại; kế hoạch đang áp dụng vẫn được giữ nguyên." />
+          <FeedbackBanner v-if="draftRevision?.warnings.some(warning => warning.code === 'MANUAL_SHORT_BREAK')"
+            variant="warning" title="Khoảng nghỉ ngắn" description="Có phiên cách nhau dưới 15 phút." />
           <FeedbackBanner v-if="archiveOnlyDraft" variant="info" title="Bản nháp lưu trữ" description="Bản này chỉ có thể áp dụng cùng thao tác lưu trữ môn học. Hãy hoàn tất xác nhận trong mục Môn học." />
           <div class="sf-row-between">
             <h3 ref="draftHeading" tabindex="-1">Các phiên đề xuất ({{ reviewSessions.length }})</h3>
             <StatusBadge status="draft" />
+            <BaseButton v-if="canEditDraft" size="sm" variant="secondary" @click="addDraftSession">Thêm phiên học</BaseButton>
           </div>
           <dl v-if="summary && summary.demandMinutes !== null && summary.capacityMinutes !== null && summary.allocatedMinutes !== null && summary.shortfallMinutes !== null" class="sf-planner__summary">
             <div><dt>Nhu cầu</dt><dd>{{ summary.demandMinutes }} phút</dd></div>
@@ -569,17 +611,18 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
             v-for="session in reviewSessions"
             :key="session.id"
             :session="session"
-            :read-only="!isMockMode"
+            :read-only="!isMockMode && !canEditDraftSession(session)"
             @explain="inspectedSession = $event"
-            @edit="inspectedSession = $event"
-            @toggle-pin="isMockMode ? session.locked = !session.locked : undefined"
+            @edit="isMockMode ? inspectedSession = $event : manualTarget = $event"
+            @toggle-pin="pinDraftSession"
           />
           <FeedbackBanner v-if="fallbackDraft" variant="warning" title="Đề xuất dùng phương án dự phòng" description="Bản nháp được tạo bằng quy tắc lập lịch do không có kết quả AI hợp lệ. Hãy xem kỹ các phiên trước khi quyết định." />
           <FeedbackBanner v-else-if="summary?.executionOutcome === 'PARTIAL'" variant="warning" title="Đề xuất từ kết quả tạm thời" description="Quá trình tạo dừng sớm. Bản nháp dùng kết quả đã qua kiểm tra quy tắc lập lịch. Hãy xem các phiên trước khi áp dụng." />
           <FeedbackBanner v-if="noCapacity" variant="warning" title="Không có sức chứa phù hợp" description="Không tìm thấy khung giờ khả dụng trong tuần này. Hãy cập nhật thời gian rảnh và tạo lại bản nháp." />
           <FeedbackBanner v-else-if="unscheduledCount" variant="warning" title="Một số công việc chưa được xếp lịch" :description="`${unscheduledCount} công việc còn thời lượng chưa thể xếp vào lịch.`" />
           <FeedbackBanner v-else-if="draftRevision?.warnings.length" variant="warning" title="Cần lưu ý về kế hoạch" :description="[...new Set(draftRevision.warnings.map(w => warningText(w.code)))].join(' · ')" />
-          <p v-if="!reviewSessions.length" class="sf-text-secondary">Bản nháp không có phiên hợp lệ. Không thể áp dụng bản nháp rỗng.</p>
+          <p v-if="emptyManualDraft" class="sf-text-secondary">Bản nháp không còn phiên học.</p>
+          <p v-else-if="!reviewSessions.length" class="sf-text-secondary">Bản nháp không có phiên hợp lệ. Không thể áp dụng bản nháp rỗng.</p>
           <p v-if="!isMockMode && summary?.capacityKind === 'UPPER_BOUND'" class="sf-text-secondary">Thời gian khả dụng tối đa chưa trừ thời lượng tối thiểu mỗi phiên hoặc các giới hạn khác của từng công việc.</p>
         </section>
 
@@ -612,11 +655,18 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       </template>
     </StateView>
 
+    <PlanRevisionHistory v-if="!isMockMode && realWeek?.planId" :key="realWeek.planId"
+      :plan-id="realWeek.planId" :tasks="planStore.tasks" :timezone="profileTimezone" />
+
+    <ManualSessionEditor v-if="manualTarget" :session="manualTarget" :revision="draftRevision"
+      :tasks="planStore.tasks" :timezone="profileTimezone" @close="manualTarget = null"
+      @saved="manualDraftSaved" @refresh="refreshManualDraft" />
+
     <ConfirmationDialog
       :open="applyDialogOpen"
       title="Xác nhận áp dụng kế hoạch tuần"
-      :description="!isMockMode ? (reviewSessions.length ? 'Phiên bản nháp sẽ thay thế phiên bản đang áp dụng của tuần này sau khi bạn xác nhận.' : 'Bản nháp rỗng không thể áp dụng. Hãy điều chỉnh dữ liệu và tạo lại.') : 'Các phiên hiện có được giữ nguyên. Những phiên mới trong đề xuất sẽ được thêm vào kế hoạch sau khi bạn xác nhận.'"
-      :confirm-disabled="!isMockMode && (!reviewSessions.length || realBusy)"
+      :description="!isMockMode ? (emptyManualDraft ? 'Áp dụng bản nháp sẽ xóa các phiên còn lại của tuần khỏi lịch đang dùng.' : reviewSessions.length ? 'Phiên bản nháp sẽ thay thế phiên bản đang áp dụng của tuần này sau khi bạn xác nhận.' : 'Bản nháp rỗng không thể áp dụng. Hãy điều chỉnh dữ liệu và tạo lại.') : 'Các phiên hiện có được giữ nguyên. Những phiên mới trong đề xuất sẽ được thêm vào kế hoạch sau khi bạn xác nhận.'"
+      :confirm-disabled="!isMockMode && ((!reviewSessions.length && !emptyManualDraft) || realBusy)"
       confirm-label="Áp dụng kế hoạch"
       @cancel="applyDialogOpen = false"
       @confirm="handleConfirmApply"

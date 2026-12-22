@@ -2,6 +2,13 @@
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { isMockMode } from '@/config/runtimeMode';
 import { planningApi } from '@/services/planningApi';
+import type { PlanningRevision } from '@/services/planningApi';
+import { newSessionForm } from '@/services/manualSessionApi';
+import ManualSessionEditor from '@/components/domain/ManualSessionEditor.vue';
+import PlanRevisionHistory from '@/components/domain/PlanRevisionHistory.vue';
+import WeeklyProgressSummary from '@/components/domain/WeeklyProgressSummary.vue';
+import { progressApi, type CheckInInput, type WeeklyProgress } from '@/services/progressApi';
+import { getRequestSessionKey, HttpClientError } from '@/services/httpClient';
 import { coursesApi } from '@/services/coursesApi';
 import { tasksApi } from '@/services/tasksApi';
 import { profileApi } from '@/services/profileApi';
@@ -27,7 +34,28 @@ const planStore = usePlanStore();
 const auth = useAuthStore();
 const calendarLoading = ref(false);
 const calendarError = ref('');
+const editableRevision = ref<PlanningRevision | null>(null);
+const manualTimezone = ref('Asia/Ho_Chi_Minh');
+const manualTarget = ref<StudySession | null>(null);
+const checkInLoading = ref(false);
+const checkInError = ref('');
+const checkInNotice = ref('');
+const checkInOutcome = ref<'partial' | 'missed'>('partial');
+const weekProgress = ref<WeeklyProgress | null>(null);
+const progressError = ref('');
+let checkInRetry: { signature: string; key: string } | undefined;
+let checkInScope = 0;
 let calendarEpoch = 0;
+
+async function loadProgress(week: string, epoch: number) {
+  progressError.value = '';
+  try {
+    const progress = await progressApi.week(week);
+    if (epoch === calendarEpoch) weekProgress.value = progress;
+  } catch {
+    if (epoch === calendarEpoch) progressError.value = 'Không thể tải tổng kết tuần. Hãy thử lại.';
+  }
+}
 
 function allocationExplanation(value: unknown, timezone: string): AiExplanation | undefined {
   if (!value || typeof value !== 'object') return;
@@ -48,9 +76,16 @@ function allocationExplanation(value: unknown, timezone: string): AiExplanation 
 async function loadActiveWeek() {
   if (isMockMode) return;
   const epoch = ++calendarEpoch; const monday = getISOWeekStartDate(selectedWeek.value); calendarLoading.value = true; calendarError.value = '';
+  void loadProgress(monday, epoch);
   try {
     const [week, taskPage, profile] = await Promise.all([planningApi.week(monday), tasksApi.list(0, { archived: false }), profileApi.get()]);
-    if (epoch !== calendarEpoch || !week.value.planId || !week.value.activeRevisionId) { if (epoch === calendarEpoch) planStore.activeSessions = []; return; }
+    if (epoch !== calendarEpoch || !week.value.planId || !week.value.activeRevisionId) {
+      if (epoch === calendarEpoch) {
+        planStore.activeSessions = [];
+        editableRevision.value = null;
+      }
+      return;
+    }
     const courses: Awaited<ReturnType<typeof coursesApi.list>>['value']['items'] = [];
     for (const archived of [false, true]) { let pages = 1; for (let page=0; page<pages; page++) { const result = await coursesApi.list(page,100,archived); if (epoch !== calendarEpoch) return; if (!page) pages=result.value.totalPages; courses.push(...result.value.items); } }
     const tasks = [...taskPage.value.items]; let taskPages = taskPage.value.totalPages;
@@ -58,6 +93,8 @@ async function loadActiveWeek() {
     for (let page=1; page<taskPage.value.totalPages; page++) { const result = await tasksApi.list(page,{ archived:false }); if (epoch !== calendarEpoch) return; tasks.push(...result.value.items); }
     const revision = (await planningApi.revision(week.value.planId,week.value.activeRevisionId)).value;
     if (epoch !== calendarEpoch) return;
+    editableRevision.value = revision;
+    manualTimezone.value = profile.timezone;
     planStore.courses = courses.map(c => ({ id:String(c.id), code:c.code ?? '', name:c.name, color:c.color }));
     planStore.tasks = tasks.map(t => ({ id:String(t.id), courseId:String(t.courseId), title:t.title, category:t.type==='PROJECT'?'Project':t.type==='EXAM_PREP'?'Quiz/Exam':t.type==='OTHER'?'Other':'Assignment', deadline:t.deadlineAt, estimatedMinutes:t.estimatedMinutes, remainingMinutes:t.remainingMinutes, importance:t.importance, status:t.status==='COMPLETED'?'completed':t.status==='IN_PROGRESS'?'in_progress':t.status==='OVERDUE'?'overdue':'pending' }));
     planStore.activeSessions = revision.sessions.map((allocation) => {
@@ -77,7 +114,10 @@ async function loadActiveWeek() {
         startTime: start.time,
         endTime: end.time,
         durationMinutes: Math.round((Date.parse(allocation.endAt) - Date.parse(allocation.startAt)) / 60000),
-        status: 'planned' as const,
+        status: allocation.checkIn?.outcome === 'COMPLETED' ? 'completed'
+          : allocation.checkIn?.outcome === 'PARTIALLY_COMPLETED' ? 'partial'
+          : allocation.checkIn?.outcome === 'MISSED' ? 'missed' : 'planned',
+        actualMinutes: allocation.checkIn?.actualMinutes,
         locked: allocation.pinned,
         explanation: allocationExplanation(allocation.reasonFacts, profile.timezone),
       };
@@ -93,8 +133,47 @@ const { dialog: sessionDetails, onKeydown: onDetailsKeydown } = useDialogFocus(c
 onMounted(() => void loadActiveWeek());
 watch(selectedWeek, () => { closeSessionDetails(); calendarEpoch++; void loadActiveWeek(); });
 watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { closeSessionDetails(); calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
-onBeforeUnmount(() => { calendarEpoch++; });
+onBeforeUnmount(() => { calendarEpoch++; checkInScope++; });
 const weekStart = computed(() => getISOWeekStartDate(selectedWeek.value));
+const canEditWeek = computed(() => {
+  const today = currentDateInTimeZone(manualTimezone.value);
+  const current = getISOWeekStartDate(getISOWeekKey(today));
+  return !isMockMode && !calendarLoading.value && !calendarError.value
+    && editableRevision.value?.weekStart === weekStart.value
+    && [current, addCalendarDays(current, 7)].includes(weekStart.value);
+});
+function canEditManual(session: StudySession) {
+  const allocation = editableRevision.value?.sessions.find(row => String(row.logicalSessionId) === session.id);
+  if (!canEditWeek.value || !allocation || allocation.checkIn) return false;
+  const now = Date.now();
+  const current = getISOWeekStartDate(getISOWeekKey(currentDateInTimeZone(manualTimezone.value)));
+  return Date.parse(allocation.startAt) > now
+    || (weekStart.value === current && Date.parse(allocation.endAt) <= now);
+}
+function openManual(session: StudySession) {
+  closeSessionDetails();
+  manualTarget.value = session;
+}
+function openManualAdd(date = weekStart.value) {
+  const today = currentDateInTimeZone(manualTimezone.value);
+  openManual(newSessionForm(date > today ? date : today));
+}
+function manualSaved() {
+  manualTarget.value = null;
+  void loadActiveWeek();
+}
+watch(() => [selectedWeek.value, auth.sessionId ?? auth.token, auth.user?.id], () => {
+  manualTarget.value = null;
+  editableRevision.value = null;
+  checkInTarget.value = null;
+  checkInError.value = '';
+  checkInLoading.value = false;
+  checkInRetry = undefined;
+  checkInScope++;
+  progressError.value = '';
+  weekProgress.value = null;
+  checkInNotice.value = '';
+}, { flush: 'sync' });
 const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));
 function changeWeek(offset: number) { selectedWeek.value = getISOWeekKey(addCalendarDays(weekStart.value, offset * 7)); }
 const editError = ref('');
@@ -210,12 +289,62 @@ function handleDeleteSession(sessionId: string) {
   editTarget.value = null;
 }
 
+function canCheckIn(session: StudySession) {
+  return !calendarLoading.value && !calendarError.value
+    && editableRevision.value?.sessions.some(row => String(row.logicalSessionId) === session.id && row.checkInEligible);
+}
+
+function openCheckIn(session: StudySession, outcome: 'partial' | 'missed') {
+  checkInOutcome.value = outcome;
+  checkInError.value = '';
+  closeSessionDetails();
+  checkInTarget.value = session;
+}
+
+async function sendCheckIn(sessionId: string, input: CheckInInput) {
+  if (checkInLoading.value) return;
+  const revision = editableRevision.value;
+  if (!revision) return;
+  const ownerSession = getRequestSessionKey();
+  const scope = checkInScope;
+  const stillCurrent = () => ownerSession === getRequestSessionKey() && checkInScope === scope;
+  const signature = JSON.stringify([revision.planId, revision.revisionId, sessionId, input]);
+  const key = checkInRetry?.signature === signature ? checkInRetry.key : crypto.randomUUID();
+  checkInLoading.value = true;
+  checkInError.value = '';
+  checkInNotice.value = '';
+  try {
+    const receipt = await progressApi.checkIn(revision.planId, revision.revisionId, sessionId, input, key);
+    if (!stillCurrent()) return;
+    checkInRetry = undefined;
+    checkInNotice.value = `Đã ghi nhận ${receipt.actualMinutes} phút học. Công việc còn ${receipt.remainingAfter} phút.`;
+    checkInTarget.value = null;
+    closeSessionDetails();
+    await loadActiveWeek();
+  } catch (caught) {
+    if (!stillCurrent()) return;
+    const api = caught instanceof HttpClientError ? caught : undefined;
+    checkInRetry = api && (api.status === 0 || api.status >= 500) ? { signature, key } : undefined;
+    checkInError.value = api?.apiError?.message || 'Không thể lưu tiến độ. Hãy thử lại.';
+    if (api?.status === 409) await loadActiveWeek();
+  } finally {
+    if (stillCurrent()) checkInLoading.value = false;
+  }
+}
+
 function handleCheckInSubmit(payload: {
   sessionId: string;
   outcome: 'completed' | 'partial' | 'missed';
   actualMinutes?: number;
+  reportedRemainingMinutes?: number;
+  note?: string;
 }) {
-  if (!isMockMode) return;
+  if (!isMockMode) {
+    const { sessionId, outcome, ...details } = payload;
+    const outcomes = { completed: 'COMPLETED', partial: 'PARTIALLY_COMPLETED', missed: 'MISSED' } as const;
+    void sendCheckIn(sessionId, { outcome: outcomes[outcome], ...details });
+    return;
+  }
   planStore.checkInSession(payload.sessionId, payload.outcome, payload.actualMinutes);
   checkInTarget.value = null;
 }
@@ -240,9 +369,17 @@ function handleCheckInSubmit(payload: {
           { id: 'list', label: 'Danh sách phiên học', count: visibleSessions.length },
         ]"
       />
+      <BaseButton v-if="canEditWeek" @click="openManualAdd()">Thêm phiên học</BaseButton>
     </div>
+    <WeeklyProgressSummary v-if="weekProgress" :progress="weekProgress" />
+    <p v-if="checkInNotice" class="sf-text-secondary" role="status">{{ checkInNotice }}</p>
+    <FeedbackBanner v-if="progressError" variant="warning" title="Không tải được tiến độ" :description="progressError">
+      <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử lại</BaseButton></template>
+    </FeedbackBanner>
 
     <FeedbackBanner v-if="editError" variant="warning" title="Không thể lưu phiên học" :description="editError" />
+    <FeedbackBanner v-if="editableRevision?.warnings.some(warning => warning.code === 'MANUAL_SHORT_BREAK')"
+      variant="warning" title="Khoảng nghỉ ngắn" description="Có phiên cách nhau dưới 15 phút." />
 
     <FeedbackBanner
       v-if="planStore.auditLogs.length > 0"
@@ -257,7 +394,9 @@ function handleCheckInSubmit(payload: {
       :week-start="weekStart"
       :busy-slots="planStore.busySlots"
       :allocated-minutes="allocatedMinutes"
+      :can-add-session="canEditWeek"
       @select-session="handleSelectSession"
+      @add-session="openManualAdd"
     />
 
     <div v-else class="sf-session-list">
@@ -301,9 +440,30 @@ function handleCheckInSubmit(payload: {
             <span v-if="selectedSession.hasConflict">{{ selectedSession.conflictReason || 'Xung đột lịch bận' }}</span>
           </div>
           <AiExplanationPanel :session="selectedSession" hide-session-label />
+          <FeedbackBanner v-if="checkInError && !checkInTarget" variant="danger" title="Không thể lưu tiến độ"
+            :description="checkInError" />
+          <div v-if="canCheckIn(selectedSession)" class="sf-session-details__status">
+            <BaseButton :loading="checkInLoading" @click="sendCheckIn(selectedSession.id, { outcome: 'COMPLETED' })">
+              Hoàn thành
+            </BaseButton>
+            <BaseButton variant="secondary" :disabled="checkInLoading" @click="openCheckIn(selectedSession, 'partial')">
+              Hoàn thành một phần
+            </BaseButton>
+            <BaseButton variant="secondary" :disabled="checkInLoading" @click="openCheckIn(selectedSession, 'missed')">
+              Bỏ lỡ
+            </BaseButton>
+          </div>
+          <BaseButton v-if="canEditManual(selectedSession)" @click="openManual(selectedSession)">Chỉnh sửa phiên</BaseButton>
         </section>
       </div>
     </Teleport>
+
+    <PlanRevisionHistory v-if="editableRevision" :key="editableRevision.planId"
+      :plan-id="editableRevision.planId" :tasks="planStore.tasks" :timezone="manualTimezone" />
+
+    <ManualSessionEditor v-if="manualTarget" :session="manualTarget" :revision="editableRevision"
+      :tasks="planStore.tasks" :timezone="manualTimezone" @close="manualTarget = null"
+      @saved="manualSaved" @refresh="loadActiveWeek" />
 
     <SessionEditDialog
       :open="Boolean(editTarget)"
@@ -330,7 +490,9 @@ function handleCheckInSubmit(payload: {
     <SessionCheckInDialog
       :open="Boolean(checkInTarget)"
       :session="checkInTarget"
-      @close="checkInTarget = null"
+      :real-mode="!isMockMode" :allow-missed-reason="!isMockMode"
+      :initial-outcome="isMockMode ? undefined : checkInOutcome" :loading="checkInLoading" :save-error="checkInError"
+      @close="checkInTarget = null; checkInError = ''"
       @submit="handleCheckInSubmit"
     />
   </div>

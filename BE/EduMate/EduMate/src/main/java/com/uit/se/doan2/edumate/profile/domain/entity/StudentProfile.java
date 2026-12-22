@@ -42,6 +42,8 @@ public class StudentProfile {
     private short wakeMinute;
     @Column(name = "input_version", nullable = false)
     private long inputVersion;
+    @Column(name = "ledger_version", nullable = false)
+    private long ledgerVersion;
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -69,6 +71,11 @@ public class StudentProfile {
     public void bumpInputVersion() {
         inputVersion = Math.incrementExact(inputVersion);
         updatedAt = now();
+    }
+
+    public void recordProgress() {
+        ledgerVersion = Math.incrementExact(ledgerVersion);
+        bumpInputVersion();
     }
 
     private void applyValues(ProfileValues profile) {

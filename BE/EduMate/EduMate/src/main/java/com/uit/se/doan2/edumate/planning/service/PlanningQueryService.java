@@ -1,13 +1,18 @@
 package com.uit.se.doan2.edumate.planning.service;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +20,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import com.uit.se.doan2.edumate.common.error.AppException;
+import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
+import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
 import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanWarningRepository;
@@ -28,7 +36,9 @@ public class PlanningQueryService {
   private final PlanSessionRepository sessions;
   private final PlanWarningRepository warnings;
   private final StudentProfileRepository profiles;
+  private final CheckedInSessions checkIns;
   private final ObjectMapper mapper;
+  private final Clock clock;
 
   public PlanningQueryService(
       WeeklyStudyPlanRepository plans,
@@ -36,13 +46,16 @@ public class PlanningQueryService {
       PlanSessionRepository sessions,
       PlanWarningRepository warnings,
       StudentProfileRepository profiles,
-      ObjectMapper mapper) {
+      CheckedInSessions checkIns,
+      ObjectMapper mapper, Clock clock) {
     this.plans = plans;
     this.revisions = revisions;
     this.sessions = sessions;
     this.warnings = warnings;
     this.profiles = profiles;
+    this.checkIns = checkIns;
     this.mapper = mapper;
+    this.clock = clock;
   }
 
   public record Week(
@@ -57,7 +70,9 @@ public class PlanningQueryService {
       boolean pinned,
       String source,
       JsonNode reasonFacts,
-      Long overrideOriginAllocationId) {}
+      Long overrideOriginAllocationId,
+      @JsonInclude(JsonInclude.Include.NON_NULL) CheckedInSessions.Summary checkIn,
+      boolean checkInEligible) {}
 
   public record Warning(
       String code, String severity, Long taskId, Integer minutes, JsonNode evidence) {}
@@ -86,6 +101,23 @@ public class PlanningQueryService {
       String zoneId) {}
 
   public record Result(long version, Object body) {}
+
+  public record RevisionItem(long revisionId, int revisionNo, String state, String source, Instant createdAt) {}
+
+  public record History(List<RevisionItem> items, int page, int size, long totalElements, int totalPages) {}
+
+  @Transactional(readOnly = true)
+  public Result history(long owner, long planId, int page, int size) {
+    if (page < 0 || size < 1 || size > 100) {
+      throw new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Trang lịch sử không hợp lệ.");
+    }
+    var plan = plans.findByOwnerIdAndId(owner, planId).orElseThrow(PlanningQueryService::missing);
+    var result = revisions.findByOwnerIdAndPlanIdOrderByRevisionNoDesc(owner, plan.getId(), PageRequest.of(page, size));
+    var items = result.map(r -> new RevisionItem(r.getId(), r.getRevisionNo(), r.getState(),
+        r.getSource(), r.getCreatedAt()));
+    return new Result(version(owner),
+        new History(items.getContent(), page, size, items.getTotalElements(), items.getTotalPages()));
+  }
 
   private long version(long owner) {
     return profiles
@@ -123,6 +155,8 @@ public class PlanningQueryService {
         revisions
             .findByOwnerIdAndPlanIdAndId(owner, planId, revisionId)
             .orElseThrow(PlanningQueryService::missing);
+    var summaries = checkIns.allocationSummaries(owner, revisionId);
+    var startSnapshots = committedStarts(owner, plan, revision);
     var allocations =
         sessions
             .findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(owner, planId, revisionId)
@@ -138,7 +172,10 @@ public class PlanningQueryService {
                         s.isPinned(),
                         s.getSource(),
                         json(s.getReasonFacts()),
-                        s.getOverrideOriginAllocationId()))
+                        s.getOverrideOriginAllocationId(),
+                        summaries.get(s.getId()),
+                        !summaries.containsKey(s.getId()) && s.sameExecution(
+                            startSnapshots.get(s.getLogicalSessionId()))))
             .toList();
     var foundWarnings =
         warnings.findByOwnerIdAndPlanIdAndRevisionIdOrderByIdAsc(owner, planId, revisionId).stream()
@@ -196,7 +233,9 @@ public class PlanningQueryService {
                             s.isPinned(),
                             s.getSource(),
                             json(s.getReasonFacts()),
-                            s.getOverrideOriginAllocationId()))
+                            s.getOverrideOriginAllocationId(),
+                            null,
+                            false))
                 .toList();
     Map<Long, Allocation> before =
         base.stream().collect(Collectors.toMap(Allocation::logicalSessionId, Function.identity()));
@@ -234,6 +273,22 @@ public class PlanningQueryService {
 
   private boolean changed(Allocation a, Allocation b) {
     return !a.startAt().equals(b.startAt()) || !a.endAt().equals(b.endAt());
+  }
+
+  private Map<Long, PlanSession> committedStarts(long owner, WeeklyStudyPlan plan, PlanRevision revision) {
+    if (!"ACTIVE".equals(revision.getState()) || revision.getId() == null
+        || !Objects.equals(plan.getActiveRevisionId(), revision.getId())) {
+      return Map.of();
+    }
+    var zone = ZoneId.of(revision.getZoneId());
+    var weekEnd = plan.getWeekStart().plusWeeks(1).atStartOfDay(zone).toInstant();
+    var now = clock.instant();
+    if (!now.isBefore(weekEnd)) {
+      return Map.of();
+    }
+    return sessions.startedAtEffectiveRevision(owner, plan.getId(),
+            plan.getWeekStart().atStartOfDay(zone).toInstant(), weekEnd, now).stream()
+        .collect(Collectors.toMap(PlanSession::getLogicalSessionId, Function.identity(), (first, later) -> first));
   }
 
   private static AppException missing() {

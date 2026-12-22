@@ -92,6 +92,22 @@ describe('StudyFlow Domain Components', () => {
     ]);
   });
 
+  it('keeps reported effort separate from actual minutes in an API check-in', async () => {
+    const wrapper = mount(SessionCheckInDialog, {
+      props: { open: true, session: sampleSession, initialOutcome: 'partial', realMode: true },
+      global: { stubs: { Teleport: true } },
+    });
+    const inputs = wrapper.findAll('input[type="number"]');
+    await inputs[0]!.setValue('25');
+    await wrapper.find('form').trigger('submit.prevent');
+    expect(wrapper.emitted('submit')).toBeUndefined();
+    await wrapper.findAll('input[type="number"]')[1]!.setValue('0');
+    await wrapper.find('form').trigger('submit.prevent');
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      { sessionId: 's1', outcome: 'partial', actualMinutes: 25, reportedRemainingMinutes: 0 },
+    ]);
+  });
+
   it('requires explicit confirmation before override in ConflictAlertDialog', async () => {
     const conflict: ConflictDetail = {
       sessionId: 's1',
