@@ -164,7 +164,7 @@
   3. Sinh viên nhấn "Lưu tiến độ".
   4. Hệ thống cập nhật trạng thái phiên học và điều chỉnh Remaining Effort của Academic Task tương ứng.
 - **Alternative Flow:**
-  - **4a. Phiên học bị Missed hoặc dở dang:** Hệ thống thông báo tiến độ theo ngữ cảnh check-in và có thể hiển thị nút "Tái lập kế hoạch" khi đủ điều kiện UC-09. Một check-in PARTIALLY_COMPLETED có thể hiện gợi ý tại đây. Banner cấp tuần có điều kiện riêng theo FR-REPLAN-002. Cả hai nút mở cùng luồng UC-09. Bổ sung theo W9-01/02, owner duyệt 2026-12-24.
+  - **4a. Phiên học bị Missed hoặc dở dang:** Sau khi ghi nhận MISSED hoặc PARTIALLY_COMPLETED thành công, hệ thống thông báo tiến độ và phải hiển thị nút "Tái lập kế hoạch" nếu sinh viên đủ điều kiện UC-09. Nút này mở cùng luồng UC-09, độc lập với điều kiện hiển thị banner cấp tuần của FR-REPLAN-002. Bổ sung theo W9-01/02 và re-review F07 của owner.
 - **Postconditions:** Tiến độ thực tế được ghi nhận vào hệ thống; dữ liệu task được cập nhật số giờ còn lại.
 
 **Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 7, UC-08; được duyệt.

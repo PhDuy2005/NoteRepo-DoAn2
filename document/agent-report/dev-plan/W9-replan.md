@@ -1,6 +1,6 @@
 # W9 · Tái lập lịch tuần
 
-**APPROVED · 2026-12-24.** Owner duyệt kế hoạch và bốn lựa chọn W9-01–04 trong *W9 — Resolve Review Findings & Finalize Design*. Phase A chốt tài liệu thiết kế và xử lý F01–F05. Phase B chờ owner duyệt cổng thiết kế. Kiểm thử ứng dụng W9 **NOT RUN**.
+**APPROVED · 2026-12-24.** Owner duyệt kế hoạch và bốn lựa chọn W9-01–04 trong *W9 — Resolve Review Findings & Finalize Design*. Phase A đã qua re-review tại `256e8e2`. F06/F07 được sửa theo yêu cầu owner trước Phase B, và owner đã cho phép triển khai Phase B. Kiểm thử ứng dụng W9 **NOT RUN**.
 
 W9 triển khai UC-09 cho lịch Active của tuần hiện tại theo múi giờ sinh viên. Sinh viên có thể yêu cầu tái lập lịch mà không cần tín hiệu gợi ý, xem nháp và xác nhận Apply. Banner cấp tuần theo dõi riêng MISSED chưa xử lý và ONE_OFF mới. [UC-09](../../approved-application-docs/use-case/use-cases.md#uc-09-re-plan-study-schedule) · [Decision register](../../approved-application-docs/system-design/08-decision-register.md#w9-owner-decisions--2026-12-24)
 

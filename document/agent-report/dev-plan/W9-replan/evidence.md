@@ -21,6 +21,8 @@ Reviewed W9 commit `b35df02281bc3952ba21318e21bd3bb1ab225fd9` có parent `main@3
 | F02 · P1 | Copy allocation authoritative với toàn bộ provenance, exact identity match, verifier và historical attribution. | AC03, AC04, AC08 · T03, T04, T08 |
 | F03 · P1 | Eligibility độc lập với recommendation và remaining demand. UC-08 partial CTA dẫn cùng workflow với CTA thủ công. | AC02, AC05, AC08 · T01, T06, T08 |
 | F04 · P2 | Watermark per owner/tuần theo tín hiệu snapshot, advance atomically khi Apply. Xử lý restart/replay và các race. | AC05, AC07 · T05, T06 |
+| F06 · P1 | W9 dùng migration V15 mới, giữ nguyên V14 và các migration đã áp dụng. | AC08 · T01 |
+| F07 · P2 | Khôi phục CTA bắt buộc trong UC-08 cho MISSED và PARTIALLY_COMPLETED đủ điều kiện, độc lập banner. | AC02 · T06 |
 | F05 · P2 | Ma trận no-op/zero capacity/partial/fallback và guards ở Apply. Chặn chuyển nguồn qua W7 draft edit. | AC06, AC07, AC08 · T07, T09 |
 
 [Detail Design](detail-design.md) · [AC](acceptance-criteria.md) · [Test Plan](test-plan-report.md#test-plan)
@@ -29,4 +31,4 @@ Reviewed W9 commit `b35df02281bc3952ba21318e21bd3bb1ab225fd9` có parent `main@3
 
 **Review thiết kế độc lập: PASS (Phase A).** Reviewer đối chiếu yêu cầu owner, F01–F05, quyết định W5–W8 và source baseline. Lượt đầu phát hiện thứ tự outcome preflight chưa nhất quán, cần quy tắc nâng cấp khi trùng lane, cần tách provenance đã lưu khỏi quyền waiver hiện tại và làm rõ khóa watermark/run. Đã sửa các điểm này trong thiết kế, AC và test plan liên quan; reviewer kiểm lại và xác nhận không còn P0/P1 hoặc xung đột chính sách. Kiểm tra tài liệu xác nhận 211 liên kết nội bộ, ánh xạ F01–F05 đến 8 AC và 9 nhóm test, và diff sạch lỗi whitespace.
 
-**Phase B chờ owner duyệt cổng thiết kế.** Runtime W9 **NOT RUN**.
+**Re-review của owner tại `w9@256e8e2`:** F01–F05 đã xử lý ở mức thiết kế. Owner yêu cầu sửa F06/F07 rồi cho phép triển khai Phase B. Runtime W9 **NOT RUN** tại thời điểm sửa tài liệu.
