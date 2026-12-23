@@ -44,6 +44,10 @@ jobs:
           cache-dependency-path: BE/EduMate/EduMate/*.gradle.kts
       - name: Generate ephemeral signing key
         run: echo "JWT_SECRET_BASE64=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Allow and verify lock observation
+        run: |
+          docker exec "${{ job.services.mysql.id }}" mysql -uroot -pci-isolated-root -e "GRANT SELECT ON performance_schema.data_lock_waits TO 'ci_user'@'%'; GRANT SELECT ON performance_schema.data_locks TO 'ci_user'@'%';"
+          docker exec "${{ job.services.mysql.id }}" mysql -h127.0.0.1 -uci_user -pci-isolated-password -e "SELECT COUNT(*) FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l ON l.engine_lock_id = w.requesting_engine_lock_id;"
       - name: Verify and package
         run: ./gradlew --no-daemon clean check bootJar
       - name: Upload reports
