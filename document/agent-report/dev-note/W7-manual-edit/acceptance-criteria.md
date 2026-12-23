@@ -10,3 +10,10 @@
 | AC4 | PASS cho W7 | QA có một winner khi hai lệnh cạnh tranh và rollback hoàn toàn khi insert receipt lỗi sau ghi audit. Ca W7-01 kiểm mốc bắt đầu và chặn dời/xóa khi ghim. |
 | AC5 | PASS | Ghim, reload, lịch sử, Draft sửa và Apply bằng bàn phím và giữ dữ liệu nhập khi 409 đã kiểm qua browser. Generate giữ đúng ghim có audit hoặc dừng khi dữ liệu bận mới làm ghim bất hợp lệ. |
 | AC-X | PASS | Ca W7 kiểm nâng V2 → V10 → V13 cùng lịch và audit cũ. Ca W8 kiểm chuỗi đến V14. Đã kiểm precondition, cách ly owner và cạnh tranh với ghi check-in theo cả hai thứ tự. [Migration](test-plan-report.md#test-report) |
+
+## F02–F05 · Nghiệm thu remediation
+
+- **F03 · PASS có phạm vi:** W7-01 giữ revision gốc và logical ID khi dời phiên đã kết thúc; W8 từ chối check-in sai allocation và không thêm credit. [AC W8 và trade-off](../W8-progress/acceptance-criteria.md#f03--kiểm-tra-phân-bổ-lịch-sử).
+- **F04 · PASS ở kiểm thử frontend:** phân trang task active và archived độc lập, kể cả active rỗng; test kiểm nhiều trang, số trang khác nhau, cả hai rỗng, trùng ID và ánh xạ tên task/course của phiên lịch sử. Kết quả suite cuối được ghi trong test report khi nhận đủ bằng chứng.
+- **F05 · OPEN:** quyết định bắt buộc key cho PATCH/DELETE và chính sách ngoại lệ vẫn chờ owner; [đối chiếu mã, contract, đề xuất và hệ quả](minor-adr.md#f05--đối-chiếu-quyết-định-còn-mở-2026-12-23).
+- Cạnh tranh một winner và rollback: chờ kết quả gate cuối; không suy ra PASS từ baseline.

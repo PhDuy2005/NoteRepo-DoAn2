@@ -88,9 +88,20 @@ async function loadActiveWeek() {
     }
     const courses: Awaited<ReturnType<typeof coursesApi.list>>['value']['items'] = [];
     for (const archived of [false, true]) { let pages = 1; for (let page=0; page<pages; page++) { const result = await coursesApi.list(page,100,archived); if (epoch !== calendarEpoch) return; if (!page) pages=result.value.totalPages; courses.push(...result.value.items); } }
-    const tasks = [...taskPage.value.items]; let taskPages = taskPage.value.totalPages;
-    for (const archived of [true]) for (let page=0; page<taskPages; page++) { const result = await tasksApi.list(page,{ archived }); if (epoch !== calendarEpoch) return; if (!page && archived) taskPages=result.value.totalPages; tasks.push(...result.value.items); }
-    for (let page=1; page<taskPage.value.totalPages; page++) { const result = await tasksApi.list(page,{ archived:false }); if (epoch !== calendarEpoch) return; tasks.push(...result.value.items); }
+    const tasksById = new Map(taskPage.value.items.map(task => [task.id, task]));
+    for (let page = 1; page < taskPage.value.totalPages; page++) {
+      const result = await tasksApi.list(page, { archived: false });
+      if (epoch !== calendarEpoch) return;
+      for (const task of result.value.items) tasksById.set(task.id, task);
+    }
+    let archivedPages = 1;
+    for (let page = 0; page < archivedPages; page++) {
+      const result = await tasksApi.list(page, { archived: true });
+      if (epoch !== calendarEpoch) return;
+      if (page === 0) archivedPages = result.value.totalPages;
+      for (const task of result.value.items) if (!tasksById.has(task.id)) tasksById.set(task.id, task);
+    }
+    const tasks = [...tasksById.values()];
     const revision = (await planningApi.revision(week.value.planId,week.value.activeRevisionId)).value;
     if (epoch !== calendarEpoch) return;
     editableRevision.value = revision;

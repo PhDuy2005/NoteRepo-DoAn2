@@ -39,3 +39,25 @@ Xem ma trận và lệnh dự kiến trong [dev-plan W7](../../dev-plan/W7-manua
 PASS `.\gradlew.bat clean check bootJar --continue` trên MySQL 8.4 13677/`edumate_test`, log `.tmp/w78-qa/final-full-gate.log`, XML `.tmp/w78-qa/final-full-build/test-results/test`. 73 suite, 401 test, 390 PASS, 11 skipped, 0 FAIL. Lượt này chạy trước khi thêm `ManualSessionRulesTest`.
 
 Lượt cuối sau W7-01 và bản sửa archive PASS. XML ghi 75 suite, 401 PASS, 11 skip và 0 FAIL. [Lệnh, phân loại skip và bằng chứng](../W8-progress/test-plan-report.md#gate-backend-w7w8-cuối)
+
+## F02 · Kiểm tra migration tích hợp (2026-12-23)
+
+- **PASS — fresh install:** chạy bootJar tại worktree tích hợp với MySQL 8.4, schema cô lập `edumate_f02`; Flyway log ghi áp dụng 15 migration từ schema rỗng tới V14, gồm V10–V14 theo thứ tự. `GET http://127.0.0.1:18089/actuator/health` trả UP. Đây không thay thế kiểm tra nâng cấp có dữ liệu.
+- **FAIL lượt đầu, sau đó PASS — nâng cấp có dữ liệu:** `ProgressMigrationIntegrationTest` dùng `W8_UPGRADE_DB_URL=jdbc:mysql://127.0.0.1:13319/app_test`, MySQL 8.4 cô lập. Lượt đầu lỗi Unknown database vì schema chưa được tạo; sau khi tạo schema rỗng và cấp quyền, retest 1 test PASS. Test seed dữ liệu V2 và V10, nâng đến V13 và V14, kiểm dữ liệu lịch/ledger và ràng buộc snapshot.
+
+Lệnh retest tại `BE/EduMate/EduMate`: `.\gradlew.bat test --tests '*PlanningCommandIntegrationTest.rescheduledHistoricalSessionKeepsOriginalProgressAndRejectsCheckIn' --tests '*ProgressMigrationIntegrationTest'`. `DB_URL=jdbc:mysql://127.0.0.1:13319/edumate_test`, `W8_UPGRADE_DB_URL=jdbc:mysql://127.0.0.1:13319/app_test`; credentials nạp vào process từ file cấu hình tạm. Tổng 2 test PASS. Lượt đầu cả hai FAIL: schema nâng cấp chưa tồn tại và assertion F03 so sánh 90 với 120 giữa hai thời điểm; test được sửa để kiểm tra chính xác 120 tại thời điểm phiên dời bắt đầu và mapping planned/eligible về allocation gốc. Không suy diễn từ phép so sánh cũ rằng tổng phút bất biến theo thời gian.
+
+## F02 · Browser regression trên cây tích hợp (2026-12-23)
+
+FE `http://127.0.0.1:15173` dùng API thật `http://127.0.0.1:18089`; fixture riêng. Với `NODE_PATH=D:\\CodeLearning\\NoteRepo\\FE\\node_modules`, chạy các script bản sao tại `%TEMP%\\w78-f02-integrated`:
+
+- **PASS** `node %TEMP%\\w78-f02-integrated\\w7-browser.cjs`: pin, reload, focus và lịch sử revision 2→3; request `89c80d4d-77ac-4fd2-8644-fb036ef2adb7`.
+- **PASS** `node %TEMP%\\w78-f02-integrated\\w7-draft-browser.cjs`: sửa draft 10→11, active 9, Apply; request sửa `9d2fdfcc-7d73-422d-822d-177af8bcc9d4`, Apply `8c5a039b-2409-4814-a05d-09a5eac79525`.
+- **PASS** `node %TEMP%\\w78-f02-integrated\\w6.cjs` với `W6_SSE_FIXTURE_UI=http://127.0.0.1:15173`, `W6_SSE_FIXTURE_API=http://127.0.0.1:18089`: Generate → SSE 200 → Draft → Apply → reload, run 15 revision 37. Lượt đầu FAIL vì harness chưa đóng modal trước Apply; sau sửa harness retest PASS.
+- **FAIL rồi PASS:** W7 lần đầu lỗi login do bản sao harness bị hỏng encoding khi thay URL; khôi phục UTF-8 và retest thành công như trên.
+
+**API SSE riêng:** `node %TEMP%\\w78-f02-integrated\\events.cjs`, run 21, QUEUED/RUNNING/SUCCEEDED, PREPARE → BUILD → CHECK → SAVE, terminal seq 6, fallback=true. Durable GET cho run này NOT RUN vì token fixture không được lưu. Kết quả là stdout harness, không có log file độc lập.
+
+**PASS gate frontend cuối:** Vitest 262/262 test trên 34 file, gồm 4 test F04; `npm.cmd run type-check` PASS; `npm.cmd run build` PASS.
+
+Lệnh FE tại `FE`: `npm.cmd test -- --maxWorkers=2` PASS 262/262; `npm.cmd test -- --maxWorkers=2 src/views/WeeklyCalendarPagination.spec.ts` PASS 4/4 trước tinh chỉnh fixture archived course; phiên bản test cuối được chạy trong full suite 4/4.

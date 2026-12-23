@@ -158,3 +158,30 @@ $env:W78_QA_BUILD = "$qaDir/final-acceptance-build"
 ```
 
 **PASS**, exit 0, 75 suite, 412 ca gồm 401 PASS, 0 FAIL và 11 skip. Checkstyle và PMD main/test, JaCoCo và `bootJar` đều qua. JAR có cùng SHA-256 với JAR đã chạy ca archive HTTP. Trong các ca skip ở gate này có 5 ca migration cần catalog riêng (W4–W8) và 6 ca gọi provider thật. Migration W7 và W8 có lượt PASS trên catalog riêng nêu trong hai báo cáo. [Log](../../../../.tmp/w78-qa/final-acceptance-gate.log) · [XML](../../../../.tmp/w78-qa/final-acceptance-build/test-results/test) · [Migration W7](../W7-manual-edit/test-plan-report.md#test-report)
+
+## F02 · Cross-wave API trên cây tích hợp (2026-12-23)
+
+Các lệnh chạy bằng bản sao harness trong `%TEMP%\\edumate-f02-qa`, API `127.0.0.1:18089`, MySQL 8.4 schema `edumate_f02` cô lập. Fixture tài khoản và dữ liệu giả lập tạo qua API; các ca quá khứ dùng SQL điều chỉnh thời điểm trên fixture để kiểm tra, không phải kiểm thử toàn bộ quá trình bằng UI. Archive apply được bật trong runtime thử nghiệm.
+
+- **PASS** `node %TEMP%\\edumate-f02-qa\\w7-version.cjs`: draft, Apply, regenerate và active edit làm draft cũ trả STALE_INPUT.
+- **PARTIAL** `node %TEMP%\\edumate-f02-qa\\w7-api.cjs`: lifecycle revision, busy confirmation/replay/Apply và pin→regenerate giữ allocation/audit PASS; case cạnh tranh revision FAIL `fetch failed` khi chạy song song, chưa retest độc lập.
+- **PASS** `node %TEMP%\\edumate-f02-qa\\w8-finalization.cjs`: check-in, remaining effort, ledger, replay, tuần đóng và từ chối check-in mới. `node %TEMP%\\edumate-f02-qa\\w8-finalization.cjs --verify` sau restart API xác nhận snapshot và ledger version không đổi.
+- **PASS** `node %TEMP%\\edumate-f02-qa\\w8-archive.cjs`: archive và Apply giữ revision lịch sử, ledger, remaining và summary; check-in replay giữ kết quả. Request archive `b1e6d45e-91bc-4938-b9ba-9b1de261d644`.
+- **PASS** `node %TEMP%\\edumate-f02-qa\\checkin-stale.cjs`: check-in thay đổi input, Apply draft cũ trả 409 STALE_PLAN; request check-in `e987fd87-4906-4491-9c7f-b5a86c66bab4`, Apply `985891bf-772f-489b-af1d-e0b2b4bfe8fd`.
+
+Đây là bằng chứng API và SQL fixture; kết quả browser được ghi riêng. Các harness tạm không thuộc sản phẩm.
+
+## F02 · Browser W8 trên cây tích hợp (2026-12-23)
+
+**PASS** `node %TEMP%\\w78-f02-integrated\\w8-browser.cjs`, `NODE_PATH=D:\\CodeLearning\\NoteRepo\\FE\\node_modules`: một chạm, partial, missed, giả lập mất response thực rồi retry cùng key, reload và trang progress; plan 15, request retry `2153e547-6ccf-45b4-84d4-c417959ad338`. Fixture tạo qua API, thời điểm phiên điều chỉnh qua SQL trên MySQL schema cô lập. Lượt đầu FAIL do URL progress cũ trong harness; sửa URL ở bản sao tạm và retest PASS. Bằng chứng là stdout harness; không có log file độc lập.
+
+### Gate backend remediation — các lượt trước retest cuối
+
+- **FAIL** lượt full đầu: thiếu quyền đọc `performance_schema.data_lock_waits` và cạn MySQL connections (max 151, quan sát Threads_connected 152). Đã cấp SELECT cho fixture user và tăng max_connections động lên 400; không sửa test hay restart dữ liệu.
+- **FAIL** lượt full thứ hai: 414 test, 395 PASS, 9 FAIL, 10 skipped; `checkstyleTest` FAIL do thứ tự import. XML được người chạy lưu tại `.tmp/f03-second-gate`. Đã sửa thứ tự import; retest cuối dùng timezone UTC và không chạy lại migration opt-in trên schema đã có dữ liệu. Không coi hai lượt này là PASS.
+
+**PASS retest độc lập W7 API:** hai lượt trước case cạnh tranh FAIL `fetch failed` vì URL cũ 18787 còn hardcode trong case; nguyên nhân được xác định qua source harness, không phải kết luận do tải đồng thời. Sau khi sửa riêng URL bản sao tạm thành 18089, `node %TEMP%\\edumate-f02-qa\\w7-api.cjs` PASS toàn bộ các ca được in; cạnh tranh trả đúng 201 và 409 STALE_REVISION, winner revision 87, request `3d4398ae-42ca-4775-a242-173bf4f46278` và `fa4895ec-9dd8-465f-ac9c-56ef9b5bc364`.
+
+**PASS gate backend cuối:** tại `BE/EduMate/EduMate`, `.\\gradlew.bat checkstyleMain checkstyleTest pmdMain pmdTest test jacocoTestCoverageVerification bootJar --continue`; `DB_URL=jdbc:mysql://127.0.0.1:13319/edumate_test`, `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC`, không đặt `W8_UPGRADE_DB_URL` (upgrade chạy riêng như báo cáo W7). 75 suite, 414 test: 403 PASS, 11 skipped, 0 FAIL; Checkstyle, PMD, JaCoCo verification, bootJar PASS. XML `BE/EduMate/EduMate/build/test-results/test`. PlanningApplyConcurrency 18/18, ArchivePreparation 5/5, ProgressCommand 5/5, PlanningCommand 13/13. Hai gate trước FAIL, 20 và 9 test thất bại tương ứng; XML tại `.tmp/f03-first-gate`, `.tmp/f03-second-gate` trong worktree tích hợp.
+
+11 skip gồm 5 migration opt-in cần catalog riêng (W8 upgrade đã PASS riêng), 6 real-provider opt-in; không xem skip là PASS. `PlanningWorkerIntegrationTest` trong gate cuối bao phủ terminal và provider fallback. SSE run 21 đã nêu ở báo cáo W7; durable GET riêng của run đó NOT RUN.

@@ -12,3 +12,5 @@ Archive và Apply qua API thật, chốt tuần qua restart và bốn thứ tự
 - [AC](W8-progress/acceptance-criteria.md)
 - [Test Plan / Report](W8-progress/test-plan-report.md)
 - [Minor ADR](W8-progress/minor-adr.md)
+
+**Remediation F02–F05 · 2026-12-23:** các kết quả phía trên là baseline trước remediation. Xem [cross-wave API](W8-progress/test-plan-report.md#f02--cross-wave-api-trên-cây-tích-hợp-2026-12-23), [migration tích hợp](W7-manual-edit/test-plan-report.md#f02--kiểm-tra-migration-tích-hợp-2026-12-23) và [AC remediation](W8-progress/acceptance-criteria.md#f03--kiểm-tra-phân-bổ-lịch-sử). Gate cuối đang tổng hợp.

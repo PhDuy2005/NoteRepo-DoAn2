@@ -11,3 +11,7 @@ Cây làm việc trên HEAD `95bb585` cùng các thay đổi W7/W8 chưa commit.
 - Source FE tại `planningApi.ts`, `WeeklyCalendarView.vue` và `SessionCheckInDialog.vue`.
 - XML từng suite ở `BE/EduMate/EduMate/build/test-results/test` sau lượt Gradle liệt kê trong báo cáo. Cây dùng chung có thể ghi đè kết quả này khi chạy suite khác.
 - Lượt QA độc lập dùng MySQL 8.4.13 tại `127.0.0.1:13677` với `edumate_test`, `app_test` và `w78_browser` riêng theo loại kiểm thử. Xem [kết quả tích hợp](test-plan-report.md#kiểm-chứng-tích-hợp-độc-lập), [log datasource](../../../../.tmp/w78-qa/final-be-runtime.log) và [bảng đối chiếu ca kiểm](../../../../.tmp/w78-qa/independent-matrix.md).
+
+## F03 · Evidence remediation
+
+Test tích hợp trên MySQL xác nhận allocation cũ còn trong revision gốc, phiên dời giữ logical ID nhưng mapping planned/eligible chọn ID allocation gốc; phiên dời bị từ chối check-in và không tạo ledger. Đây là kiểm thử với fixture và đồng hồ kiểm soát, không phải bằng chứng browser cho ca lịch sử. [Chi tiết](acceptance-criteria.md#f03--kiểm-tra-phân-bổ-lịch-sử).

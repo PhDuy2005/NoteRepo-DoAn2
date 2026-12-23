@@ -10,3 +10,5 @@ Các ca API và trình duyệt trong phạm vi nghiệm thu PASS. Gate backend c
 - [AC](W7-manual-edit/acceptance-criteria.md)
 - [Test Plan / Report](W7-manual-edit/test-plan-report.md)
 - [Minor ADR](W7-manual-edit/minor-adr.md)
+
+**Remediation F02–F05 · 2026-12-23:** kết quả trước đây ở trên là baseline, không phải gate của cây tích hợp hiện tại. Xem [bằng chứng F02](W7-manual-edit/evidence.md#f02--tích-hợp-main-2026-12-23), [migration](W7-manual-edit/test-plan-report.md#f02--kiểm-tra-migration-tích-hợp-2026-12-23), [cross-wave](W8-progress/test-plan-report.md#f02--cross-wave-api-trên-cây-tích-hợp-2026-12-23), [F05](W7-manual-edit/minor-adr.md#f05--đối-chiếu-quyết-định-còn-mở-2026-12-23). W7-02 và W7-03 vẫn OPEN; gate cuối đang tổng hợp.

@@ -29,8 +29,14 @@ import com.uit.se.doan2.edumate.planning.service.ManualSessionService;
 import com.uit.se.doan2.edumate.planning.service.ManualSessionService.Action;
 import com.uit.se.doan2.edumate.planning.service.ManualSessionService.Input;
 import com.uit.se.doan2.edumate.planning.service.PlanningCommandService;
+import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
 import com.uit.se.doan2.edumate.planning.service.PlanningRunService;
 import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
+import com.uit.se.doan2.edumate.progress.domain.SessionOutcome;
+import com.uit.se.doan2.edumate.progress.service.CheckInInput;
+import com.uit.se.doan2.edumate.progress.service.CheckInService;
+import com.uit.se.doan2.edumate.progress.service.WeeklyProgressReader;
+import com.uit.se.doan2.edumate.progress.service.WeeklyProgressService;
 
 @SpringBootTest(properties = "edumate.planning.worker-enabled=false")
 @ActiveProfiles("test")
@@ -51,6 +57,10 @@ class PlanningCommandIntegrationTest {
     @Autowired PlanningWorkerTransactions worker;
     @Autowired PlanningCommandService commands;
     @Autowired ManualSessionService manual;
+    @Autowired PlanningQueryService queries;
+    @Autowired CheckInService checkIns;
+    @Autowired WeeklyProgressService progress;
+    @Autowired WeeklyProgressReader progressReader;
     @MockitoBean Clock clock;
 
     @DynamicPropertySource
@@ -136,6 +146,57 @@ class PlanningCommandIntegrationTest {
         assertThat(firstAllocation(s.revision())).isEqualTo(row);
         assertThat(firstAllocation(result.revisionId()).start()).isEqualTo(earlier);
         assertThat(firstAllocation(result.revisionId()).logical()).isEqualTo(row.logical());
+        assertThat(jdbc.queryForObject("SELECT remaining_minutes FROM academic_task WHERE owner_id=?",
+                Integer.class, s.owner())).isEqualTo(120);
+    }
+
+    @Test
+    void rescheduledHistoricalSessionKeepsOriginalProgressAndRejectsCheckIn() {
+        var s = setup();
+        commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "f03-apply");
+        var original = firstAllocation(s.revision());
+        when(clock.instant()).thenReturn(original.end());
+        var movedStart = Instant.parse("2026-12-20T10:00:00Z");
+        var movedEnd = movedStart.plusSeconds(1800);
+        var result = manual.edit(s.owner(), s.plan(), s.revision(), original.logical(), match(s.revision()),
+                "f03-move", Action.EDIT, new Input(null, movedStart, movedEnd, null, null, null));
+        em.flush();
+        em.clear();
+        assertThat(firstAllocation(s.revision())).isEqualTo(original);
+        long originalId = jdbc.queryForObject(
+                "SELECT id FROM plan_session WHERE revision_id=? AND logical_session_id=?",
+                Long.class, s.revision(), original.logical());
+        when(clock.instant()).thenReturn(movedStart);
+        var revision = (PlanningQueryService.Revision)
+                queries.revision(s.owner(), s.plan(), result.revisionId()).body();
+        assertThat(revision.sessions()).filteredOn(a -> a.logicalSessionId() == original.logical())
+                .singleElement().satisfies(a -> {
+                    assertThat(a.startAt()).isEqualTo(movedStart);
+                    assertThat(a.checkInEligible()).isFalse();
+                });
+        var input = new CheckInInput(
+                SessionOutcome.COMPLETED, null, null, null);
+        var oldTarget = new CheckInService.Target(
+                s.owner(), s.plan(), s.revision(), original.logical());
+        var newTarget = new CheckInService.Target(
+                s.owner(), s.plan(), result.revisionId(), original.logical());
+        assertThatThrownBy(() -> checkIns.record(oldTarget, match(s.revision()), "f03-old", input))
+                .isInstanceOf(AppException.class).extracting("code").isEqualTo("STALE_REVISION");
+        assertThatThrownBy(() -> checkIns.record(newTarget, match(result.revisionId()), "f03-new", input))
+                .isInstanceOf(AppException.class).extracting("code").isEqualTo("PROTECTED_SESSION");
+        var after = progress.read(s.owner(), LocalDate.of(2026, 12, 14));
+        var snapshot = progressReader.snapshot(s.owner(), s.plan(), result.revisionId(),
+                Instant.parse("2026-12-14T00:00:00Z"), Instant.parse("2026-12-21T00:00:00Z"), movedStart);
+        assertThat(snapshot.plannedAllocations()).containsEntry(original.logical(), originalId);
+        assertThat(snapshot.facts().eligibleAllocations()).containsEntry(original.logical(), originalId);
+        assertThat(after.plannedMinutes()).isEqualTo(120);
+        assertThat(after.eligibleSessionCount()).isEqualTo(2);
+        assertThat(after.missedCount()).isZero();
+        assertThat(after.completionRate()).isZero();
+        assertThat(after.completedCount()).isZero();
+        assertThat(after.actualMinutes()).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM session_check_in WHERE owner_id=?",
+                Long.class, s.owner())).isZero();
         assertThat(jdbc.queryForObject("SELECT remaining_minutes FROM academic_task WHERE owner_id=?",
                 Integer.class, s.owner())).isEqualTo(120);
     }
