@@ -237,3 +237,7 @@ node "$env:TEMP\w78-f02-integrated\historical-browser-fetch.cjs"
 ```
 
 **FAIL khi tự động thao tác form dời lịch**. Các lần thử picker chưa cập nhật đúng bằng harness. Lượt PATCH riêng vào thứ Năm nhận 422 DAILY_CAP. Slot thứ Sáu hợp lệ qua PATCH. Lượt cuối gửi PATCH qua fetch trong trình duyệt và trực tiếp thao tác UI cho check-in. Dùng SQL trên fixture cô lập để dựng lịch sử và mô phỏng giờ trôi trước check-in. Test MySQL dùng clock điều khiển để đối chiếu bất biến lịch sử và ranh giới endAt. Bằng chứng stdout tại `%TEMP%\w78-f02-integrated\historical-browser-fetch-final.log`.
+
+### F01 — Backend CI
+
+Kết quả CI, tái hiện MySQL, đối chiếu 15 test từng lỗi và 11 skip được ghi tại [báo cáo F01 W7](../W7-manual-edit/test-plan-report.md#f01--backend-ci-và-môi-trường-mysql).

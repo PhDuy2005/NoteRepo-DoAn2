@@ -103,3 +103,37 @@ Các lượt trước gate cuối có FAIL khi fixture W7-02 chọn phiên bắt
 ```powershell
 .\gradlew.bat test --tests '*ManualIdempotencyIntegrationTest' --tests '*ManualSessionRulesTest'
 ```
+
+## F01 — Backend CI và môi trường MySQL
+
+**PASS trên feature branch** tại commit `69a2907fa88a5cf97c4f8bc1050449e877ae91c0`: [GitHub Actions 51351431111](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/51351431111) hoàn tất job verify thành công, gồm probe quyền, `./gradlew --no-daemon clean check bootJar` và upload report. Artifact có 435 test: 424 PASS, 11 SKIPPED, 0 FAIL. Đối chiếu ID với [run gốc 51342405462](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/51342405462): 15/15 test từng FAIL nay PASS, tập 11 skip không đổi, không thêm hoặc thiếu ID. [Run baseline merge-ref 51347996757](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/51347996757) cũng FAIL cùng tập test. PR #13 đã merge trước bản sửa; push lên feature branch không cập nhật `main` hay historical head `539bf8c` của PR.
+
+| Kiểm tra | Kết quả | Bằng chứng |
+|---|---|---|
+| Baseline sạch, MySQL 8.4.13 đúng digest, UTC, cổng 13332 | FAIL như dự kiến | 435 test: 409 PASS, 15 FAIL, 11 SKIPPED; `D:/CodeLearning/f01-baseline-exact-utc/output.log` và `test/`. MySQL `max_connections=151`, peak 152 gồm kết nối admin, 13 kết nối bị từ chối. |
+| Targeted năm lớp, MySQL 8.4.9, UTC, cổng 13330 | PASS | 41/41, 0 skip; số test từng lớp theo thứ tự brief 5/19/4/8/5. XML `D:/CodeLearning/f01-targeted-utc/test`; đủ 15 ID từng FAIL. |
+| Full local, MySQL 8.4.9, UTC, cổng 13331 | PASS với giới hạn wrapper | Gradle báo `BUILD SUCCESSFUL in 4m48s`, 76 suite, 424 PASS, 11 skip như baseline, 0 FAIL; Checkstyle, PMD, bootJar và JaCoCo report PASS. Wrapper PowerShell trả 1 do chuyển hướng stderr; không coi đó là exit 0 của wrapper. Peak 41 kết nối, không có lỗi giới hạn kết nối. |
+| Full native MySQL 8.4.13 đúng digest, UTC, cổng 13333 | PASS | Commit `69a2907`, `.\gradlew.bat --no-daemon clean check bootJar` exit 0, BUILD SUCCESSFUL trong 3m24s, 13 task; 435 test: 424 PASS, 11 skip đúng baseline, 0 failure/error; peak 41 kết nối. Log `D:/CodeLearning/f01-reverify.log`, XML `BE/EduMate/EduMate/build/test-results/test`. |
+| JaCoCo verification riêng | PASS | Task trả exit 0, nhưng build không cấu hình ngưỡng coverage; kết quả này không chứng minh đạt ngưỡng coverage. |
+
+Nhóm A: 10 test lock báo `BadSqlGrammarException` bọc `SQLSyntaxErrorException: SELECT command denied` cho `ci_user` trên `performance_schema.data_lock_waits`. Probe chẩn đoán MySQL 8.4.9 ghi 1142/42000. Workflow dùng admin chỉ cấp SELECT trên `data_lock_waits` và `data_locks`, sau đó probe bằng tài khoản test; suite tiếp tục chạy với tài khoản cô lập.
+
+Nhóm B: `Failed to load ApplicationContext` → `Refusing course test startup: cannot verify test datasource` tại `CourseTestDatasourceInitializer.java:27` → `SQLNonTransientConnectionException: Too many connections` khi mở kết nối tại dòng 22; bốn test còn lại gặp Spring context failure threshold. Probe chẩn đoán 8.4.9 ghi 1040/08004; artifact gốc không in mã này. `src/test/resources/spring.properties` giới hạn cache context còn 4 để context cũ và pool được đóng. Không thay đổi kiểm tra an toàn datasource, business logic, assertion hay quality gate.
+
+11 skip baseline gồm năm migration cần catalog upgrade riêng (`ManualSessionMigrationIntegrationTest`, `PlanningMigrationIntegrationTest`, `PlanningRunMigrationIntegrationTest`, `ProgressMigrationIntegrationTest`, `TaskMigrationIntegrationTest`) và sáu provider/native canary/corpus opt-in (`MultiAgentNativeCanaryTest` 1, `PlanningNativeToolCanaryTest` 3, `PlanningProviderCorpusTest` 1, `PlanningProviderTest` 1).
+
+Workflow thay đổi: `.github/workflows/backend-ci.yml`. Baseline và full native chạy từ `BE/EduMate/EduMate` với datasource MySQL test cô lập tại các cổng trong bảng trên:
+
+```powershell
+$env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
+.\gradlew.bat --no-daemon clean check bootJar
+```
+
+Bằng chứng vòng đời pool ở baseline: 16 pool được khởi tạo và chỉ đóng qua JVM shutdown hook; lượt candidate ghi peak 41 kết nối. Các số liệu này củng cố tác động của giới hạn cache context đối với tài nguyên kết nối test.
+
+Các lệnh targeted và JaCoCo tương ứng:
+
+```powershell
+.\gradlew.bat --no-daemon clean test --tests '*ArchivePreparationIntegrationTest' --tests '*PlanningApplyConcurrencyIntegrationTest' --tests '*PlanningQueueConsistencyIntegrationTest' --tests '*PlanningWorkerRaceIntegrationTest' --tests '*TaskApiIntegrationTest'
+.\gradlew.bat --no-daemon jacocoTestCoverageVerification
+```
