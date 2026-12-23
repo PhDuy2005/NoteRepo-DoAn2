@@ -1,0 +1,14 @@
+# W9 · Root Requirements
+
+[Chỉ mục](../W9-replan.md)
+
+| Phạm vi | Yêu cầu và nguồn |
+|---|---|
+| MUST · Kích hoạt và cửa sổ tính toán | Sinh viên có kế hoạch Active yêu cầu replan khi bỏ lỡ phiên hoặc thay đổi lịch bận. Chỉ phân bổ việc còn lại từ giờ máy chủ đến hết tuần theo múi giờ kế hoạch. [UC-09](../../../approved-application-docs/use-case/use-cases.md#uc-09-re-plan-study-schedule) · [FR-REPLAN-001](../../../approved-application-docs/functional-requirement/replanning.md#fr-replan-001) |
+| MUST · Bảo vệ lịch | Giữ chính xác phiên đã bắt đầu, đã check-in và phiên ghim, kể cả ghim tương lai. Khi phiên ghim tương lai vi phạm ràng buộc mới, báo xung đột để sinh viên xử lý. [FR-PLAN-005](../../../approved-application-docs/functional-requirement/planning-generation.md#fr-plan-005) · [W5-01](../W5-planning-foundation/minor-adr.md) |
+| MUST · Phần việc còn lại | Dùng remaining đã ghi nhận; phiên missed hoặc đã qua mà chưa báo cáo vẫn còn việc. Kế thừa reservation liên tuần và ưu tiên deadline gần khi thiếu slot. Phản hồi phần việc chưa xếp và cảnh báo. [UC-09](../../../approved-application-docs/use-case/use-cases.md#uc-09-re-plan-study-schedule) · [BR-PROGRESS](../../../approved-application-docs/business-rule/progress-tracking-rules.md) · [W5-02–05](../W5-planning-foundation/minor-adr.md) · [W8-01–02](../W8-progress/minor-adr.md) |
+| MUST · Diff và xác nhận | Xem phiên thay đổi so với Active gốc trước khi Apply. Apply kiểm lại phiên bản, check-in, lịch rảnh và thời gian thực. Dữ liệu đổi trong khi chạy hoặc duyệt cần làm mới nháp. [API contract](../../../approved-application-docs/system-design/04-api-contract.md) · [Kiến trúc](../../../approved-application-docs/system-design/01-system-architecture.md) |
+| MUST · Lịch sử và thống kê | Giữ allocation có hiệu lực tại lúc bắt đầu và ledger. Phiên được tạo để bù việc có danh tính riêng với phiên quá khứ. Tổng kết đã chốt vẫn đọc snapshot đã lưu. [D-09 §3 và gate W9](../../../approved-application-docs/system-design/decisions/D-09-archive-impact-and-completion-rate.md) · [W7-01 Amendment](../W7-manual-edit/minor-adr.md) |
+| SHOULD · Gợi ý | Hiện banner kèm “Tái lập lịch ngay” khi có từ hai phiên Missed hoặc có lịch bận đột xuất mới trong tuần. Nút dẫn vào luồng xác nhận của sinh viên. Chi tiết vòng đời tín hiệu còn mở. [FR-REPLAN-002](../../../approved-application-docs/functional-requirement/replanning.md#fr-replan-002) · [W9-02](minor-adr.md) |
+
+**Ranh giới.** Kế thừa chính sách W5/W6, hợp đồng chỉnh tay W7 và ghi nhận W8. Correction, re-estimate và restatement thuộc các quyết định hiện hữu. Tự chuyển việc sang tuần sau, bổ sung chiến lược và benchmark so sánh nằm ngoài W9. [Decision register](../../../approved-application-docs/system-design/08-decision-register.md) · [Roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md)
