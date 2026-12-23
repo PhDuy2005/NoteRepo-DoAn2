@@ -17,3 +17,13 @@
 - **F04 · PASS ở kiểm thử frontend:** phân trang task active và archived độc lập, kể cả active rỗng; test kiểm nhiều trang, số trang khác nhau, cả hai rỗng, trùng ID và ánh xạ tên task/course của phiên lịch sử. Kết quả suite cuối được ghi trong test report khi nhận đủ bằng chứng.
 - **F05 · OPEN:** quyết định bắt buộc key cho PATCH/DELETE và chính sách ngoại lệ vẫn chờ owner; [đối chiếu mã, contract, đề xuất và hệ quả](minor-adr.md#f05--đối-chiếu-quyết-định-còn-mở-2026-12-23).
 - Cạnh tranh một winner và rollback: chờ kết quả gate cuối; không suy ra PASS từ baseline.
+
+## Final Remediation · owner duyệt 2026-12-23
+
+| Mục | Kết quả | Kiểm chứng |
+|---|---|---|
+| F03 / W7-01 amendment | PASS trên MySQL | Ca tích hợp kiểm allocation gốc bất biến, ID mới cho replacement và ID cũ cho move tương lai cùng task. W8 kiểm eligibility, ledger, replay, remaining và D-09. [AC W8](../W8-progress/acceptance-criteria.md#final-remediation--owner-duyệt-2026-12-23). |
+| W7-02 | PASS | API thật bảo toàn envelope khi thiếu/sai key trên ba route. MySQL kiểm replay sau commit, conflict theo payload/If-Match/method và rollback sau flush receipt. API thật kiểm chính xác một revision, receipt và audit dưới cạnh tranh. |
+| W7-03 | PASS | Unit kiểm nghỉ 14/15 phút và vi phạm cứng dù có override. API thật kiểm busy challenge và xác nhận bằng fingerprint có audit. |
+
+[Lệnh và bằng chứng](test-plan-report.md#final-remediation--owner-duyệt-2026-12-23)

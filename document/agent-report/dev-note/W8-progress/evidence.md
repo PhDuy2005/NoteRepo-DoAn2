@@ -15,3 +15,7 @@ Cây làm việc trên HEAD `95bb585` cùng các thay đổi W7/W8 chưa commit.
 ## F03 · Evidence remediation
 
 Test tích hợp trên MySQL xác nhận allocation cũ còn trong revision gốc, phiên dời giữ logical ID nhưng mapping planned/eligible chọn ID allocation gốc; phiên dời bị từ chối check-in và không tạo ledger. Đây là kiểm thử với fixture và đồng hồ kiểm soát, không phải bằng chứng browser cho ca lịch sử. [Chi tiết](acceptance-criteria.md#f03--kiểm-tra-phân-bổ-lịch-sử).
+
+## Final Remediation · owner duyệt 2026-12-23
+
+[PlanningCommandIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningCommandIntegrationTest.java) dùng MySQL và clock cố định để đối chiếu allocation gốc trước/sau, thay đổi thời gian, eligibility, ID và allocation ledger, một credit khi replay và ranh giới endAt của D-09. Ca riêng kiểm dời phiên chưa bắt đầu cùng task giữ ID. [Kết quả MySQL và browser](test-plan-report.md#final-remediation--owner-duyệt-2026-12-23).

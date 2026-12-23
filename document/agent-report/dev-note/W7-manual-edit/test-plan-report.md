@@ -61,3 +61,45 @@ FE `http://127.0.0.1:15173` dùng API thật `http://127.0.0.1:18089`; fixture r
 **PASS gate frontend cuối:** Vitest 262/262 test trên 34 file, gồm 4 test F04; `npm.cmd run type-check` PASS; `npm.cmd run build` PASS.
 
 Lệnh FE tại `FE`: `npm.cmd test -- --maxWorkers=2` PASS 262/262; `npm.cmd test -- --maxWorkers=2 src/views/WeeklyCalendarPagination.spec.ts` PASS 4/4 trước tinh chỉnh fixture archived course; phiên bản test cuối được chạy trong full suite 4/4.
+
+## Final Remediation · owner duyệt 2026-12-23
+
+### Frontend
+
+| Kiểm tra | Kết quả | Lệnh từ FE và bằng chứng |
+|---|---|---|
+| Vitest đầy đủ | PASS | `npm.cmd test -- --maxWorkers=2` trả 0, 34 file và 262 test PASS, không có skip. Phiên chạy 13344. |
+| Type-check | PASS | `npm.cmd run type-check` trả 0, phiên chạy 50560. |
+| Production build | PASS | `npm.cmd run build` trả 0, phiên chạy 50560. |
+
+FE sẵn có gửi Idempotency-Key trên POST, PATCH và DELETE, giữ key khi retry lỗi mạng hoặc 5xx, và đọc lại revision sau mutation. Không cần thay đổi FE cho hợp đồng lần này.
+
+### MySQL và backend
+
+Chạy từ `BE/EduMate/EduMate` với `DB_URL=jdbc:mysql://127.0.0.1:13319/edumate_test` và `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC`. Credentials lấy từ cấu hình test cục bộ. Các URL nâng cấp opt-in không đặt trong lượt full suite.
+
+```powershell
+.\gradlew.bat bootJar checkstyleMain checkstyleTest pmdMain pmdTest test jacocoTestCoverageVerification --continue
+```
+
+| Kiểm tra | Kết quả | Bằng chứng |
+|---|---|---|
+| Full backend suite | PASS | XML trong `build/test-results/test` có 76 suite, 424 PASS, 11 skip có sẵn, 0 FAIL. Năm ca nâng cấp cần schema opt-in và sáu ca provider/native canary/corpus cần cấu hình ngoài. |
+| Checkstyle, PMD, JaCoCo verification, bootJar | PASS | Cả main và test qua Checkstyle và PMD. Lệnh Gradle trên trả 0. |
+| W7-02 trên MySQL | PASS | `ManualIdempotencyIntegrationTest` 19/19 trong lượt full gate, gồm 5 ca mới. Kiểm key thiếu/trống/quá dài, replay ba thao tác, đổi payload/If-Match/method, cạnh tranh cùng key và lỗi sau flush receipt. |
+| W7-03 validator | PASS | `ManualSessionRulesTest` 2/2 trong lượt full gate. Kiểm nghỉ 14/15 phút, overlap một phút, deadline, cap và effort dù có override giờ bận. |
+| F03 trên MySQL | PASS | `PlanningCommandIntegrationTest` 14/14 trong lượt full gate, gồm hai ca lịch sử/phiên tương lai. Xem [đối chiếu D-09](../W8-progress/test-plan-report.md#final-remediation--owner-duyệt-2026-12-23). |
+
+Các lượt trước gate cuối có FAIL khi fixture W7-02 chọn phiên bắt đầu đúng giờ kiểm thử nên bị bảo vệ, và khi đọc sai kiểu timestamp của MySQL. Sửa fixture rồi chạy lại. Các lượt F03 đầu cũng phát hiện candidate chưa cấp ID mới và PMD báo complexity. Sau khi chuyển việc chọn ID sang bước chuẩn bị candidate và giảm complexity, lượt targeted và full gate đều PASS.
+
+### W7-02/W7-03 qua API thật
+
+**PASS**. Chạy `node "$env:TEMP\edumate-f02-qa\w702-api.cjs"` với JAR cuối tại `127.0.0.1:18089`, MySQL `127.0.0.1:13319/edumate_f02` và tài khoản giả lập. POST, PATCH và DELETE với command hợp lệ trả 400 `VALIDATION_FAILED` trong envelope khi thiếu key, key trống hoặc dài 129 ký tự. Busy overlap trả 409 `BUSY_CONFLICT` trước khi có xác nhận fingerprint. Hai POST xác nhận cùng fingerprint và key gửi đồng thời trả cùng receipt, chỉ tạo một revision, một receipt và một audit. Plan 26, revision 97, request `01eabf99-50d3-4ff1-b47b-9a21eeb61584` và `c2a7df95-14e9-4bb3-9fae-6792ac75aeb3`. Harness dùng SELECT kiểm đếm dữ liệu sau commit. Lượt đầu FAIL ở đăng nhập với lỗi lock khi hai harness cùng khởi tạo fixture. Retest tuần tự PASS.
+
+### Targeted W7-02/W7-03 trên MySQL
+
+**PASS 21/21**, 0 skip. Cùng datasource và timezone như full gate. XML full gate đã được sao lưu vào `%TEMP%\edumate-w702-full-xml` trước lượt targeted. XML tại `build/test-results/test` sau lượt targeted gồm 19 ca idempotency và 2 ca validator.
+
+```powershell
+.\gradlew.bat test --tests '*ManualIdempotencyIntegrationTest' --tests '*ManualSessionRulesTest'
+```

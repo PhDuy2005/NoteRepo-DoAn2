@@ -21,3 +21,7 @@
 - Credit, cập nhật task, ledger, input version và command receipt cùng transaction. Ledger giữ actual và ước lượng còn lại để tham khảo. Draft cũ được đánh dấu stale qua input version. Lịch tuần chỉ hiển thị thao tác cho allocation có `checkInEligible`.
 - GET progress trả số liệu tới `asOf`. D-09 lấy allocation có hiệu lực lúc bắt đầu và chỉ đếm phiên đã kết thúc. Planned minutes gồm lịch sử đã bắt đầu và tương lai của Active, tính một lần mỗi logical ID. Actual tính báo cáo tới cutoff, kể cả khi allocation chưa kết thúc.
 - Job định kỳ chốt tại biên thứ Hai theo timezone hồ sơ. GET có thể ghi cùng snapshot nếu đến biên trước lượt job, qua khóa owner và unique theo plan. Từ biên chốt đã từ chối ghi mới, kể cả lúc snapshot chưa được tạo. Tuần có snapshot trả lại dữ liệu lưu. `ledgerVersion` là phiên bản ledger theo owner tại cutoff. Chưa có thao tác restatement.
+
+## Tích hợp amendment W7-01
+
+Logical ID của phiên thay thế độc lập với phiên gốc. W8 dùng projection và ledger hiện có để chọn allocation có hiệu lực tại startAt và quy credit. D-09 đếm hai phiên ở hai mốc endAt. Khi vừa dời, phút kế hoạch đã chứa bản thay thế trong Active nhưng mẫu số chỉ chứa phiên gốc cho đến khi bản thay thế kết thúc.

@@ -1,6 +1,6 @@
 # W7 · Chỉnh lịch thủ công và ghim phiên
 
-**APPROVED · 2026-12-22** — Owner duyệt kế hoạch W7 và W8 qua phản hồi “approved” trong cuộc trao đổi lập plan. W7-01 được owner duyệt ngày 2026-12-23. W7-02 và W7-03 trong [Minor ADR](W7-manual-edit/minor-adr.md) vẫn **OPEN**. Xem trạng thái triển khai và kiểm thử ở [dev-note W7](../dev-note/W7-manual-edit.md).
+**APPROVED · 2026-12-22** — Owner duyệt kế hoạch W7 và W8 qua phản hồi “approved” trong cuộc trao đổi lập plan. Ngày 2026-12-23, owner duyệt W7-01, sau đó duyệt amendment F03 Option B, W7-02 và W7-03 trong [Minor ADR](W7-manual-edit/minor-adr.md). Xem trạng thái triển khai và kiểm thử ở [dev-note W7](../dev-note/W7-manual-edit.md).
 
 Sinh viên chỉnh Draft hoặc Active trên lịch tuần, xác nhận trùng giờ bận và xem lại lịch sử. W7 không ghi tiến độ.
 

@@ -16,4 +16,12 @@
 
 **PASS có phạm vi:** test `PlanningCommandIntegrationTest.rescheduledHistoricalSessionKeepsOriginalProgressAndRejectsCheckIn` xác nhận revision gốc bất biến; phiên dời giữ logical ID, allocation mới không đủ điều kiện check-in tại thời điểm bắt đầu; backend từ chối revision cũ STALE_REVISION và allocation dời PROTECTED_SESSION. Mapping planned và eligible trỏ allocation gốc, ledger không phát sinh và remaining giữ 120 phút; tại thời điểm phiên dời bắt đầu plannedMinutes là 120 và eligibleSessionCount là 2. [Lệnh và kết quả](../W7-manual-edit/test-plan-report.md#f02--kiểm-tra-migration-tích-hợp-2026-12-23).
 
-Hành vi này theo W7-01 đã duyệt: giữ identity và tránh check-in hồi tố sai. Nếu muốn cho phép check-in lần dời thì cần owner quyết định thay đổi semantics: tạo logical ID mới giữ sự kiện tách biệt nhưng thay đổi identity và mẫu số; giữ ID nhưng thay quy tắc chọn allocation cần giải quyết lịch sử và chống ghi credit hai lần. Chưa có phê duyệt cho thay đổi này.
+Hành vi này theo W7-01 đã duyệt: giữ identity và tránh check-in hồi tố sai. Nếu muốn cho phép check-in lần dời thì cần owner quyết định thay đổi semantics: tạo logical ID mới giữ sự kiện tách biệt nhưng thay đổi identity và mẫu số; giữ ID nhưng thay quy tắc chọn allocation cần giải quyết lịch sử và chống ghi credit hai lần. Kết quả trên phản ánh baseline 420399d trước amendment. Owner sau đó chọn Option B ngày 2026-12-23.
+
+## Final Remediation · owner duyệt 2026-12-23
+
+- **F03 · PASS trên MySQL.** Lịch sử giữ nguyên allocation và thời gian gốc, revision Active mới chỉ chứa replacement với ID riêng. Trước startAt, check-in bị từ chối. Tại startAt, check-in ghi đúng allocation thay thế, replay trả receipt gốc và chỉ có một ledger. Remaining 120 → 120 sau dời, 120 → 90 sau check-in và vẫn 90 khi replay.
+- **D-09 · PASS trên MySQL.** Fixture có 150 phút kế hoạch trước và sau khi replacement kết thúc. Mẫu số tăng từ 2 lên 3 tại endAt, completed từ 0 lên 1, tỷ lệ 1/3, missed bằng 0. Snapshot trước endAt có ID allocation gốc và ID replacement trong phút kế hoạch, nhưng chỉ allocation gốc trong mẫu số.
+- **Phiên tương lai · PASS trên MySQL.** Dời phiên chưa bắt đầu với cùng task giữ logical ID. [Báo cáo chạy](test-plan-report.md#final-remediation--owner-duyệt-2026-12-23).
+
+- **Browser và API thật · PASS cho PATCH và check-in.** PATCH từ browser context tạo revision 117 với logical ID 273. Nút Hoàn thành ghi 201 cho ID đó. Harness chưa xác minh thao tác picker của form dời lịch. [Chi tiết và giới hạn fixture](test-plan-report.md#f03-dời-lịch-và-check-in-qua-api-thật-từ-trình-duyệt).

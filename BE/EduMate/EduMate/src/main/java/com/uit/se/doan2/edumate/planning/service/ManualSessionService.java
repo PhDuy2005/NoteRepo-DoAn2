@@ -85,25 +85,19 @@ public class ManualSessionService {
         checkRequest(command);
         var profile = profiles.findByOwnerForUpdate(owner).orElseThrow(ManualSessionService::missing);
         String hash = PlanningCommandService.hash(mapper.writeValueAsString(command));
-        if (key != null) {
-            var replay = commands.replay(owner, OPERATION, key, hash, Result.class);
-            if (replay != null) {
-                return replay;
-            }
+        var replay = commands.replay(owner, OPERATION, key, hash, Result.class);
+        if (replay != null) {
+            return replay;
         }
         var base = loadBase(owner, profile.getInputVersion(), command);
         var prepared = prepare(owner, profile, base, command);
         var result = publisher.publish(owner, profile, base, command.action(), prepared);
-        if (key != null) {
-            commands.save(owner, OPERATION, key, hash, (short) (action == Action.ADD ? 201 : 200), result);
-        }
+        commands.save(owner, OPERATION, key, hash, (short) (action == Action.ADD ? 201 : 200), result);
         return result;
     }
 
     private static void checkRequest(Command command) {
-        if (command.action() == Action.ADD || command.key() != null || confirmed(command.input())) {
-            PlanningCommandService.requireKey(command.key());
-        }
+        PlanningCommandService.requireKey(command.key());
         if (command.match() == null) {
             throw new AppException(HttpStatus.PRECONDITION_REQUIRED, "PRECONDITION_REQUIRED",
                     "Thiếu phiên bản lịch cần chỉnh.");
@@ -151,6 +145,7 @@ public class ManualSessionService {
                 : candidate(owner, current, command.input(), command.action());
         checkPinned(current, changed);
         checkTime(changed, historical, now);
+        changed = replacementIfRescheduled(changed, historical, now);
         var candidates = new ArrayList<Candidate>();
         rows.stream().filter(row -> !row.getLogicalSessionId().equals(command.logicalId()))
                 .map(Candidate::copy).forEach(candidates::add);
@@ -168,6 +163,14 @@ public class ManualSessionService {
                 : validator.conflicts(busy, changed, snapshot.zone());
         String fingerprint = checkConfirmation(owner, profile.getInputVersion(), command, changed, conflicts);
         return new Prepared(candidates, changed, now, validation, conflicts, fingerprint);
+    }
+
+    private static Candidate replacementIfRescheduled(Candidate changed, boolean historical, Instant now) {
+        if (historical && changed != null && changed.start().isAfter(now)) {
+            return new Candidate(NEW_LOGICAL_ID, changed.taskId(), changed.start(), changed.end(),
+                    changed.pinned(), null);
+        }
+        return changed;
     }
 
     private PlanningSnapshotService.Result snapshot(long owner, LocalDate week) {

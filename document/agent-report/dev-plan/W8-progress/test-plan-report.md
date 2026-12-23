@@ -15,6 +15,8 @@ Theo [chiến lược kiểm thử](../../../approved-application-docs/system-de
 - TX → AC-X. Nâng V2 có user và V10 có lịch lên latest. Kiểm FK, lịch sử và dữ liệu cũ. Đổi owner trên từng ID qua API và service, kỳ vọng 404. Thiếu If-Match trả 428, revision cũ trả 409. Review repository interface và transaction boundary.
 - TX → AC-X. Dùng hai kết nối và barrier cho check-in đối đầu Apply hoặc sửa active ở biên startAt. Nếu check-in thắng, draft stale và phiên được bảo vệ. Nếu revision đổi trước, lệnh mới trên revision cũ bị từ chối. Kiểm cả hai thứ tự, không có ledger mồ côi hoặc credit lặp.
 
+- T1/T3/T4/T5 bổ sung theo F03 Option B. Đối chiếu immutable history, ID và allocation thực hiện, mẫu số và phút kế hoạch trước và sau endAt của phiên thay thế, remaining sau dời và sau check-in. Kiểm replay một credit và một ledger, không tạo MISSED cho phiên gốc.
+
 Lệnh dự kiến từ root trên môi trường test tách biệt, chạy từng lệnh và lưu log riêng.
 
 ```powershell

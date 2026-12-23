@@ -185,3 +185,55 @@ Các lệnh chạy bằng bản sao harness trong `%TEMP%\\edumate-f02-qa`, API 
 **PASS gate backend cuối:** tại `BE/EduMate/EduMate`, `.\\gradlew.bat checkstyleMain checkstyleTest pmdMain pmdTest test jacocoTestCoverageVerification bootJar --continue`; `DB_URL=jdbc:mysql://127.0.0.1:13319/edumate_test`, `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC`, không đặt `W8_UPGRADE_DB_URL` (upgrade chạy riêng như báo cáo W7). 75 suite, 414 test: 403 PASS, 11 skipped, 0 FAIL; Checkstyle, PMD, JaCoCo verification, bootJar PASS. XML `BE/EduMate/EduMate/build/test-results/test`. PlanningApplyConcurrency 18/18, ArchivePreparation 5/5, ProgressCommand 5/5, PlanningCommand 13/13. Hai gate trước FAIL, 20 và 9 test thất bại tương ứng; XML tại `.tmp/f03-first-gate`, `.tmp/f03-second-gate` trong worktree tích hợp.
 
 11 skip gồm 5 migration opt-in cần catalog riêng (W8 upgrade đã PASS riêng), 6 real-provider opt-in; không xem skip là PASS. `PlanningWorkerIntegrationTest` trong gate cuối bao phủ terminal và provider fallback. SSE run 21 đã nêu ở báo cáo W7; durable GET riêng của run đó NOT RUN.
+
+## Final Remediation · owner duyệt 2026-12-23
+
+Xem [gate frontend và backend](../W7-manual-edit/test-plan-report.md#final-remediation--owner-duyệt-2026-12-23) cho cùng cây mã. Phần dưới ghi riêng luồng W6–W8 và kiểm F03 trên API, trình duyệt và MySQL.
+
+### F03 trên MySQL
+
+**PASS**. Hai ca `rescheduledHistoricalSessionCreatesIndependentCheckInAndProgress` và `futureRescheduleKeepsLogicalIdentity` qua lượt targeted và qua full gate. So sánh original allocation trước/sau, ID gốc và mới, eligibility và mã lỗi trước startAt, ledger attribution, replay, remaining và summary ở endAt. [AC và giá trị quan sát](acceptance-criteria.md#final-remediation--owner-duyệt-2026-12-23).
+
+Lệnh targeted từ `BE/EduMate/EduMate`, với cùng datasource và timezone như full gate.
+
+```powershell
+.\gradlew.bat test --tests '*PlanningCommandIntegrationTest.rescheduledHistoricalSessionCreatesIndependentCheckInAndProgress' --tests '*PlanningCommandIntegrationTest.futureRescheduleKeepsLogicalIdentity'
+```
+
+### W6 Generate/Apply qua trình duyệt
+
+**PASS**. Trên runtime JAR cuối, route `/planner` gửi POST planning-runs, nhận SSE thật HTTP 200 `text/event-stream` tại run 36, hiển thị Draft 98, Apply và reload đọc Active 98. Tuần fixture `2026-12-28`, viewport 1366 × 900.
+
+```powershell
+$env:W6_SSE_FIXTURE_UI = 'http://127.0.0.1:15173'
+$env:W6_SSE_FIXTURE_API = 'http://127.0.0.1:18089'
+node "$env:TEMP\w78-f02-integrated\w6.cjs"
+```
+
+Bằng chứng stdout tại `%TEMP%\w78-f02-integrated\w6-new-final-retry.log`.
+
+### W7 manual editing và W8 progress qua trình duyệt
+
+| Ca | Kết quả | Bằng chứng |
+|---|---|---|
+| W7 ghim và revision history | PASS | Calendar ghi mutation với key, reload và đọc đúng Active 100. Browser và history API đọc revision gốc 99. Request `55b55f2a-6eac-4eb5-a12d-4bff18d6a865`. |
+| W8 ghi và đọc progress | PASS | Plan 29, browser kiểm hoàn thành một chạm, partial, missed, làm rơi phản hồi thật sau commit, retry cùng key và reload tổng kết. Request retry `e5ec6701-3a2a-4af9-bf7d-76ad54fe31fb`. |
+
+```powershell
+$env:NODE_PATH = 'D:\CodeLearning\NoteRepo\FE\node_modules'
+node "$env:TEMP\w78-f02-integrated\w7-browser.cjs"
+node "$env:TEMP\w78-f02-integrated\w8-browser.cjs"
+```
+
+Bằng chứng stdout trong `%TEMP%\w78-f02-integrated\w7-new-final.log` và `w8-new-final.log`.
+
+### F03 dời lịch và check-in qua API thật từ trình duyệt
+
+**PASS**. Dùng JAR cuối tại `127.0.0.1:18089`, FE tại `127.0.0.1:15173` và MySQL test riêng. Tạo và Apply qua API. Playwright gửi PATCH thật từ browser context và dùng nút Hoàn thành trên lịch để tạo check-in COMPLETED HTTP 201. Plan 38, run 47, revision 116 → 117, logical ID 267 → 273. Revision 116 vẫn chứa phiên gốc, phiên 273 chuyển từ chưa đủ điều kiện sang đủ điều kiện. PATCH request `2dfac13f-0790-4388-9f78-d108fc92af80`, check-in request `366d4298-3672-4686-a74b-8fa1b1df7ae3`. Tổng kết API có planned 360, actual 30, eligible 2, completed 1, ledgerVersion 1.
+
+```powershell
+$env:NODE_PATH = 'D:\CodeLearning\NoteRepo\FE\node_modules'
+node "$env:TEMP\w78-f02-integrated\historical-browser-fetch.cjs"
+```
+
+**FAIL khi tự động thao tác form dời lịch**. Các lần thử picker chưa cập nhật đúng bằng harness. Lượt PATCH riêng vào thứ Năm nhận 422 DAILY_CAP. Slot thứ Sáu hợp lệ qua PATCH. Lượt cuối gửi PATCH qua fetch trong trình duyệt và trực tiếp thao tác UI cho check-in. Dùng SQL trên fixture cô lập để dựng lịch sử và mô phỏng giờ trôi trước check-in. Test MySQL dùng clock điều khiển để đối chiếu bất biến lịch sử và ranh giới endAt. Bằng chứng stdout tại `%TEMP%\w78-f02-integrated\historical-browser-fetch-final.log`.

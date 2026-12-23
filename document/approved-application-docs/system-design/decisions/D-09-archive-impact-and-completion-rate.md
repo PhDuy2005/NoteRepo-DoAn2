@@ -35,6 +35,8 @@ Tính summary tuần đã chốt theo khoảng tuần và `asOf` của summary �
 - `completionRate = N / D`; nếu `D = 0` thì trả null.
 - Summary tuần đã chốt lưu snapshot và ledger version; không tính lại từ active revision mới nhất. Nếu sau này cho phép check-in trễ hoặc chỉnh sửa, cần chính sách đã duyệt riêng và thao tác restatement có version tường minh.
 
+**Áp dụng amendment W7-01 · F03 Option B (owner duyệt 2026-12-23).** Khi dời phiên đã kết thúc, chưa check-in sang tương lai, giữ allocation gốc trong revision lịch sử và trong D. Allocation thay thế mang logical ID mới, được check-in theo điều kiện thông thường và vào D độc lập tại endAt của nó. Tổng phút kế hoạch gồm cả hai allocation ngay khi bản thay thế có hiệu lực. Dời lịch không sinh MISSED, ledger hay credit, và không đổi remaining effort. Check-in phiên thay thế ghi credit một lần dựa trên allocation thay thế. Dời phiên chưa bắt đầu mà giữ nguyên task tiếp tục dùng cùng logical ID. Xem [quyết định W7](../08-decision-register.md#w7-owner-decisions-and-w7-01-amendment--2026-12-23).
+
 **Ví dụ:** hai session hoàn thành, một session quá khứ MISSED và hai session tương lai cho tỷ lệ `2 / 3`; các session tương lai không được tính.
 
 Quyết định này không xác định việc có được sửa/chỉnh check-in đã commit hay không. Phần đó tiếp tục theo D-04 và cần owner phê duyệt riêng.

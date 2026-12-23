@@ -151,10 +151,12 @@ class PlanningCommandIntegrationTest {
     }
 
     @Test
-    void rescheduledHistoricalSessionKeepsOriginalProgressAndRejectsCheckIn() {
+    void rescheduledHistoricalSessionCreatesIndependentCheckInAndProgress() {
         var s = setup();
         commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "f03-apply");
         var original = firstAllocation(s.revision());
+        var historicalRow = jdbc.queryForMap("SELECT id,task_id,start_at,end_at,pinned FROM plan_session "
+                + "WHERE revision_id=? AND logical_session_id=?", s.revision(), original.logical());
         when(clock.instant()).thenReturn(original.end());
         var movedStart = Instant.parse("2026-12-20T10:00:00Z");
         var movedEnd = movedStart.plusSeconds(1800);
@@ -163,42 +165,75 @@ class PlanningCommandIntegrationTest {
         em.flush();
         em.clear();
         assertThat(firstAllocation(s.revision())).isEqualTo(original);
+        assertThat(jdbc.queryForMap("SELECT id,task_id,start_at,end_at,pinned FROM plan_session "
+                + "WHERE revision_id=? AND logical_session_id=?", s.revision(), original.logical()))
+                .isEqualTo(historicalRow);
         long originalId = jdbc.queryForObject(
                 "SELECT id FROM plan_session WHERE revision_id=? AND logical_session_id=?",
                 Long.class, s.revision(), original.logical());
-        when(clock.instant()).thenReturn(movedStart);
-        var revision = (PlanningQueryService.Revision)
-                queries.revision(s.owner(), s.plan(), result.revisionId()).body();
-        assertThat(revision.sessions()).filteredOn(a -> a.logicalSessionId() == original.logical())
-                .singleElement().satisfies(a -> {
-                    assertThat(a.startAt()).isEqualTo(movedStart);
-                    assertThat(a.checkInEligible()).isFalse();
-                });
-        var input = new CheckInInput(
-                SessionOutcome.COMPLETED, null, null, null);
-        var oldTarget = new CheckInService.Target(
-                s.owner(), s.plan(), s.revision(), original.logical());
-        var newTarget = new CheckInService.Target(
-                s.owner(), s.plan(), result.revisionId(), original.logical());
-        assertThatThrownBy(() -> checkIns.record(oldTarget, match(s.revision()), "f03-old", input))
-                .isInstanceOf(AppException.class).extracting("code").isEqualTo("STALE_REVISION");
-        assertThatThrownBy(() -> checkIns.record(newTarget, match(result.revisionId()), "f03-new", input))
-                .isInstanceOf(AppException.class).extracting("code").isEqualTo("PROTECTED_SESSION");
-        var after = progress.read(s.owner(), LocalDate.of(2026, 12, 14));
-        var snapshot = progressReader.snapshot(s.owner(), s.plan(), result.revisionId(),
-                Instant.parse("2026-12-14T00:00:00Z"), Instant.parse("2026-12-21T00:00:00Z"), movedStart);
-        assertThat(snapshot.plannedAllocations()).containsEntry(original.logical(), originalId);
-        assertThat(snapshot.facts().eligibleAllocations()).containsEntry(original.logical(), originalId);
-        assertThat(after.plannedMinutes()).isEqualTo(120);
-        assertThat(after.eligibleSessionCount()).isEqualTo(2);
-        assertThat(after.missedCount()).isZero();
-        assertThat(after.completionRate()).isZero();
-        assertThat(after.completedCount()).isZero();
-        assertThat(after.actualMinutes()).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM session_check_in WHERE owner_id=?",
-                Long.class, s.owner())).isZero();
+        var revision = (PlanningQueryService.Revision) queries.revision(
+                s.owner(), s.plan(), result.revisionId()).body();
+        var replacement = revision.sessions().stream().filter(a -> a.startAt().equals(movedStart))
+                .findFirst().orElseThrow();
+        assertThat(replacement.logicalSessionId()).isNotEqualTo(original.logical());
+        assertThat(revision.sessions()).noneMatch(a -> a.logicalSessionId() == original.logical());
+        assertThat(replacement.checkInEligible()).isFalse();
         assertThat(jdbc.queryForObject("SELECT remaining_minutes FROM academic_task WHERE owner_id=?",
                 Integer.class, s.owner())).isEqualTo(120);
+        var input = new CheckInInput(SessionOutcome.COMPLETED, null, null, null);
+        var oldTarget = new CheckInService.Target(s.owner(), s.plan(), s.revision(), original.logical());
+        var newTarget = new CheckInService.Target(
+                s.owner(), s.plan(), result.revisionId(), replacement.logicalSessionId());
+        assertThatThrownBy(() -> checkIns.record(oldTarget, match(s.revision()), "f03-old", input))
+                .isInstanceOf(AppException.class).extracting("code").isEqualTo("STALE_REVISION");
+        assertThatThrownBy(() -> checkIns.record(newTarget, match(result.revisionId()), "f03-early", input))
+                .isInstanceOf(AppException.class).extracting("code").isEqualTo("INVALID_SESSION");
+        when(clock.instant()).thenReturn(movedStart);
+        var current = (PlanningQueryService.Revision) queries.revision(s.owner(), s.plan(), result.revisionId()).body();
+        assertThat(current.sessions()).filteredOn(a -> a.logicalSessionId() == replacement.logicalSessionId())
+                .singleElement().satisfies(a -> assertThat(a.checkInEligible()).isTrue());
+        var receipt = checkIns.record(newTarget, match(result.revisionId()), "f03-new", input);
+        assertThat(checkIns.record(newTarget, match(result.revisionId()), "f03-new", input)).isEqualTo(receipt);
+        assertThat(receipt.remainingAfter()).isEqualTo(90);
+        assertThat(jdbc.queryForObject("SELECT executed_allocation_id FROM session_check_in WHERE owner_id=?",
+                Long.class, s.owner())).isEqualTo(replacement.allocationId());
+        var snapshot = progressReader.snapshot(s.owner(), s.plan(), result.revisionId(),
+                Instant.parse("2026-12-14T00:00:00Z"), Instant.parse("2026-12-21T00:00:00Z"), movedStart);
+        assertThat(snapshot.plannedAllocations()).containsEntry(original.logical(), originalId)
+                .containsEntry(replacement.logicalSessionId(), replacement.allocationId());
+        assertThat(snapshot.facts().eligibleAllocations()).containsEntry(original.logical(), originalId)
+                .doesNotContainKey(replacement.logicalSessionId());
+        var beforeEnd = progress.read(s.owner(), LocalDate.of(2026, 12, 14));
+        assertThat(beforeEnd.plannedMinutes()).isEqualTo(150);
+        assertThat(beforeEnd.eligibleSessionCount()).isEqualTo(2);
+        assertThat(beforeEnd.completedCount()).isZero();
+        when(clock.instant()).thenReturn(movedEnd);
+        var afterEnd = progress.read(s.owner(), LocalDate.of(2026, 12, 14));
+        assertThat(afterEnd.plannedMinutes()).isEqualTo(150);
+        assertThat(afterEnd.eligibleSessionCount()).isEqualTo(3);
+        assertThat(afterEnd.completedCount()).isEqualTo(1);
+        assertThat(afterEnd.completionRate()).isEqualTo(1.0 / 3);
+        assertThat(afterEnd.missedCount()).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM session_check_in WHERE owner_id=?",
+                Long.class, s.owner())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT remaining_minutes FROM academic_task WHERE owner_id=?",
+                Integer.class, s.owner())).isEqualTo(90);
+    }
+
+    @Test
+    void futureRescheduleKeepsLogicalIdentity() {
+        var s = setup();
+        commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "f03-future-apply");
+        var original = firstAllocation(s.revision());
+        when(clock.instant()).thenReturn(original.start().minusSeconds(60));
+        var movedStart = Instant.parse("2026-12-20T10:00:00Z");
+        var result = manual.edit(s.owner(), s.plan(), s.revision(), original.logical(), match(s.revision()),
+                "f03-future-move", Action.EDIT,
+                new Input(null, movedStart, movedStart.plusSeconds(1800), null, null, null));
+        var revision = (PlanningQueryService.Revision) queries.revision(
+                s.owner(), s.plan(), result.revisionId()).body();
+        assertThat(revision.sessions()).filteredOn(a -> a.startAt().equals(movedStart))
+                .singleElement().satisfies(a -> assertThat(a.logicalSessionId()).isEqualTo(original.logical()));
     }
 
     @Test

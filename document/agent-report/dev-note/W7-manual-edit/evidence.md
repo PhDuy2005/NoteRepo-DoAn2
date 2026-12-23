@@ -10,3 +10,9 @@
 ## F02 · Tích hợp main 2026-12-23
 
 Fetch origin/main tại `9fd9cd24667be07e47aaec15301f428cf4af2ce9` và feature tại `a99d7aa901a48e1f1448459069909fded3bea509`. Merge không conflict tại `5df00fd1ea7dd182784e480f10cc6c1c5b2de8f8`; `git diff --name-status a99d7aa 5df00fd` rỗng: merge cập nhật topology, nội dung đã chứa W6 trước đó. V11–V14 hiện diện; kiểm thử nâng cấp và regression trên cây tích hợp được báo riêng trong test report, không suy ra PASS từ việc merge. Không sửa migration đã phát hành.
+
+## Final Remediation · owner duyệt 2026-12-23
+
+- [ManualSessionService](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/ManualSessionService.java) chọn ID mới trước validation cho phiên lịch sử dời sang tương lai. Cơ chế publish và validator sẵn có áp dụng cho candidate thay thế. Đọc và ghi dữ liệu tiếp tục qua repository và service transaction.
+- [ManualIdempotencyIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ManualIdempotencyIntegrationTest.java) kiểm required key, replay, xung đột payload/precondition/method, cạnh tranh và rollback receipt sau flush. [Báo cáo chạy](test-plan-report.md#final-remediation--owner-duyệt-2026-12-23).
+- [ManualSessionValidation](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/ManualSessionValidation.java) kiểm vi phạm cứng trước xác nhận busy. [ManualRevisionPublisher](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/ManualRevisionPublisher.java) ghi audit theo allocation trong transaction của lệnh. W7-03 giữ cơ chế này.
