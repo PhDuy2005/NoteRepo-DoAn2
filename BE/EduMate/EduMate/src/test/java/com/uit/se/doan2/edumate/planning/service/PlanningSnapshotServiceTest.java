@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +33,7 @@ class PlanningSnapshotServiceTest {
         var tasks = mock(AcademicTaskRepository.class);
         var sessions = mock(PlanningSessionImpactRepository.class);
         var plans = mock(WeeklyStudyPlanRepository.class);
+        var checkIns = mock(CheckedInSessions.class);
         var profile = mock(StudentProfile.class);
         when(profiles.findByOwnerForUpdate(7L)).thenReturn(Optional.of(profile));
         when(profile.getTimezone()).thenReturn("Asia/Ho_Chi_Minh");
@@ -48,7 +50,8 @@ class PlanningSnapshotServiceTest {
         var past = session(1, 11, Instant.parse("2026-12-16T08:00:00Z"), Instant.parse("2026-12-16T09:00:00Z"));
         var future = session(2, 12, Instant.parse("2026-12-22T08:00:00Z"), Instant.parse("2026-12-22T09:00:00Z"));
         when(sessions.activeForOwner(7)).thenReturn(List.of(past, future));
-        var service = new PlanningSnapshotService(profiles, blocks, tasks, sessions, plans,
+        var service = new PlanningSnapshotService(profiles, blocks, tasks, sessions, plans, checkIns,
+                mock(ManualSessionValidation.class),
                 Clock.fixed(Instant.parse("2026-12-16T10:00:00Z"), ZoneOffset.UTC));
         var result = service.assemble(7, LocalDate.parse("2026-12-14"));
         assertEquals(1, result.snapshot().protectedAllocations().size());
@@ -56,6 +59,10 @@ class PlanningSnapshotServiceTest {
         assertEquals(120, result.snapshot().tasks().get(0).remainingMinutes());
         verify(task, never()).complete(any());
         verify(profiles).findByOwnerForUpdate(7L);
+        when(checkIns.findLogicalIds(7L, List.of(11L, 12L))).thenReturn(Set.of(11L, 12L));
+        var checkedInResult = service.assemble(7, LocalDate.parse("2026-12-14"));
+        assertEquals(true, checkedInResult.snapshot().protectedAllocations().getFirst().checkedIn());
+        assertEquals(0, checkedInResult.snapshot().tasks().getFirst().reservedOtherWeeksMinutes());
     }
     private static PlanSession session(long id, long logicalId, Instant start, Instant end) {
         var session = mock(PlanSession.class);

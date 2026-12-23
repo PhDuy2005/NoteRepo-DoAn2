@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import BaseTextField from '@/components/ui/BaseTextField.vue';
+import BaseTextarea from '@/components/ui/BaseTextarea.vue';
 import FeedbackBanner from '@/components/ui/FeedbackBanner.vue';
 import { useDialogFocus } from '@/composables/useDialogFocus';
 import type { StudySession } from '@/types/study';
@@ -10,6 +11,11 @@ import type { StudySession } from '@/types/study';
 const props = defineProps<{
   open: boolean;
   session: StudySession | null;
+  initialOutcome?: 'completed' | 'partial' | 'missed';
+  loading?: boolean;
+  saveError?: string;
+  allowMissedReason?: boolean;
+  realMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -19,31 +25,42 @@ const emit = defineEmits<{
       sessionId: string;
       outcome: 'completed' | 'partial' | 'missed';
       actualMinutes?: number;
+      reportedRemainingMinutes?: number;
+      note?: string;
     },
   ];
 }>();
 
 const outcome = ref<'completed' | 'partial' | 'missed'>('completed');
 const actualMinutesInput = ref('45');
+const note = ref('');
+const remainingInput = ref('');
+const remainingError = ref('');
 const errorText = ref('');
-const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
+function close() {
+  if (!props.loading) emit('close');
+}
+const { dialog, onKeydown } = useDialogFocus(close);
 
 watch(
-  [() => props.open, () => props.session],
+  [() => props.open, () => props.session?.id],
   () => {
     if (props.session) {
-      outcome.value =
-        props.session.status === 'partial'
+      outcome.value = props.initialOutcome ??
+        (props.session.status === 'partial'
           ? 'partial'
           : props.session.status === 'missed'
             ? 'missed'
-            : 'completed';
+            : 'completed');
       actualMinutesInput.value = String(
         props.session.status === 'partial'
           ? props.session.actualMinutes ?? ''
           : Math.floor(props.session.durationMinutes / 2),
       );
       errorText.value = '';
+      note.value = '';
+      remainingInput.value = '';
+      remainingError.value = '';
     }
   },
   { immediate: true },
@@ -51,37 +68,54 @@ watch(
 
 const impactMessage = computed(() => {
   if (!props.session) return '';
-  if (props.session.status === 'completed' || props.session.status === 'partial' || props.session.status === 'missed') {
+  if (!props.realMode && (props.session.status === 'completed' || props.session.status === 'partial' || props.session.status === 'missed')) {
     return 'Khi sửa check-in, số phút thực tế mới thay thế bản ghi hiện tại để tính lại phần công việc còn lại.';
   }
   if (outcome.value === 'completed') {
-    return `Remaining Effort của task sẽ giảm ${props.session.durationMinutes} phút (FR-PROGRESS-001).`;
+    return props.realMode
+      ? `Ghi nhận ${props.session.durationMinutes} phút thực tế. Công việc còn lại giảm tối đa bằng thời lượng chưa hoàn thành.`
+      : `Remaining Effort của task sẽ giảm ${props.session.durationMinutes} phút (FR-PROGRESS-001).`;
   }
   if (outcome.value === 'partial') {
-    return 'Chỉ số phút thực tế đã học được trừ vào Remaining Effort; phần còn lại được đưa vào hàng đợi Re-plan (BR-PROGRESS-002).';
+    return props.realMode
+      ? 'Phút đã học được trừ tối đa bằng phần việc còn lại. Ước lượng bạn báo cáo được lưu để tham khảo.'
+      : 'Chỉ số phút thực tế đã học được trừ vào Remaining Effort; phần còn lại được đưa vào hàng đợi Re-plan (BR-PROGRESS-002).';
   }
-  return 'Remaining Effort giữ nguyên; phiên bị bỏ lỡ sẽ được đề xuất tái lập lịch (BR-PROGRESS-003).';
+  return props.realMode ? 'Thời lượng công việc còn lại giữ nguyên. Phiên bị bỏ lỡ được ghi nhận.'
+    : 'Remaining Effort giữ nguyên; phiên bị bỏ lỡ sẽ được đề xuất tái lập lịch (BR-PROGRESS-003).';
 });
 
 function handleSubmit() {
-  if (!props.session) return;
+  if (!props.session || props.loading) return;
   if (outcome.value === 'partial') {
     const mins = Number(actualMinutesInput.value);
     if (!Number.isSafeInteger(mins) || mins <= 0 || mins >= props.session.durationMinutes) {
       errorText.value = 'Nhập số phút nguyên, lớn hơn 0 và nhỏ hơn thời lượng phiên.';
       return;
     }
+    const remaining = Number(remainingInput.value);
+    if (props.realMode && (remainingInput.value.trim() === '' || !Number.isSafeInteger(remaining)
+      || remaining < 0 || remaining > 2147483647)) {
+      remainingError.value = 'Nhập số phút nguyên không âm.';
+      return;
+    }
     emit('submit', {
       sessionId: props.session.id,
       outcome: 'partial',
       actualMinutes: mins,
+      ...(props.realMode && { reportedRemainingMinutes: remaining }),
     });
+    return;
+  }
+  if (outcome.value === 'missed' && note.value.trim().length > 500) {
+    errorText.value = 'Lý do bỏ lỡ chỉ được tối đa 500 ký tự.';
     return;
   }
 
   emit('submit', {
     sessionId: props.session.id,
     outcome: outcome.value,
+    ...(outcome.value === 'missed' && note.value.trim() ? { note: note.value.trim() } : {}),
   });
 }
 </script>
@@ -95,7 +129,7 @@ function handleSubmit() {
             <h3 class="sf-dialog__title">Check-in &amp; ghi nhận tiến độ</h3>
             <p class="sf-dialog__sub">{{ session.courseCode }} · {{ session.taskTitle }}</p>
           </div>
-          <button type="button" class="sf-dialog__close" aria-label="Đóng" @click="emit('close')">
+          <button type="button" class="sf-dialog__close" aria-label="Đóng" :disabled="loading" @click="close">
             <AppIcon name="close" :size="16" />
           </button>
         </div>
@@ -103,7 +137,7 @@ function handleSubmit() {
         <form class="sf-dialog__body" @submit.prevent="handleSubmit">
           <div class="sf-checkin-options" role="radiogroup" aria-label="Kết quả phiên học">
             <label :class="['sf-checkin-opt', { 'sf-checkin-opt--active': outcome === 'completed' }]">
-              <input v-model="outcome" type="radio" value="completed" />
+              <input v-model="outcome" type="radio" value="completed" :disabled="loading" />
               <div>
                 <strong>Hoàn thành (Completed)</strong>
                 <span>Đã học trọn vẹn {{ session.durationMinutes }} phút theo kế hoạch.</span>
@@ -111,7 +145,7 @@ function handleSubmit() {
             </label>
 
             <label :class="['sf-checkin-opt', { 'sf-checkin-opt--active': outcome === 'partial' }]">
-              <input v-model="outcome" type="radio" value="partial" />
+              <input v-model="outcome" type="radio" value="partial" :disabled="loading" />
               <div>
                 <strong>Hoàn thành một phần (Partial)</strong>
                 <span>Nhập thời lượng thực tế đã học để cập nhật phần còn lại.</span>
@@ -119,7 +153,7 @@ function handleSubmit() {
             </label>
 
             <label :class="['sf-checkin-opt', { 'sf-checkin-opt--active': outcome === 'missed' }]">
-              <input v-model="outcome" type="radio" value="missed" />
+              <input v-model="outcome" type="radio" value="missed" :disabled="loading" />
               <div>
                 <strong>Bỏ lỡ (Missed)</strong>
                 <span>Chưa thực hiện phiên này, cần đưa vào Re-plan.</span>
@@ -135,8 +169,16 @@ function handleSubmit() {
             min="1"
             :max="session.durationMinutes - 1"
             :error="errorText"
+            :disabled="loading"
             required
           />
+          <BaseTextField v-if="realMode && outcome === 'partial'" v-model="remainingInput"
+            type="number" label="Ước lượng số phút còn lại" min="0" max="2147483647"
+            :error="remainingError" :disabled="loading" required />
+
+          <BaseTextarea v-if="allowMissedReason && outcome === 'missed'" v-model="note"
+            label="Lý do bỏ lỡ (không bắt buộc)" :error="errorText" :disabled="loading" />
+          <FeedbackBanner v-if="saveError" variant="danger" title="Không thể lưu tiến độ" :description="saveError" />
 
           <FeedbackBanner
             :variant="outcome === 'missed' ? 'warning' : 'info'"
@@ -145,8 +187,8 @@ function handleSubmit() {
           />
 
           <div class="sf-dialog__footer">
-            <BaseButton variant="secondary" @click="emit('close')">Hủy</BaseButton>
-            <BaseButton type="submit">Lưu tiến độ</BaseButton>
+            <BaseButton variant="secondary" :disabled="loading" @click="close">Hủy</BaseButton>
+            <BaseButton type="submit" :loading="loading">Lưu tiến độ</BaseButton>
           </div>
         </form>
       </div>
@@ -173,7 +215,8 @@ function handleSubmit() {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow: auto;
 }
 
 .sf-dialog__header {

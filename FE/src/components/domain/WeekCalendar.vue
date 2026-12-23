@@ -9,6 +9,7 @@ import '@fullcalendar/vue3/themes/classic/palette.css';
 import viLocale from '@fullcalendar/vue3/locales/vi';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
+import BaseButton from '@/components/ui/BaseButton.vue';
 import type { BusySlot, StudySession } from '@/types/study';
 import { addCalendarDays, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
 
@@ -20,9 +21,10 @@ const props = withDefaults(defineProps<{
   allocatedMinutes?: number;
   startHour?: number;
   endHour?: number;
+  canAddSession?: boolean;
 }>(), { allocatedMinutes: 0, startHour: 0, endHour: 23 });
 
-const emit = defineEmits<{ 'select-session': [session: StudySession] }>();
+const emit = defineEmits<{ 'select-session': [session: StudySession]; 'add-session': [date: string] }>();
 const monday = computed(() => props.weekStart ?? getISOWeekStartDate(getISOWeekKey(new Date())));
 const isOverloaded = computed(() => props.availableMinutes !== undefined && props.allocatedMinutes > props.availableMinutes);
 function formatHours(minutes: number): string { return `${(minutes / 60).toFixed(1)} giờ`; }
@@ -87,6 +89,13 @@ const options = computed(() => ({
     <div class="sf-calendar__scroll" tabindex="0" role="region" aria-label="Cuộn lưới lịch theo ngày">
       <div class="sf-calendar__grid">
         <FullCalendar :key="monday" :options="options">
+          <template #dayHeaderContent="{ text, date }">
+            <span>{{ text }}</span>
+            <BaseButton
+              v-if="canAddSession" variant="ghost" size="sm" :aria-label="`Thêm phiên ngày ${text}`"
+              @click.stop="emit('add-session', addCalendarDays(monday, (date.getDay() + 6) % 7))"
+            >+</BaseButton>
+          </template>
           <template #eventContent="{ event }">
             <button
               v-if="event.extendedProps.session"

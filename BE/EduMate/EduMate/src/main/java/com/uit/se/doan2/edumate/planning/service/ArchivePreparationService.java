@@ -23,6 +23,7 @@ import com.uit.se.doan2.edumate.course.service.CourseService;
 import com.uit.se.doan2.edumate.course.service.CourseTaskArchiveCommand;
 import com.uit.se.doan2.edumate.planning.domain.PlanRevision;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanningSessionImpactRepository;
@@ -404,12 +405,13 @@ public class ArchivePreparationService {
 
     private static com.uit.se.doan2.edumate.planning.engine.PlanningEngine.Result validateCandidate(
             PlanningSnapshotService.Result live, List<PlanSession> rows) {
+        var checkedIn = live.snapshot().protectedAllocations().stream()
+                .filter(Allocation::checkedIn).map(Allocation::id).collect(Collectors.toSet());
         var candidate =
                 rows.stream()
                         .map(
                                 row ->
-                                        new com.uit.se.doan2.edumate.planning.engine
-                                                .PlanningSnapshot.Allocation(
+                                        new Allocation(
                                                 row.getLogicalSessionId(),
                                                 row.getTaskId(),
                                                 java.time.LocalDateTime.ofInstant(
@@ -417,7 +419,7 @@ public class ArchivePreparationService {
                                                 java.time.LocalDateTime.ofInstant(
                                                         row.getEndAt(), live.snapshot().zone()),
                                                 row.isPinned(),
-                                                false))
+                                                checkedIn.contains(row.getLogicalSessionId())))
                         .toList();
         var result =
                 com.uit.se.doan2.edumate.planning.engine.PlanningEngine.validate(

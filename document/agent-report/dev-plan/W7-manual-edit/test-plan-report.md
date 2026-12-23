@@ -14,6 +14,8 @@ Theo [chiến lược kiểm thử](../../../approved-application-docs/system-de
 - TX → AC-X. Nâng V2 có user và V10 có lịch lên latest. Kiểm FK, lịch sử và dữ liệu cũ. Đổi owner trên từng ID qua API và service, kỳ vọng 404. Thiếu If-Match trả 428, revision cũ trả 409. Review repository interface và transaction boundary.
 - TX → AC-X. Dùng hai kết nối và barrier cho check-in đối đầu Apply hoặc sửa active ở biên startAt. Nếu check-in thắng, draft stale và phiên được bảo vệ. Nếu revision đổi trước, lệnh mới trên revision cũ bị từ chối. Kiểm cả hai thứ tự, không có ledger mồ côi hoặc credit lặp.
 
+- T1/T4 bổ sung theo F03 Option B và W7-02. Kiểm phiên dời từ quá khứ có ID mới và bất biến lịch sử, move tương lai giữ ID, key thiếu/sai bị từ chối trên cả ba route, replay sau commit, xung đột key, cạnh tranh và rollback receipt. Kiểm check-in phiên thay thế trên trình duyệt thật cùng [W8](../W8-progress/test-plan-report.md).
+
 Lệnh dự kiến từ root trên môi trường test tách biệt, chạy từng lệnh và lưu log riêng.
 
 ```powershell
@@ -31,4 +33,4 @@ Pop-Location
 
 ## Test Report
 
-NOT RUN — giai đoạn lập kế hoạch. Khi có kết quả, ghi lệnh thực tế, fixture, PASS/FAIL/NOT RUN và bằng chứng từng ca trong dev-note.
+Lệnh thực tế, fixture và bằng chứng PASS/FAIL/NOT RUN nằm trong [Test Report W7](../../dev-note/W7-manual-edit/test-plan-report.md#test-report).

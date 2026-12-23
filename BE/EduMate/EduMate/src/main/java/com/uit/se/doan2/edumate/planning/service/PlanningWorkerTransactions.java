@@ -300,7 +300,7 @@ public class PlanningWorkerTransactions {
                             result.provenance(),
                             mapper.writeValueAsString(PlanningSummary.sessionReason(
                                     a, tasks.get(a.taskId()), snapshot, protectedAllocation)),
-                            null,
+                            snapshot.preservedOverrideOrigins().get(a.id()),
                             now));
         }
     }

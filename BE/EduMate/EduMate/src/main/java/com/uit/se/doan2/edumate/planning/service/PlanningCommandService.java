@@ -3,8 +3,12 @@ package com.uit.se.doan2.edumate.planning.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,12 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import com.uit.se.doan2.edumate.common.error.AppException;
+import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
 import com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository;
 import com.uit.se.doan2.edumate.profile.domain.entity.CommandReceipt;
+import com.uit.se.doan2.edumate.profile.domain.entity.StudentProfile;
 import com.uit.se.doan2.edumate.profile.repository.CommandReceiptRepository;
 import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
@@ -34,6 +40,7 @@ public class PlanningCommandService {
     private final Clock clock;
     private final ObjectMapper mapper;
     private final PlanningSnapshotService snapshots;
+    private final ManualSessionValidation manualValidation;
 
     public PlanningCommandService(
             WeeklyStudyPlanRepository plans,
@@ -43,7 +50,8 @@ public class PlanningCommandService {
             CommandReceiptRepository receipts,
             Clock clock,
             ObjectMapper mapper,
-            PlanningSnapshotService snapshots) {
+            PlanningSnapshotService snapshots,
+            ManualSessionValidation manualValidation) {
         this.plans = plans;
         this.revisions = revisions;
         this.sessions = sessions;
@@ -52,6 +60,7 @@ public class PlanningCommandService {
         this.clock = clock;
         this.mapper = mapper;
         this.snapshots = snapshots;
+        this.manualValidation = manualValidation;
     }
 
     public record Receipt(
@@ -84,27 +93,7 @@ public class PlanningCommandService {
         var rows =
                 sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                         owner, planId, revisionId);
-        if (rows.isEmpty()) {
-            throw conflict("EMPTY_DRAFT");
-        }
-        var candidate =
-                rows.stream()
-                        .map(
-                                s ->
-                                        new Allocation(
-                                                s.getLogicalSessionId(),
-                                                s.getTaskId(),
-                                                java.time.LocalDateTime.ofInstant(
-                                                        s.getStartAt(), live.snapshot().zone()),
-                                                java.time.LocalDateTime.ofInstant(
-                                                        s.getEndAt(), live.snapshot().zone()),
-                                                s.isPinned(),
-                                                false))
-                        .toList();
-        var validation = PlanningEngine.validate(live.snapshot(), candidate);
-        if (!validation.valid()) {
-            throw conflict("PLAN_INVALID");
-        }
+        validateAllocations(owner, profile, live, rows, "MANUAL_DRAFT".equals(rev.getSource()));
         var now = clock.instant();
         if (plan.getActiveRevisionId() != null) {
             revisions.findByOwnerIdAndPlanIdAndId(owner, planId, plan.getActiveRevisionId())
@@ -117,6 +106,28 @@ public class PlanningCommandService {
         var result = new Receipt(planId, revisionId, profile.getInputVersion(), now);
         save(owner, APPLY, key, hash, (short) 200, result);
         return result;
+    }
+
+    private void validateAllocations(long owner, StudentProfile profile, PlanningSnapshotService.Result live,
+            List<PlanSession> rows, boolean manual) {
+        if (rows.isEmpty() && !manual) {
+            throw conflict("EMPTY_DRAFT");
+        }
+        var snapshot = live.snapshot();
+        Set<Long> checkedIn = snapshot.protectedAllocations().stream()
+                .filter(Allocation::checkedIn).map(Allocation::id).collect(Collectors.toSet());
+        var validation = manual
+                ? manualValidation.validate(owner, profile, snapshot,
+                        rows.stream().map(ManualSessionValidation.Candidate::copy).toList(),
+                        manualValidation.busyBlocks(owner), null).validation()
+                : PlanningEngine.validate(snapshot, rows.stream().map(s -> new Allocation(
+                        s.getLogicalSessionId(), s.getTaskId(),
+                        LocalDateTime.ofInstant(s.getStartAt(), snapshot.zone()),
+                        LocalDateTime.ofInstant(s.getEndAt(), snapshot.zone()), s.isPinned(),
+                        checkedIn.contains(s.getLogicalSessionId()))).toList());
+        if (!validation.valid()) {
+            throw conflict("PLAN_INVALID");
+        }
     }
 
     private void validateLive(
@@ -179,7 +190,7 @@ public class PlanningCommandService {
         profile.bumpInputVersion();
     }
 
-    private <T> T replay(long owner, String op, String key, String hash, Class<T> type) {
+    <T> T replay(long owner, String op, String key, String hash, Class<T> type) {
         var r = receipts.findByOwnerIdAndOperationAndIdempotencyKey(owner, op, key);
         if (r.isEmpty()) {
             return null;
@@ -190,7 +201,7 @@ public class PlanningCommandService {
         return mapper.readValue(r.get().responseJson(), type);
     }
 
-    private void save(long owner, String op, String key, String hash, short status, Object body) {
+    void save(long owner, String op, String key, String hash, short status, Object body) {
         receipts.save(
                 new CommandReceipt(owner, op, key, hash, status, mapper.writeValueAsString(body)));
     }
@@ -210,14 +221,14 @@ public class PlanningCommandService {
         }
     }
 
-    private static void requireKey(String k) {
+    static void requireKey(String k) {
         if (k == null || k.isBlank() || k.length() > 128) {
             throw new AppException(
                     HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid Idempotency-Key");
         }
     }
 
-    private static String hash(String s) {
+    static String hash(String s) {
         try {
             return HexFormat.of()
                     .formatHex(

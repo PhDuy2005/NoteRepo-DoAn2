@@ -14,6 +14,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Entity
+@org.hibernate.annotations.Immutable
 @Table(name = "manual_override_audit")
 public class ManualOverrideAudit {
     @Id
@@ -23,8 +24,10 @@ public class ManualOverrideAudit {
     private Long ownerId;
     @Column(name = "actor_id", nullable = false, updatable = false)
     private Long actorId;
-    @Column(name = "busy_block_id", nullable = false, updatable = false)
+    @Column(name = "busy_block_id", updatable = false)
     private Long busyBlockId;
+    @Column(name = "allocation_id", updatable = false)
+    private Long allocationId;
     @Column(nullable = false, updatable = false, length = 32)
     private String action;
     @JdbcTypeCode(SqlTypes.JSON)
@@ -49,6 +52,26 @@ public class ManualOverrideAudit {
 
     @PrePersist
     void onCreate() {
-        createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        if (createdAt == null) {
+            createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        }
+    }
+
+    public static ManualOverrideAudit forSession(long owner, long allocationId, String details, Instant now) {
+        if (owner <= 0 || allocationId <= 0 || details == null || details.isBlank() || now == null) {
+            throw new IllegalArgumentException("Invalid session override audit");
+        }
+        var audit = new ManualOverrideAudit();
+        audit.ownerId = owner;
+        audit.actorId = owner;
+        audit.allocationId = allocationId;
+        audit.detailsJson = details;
+        audit.action = "SESSION_BUSY_OVERRIDE";
+        audit.createdAt = now.truncatedTo(ChronoUnit.MICROS);
+        return audit;
+    }
+
+    public String detailsJson() {
+        return detailsJson;
     }
 }

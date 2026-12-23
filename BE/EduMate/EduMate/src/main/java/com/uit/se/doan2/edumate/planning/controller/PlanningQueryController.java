@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
@@ -37,6 +38,13 @@ public class PlanningQueryController {
       @PathVariable(name = "planId") long planId,
       @PathVariable(name = "revisionId") long revisionId) {
     return response(service.revision(user.id(), planId, revisionId));
+  }
+
+  @GetMapping("/plans/{planId}/revisions")
+  public ResponseEntity<Object> history(@AuthenticationPrincipal CurrentUser user,
+      @PathVariable(name = "planId") long planId, @RequestParam(name = "page", defaultValue = "0") int page,
+      @RequestParam(name = "size", defaultValue = "10") int size) {
+    return response(service.history(user.id(), planId, page, size));
   }
 
   private ResponseEntity<Object> response(PlanningQueryService.Result result) {

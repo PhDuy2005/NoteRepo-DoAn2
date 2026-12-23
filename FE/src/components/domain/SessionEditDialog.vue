@@ -13,10 +13,14 @@ const props = defineProps<{
   session: StudySession | null;
   tasks: AcademicTask[];
   saveError?: string;
+  creating?: boolean;
+  busy?: boolean;
+  saveLabel?: string;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  change: [];
   save: [
     payload: {
       sessionId: string;
@@ -65,10 +69,11 @@ watch(
       errorMsg.value = '';
     }
   },
+  { immediate: true },
 );
 
 function handleSave() {
-  if (!props.session) return;
+  if (!props.session || props.busy) return;
   const start = timeMinutes(startTime.value);
   const end = timeMinutes(endTime.value);
   if (!dayOfWeek.value) {
@@ -108,7 +113,7 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
           </button>
         </div>
 
-        <form class="sf-dialog__body" @submit.prevent="handleSave">
+        <form class="sf-dialog__body" @submit.prevent="handleSave" @change="emit('change')">
           <slot name="explanation" />
           <BaseSelect v-model="taskId" label="Công việc (Task)" :options="taskOptions" required />
 
@@ -141,15 +146,16 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
           </p>
 
           <p v-if="saveError" role="alert" class="sf-text-caption">{{ saveError }}</p>
+          <slot name="confirmation" />
 
           <div class="sf-dialog__footer">
-            <BaseButton variant="danger" @click="emit('delete', session.id)">
+            <BaseButton v-if="!creating" variant="danger" :disabled="busy" @click="emit('delete', session.id)">
               <template #icon><AppIcon name="trash" :size="14" /></template>
               Xóa phiên
             </BaseButton>
             <div class="sf-dialog__footer-right">
-              <BaseButton variant="secondary" @click="emit('close')">Hủy</BaseButton>
-              <BaseButton type="submit">Lưu thay đổi</BaseButton>
+              <BaseButton variant="secondary" :disabled="busy" @click="emit('close')">Hủy</BaseButton>
+              <BaseButton type="submit" :loading="busy">{{ saveLabel ?? 'Lưu thay đổi' }}</BaseButton>
             </div>
           </div>
         </form>

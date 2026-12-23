@@ -4,11 +4,20 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 /** Immutable inputs; all local timestamps use zone, and unavailable includes sleep. */
 public record PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime cutoff, ZoneId zone,
         String rulesVersion, int dailyCapMinutes, int preferredDurationMinutes, String preferredPeriod,
-        List<Interval> unavailable, List<TaskDemand> tasks, List<Allocation> protectedAllocations) {
+        List<Interval> unavailable, List<TaskDemand> tasks, List<Allocation> protectedAllocations,
+        Map<Long, Long> preservedOverrideOrigins) {
+    public PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime cutoff, ZoneId zone,
+            String rulesVersion, int dailyCapMinutes, int preferredDurationMinutes, String preferredPeriod,
+            List<Interval> unavailable, List<TaskDemand> tasks, List<Allocation> protectedAllocations) {
+        this(ownerId, weekStart, cutoff, zone, rulesVersion, dailyCapMinutes, preferredDurationMinutes,
+                preferredPeriod, unavailable, tasks, protectedAllocations, Map.of());
+    }
+
     public PlanningSnapshot {
         java.util.Objects.requireNonNull(weekStart);
         java.util.Objects.requireNonNull(cutoff);
@@ -18,10 +27,15 @@ public record PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime 
         unavailable = List.copyOf(unavailable);
         tasks = List.copyOf(tasks);
         protectedAllocations = List.copyOf(protectedAllocations);
+        preservedOverrideOrigins = Map.copyOf(preservedOverrideOrigins);
         if (ownerId <= 0 || weekStart.getDayOfWeek() != java.time.DayOfWeek.MONDAY
                 || dailyCapMinutes <= 0 || preferredDurationMinutes <= 0 || rulesVersion.isBlank()) {
             throw new IllegalArgumentException("Invalid snapshot metadata");
         }
+    }
+
+    boolean allowsOriginalBusyOverride(Allocation allocation) {
+        return preservedOverrideOrigins.containsKey(allocation.id()) && protectedAllocations.contains(allocation);
     }
     public record Interval(LocalDateTime start, LocalDateTime end) {
         public Interval {

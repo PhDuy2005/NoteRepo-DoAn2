@@ -1,14 +1,68 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { SessionCheckInDialog, StudySessionCard } from '@/components/domain';
 import { BaseButton, FeedbackBanner, MetricCard } from '@/components/ui';
 import { usePlanStore } from '@/stores/planStore';
 import type { StudySession } from '@/types/study';
+import { isMockMode } from '@/config/runtimeMode';
+import WeeklyProgressSummary from '@/components/domain/WeeklyProgressSummary.vue';
+import { useAuthStore } from '@/stores/authStore';
+import { profileApi } from '@/services/profileApi';
+import { progressApi, type WeeklyProgress } from '@/services/progressApi';
+import { currentDateInTimeZone } from '@/utils/planningTime';
+import { addCalendarDays, formatISOWeekLabel, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
 
 const router = useRouter();
 const planStore = usePlanStore();
 const checkInTarget = ref<StudySession | null>(null);
+const auth = useAuthStore();
+const timezone = ref('Asia/Ho_Chi_Minh');
+const currentWeek = computed(() => getISOWeekStartDate(getISOWeekKey(currentDateInTimeZone(timezone.value))));
+const selectedWeek = ref(currentWeek.value);
+const progress = ref<WeeklyProgress | null>(null);
+const loading = ref(false);
+const error = ref('');
+let sequence = 0;
+
+async function loadProgress() {
+  if (isMockMode) return;
+  const request = ++sequence;
+  loading.value = true;
+  error.value = '';
+  try {
+    const result = await progressApi.week(selectedWeek.value);
+    if (request === sequence) progress.value = result;
+  } catch {
+    if (request === sequence) error.value = 'Không thể tải số liệu tuần này.';
+  } finally {
+    if (request === sequence) loading.value = false;
+  }
+}
+
+watch(selectedWeek, () => {
+  progress.value = null;
+  void loadProgress();
+});
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id], async () => {
+  if (isMockMode) return;
+  const request = ++sequence;
+  progress.value = null;
+  loading.value = true;
+  error.value = '';
+  try {
+    const profile = await profileApi.get();
+    if (request !== sequence) return;
+    timezone.value = profile.timezone;
+    if (selectedWeek.value !== currentWeek.value) selectedWeek.value = currentWeek.value;
+    else await loadProgress();
+  } catch {
+    if (request === sequence) {
+      loading.value = false;
+      error.value = 'Không thể tải hồ sơ để xác định tuần.';
+    }
+  }
+}, { immediate: true, flush: 'sync' });
 
 function handleCheckInSubmit(payload: {
   sessionId: string;
@@ -21,7 +75,22 @@ function handleCheckInSubmit(payload: {
 </script>
 
 <template>
-  <div class="sf-progress-page">
+  <div v-if="!isMockMode" class="sf-progress-page">
+    <div class="sf-row-between">
+      <BaseButton variant="secondary" aria-label="Tuần trước" :disabled="loading"
+        @click="selectedWeek = addCalendarDays(selectedWeek, -7)">←</BaseButton>
+      <h2>{{ formatISOWeekLabel(getISOWeekKey(selectedWeek)) }}</h2>
+      <BaseButton variant="secondary" aria-label="Tuần sau" :disabled="loading || selectedWeek >= currentWeek"
+        @click="selectedWeek = addCalendarDays(selectedWeek, 7)">→</BaseButton>
+    </div>
+    <p v-if="loading" role="status">Đang tải tiến độ…</p>
+    <FeedbackBanner v-else-if="error" variant="danger" title="Không tải được tiến độ" :description="error">
+      <template #actions><BaseButton variant="secondary" @click="loadProgress">Thử lại</BaseButton></template>
+    </FeedbackBanner>
+    <WeeklyProgressSummary v-else-if="progress" :progress="progress" />
+    <div><BaseButton variant="secondary" @click="router.push('/calendar')">Mở lịch học để ghi nhận tiến độ</BaseButton></div>
+  </div>
+  <div v-else class="sf-progress-page">
     <FeedbackBanner
       v-if="planStore.missedCount >= 2"
       variant="warning"

@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,7 @@ class PlanningQueryServiceTest {
     var sessions = mock(PlanSessionRepository.class);
     var warnings = mock(PlanWarningRepository.class);
     var profiles = mock(StudentProfileRepository.class);
+    var checkIns = mock(CheckedInSessions.class);
     var profile = mock(StudentProfile.class);
     var plan = mock(WeeklyStudyPlan.class);
     var revision = mock(PlanRevision.class);
@@ -39,6 +43,7 @@ class PlanningQueryServiceTest {
     when(plan.getWeekStart()).thenReturn(LocalDate.of(2026, 12, 14));
     when(revisions.findByOwnerIdAndPlanIdAndId(1L, 2L, 4L)).thenReturn(Optional.of(revision));
     when(revision.getState()).thenReturn("ACTIVE");
+    when(revision.getZoneId()).thenReturn("Asia/Ho_Chi_Minh");
     when(revision.getInputVersion()).thenReturn(4L);
     when(revision.getBaseActiveRevisionId()).thenReturn(3L);
     PlanSession oldMove = allocation(10, 50, "2026-12-14T09:00:00Z");
@@ -49,11 +54,14 @@ class PlanningQueryServiceTest {
         .thenReturn(List.of(oldMove, oldTask));
     when(sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(1L, 2L, 4L))
         .thenReturn(List.of(newMove, newTask));
-    var service =
-        new PlanningQueryService(
-            plans, revisions, sessions, warnings, profiles, new ObjectMapper());
+    when(checkIns.allocationSummaries(1L, 4L))
+        .thenReturn(Map.of(110L, new CheckedInSessions.Summary("COMPLETED", 30)));
+    var clock = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), ZoneOffset.UTC);
+    var service = new PlanningQueryService(
+        plans, revisions, sessions, warnings, profiles, checkIns, new ObjectMapper(), clock);
     var result = (PlanningQueryService.Revision) service.revision(1, 2, 4).body();
     assertThat(result.stale()).isFalse();
+    assertThat(result.sessions().getFirst().checkIn().outcome()).isEqualTo("COMPLETED");
     assertThat(result.diff().moved()).containsExactly(10L);
     assertThat(result.diff().added()).containsExactly(11L);
     assertThat(result.diff().removed()).containsExactly(11L);

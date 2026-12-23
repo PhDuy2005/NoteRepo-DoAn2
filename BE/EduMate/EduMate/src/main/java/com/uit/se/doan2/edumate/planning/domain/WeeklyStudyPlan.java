@@ -78,6 +78,14 @@ public class WeeklyStudyPlan {
         updatedAt = now;
     }
 
+    public void replaceActive(long revisionId, Instant now) {
+        if (activeRevisionId == null || revisionId <= 0 || now == null) {
+            throw new IllegalStateException("Missing active revision or replacement");
+        }
+        activeRevisionId = revisionId;
+        updatedAt = now;
+    }
+
     public void clearDraft(long revisionId, Instant now) {
         if (now == null || !java.util.Objects.equals(draftRevisionId, revisionId)) {
             throw new IllegalStateException("Draft is no longer current");
