@@ -170,7 +170,7 @@ public class PlanningSnapshotService {
                                                 s.getEndAt(),
                                                 s.isPinned()))
                         .toList();
-        return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot);
+        return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot, now);
     }
 
     private static void classifySessions(
@@ -240,7 +240,14 @@ public class PlanningSnapshotService {
             long inputVersion,
             Long baseActiveRevisionId,
             List<ActiveInput> activeInputs,
-            PlanningSnapshot snapshot) {
+            PlanningSnapshot snapshot,
+            Instant capturedAt) {
+        public Result(long inputVersion, Long baseActiveRevisionId, List<ActiveInput> activeInputs,
+                PlanningSnapshot snapshot) {
+            this(inputVersion, baseActiveRevisionId, activeInputs, snapshot,
+                    snapshot.cutoff().atZone(snapshot.zone()).toInstant());
+        }
+
         public Result {
             activeInputs = List.copyOf(activeInputs);
         }

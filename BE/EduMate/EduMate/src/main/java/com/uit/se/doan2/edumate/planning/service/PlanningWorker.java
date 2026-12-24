@@ -142,11 +142,15 @@ public class PlanningWorker {
         try {
             progress.phase(Phase.PREPARE, false);
             var capture = transactions.capture(claim);
-            if (capture == null || transactions.preflightReplan(claim, capture)) {
+            if (capture == null) {
                 return;
             }
             if (!claim.policy().rulesVersion().equals(capture.inputs().snapshot().rulesVersion())) {
                 transactions.fail(claim, POLICY_UNAVAILABLE, context.traceContext(), null);
+                return;
+            }
+            if (transactions.preflightReplan(claim, capture, context,
+                    () -> terminal(claim, context, null, null, "SUCCESS", "COMPLETED"))) {
                 return;
             }
             complete(claim, strategy, context, capture, progress);

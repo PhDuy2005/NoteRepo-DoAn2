@@ -24,7 +24,12 @@ public final class PlanningEngine {
 
     private PlanningEngine() { }
 
-    public record Finding(String rule, String code, String evidence) { }
+    public record Finding(String rule, String code, String evidence,
+            @com.fasterxml.jackson.annotation.JsonIgnore Long relatedAllocationId) {
+        public Finding(String rule, String code, String evidence) {
+            this(rule, code, evidence, null);
+        }
+    }
     public record Result(String rulesVersion, List<Allocation> allocations, List<Finding> warnings,
             List<Finding> violations) {
         public Result {
@@ -67,6 +72,11 @@ public final class PlanningEngine {
 
     static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate) {
         return structural(s, candidate, false, Set.of());
+    }
+
+    /** Apply strict hard constraints to an isolated candidate without ranking it against fallback. */
+    public static List<Finding> structuralViolations(PlanningSnapshot snapshot, List<Allocation> candidate) {
+        return List.copyOf(structural(snapshot, candidate));
     }
 
     public static Result validateManual(PlanningSnapshot snapshot, List<Allocation> candidate,

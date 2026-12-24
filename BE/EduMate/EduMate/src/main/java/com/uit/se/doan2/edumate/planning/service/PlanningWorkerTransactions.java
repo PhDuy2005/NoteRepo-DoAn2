@@ -212,9 +212,10 @@ public class PlanningWorkerTransactions {
         return new Captured(snapshot, draft, signals, run.getMode(), baseRows);
     }
 
-    public boolean preflightReplan(Claim claim, Captured captured) {
+    boolean preflightReplan(Claim claim, Captured captured, PlanningExecutionContext context,
+            java.util.function.Supplier<PlanningRunTerminal> terminal) throws InterruptedException {
         return new ReplanPreflightCoordinator(this, profiles, runs, plans, clock, transactionManager)
-                .preflightReplan(claim, captured);
+                .preflightReplan(claim, captured, context, terminal);
     }
 
     private void recordValidation(TraceContext runId, PlanningEngine.Result validation, long started) {
@@ -247,6 +248,7 @@ public class PlanningWorkerTransactions {
     }
 
     static final class ReplanWindowClosed extends RuntimeException { }
+    static final class PublicationDeadlineExceeded extends IllegalStateException { }
 
     private void publishInTransaction(Claim c, Captured captured, PlanningProvider.Result result, TraceContext runId,
             PlanningRunTerminal terminal) {

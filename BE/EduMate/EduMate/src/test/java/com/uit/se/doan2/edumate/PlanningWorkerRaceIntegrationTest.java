@@ -54,6 +54,7 @@ class PlanningWorkerRaceIntegrationTest {
     private static final String DEADLINE_EXCEEDED = "DEADLINE_EXCEEDED";
     private static final String INPUT_PREFIX = "\"input-";
     private static final String SUCCEEDED = "SUCCEEDED";
+    private static final String CHANGED = "CHANGED";
     private static final String REPLAN = "REPLAN";
     private static final String INSERT_TASK = "insert into academic_task(owner_id,course_id,title,type,deadline_at,";
     private static final String FAILED = "FAILED";
@@ -849,7 +850,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.actualStrategy')) "
                 + FROM_RUN, String.class, run)).isEqualTo("WORKFLOW");
         assertThat(result.status()).isEqualTo(SUCCEEDED);
-        assertThat(result.replanOutcome()).isEqualTo("CHANGED");
+        assertThat(result.replanOutcome()).isEqualTo(CHANGED);
         assertThat(result.revisionId()).isNotNull();
         assertThat(jdbc.queryForMap("select logical_session_id,source from plan_session "
                 + "where revision_id=? and logical_session_id=?", result.revisionId(),
@@ -892,7 +893,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.actualStrategy')) "
                 + FROM_RUN, String.class, run)).isEqualTo("DETERMINISTIC");
         assertThat(result.status()).isEqualTo(SUCCEEDED);
-        assertThat(result.replanOutcome()).isEqualTo("CHANGED");
+        assertThat(result.replanOutcome()).isEqualTo(CHANGED);
         assertThat(result.revisionId()).isNotNull();
         assertThat(jdbc.queryForMap("select logical_session_id,source from plan_session "
                 + "where revision_id=? and logical_session_id=?", result.revisionId(),
@@ -928,7 +929,7 @@ class PlanningWorkerRaceIntegrationTest {
         }
         var result = service.get(owner, run);
         assertThat(result.status()).isEqualTo(SUCCEEDED);
-        assertThat(result.replanOutcome()).isEqualTo("CHANGED");
+        assertThat(result.replanOutcome()).isEqualTo(CHANGED);
         assertThat(result.revisionId()).isNotNull();
         assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.outcome')) "
                 + FROM_RUN, String.class, run)).isEqualTo("FALLBACK");
@@ -1237,7 +1238,7 @@ class PlanningWorkerRaceIntegrationTest {
                         + FROM_RUN, String.class, run)).isEqualTo("PARTIAL");
             }
             assertThat(result.status()).isEqualTo(SUCCEEDED);
-            assertThat(result.replanOutcome()).isEqualTo("CHANGED");
+            assertThat(result.replanOutcome()).isEqualTo(CHANGED);
             assertThat(result.revisionId()).isNotNull();
             assertThat(jdbc.queryForMap("select logical_session_id,source from plan_session "
                     + "where revision_id=? and logical_session_id=?", result.revisionId(),
@@ -1405,6 +1406,221 @@ class PlanningWorkerRaceIntegrationTest {
         });
         assertThat(jdbc.queryForObject(REVISION_COUNT, Long.class, owner)).isEqualTo(revisionsBefore);
         assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(active);
+        assertThat(jdbc.queryForObject(DRAFT_BY_PLAN, Long.class, plan)).isNull();
+    }
+
+    @Test
+    void unrelatedTaskIdMatchingPinnedSessionIdDoesNotBlockProductionReplan() {
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        long course = jdbc.queryForObject("select id from course where owner_id=?", Long.class, owner);
+        long sharedId = jdbc.queryForObject("select greatest((select max(id) from academic_task),"
+                + "(select max(id) from study_session))+1", Long.class);
+        jdbc.update("insert into study_session(id,owner_id,plan_id,created_at) values(?,?,?,?)",
+                sharedId, owner, plan, Timestamp.from(NOW));
+        jdbc.update("update plan_session set logical_session_id=?,pinned=true where revision_id=? and start_at>?",
+                sharedId, base, Timestamp.from(NOW));
+        jdbc.update("insert into academic_task(id,owner_id,course_id,title,type,deadline_at," + TASK_MINUTES_COLUMNS
+                + " values(?,?,?,?,'OTHER',?,60,60,30)",
+                sharedId, owner, course, "Priority collision task", Timestamp.from(NOW.plusSeconds(86400)));
+        jdbc.update(BUMP_INPUT, owner);
+        var snapshot = snapshots.assemble(owner, WEEK).snapshot();
+        assertThat(PlanningEngine.validate(snapshot, snapshot.protectedAllocations()).violations())
+                .anySatisfy(finding -> {
+                    assertThat(finding.code()).isEqualTo("PRIORITY_BELOW_FALLBACK");
+                    assertThat(finding.evidence()).isEqualTo(Long.toString(sharedId));
+                });
+        long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
+        pollPreflight(new com.uit.se.doan2.edumate.planning.provider.DeterministicPlanningStrategy());
+        var result = service.get(owner, run);
+        assertThat(result.status()).isEqualTo(SUCCEEDED);
+        assertThat(result.revisionId()).isNotNull();
+        assertThat(result.replanOutcome()).isEqualTo(CHANGED);
+        assertThat(jdbc.queryForObject("select count(*) from plan_session where revision_id=? and task_id=?",
+                Long.class, result.revisionId(), sharedId)).isPositive();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "false,SUCCEEDED,NO_CAPACITY", "true,FAILED,DESTRUCTIVE_ZERO_ALLOCATION"})
+    void strictShortBreakPreflightEndsWithoutStartingWorkflow(boolean keepEditable, String status, String outcome) {
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        var end = jdbc.queryForObject("select min(end_at) from plan_session where revision_id=?",
+                Timestamp.class, base);
+        jdbc.update("update academic_task set deadline_at=? where owner_id=?",
+                Timestamp.from(end.toInstant().plusSeconds(44 * 60)), owner);
+        if (!keepEditable) {
+            jdbc.update("delete from plan_session where revision_id=? and start_at>?", base, Timestamp.from(NOW));
+        }
+        jdbc.update(BUMP_INPUT, owner);
+        long run = createPreflightRun(owner, PlanningStrategyType.WORKFLOW);
+        var strategy = mock(PlanningStrategy.class);
+        when(strategy.type()).thenReturn(PlanningStrategyType.WORKFLOW);
+        pollPreflight(strategy);
+        org.mockito.Mockito.verify(strategy, org.mockito.Mockito.never()).execute(any(), any());
+        assertPreflightDidNotPublish(owner, plan, base, run, status, outcome);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void preflightGuardDiscardsNoDemandOutcomeCrossingTerminalCommit(boolean expires) {
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        jdbc.update("update academic_task set remaining_minutes=60 where owner_id=?", owner);
+        jdbc.update("delete from plan_session where revision_id=? and start_at>?", base, Timestamp.from(NOW));
+        jdbc.update(BUMP_INPUT, owner);
+        long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
+        var current = Clock.fixed(NOW, ZoneOffset.UTC);
+        when(clock.withZone(any())).thenReturn(current, current).thenAnswer(call -> {
+            if (expires) {
+                when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+                return current;
+            }
+            return Clock.fixed(WEEK.plusWeeks(1).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        });
+        var strategy = mock(PlanningStrategy.class);
+        when(strategy.type()).thenReturn(PlanningStrategyType.DETERMINISTIC);
+        pollPreflight(strategy);
+        org.mockito.Mockito.verify(strategy, org.mockito.Mockito.never()).execute(any(), any());
+        String status = expires ? FAILED : STALE;
+        String error = expires ? DEADLINE_EXCEEDED : "REPLAN_WINDOW_CLOSED";
+        assertPreflightDidNotPublish(owner, plan, base, run, status, null);
+        var result = service.get(owner, run);
+        assertThat(result.errorCode()).isEqualTo(error);
+        assertThat(result.replanWarnings()).isEmpty();
+        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.termination')) "
+                + FROM_RUN, String.class, run)).isEqualTo(error);
+    }
+
+    @Test
+    void replanPreflightStalesWhenEditableSessionBeginsBeforeCommit() {
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        var futureStart = jdbc.queryForObject("select max(start_at) from plan_session where revision_id=?",
+                Timestamp.class, base).toInstant();
+        jdbc.update("update academic_task set remaining_minutes=20 where owner_id=?", owner);
+        jdbc.update(BUMP_INPUT, owner);
+        var accepted = futureStart.minusSeconds(30);
+        when(clock.instant()).thenReturn(accepted);
+        long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
+        var localClock = Clock.fixed(accepted, ZoneOffset.UTC);
+        when(clock.withZone(any())).thenReturn(localClock, localClock).thenAnswer(call -> {
+            when(clock.instant()).thenReturn(futureStart);
+            return localClock;
+        });
+        var strategy = mock(PlanningStrategy.class);
+        when(strategy.type()).thenReturn(PlanningStrategyType.DETERMINISTIC);
+        pollPreflight(strategy);
+        org.mockito.Mockito.verify(strategy, org.mockito.Mockito.never()).execute(any(), any());
+        assertPreflightDidNotPublish(owner, plan, base, run, STALE, null);
+        assertThat(service.get(owner, run).errorCode()).isEqualTo("STALE_PLAN");
+        assertThat(service.get(owner, run).replanWarnings()).isEmpty();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void preflightStopsIncompleteSearchWithoutClaimingNoCapacity(boolean interrupted) {
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        var end = jdbc.queryForObject("select min(end_at) from plan_session where revision_id=?",
+                Timestamp.class, base);
+        jdbc.update("update academic_task set deadline_at=? where owner_id=?",
+                Timestamp.from(end.toInstant().plusSeconds(44 * 60)), owner);
+        jdbc.update(BUMP_INPUT, owner);
+        long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
+        when(clock.instant()).thenReturn(NOW.plusSeconds(54));
+        var computeClock = mock(Clock.class);
+        var samples = new java.util.concurrent.atomic.AtomicInteger();
+        when(computeClock.instant()).thenAnswer(call -> {
+            int sample = samples.incrementAndGet();
+            if (sample == 10 && interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return NOW.plusSeconds(!interrupted && sample >= 10 ? 55 : 54);
+        });
+        var strategy = mock(PlanningStrategy.class);
+        when(strategy.type()).thenReturn(PlanningStrategyType.DETERMINISTIC);
+        var poller = new PlanningWorker(worker, provider, computeClock, java.util.List.of(strategy),
+                mock(TraceRecorder.class));
+        try {
+            poller.poll();
+            assertThat(Thread.currentThread().isInterrupted()).isEqualTo(interrupted);
+        } finally {
+            Thread.interrupted();
+            poller.shutdown();
+        }
+        org.mockito.Mockito.verify(strategy, org.mockito.Mockito.never()).execute(any(), any());
+        assertThat(samples.get()).isGreaterThanOrEqualTo(10);
+        assertPreflightDidNotPublish(owner, plan, base, run, FAILED, null);
+        assertThat(service.get(owner, run).errorCode())
+                .isEqualTo(interrupted ? "COMPUTE_INTERRUPTED" : "COMPUTE_DEADLINE_EXCEEDED");
+    }
+
+    @Test
+    void preflightDoesNotOverwriteReplacementClaimBeforeTerminalWrite() {
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        jdbc.update("update academic_task set remaining_minutes=60 where owner_id=?", owner);
+        jdbc.update("delete from plan_session where revision_id=? and start_at>?", base, Timestamp.from(NOW));
+        jdbc.update(BUMP_INPUT, owner);
+        long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
+        var replacement = UUID.randomUUID().toString();
+        var computeClock = mock(Clock.class);
+        var samples = new java.util.concurrent.atomic.AtomicInteger();
+        when(computeClock.instant()).thenAnswer(call -> {
+            if (samples.incrementAndGet() == 6) {
+                jdbc.update("update planning_run set claim_token=? where id=? and status='RUNNING'", replacement, run);
+            }
+            return NOW;
+        });
+        var strategy = mock(PlanningStrategy.class);
+        when(strategy.type()).thenReturn(PlanningStrategyType.DETERMINISTIC);
+        var poller = new PlanningWorker(worker, provider, computeClock, java.util.List.of(strategy),
+                mock(TraceRecorder.class));
+        try {
+            poller.poll();
+        } finally {
+            poller.shutdown();
+        }
+        org.mockito.Mockito.verify(strategy, org.mockito.Mockito.never()).execute(any(), any());
+        assertPreflightDidNotPublish(owner, plan, base, run, "RUNNING", null);
+        var live = repository.findByOwnerIdAndId(owner, run).orElseThrow();
+        assertThat(live.getClaimToken()).isEqualTo(replacement);
+        assertThat(live.getTerminal()).isNull();
+        assertThat(live.getReplanWarnings()).isNull();
+    }
+
+    private long createPreflightRun(long owner, PlanningStrategyType type) {
+        var runs = new PlanningRunService(repository, profiles, clock, provider, type);
+        runs.setPlans(plans);
+        return tx.execute(status -> runs.create(owner, WEEK, "replan-review", REPLAN).runId());
+    }
+
+    private void pollPreflight(PlanningStrategy strategy) {
+        var poller = new PlanningWorker(worker, provider, clock, java.util.List.of(strategy),
+                mock(TraceRecorder.class));
+        try {
+            poller.poll();
+        } finally {
+            poller.shutdown();
+        }
+    }
+
+    private void assertPreflightDidNotPublish(long owner, long plan, long base, long run, String status,
+            String outcome) {
+        var result = service.get(owner, run);
+        assertThat(result.status()).isEqualTo(status);
+        assertThat(result.replanOutcome()).isEqualTo(outcome);
+        assertThat(result.revisionId()).isNull();
+        assertThat(jdbc.queryForObject(REVISION_COUNT, Long.class, owner)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(base);
         assertThat(jdbc.queryForObject(DRAFT_BY_PLAN, Long.class, plan)).isNull();
     }
 }

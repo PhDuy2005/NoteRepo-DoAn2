@@ -31,14 +31,30 @@ final class PlanningRunFreshness {
         return null;
     }
     static void guardCommit(PlanningRun run, StudentProfile profile, LocalDate week, Instant deadline, Clock clock) {
+        guardCommit(run, profile, week, deadline, clock, () -> { });
+    }
+
+    static void guardCommit(PlanningRun run, StudentProfile profile, LocalDate week, Instant deadline, Clock clock,
+            Runnable checkSnapshot) {
+        guardCommit(deadline, clock, () -> {
+            if ("REPLAN".equals(run.getMode()) && !LocalDate.now(
+                    clock.withZone(ZoneId.of(profile.getTimezone()))).with(DayOfWeek.MONDAY).equals(week)) {
+                throw new PlanningWorkerTransactions.ReplanWindowClosed();
+            }
+            checkSnapshot.run();
+        });
+    }
+
+    static void guardDeadline(Instant deadline, Clock clock) {
+        guardCommit(deadline, clock, () -> { });
+    }
+
+    private static void guardCommit(Instant deadline, Clock clock, Runnable checkWindow) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void beforeCommit(boolean readOnly) {
-                if ("REPLAN".equals(run.getMode()) && !LocalDate.now(
-                        clock.withZone(ZoneId.of(profile.getTimezone()))).with(DayOfWeek.MONDAY).equals(week)) {
-                    throw new PlanningWorkerTransactions.ReplanWindowClosed();
-                }
+                checkWindow.run();
                 if (!clock.instant().isBefore(deadline)) {
-                    throw new IllegalStateException("Planning deadline expired before commit");
+                    throw new PlanningWorkerTransactions.PublicationDeadlineExceeded();
                 }
             }
         });
