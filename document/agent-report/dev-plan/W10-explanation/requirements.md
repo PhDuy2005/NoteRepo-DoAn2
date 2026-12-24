@@ -10,6 +10,9 @@
 | R4 | [API UC-10](../../../approved-application-docs/system-design/04-api-contract.md), [kiến trúc](../../../approved-application-docs/system-design/01-system-architecture.md), [W10-02](minor-adr.md) | GET chỉ đọc theo chủ, plan, revision và logical session. Java dựng câu, FE API dùng duy nhất kết quả đã kiểm tra của endpoint cho popup nháp và lịch tuần. |
 | R5 | [FR-EXPLAIN-002](../../../approved-application-docs/functional-requirement/explanation-transparency.md#fr-explain-002), [roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md), [W10-03](minor-adr.md) | SHOULD trong yêu cầu gốc, thuộc phạm vi bàn giao W10 theo F06. Tóm tắt đầu tuần tối đa 100 từ, mô tả phân bổ dự kiến của đúng bản. |
 | R6 | [W7-01–03 và amendment](../W7-manual-edit/minor-adr.md), [W8-01–03](../W8-progress/minor-adr.md), [W9-01–04](../W9-replan/minor-adr.md), [W6-06](../W6-generation/minor-adr.md) | Tách quyết định xếp giờ khỏi chỉnh ghim, kiểm tra bảo vệ và xác nhận xung đột. Giữ định danh, lịch sử D-09, điều kiện xuất bản, Apply và Archive. |
+
 | R7 | [W10-01](minor-adr.md), [bằng chứng B1–B3](evidence.md) và review ngày 24/12/2026 §3 F01–F05 | Phân loại theo lần phân bổ gốc. Đo riêng lịch cũ. Mọi quyết định mới phải có căn cứ đạt R1 kể cả chỉnh tay. Thiếu căn cứ trượt nghiệm thu W10. |
+
+Review độc lập *W10 — Final Design Revision* ngày 25/12/2026 trên `497d182` cụ thể hóa R6 bằng F07 (ngoại lệ sao trường origin chờ [W10-04](minor-adr.md)) và F09 (điều kiện W9). F08 yêu cầu hạn lưu gốc cho R1–R2. F10 quy định factors của R4 biểu diễn căn cứ R1 và mọi mô tả vẫn phải đạt R2. Xem [truy vết](evidence.md).
 
 Các hợp đồng dưới đây cụ thể hóa review trong dev-plan. Giữ nguyên tài liệu gốc, thuật toán, chính sách fallback, kiểm tra đầu vào và quy tắc xuất bản. Không thêm Explanation Agent, LLM, RAG, vector DB hoặc migration. Đánh giá so sánh toàn hệ thống thuộc W11.
