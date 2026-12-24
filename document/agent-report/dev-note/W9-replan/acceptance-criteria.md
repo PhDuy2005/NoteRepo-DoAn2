@@ -4,6 +4,23 @@
 
 Status is PENDING where a named approved condition remains unverified. Evidence refers to the focused results and limits in the test report; a passing full backend gate does not independently close an AC.
 
+## Review findings F01-F04
+
+The focused checks and their limits are recorded in the [review findings test report](test-plan-report.md#review-findings-f01-f04). The original implementation audit follows below.
+
+| AC | Evidence from this review round |
+|---|---|
+| AC01 · PASS | The opt-in migration and replay checks verified queue cutover, key replay before Active eligibility, the persisted receipt and terminal GET/SSE. The legacy replay check uses the same test with only the local database port adapted in a temporary copy. |
+| AC02 · PASS | REPLAN eligibility and the check-in CTA continue to use the existing W9 entry points. The frontend gate includes the contextual CTA component regression. The original browser check-in evidence remains below. |
+| AC03 · PASS | F01 tests distinguish the task/session ID collision from genuine pin conflicts, check daily-cap and spacing attribution, and exercise the old busy override followed by a changed conflicting interval. The original protected provenance and ledger checks remain below. |
+| AC04 · PASS | The change reuses the existing identity matcher and revision diff. The original persisted exact/shifted/retasked and ambiguous tuple evidence remains below. |
+| AC05 · PASS | Preflight terminal paths have no draft, signal acknowledgement or Apply receipt operation. The original concurrent Apply and restart evidence remains below. |
+| AC06 · PASS | F01/F02 production worker tests publish only in the valid pin case, reject the destructive zero case and return NO_CAPACITY on a strict no-slot proof without starting a strategy. F04 tests cover terminal outcomes without a draft, the partial-capacity review path and the distinction from W6 PARTIAL. The browser reconnection check used intercepted API responses. The prior limitation of the defensive EMPTY_DRAFT path remains below. |
+| AC07 · PASS | F03 tests cover a session starting, a week rolling over and a deadline expiring at beforeCommit, as well as claim replacement before terminal mutation. They confirm no new revision, outcome or warning from a losing claim. F04 tests reject terminal warnings belonging to another run or a week the user has left. |
+| AC08 · PASS | F02 tests use the production hard-rule verifier while keeping the W7 short-break warning. F03 tests show that queue time reduces the shared 55 s compute window, incomplete search does not produce NO_CAPACITY, and W6 fallback remains available before the 60 s hard deadline. Repository methods own claim locking and terminal persistence. T01 verifies migration history and legacy replay. |
+
+## Original implementation audit
+
 | AC | Status | Strongest evidence and remaining named gaps |
 |---|---|---|
 | AC01 | PASS | T01 MockMvc covers default, explicit, key mode/week/owner, Active guards and V14 migrated replay; T02 covers queued GENERATE staling after Apply. MySQL `activeAfterCaptureBlocksGeneratePublishAndCrossModeLane` proves running GENERATE replay wins over changed eligibility, concurrent REPLAN is rejected by the shared lane, and publication after Apply becomes STALE/REPLAN_REQUIRED without replacing Active or adding a revision. |
