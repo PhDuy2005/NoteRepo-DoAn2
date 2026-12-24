@@ -1,11 +1,13 @@
 # Minor ADR · W10
 
-[Index](../W10-explanation.md) · [Nguồn](requirements.md) · [Hiện trạng](evidence.md)
+[Index](../W10-explanation.md) · [Nguồn yêu cầu](requirements.md) · [Thiết kế chờ duyệt lại](detail-design.md)
 
-| ID và trạng thái | Câu hỏi và phương án | Khuyến nghị, hệ quả và nguồn |
+Nguồn cho cả ba quyết định là chủ dự án, *W10 — Resolve Design Review Findings*, mục 2, ngày **2026-12-24**, đối chiếu `main@f87c773`. Phạm vi duyệt là phương án A của từng câu hỏi. Trạng thái nghiệm thu theo [AC](acceptance-criteria.md).
+
+| ID / ngày / trạng thái | Câu hỏi và phương án | Lý do chọn A và hệ quả |
 | --- | --- | --- |
-| W10-01 OPEN | Với lịch cũ thiếu cả hạn, ưu tiên và sở thích, có chấp nhận thông báo thiếu dữ liệu? A. Hiển thị trạng thái riêng. B. Khôi phục từ snapshot lịch sử nếu chứng minh được liên kết, giữ phần còn thiếu chờ xử lý. | Đề xuất A sau khi tận dụng facts cũ hợp lệ (B1–B3). Không dùng dữ liệu hiện tại thay thế. Báo số phiên thiếu riêng, không tính là giải thích đạt R1. Nếu cần B, phải rà khả năng truy nguyên và chi phí trước khi chốt. Chờ chủ dự án quyết định về nghiệm thu lịch cũ. |
-| W10-02 PROPOSED | Tạo câu khi đọc hay lưu nguyên văn làm nguồn chính? | Chọn mẫu Java trên facts có phiên bản theo R2–R4. Có thể chỉnh câu mà không sửa revision. Cần giữ bộ đọc định dạng cũ. Không thêm phụ thuộc provider. |
-| W10-03 PROPOSED | Đưa chiến lược tuần vào GET revision hay thêm endpoint? | Chọn trường tùy chọn trên revision (B4–B5), dùng chung active và draft. Cần kiểm thử client cũ và tránh lẫn với tiến độ W8. R5 vẫn trong scope. |
+| W10-01 · 2026-12-24 · APPROVED A | Khi phiên cũ thiếu chứng cứ, A trả `INSUFFICIENT_EVIDENCE`, B thử khôi phục từ snapshot lịch sử. | A giữ tính trung thực khi không chứng minh được quyết định gốc. Giữ nguyên cả JSON null qua sao chép, không truy ngược dữ liệu hiện tại. Báo riêng tỷ lệ thiếu của legacy. Trạng thái này không đạt FR-EXPLAIN-001. Thiếu trên phiên mới làm trượt nghiệm thu W10. |
+| W10-02 · 2026-12-24 · APPROVED A | A dựng câu bằng mẫu Java tất định lúc đọc, B lấy câu lưu sẵn làm nguồn chính. | A kiểm tra được từng mệnh đề và sửa mẫu mà vẫn giữ revision bất biến. Phải hỗ trợ schema cũ có thể kiểm chứng và kiểm thử lại độ dài. Không cần provider khi đọc. |
+| W10-03 · 2026-12-24 · APPROVED A | A bổ sung `weeklyStrategySummary` vào GET revision, B mở endpoint riêng. | A dùng cùng danh sách phiên cho cả hai màn hình, tránh đọc nhầm phiên bản và gọi thêm theo tuần. Client cũ bỏ qua trường mới, client mới phải đọc được máy chủ cũ. |
 
-Quy tắc D-07 đã có trong [sổ quyết định](../../../approved-application-docs/system-design/08-decision-register.md). W10 kế thừa quy tắc đó. Khi chủ dự án chốt lựa chọn mới, ghi nguồn và ngày tại dòng tương ứng.
+Kế thừa [D-07](../../../approved-application-docs/system-design/08-decision-register.md). Schema, cách đếm, mẫu câu và ma trận thao tác là chi tiết thiết kế trình duyệt lại. Không còn câu hỏi chặn thiết kế cần chủ dự án chọn phương án riêng.
