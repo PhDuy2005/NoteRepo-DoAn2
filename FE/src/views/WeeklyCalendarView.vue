@@ -40,6 +40,7 @@ const manualTarget = ref<StudySession | null>(null);
 const checkInLoading = ref(false);
 const checkInError = ref('');
 const checkInNotice = ref('');
+const checkInReplanEligible = ref(false);
 const checkInOutcome = ref<'partial' | 'missed'>('partial');
 const weekProgress = ref<WeeklyProgress | null>(null);
 const progressError = ref('');
@@ -184,6 +185,7 @@ watch(() => [selectedWeek.value, auth.sessionId ?? auth.token, auth.user?.id], (
   progressError.value = '';
   weekProgress.value = null;
   checkInNotice.value = '';
+  checkInReplanEligible.value = false;
 }, { flush: 'sync' });
 const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));
 function changeWeek(offset: number) { selectedWeek.value = getISOWeekKey(addCalendarDays(weekStart.value, offset * 7)); }
@@ -324,6 +326,7 @@ async function sendCheckIn(sessionId: string, input: CheckInInput) {
   checkInLoading.value = true;
   checkInError.value = '';
   checkInNotice.value = '';
+  checkInReplanEligible.value = false;
   try {
     const receipt = await progressApi.checkIn(revision.planId, revision.revisionId, sessionId, input, key);
     if (!stillCurrent()) return;
@@ -332,6 +335,10 @@ async function sendCheckIn(sessionId: string, input: CheckInInput) {
     checkInTarget.value = null;
     closeSessionDetails();
     await loadActiveWeek();
+    if (input.outcome === 'MISSED' || input.outcome === 'PARTIALLY_COMPLETED') {
+      const projection = await planningApi.week(getISOWeekStartDate(selectedWeek.value)).catch(() => null);
+      if (stillCurrent()) checkInReplanEligible.value = projection?.value.replan?.eligible === true;
+    }
   } catch (caught) {
     if (!stillCurrent()) return;
     const api = caught instanceof HttpClientError ? caught : undefined;
@@ -384,6 +391,7 @@ function handleCheckInSubmit(payload: {
     </div>
     <WeeklyProgressSummary v-if="weekProgress" :progress="weekProgress" />
     <p v-if="checkInNotice" class="sf-text-secondary" role="status">{{ checkInNotice }}</p>
+    <router-link v-if="checkInReplanEligible" :to="{ path: '/planner', query: { week: selectedWeek } }">Tái lập lịch tuần</router-link>
     <FeedbackBanner v-if="progressError" variant="warning" title="Không tải được tiến độ" :description="progressError">
       <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử lại</BaseButton></template>
     </FeedbackBanner>

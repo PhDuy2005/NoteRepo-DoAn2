@@ -121,6 +121,10 @@ class BackendIntegrationTests {
         SecurityContextHolder.clearContext();
         try (Connection connection = jdbc.getDataSource().getConnection()) {
             assertEffectiveDatasourceIsIsolated(connection);
+            deleteIfTableExists(connection, "planning_run_replan_signal");
+            deleteIfTableExists(connection, "weekly_replan_signal_ack");
+            deleteIfTableExists(connection, "session_check_in");
+            deleteIfTableExists(connection, "weekly_progress_snapshot");
             deleteIfTableExists(connection, "planning_run");
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("UPDATE weekly_study_plan SET active_revision_id=NULL, draft_revision_id=NULL");

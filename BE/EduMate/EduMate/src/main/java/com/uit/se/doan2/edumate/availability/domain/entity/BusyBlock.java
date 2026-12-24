@@ -44,8 +44,17 @@ public class BusyBlock {
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "archived_at")
     private Instant archivedAt;
+    @Column(name = "replan_one_off_create_version", updatable = false)
+    private Long replanOneOffCreateVersion;
 
     protected BusyBlock() { }
+
+    public void markOneOffCreated(long version) {
+        if (!"ONE_OFF".equals(kind) || version < 1 || replanOneOffCreateVersion != null) {
+            throw new IllegalStateException("Invalid one-off creation marker");
+        }
+        replanOneOffCreateVersion = version;
+    }
 
     public BusyBlock(long owner, String title, String kind, Integer weekday, LocalDate localDate, int start, int end) {
         if (owner <= 0) {

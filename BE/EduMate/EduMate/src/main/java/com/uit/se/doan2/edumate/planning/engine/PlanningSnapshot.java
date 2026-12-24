@@ -10,7 +10,14 @@ import java.util.Map;
 public record PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime cutoff, ZoneId zone,
         String rulesVersion, int dailyCapMinutes, int preferredDurationMinutes, String preferredPeriod,
         List<Interval> unavailable, List<TaskDemand> tasks, List<Allocation> protectedAllocations,
-        Map<Long, Long> preservedOverrideOrigins) {
+        Map<Long, Long> preservedOverrideOrigins, List<Allocation> exactBusyOverrides) {
+    public PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime cutoff, ZoneId zone,
+            String rulesVersion, int dailyCapMinutes, int preferredDurationMinutes, String preferredPeriod,
+            List<Interval> unavailable, List<TaskDemand> tasks, List<Allocation> protectedAllocations,
+            Map<Long, Long> preservedOverrideOrigins) {
+        this(ownerId, weekStart, cutoff, zone, rulesVersion, dailyCapMinutes, preferredDurationMinutes,
+                preferredPeriod, unavailable, tasks, protectedAllocations, preservedOverrideOrigins, List.of());
+    }
     public PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime cutoff, ZoneId zone,
             String rulesVersion, int dailyCapMinutes, int preferredDurationMinutes, String preferredPeriod,
             List<Interval> unavailable, List<TaskDemand> tasks, List<Allocation> protectedAllocations) {
@@ -28,6 +35,7 @@ public record PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime 
         tasks = List.copyOf(tasks);
         protectedAllocations = List.copyOf(protectedAllocations);
         preservedOverrideOrigins = Map.copyOf(preservedOverrideOrigins);
+        exactBusyOverrides = List.copyOf(exactBusyOverrides);
         if (ownerId <= 0 || weekStart.getDayOfWeek() != java.time.DayOfWeek.MONDAY
                 || dailyCapMinutes <= 0 || preferredDurationMinutes <= 0 || rulesVersion.isBlank()) {
             throw new IllegalArgumentException("Invalid snapshot metadata");
@@ -35,7 +43,10 @@ public record PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime 
     }
 
     boolean allowsOriginalBusyOverride(Allocation allocation) {
-        return preservedOverrideOrigins.containsKey(allocation.id()) && protectedAllocations.contains(allocation);
+        return (preservedOverrideOrigins.containsKey(allocation.id()) && protectedAllocations.contains(allocation))
+                || exactBusyOverrides.stream().anyMatch(original -> original.taskId() == allocation.taskId()
+                && original.start().equals(allocation.start()) && original.end().equals(allocation.end())
+                && original.pinned() == allocation.pinned() && !allocation.checkedIn());
     }
     public record Interval(LocalDateTime start, LocalDateTime end) {
         public Interval {

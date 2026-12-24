@@ -27,6 +27,25 @@ describe('planningApi', () => {
     expect(new Headers(options.headers).get('Idempotency-Key')).toBe('stable-key');
     expect(JSON.parse(String(options.body))).toEqual({ weekStart: '2026-12-14' });
   });
+  it('preserves REPLAN mode and accepts an informative terminal result without a draft', async () => {
+    const result = { ...accepted, mode: 'REPLAN', status: 'SUCCEEDED', replanOutcome: 'NO_CHANGE', replanWarnings: [] };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: result }), { status: 200, headers: { 'content-type': 'application/json' } })));
+    await expect(planningApi.run('9')).resolves.toMatchObject(result);
+  });
+  it('rejects invalid REPLAN warning data', async () => {
+    const result = { ...accepted, mode: 'REPLAN', replanWarnings: [{ code: 'UNSCHEDULED_DEMAND', unscheduledMinutes: -1 }] };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: result }), { status: 200, headers: { 'content-type': 'application/json' } })));
+    await expect(planningApi.run('9')).rejects.toThrow();
+  });
+  it('reuses a REPLAN key after an uncertain request', async () => {
+    const fetcher = vi.fn().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 202, error: null, message: 'ok', data: { ...accepted, mode: 'REPLAN' } }), { status: 202, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(planningApi.start('2026-12-14', undefined, 'REPLAN')).rejects.toThrow();
+    await planningApi.start('2026-12-14', undefined, 'REPLAN');
+    const first = fetcher.mock.calls[0]![1] as RequestInit; const second = fetcher.mock.calls[1]![1] as RequestInit;
+    expect(new Headers(first.headers).get('Idempotency-Key')).toBe(new Headers(second.headers).get('Idempotency-Key'));
+    expect(JSON.parse(String(second.body))).toEqual({ weekStart: '2026-12-14', mode: 'REPLAN' });
+  });
   it.each([
     ['SUCCEEDED', null, null], ['SUCCEEDED', 2, 'ERROR'],
     ['QUEUED', 2, null], ['RUNNING', 2, null], ['FAILED', 2, 'ERROR'], ['STALE', 2, null],

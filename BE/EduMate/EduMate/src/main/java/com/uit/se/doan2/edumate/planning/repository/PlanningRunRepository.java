@@ -21,6 +21,8 @@ public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> 
 
     Optional<PlanningRun> findByOwnerIdAndId(Long ownerId, Long id);
 
+    Optional<PlanningRun> findByOwnerIdAndRevisionIdAndMode(Long ownerId, Long revisionId, String mode);
+
     Optional<PlanningRun> findByOwnerIdAndIdempotencyKey(Long ownerId, String key);
 
     @Query(
@@ -28,6 +30,9 @@ public interface PlanningRunRepository extends JpaRepository<PlanningRun, Long> 
                     + " AND deadline_at > :now FOR UPDATE",
             nativeQuery = true)
     List<Long> lockActiveRunIds(@Param(NOW) Instant now);
+
+    boolean existsByOwnerIdAndWeekStartAndStatusInAndDeadlineAtAfter(
+            Long owner, java.time.LocalDate week, java.util.Collection<String> statuses, Instant now);
 
     List<PlanningRun> findTop20ByStatusOrderByCreatedAtAsc(String status);
 

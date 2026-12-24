@@ -401,10 +401,20 @@ public class PlanningProvider {
             String role,
             String input,
             Instant deadline, CallContext context) {
-        var chat = PlanningProviderConfiguration.chat(providerName, endpoint, modelName, key, deadline);
-        startAttempt(context);
-        return PlanningModelTracer.call(chat, instruction() + "\n" + input, role,
-                context.attempt(), trace, context.runId(), context.execution());
+        var invocation = "workflow-" + java.util.UUID.randomUUID();
+        var active = new java.util.concurrent.atomic.AtomicReference<okhttp3.Call>();
+        var execution = context.execution();
+        var chat = PlanningProviderConfiguration.chat(providerName, endpoint, modelName, key, deadline,
+                execution, invocation, active);
+        try {
+            startAttempt(context);
+            return PlanningModelTracer.call(chat, instruction() + "\n" + input, role,
+                    context.attempt(), trace, context.runId(), execution);
+        } finally {
+            if (execution != null && active.get() != null) {
+                execution.unregisterTransport(invocation, active.get());
+            }
+        }
     }
 
     private static void startAttempt(CallContext context) {

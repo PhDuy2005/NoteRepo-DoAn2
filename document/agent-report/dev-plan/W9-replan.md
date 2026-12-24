@@ -12,3 +12,5 @@ W9 triển khai UC-09 cho lịch Active của tuần hiện tại theo múi gi�
 - [Minor ADR](W9-replan/minor-adr.md)
 
 Trình tự sau cổng review: migration và contract → lifecycle/snapshot → provenance/diff/Apply/watermark → planner → kiểm chứng API, MySQL, browser và hồi quy W6–W8. W10 phụ trách giải thích mở rộng. W11 phụ trách đánh giá so sánh đầy đủ. [Roadmap](../../approved-application-docs/system-design/06-implementation-roadmap.md)
+
+Bằng chứng triển khai và kiểm thử thực tế: [dev-note W9](../dev-note/W9-replan.md).

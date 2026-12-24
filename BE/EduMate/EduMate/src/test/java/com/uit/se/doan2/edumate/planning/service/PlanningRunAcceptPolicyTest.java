@@ -52,6 +52,7 @@ class PlanningRunAcceptPolicyTest {
         when(profiles.findByOwnerForUpdate(1L)).thenReturn(Optional.of(profile));
         when(runs.findByOwnerIdAndIdempotencyKey(1L, "old")).thenReturn(Optional.of(prior));
         when(prior.getWeekStart()).thenReturn(week);
+        when(prior.getMode()).thenReturn("GENERATE");
         when(prior.getId()).thenReturn(4L);
         when(prior.getStatus()).thenReturn("SUCCEEDED");
         when(profile.getTimezone()).thenReturn("UTC");

@@ -115,4 +115,16 @@ class SingleAgentNativeRoundTripTest {
             assertThat(endpoint.requests()).hasSize(1);
         }
     }
+
+    @Test
+    void replanSnapshotPreservesProtectedRows() throws Exception {
+        try (var endpoint = new SingleAgentHttpFixture(List.of(
+                turn("a", VALIDATE, allocation(540, 600)), submitFrom("b", 3)))) {
+            var snapshot = SingleAgentHttpFixture.replanSnapshot();
+            var result = endpoint.execute(null, null, 3, AgentPolicy.current(), snapshot);
+            assertThat(result).isNotNull();
+            assertThat(result.valid()).isTrue();
+            assertThat(result.allocations()).containsAll(snapshot.protectedAllocations());
+        }
+    }
 }

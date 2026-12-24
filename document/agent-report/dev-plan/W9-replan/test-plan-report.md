@@ -21,3 +21,5 @@ Chạy backend theo [CI](../../../../.github/workflows/backend-ci.yml) với MyS
 ## Test Report
 
 **NOT RUN** cho T01–T09 tại cổng sửa tài liệu. [Bằng chứng review thiết kế](evidence.md#phase-a-review).
+
+Kết quả thực tế và trạng thái hiện hành: [dev-note W9](../../dev-note/W9-replan/test-plan-report.md).

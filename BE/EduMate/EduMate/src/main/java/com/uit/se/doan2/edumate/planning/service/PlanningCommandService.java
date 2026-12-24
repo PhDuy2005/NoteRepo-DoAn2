@@ -41,6 +41,9 @@ public class PlanningCommandService {
     private final ObjectMapper mapper;
     private final PlanningSnapshotService snapshots;
     private final ManualSessionValidation manualValidation;
+    private final com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository runs;
+    private final ReplanSignals replanSignals;
+    private final ReplanApplyValidation replanValidation;
 
     public PlanningCommandService(
             WeeklyStudyPlanRepository plans,
@@ -51,7 +54,9 @@ public class PlanningCommandService {
             Clock clock,
             ObjectMapper mapper,
             PlanningSnapshotService snapshots,
-            ManualSessionValidation manualValidation) {
+            ManualSessionValidation manualValidation,
+            com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository runs,
+            ReplanSignals replanSignals) {
         this.plans = plans;
         this.revisions = revisions;
         this.sessions = sessions;
@@ -61,6 +66,9 @@ public class PlanningCommandService {
         this.mapper = mapper;
         this.snapshots = snapshots;
         this.manualValidation = manualValidation;
+        this.runs = runs;
+        this.replanSignals = replanSignals;
+        this.replanValidation = new ReplanApplyValidation(sessions, clock);
     }
 
     public record Receipt(
@@ -93,6 +101,16 @@ public class PlanningCommandService {
         var rows =
                 sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                         owner, planId, revisionId);
+        var replanRun = "REPLAN".equals(rev.getSource())
+                ? runs.findByOwnerIdAndRevisionIdAndMode(owner, revisionId, "REPLAN")
+                    .orElseThrow(() -> conflict(STALE_PLAN)) : null;
+        if (replanRun != null) {
+            replanValidation.validateRun(replanRun, plan, rev);
+            replanValidation.validateReplan(owner, profile, plan, rev, rows, live);
+            var weekEnd = plan.getWeekStart().plusWeeks(1)
+                    .atStartOfDay(java.time.ZoneId.of(profile.getTimezone())).toInstant();
+            guardReplanCommit(clock, weekEnd);
+        }
         validateAllocations(owner, profile, live, rows, "MANUAL_DRAFT".equals(rev.getSource()));
         var now = clock.instant();
         if (plan.getActiveRevisionId() != null) {
@@ -102,10 +120,25 @@ public class PlanningCommandService {
         }
         rev.apply(now);
         plan.applyDraft(revisionId, now);
+        if (replanRun != null) {
+            replanSignals.acknowledge(owner, plan.getWeekStart(), planId, revisionId, replanRun.getId());
+        }
         profile.bumpInputVersion();
         var result = new Receipt(planId, revisionId, profile.getInputVersion(), now);
         save(owner, APPLY, key, hash, (short) 200, result);
         return result;
+    }
+
+    static void guardReplanCommit(Clock clock, java.time.Instant weekEnd) {
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        if (!clock.instant().isBefore(weekEnd)) {
+                            throw conflict("REPLAN_WINDOW_CLOSED");
+                        }
+                    }
+                });
     }
 
     private void validateAllocations(long owner, StudentProfile profile, PlanningSnapshotService.Result live,

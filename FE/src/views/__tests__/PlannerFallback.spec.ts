@@ -5,7 +5,7 @@ import { HttpClientError } from '@/services/httpClient';
 import { useAuthStore } from '@/stores/authStore';
 import PlannerView from '../PlannerView.vue';
 
-const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2, rejectApply: false, rejectDiscard: false }));
+const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false }));
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
 vi.mock('@/stores/authStore', async () => {
   const { reactive } = await import('vue');
@@ -20,10 +20,11 @@ vi.mock('@/services/profileApi', () => ({ profileApi: { get: vi.fn().mockResolve
 vi.mock('@/services/coursesApi', () => ({ coursesApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
 vi.mock('@/services/tasksApi', () => ({ tasksApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
 vi.mock('@/services/planningApi', () => ({ planningApi: {
-  week: vi.fn(async (weekStart: string) => ({ value: { planId: 1, weekStart, activeRevisionId: fixture.activeId, draftRevisionId: fixture.draftId }, inputVersion: 1 })),
+  week: vi.fn(async (weekStart: string) => ({ value: { planId: 1, weekStart, activeRevisionId: fixture.activeId, draftRevisionId: fixture.draftId, replan: { eligible: true, recommended: fixture.recommended, unaddressedMissedCount: 2, hasNewOneOff: false, asOf: '2026-12-16T12:00:00Z' } }, inputVersion: 1 })),
   revision: vi.fn(async (_planId: number, revisionId: number) => ({
     value: {
-      planId: 1, revisionId, weekStart: vi.mocked(planningApi.week).mock.lastCall?.[0], source: 'GENERATE', inputVersion: 1,
+      planId: 1, revisionId, weekStart: vi.mocked(planningApi.week).mock.lastCall?.[0], source: fixture.replanDraft && revisionId === fixture.draftId ? 'REPLAN' : 'GENERATE', inputVersion: 1,
+      baseActiveRevisionId: 1, diff: { added: [1], removed: [], moved: [], unchanged: [] },
       stale: revisionId === fixture.draftId && fixture.stale,
       sessions: [{
         logicalSessionId: 1, taskId: 1,
@@ -55,9 +56,50 @@ beforeEach(() => {
   useAuthStore().user!.id = 1;
   useAuthStore().token = 'x';
   vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
-  Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false });
+  Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false });
 });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('W9 replan', () => {
+  it('shows the recommendation and a read-only diff for a replan draft', async () => {
+    fixture.activeId = 1;
+    fixture.recommended = true;
+    fixture.replanDraft = true;
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Bạn nên xem lại lịch tuần');
+    expect(wrapper.text()).toContain('So sánh với lịch đang áp dụng');
+    expect(wrapper.text()).toContain('Thêm 1');
+    expect(wrapper.text()).not.toContain('Thêm phiên học');
+    wrapper.unmount();
+  });
+
+  it('refreshes the week after a stale terminal run', async () => {
+    fixture.activeId = 1;
+    vi.mocked(planningApi.waitForRun).mockResolvedValueOnce({ runId: 9, weekStart: '2026-12-14', status: 'STALE', revisionId: null, errorCode: 'STALE_PLAN', mode: 'REPLAN' });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    const before = vi.mocked(planningApi.week).mock.calls.length;
+    await wrapper.findAll('button').find(b => b.text().includes('Tái lập lịch tuần'))!.trigger('click');
+    await flushPromises();
+    expect(planningApi.week).toHaveBeenCalledTimes(before + 1);
+    expect(fixture.activeId).toBe(1);
+    expect(document.body.textContent).toContain('Dữ liệu đã thay đổi');
+    wrapper.unmount();
+  });
+
+  it('shows a successful no-change result without requesting a draft', async () => {
+    fixture.activeId = 1;
+    vi.mocked(planningApi.waitForRun).mockResolvedValueOnce({ runId: 9, weekStart: '2026-12-14', status: 'SUCCEEDED', revisionId: null, errorCode: null, mode: 'REPLAN', replanOutcome: 'NO_CHANGE' });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    await wrapper.findAll('button').find(b => b.text().includes('Tái lập lịch tuần'))!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Lịch hiện tại đã phù hợp');
+    expect(wrapper.text()).not.toContain('Tải lại bản nháp');
+    wrapper.unmount();
+  });
+});
 
 describe('planner generation provenance', () => {
   it.each([
@@ -135,11 +177,11 @@ describe('stale draft handling', () => {
     fixture.activeId = 1;
     const wrapper = mount(PlannerView);
     await flushPromises();
-    const generate = wrapper.findAll('button').find(b => b.text().includes('Tạo bản nháp'))!;
+    const generate = wrapper.findAll('button').find(b => b.text().includes('Tái lập lịch tuần'))!;
     await generate.trigger('click');
     await vi.waitFor(() => expect(planningApi.revision).toHaveBeenCalledWith(1, 3));
     await flushPromises();
-    expect(planningApi.start).toHaveBeenCalled();
+    expect(planningApi.start).toHaveBeenCalledWith('2026-12-14', undefined, 'REPLAN');
     expect(wrapper.text()).toContain('Kế hoạch đang áp dụng');
     expect(fixture.activeId).toBe(1);
     wrapper.unmount();

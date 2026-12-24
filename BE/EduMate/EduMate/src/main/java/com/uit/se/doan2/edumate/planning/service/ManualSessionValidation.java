@@ -124,7 +124,7 @@ class ManualSessionValidation {
         return Map.copyOf(origins);
     }
 
-    private Long preservedOrigin(long owner, StudentProfile profile, PlanSession row, List<BusyBlock> busy,
+    Long preservedOrigin(long owner, StudentProfile profile, PlanSession row, List<BusyBlock> busy,
             Instant now, ZoneId zone) {
         Long originId = copyOrigin(owner, row);
         if (originId == null || !row.getStartAt().isAfter(now)) {

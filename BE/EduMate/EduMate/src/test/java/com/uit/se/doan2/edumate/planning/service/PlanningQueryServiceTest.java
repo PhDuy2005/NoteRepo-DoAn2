@@ -58,7 +58,8 @@ class PlanningQueryServiceTest {
         .thenReturn(Map.of(110L, new CheckedInSessions.Summary("COMPLETED", 30)));
     var clock = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), ZoneOffset.UTC);
     var service = new PlanningQueryService(
-        plans, revisions, sessions, warnings, profiles, checkIns, new ObjectMapper(), clock);
+        plans, revisions, sessions, warnings, profiles, checkIns, new ObjectMapper(), clock,
+        mock(ReplanSignals.class));
     var result = (PlanningQueryService.Revision) service.revision(1, 2, 4).body();
     assertThat(result.stale()).isFalse();
     assertThat(result.sessions().getFirst().checkIn().outcome()).isEqualTo("COMPLETED");

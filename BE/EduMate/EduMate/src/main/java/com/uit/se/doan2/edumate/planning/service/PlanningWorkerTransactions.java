@@ -4,28 +4,18 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.PreDestroy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,21 +45,19 @@ import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
 @Service
 public class PlanningWorkerTransactions {
-    private static final Logger LOG = LoggerFactory.getLogger(PlanningWorkerTransactions.class);
     private static final String FAILED = "FAILED";
+    private static final String STALE = "STALE";
+    private static final String REPLAN = "REPLAN";
+    private static final String CLAIM_LOST = "Planning claim was lost";
+    private static final String DESTRUCTIVE_ZERO = "DESTRUCTIVE_ZERO_ALLOCATION";
     private static final String DEADLINE_EXCEEDED = "DEADLINE_EXCEEDED";
     private final ObjectMapper mapper = new ObjectMapper();
     private TraceRecorder trace;
-    private final ThreadPoolExecutor expiryTrace = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-            new ArrayBlockingQueue<>(100), runnable -> {
-                Thread thread = new Thread(runnable, "planning-expiry-trace");
-                thread.setDaemon(true);
-                return thread;
-            }, new ThreadPoolExecutor.AbortPolicy());
+    private final PlanningWorkerTrace workerTrace = new PlanningWorkerTrace();
 
     @PreDestroy
     public void shutdownExpiryTrace() {
-        expiryTrace.shutdownNow();
+        workerTrace.shutdown();
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -78,6 +66,16 @@ public class PlanningWorkerTransactions {
     }
 
     private final PlanningRunRepository runs;
+    private ReplanSignals replanSignals;
+    private ReplanIdentity replanIdentity;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setReplanIdentity(ReplanIdentity replanIdentity) {
+        this.replanIdentity = replanIdentity;
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setReplanSignals(ReplanSignals replanSignals) {
+        this.replanSignals = replanSignals;
+    }
     private final WeeklyStudyPlanRepository plans;
     private final PlanRevisionRepository revisions;
     private final PlanSessionRepository sessions;
@@ -126,7 +124,12 @@ public class PlanningWorkerTransactions {
         }
     }
 
-    public record Captured(PlanningSnapshotService.Result inputs, Long draft) { }
+    public record Captured(PlanningSnapshotService.Result inputs, Long draft, List<ReplanSignals.Signal> signals,
+            String mode, List<PlanSession> baseRows) {
+        public Captured(PlanningSnapshotService.Result inputs, Long draft) {
+            this(inputs, draft, List.of(), "GENERATE", List.of());
+        }
+    }
 
     @Transactional(timeout = 1)
     public void recordProgress(Claim claim, PlanningRunProgress progress) {
@@ -186,12 +189,32 @@ public class PlanningWorkerTransactions {
 
     @Transactional
     public Captured capture(Claim c) {
+        var profile = profiles.findByOwnerForUpdate(c.owner()).orElseThrow();
+        var run = runs.findByOwnerIdAndId(c.owner(), c.id()).orElseThrow();
+        var plan = plans.findByOwnerIdAndWeekStart(c.owner(), c.week());
+        var base = plan.map(WeeklyStudyPlan::getActiveRevisionId).orElse(null);
+        var freshnessFailure = PlanningRunFreshness.failure(run, profile, c.week(), base, clock);
+        if (freshnessFailure != null) {
+            finish(c, STALE, freshnessFailure, null, null);
+            return null;
+        }
         var snapshot = snapshots.assemble(c.owner(), c.week());
         var draft =
                 plans.findByOwnerIdAndWeekStart(c.owner(), c.week())
                         .map(WeeklyStudyPlan::getDraftRevisionId)
                         .orElse(null);
-        return new Captured(snapshot, draft);
+        var signals = REPLAN.equals(run.getMode()) && replanSignals != null
+                ? replanSignals.capture(c.owner(), c.week(), plan.orElseThrow().getId(),
+                    java.time.ZoneId.of(profile.getTimezone()), clock.instant()) : List.<ReplanSignals.Signal>of();
+        var baseRows = REPLAN.equals(run.getMode())
+                ? sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
+                        c.owner(), plan.orElseThrow().getId(), base) : List.<PlanSession>of();
+        return new Captured(snapshot, draft, signals, run.getMode(), baseRows);
+    }
+
+    public boolean preflightReplan(Claim claim, Captured captured) {
+        return new ReplanPreflightCoordinator(this, profiles, runs, plans, clock, transactionManager)
+                .preflightReplan(claim, captured);
     }
 
     private void recordValidation(TraceContext runId, PlanningEngine.Result validation, long started) {
@@ -215,8 +238,15 @@ public class PlanningWorkerTransactions {
             return;
         }
         transaction.setTimeout((int) Math.min(60, Math.max(1, remaining.toSeconds() + 1)));
-        transaction.executeWithoutResult(status -> publishInTransaction(c, captured, result, runId, terminal));
+        try {
+            transaction.executeWithoutResult(status -> publishInTransaction(c, captured, result, runId, terminal));
+        } catch (ReplanWindowClosed ignored) {
+            new TransactionTemplate(transactionManager).executeWithoutResult(
+                    status -> finish(c, STALE, "REPLAN_WINDOW_CLOSED", terminal, runId));
+        }
     }
+
+    static final class ReplanWindowClosed extends RuntimeException { }
 
     private void publishInTransaction(Claim c, Captured captured, PlanningProvider.Result result, TraceContext runId,
             PlanningRunTerminal terminal) {
@@ -224,29 +254,35 @@ public class PlanningWorkerTransactions {
             fail(c, DEADLINE_EXCEEDED, runId, terminal);
             return;
         }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void beforeCommit(boolean readOnly) {
-                if (!clock.instant().isBefore(c.deadline())) {
-                    throw new IllegalStateException("Planning deadline expired before commit");
-                }
-            }
-        });
-        profiles.findByOwnerForUpdate(c.owner()).orElseThrow();
+        var profile = profiles.findByOwnerForUpdate(c.owner()).orElseThrow();
+        var run = runs.findByOwnerIdAndId(c.owner(), c.id()).orElseThrow();
+        PlanningRunFreshness.guardCommit(run, profile, c.week(), c.deadline(), clock);
+        var before = plans.findByOwnerIdAndWeekStart(c.owner(), c.week());
+        var currentBase = before.map(WeeklyStudyPlan::getActiveRevisionId).orElse(null);
+        var freshnessFailure = PlanningRunFreshness.failure(run, profile, c.week(), currentBase, clock);
+        if (freshnessFailure != null) {
+            finish(c, STALE, freshnessFailure, terminal, runId);
+            return;
+        }
         var live = snapshots.assemble(c.owner(), c.week());
         var existing = plans.findByOwnerIdAndWeekStart(c.owner(), c.week());
         var draft = existing.map(WeeklyStudyPlan::getDraftRevisionId).orElse(null);
-        if (stale(live, captured, draft)) {
-            finish(c, "STALE", "STALE_PLAN", terminal, runId);
+        if (PlanningRunFreshness.stale(live, captured, draft)) {
+            finish(c, STALE, "STALE_PLAN", terminal, runId);
             return;
         }
         long verifyStarted = System.nanoTime();
         var validation = PlanningEngine.validate(live.snapshot(), result.allocations());
         recordValidation(runId, validation, verifyStarted);
         if (!validation.valid()) {
-            finish(c, "STALE", "PLAN_INVALID", terminal, runId);
+            ReplanPublishDecision.finishInvalid(this, c, captured, result, runId, terminal, run, live, validation);
             return;
         }
         var now = clock.instant();
+        if (REPLAN.equals(run.getMode())) {
+            publishReplan(c, captured, result, runId, terminal, run, live, existing.orElseThrow(), validation, now);
+            return;
+        }
         var plan =
                 existing.orElseGet(
                         () -> plans.saveAndFlush(new WeeklyStudyPlan(c.owner(), c.week(), now)));
@@ -256,6 +292,54 @@ public class PlanningWorkerTransactions {
                 : terminal;
         long revision = storeDraft(c, live, plan, validation, result, receipt, now);
         finishPublish(c, runId, receipt, revision);
+    }
+
+    private void publishReplan(Claim c, Captured captured, PlanningProvider.Result result, TraceContext traceContext,
+            PlanningRunTerminal terminal, com.uit.se.doan2.edumate.planning.domain.PlanningRun run,
+            PlanningSnapshotService.Result live, WeeklyStudyPlan plan, PlanningEngine.Result validation, Instant now) {
+        var snapshot = live.snapshot();
+        var base = sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
+                c.owner(), plan.getId(), run.getAcceptedBaseRevisionId());
+        var decision = ReplanPublishDecision.evaluate(base, snapshot, result, validation);
+        run.recordReplanResult(decision.outcome(), decision.warnings());
+        if (DESTRUCTIVE_ZERO.equals(decision.outcome()) || "EMPTY_DRAFT".equals(decision.outcome())) {
+            if (!finish(c, FAILED, decision.outcome(), terminal, traceContext)) {
+                throw new IllegalStateException(CLAIM_LOST);
+            }
+            return;
+        }
+        if ("NO_CHANGE".equals(decision.outcome())) {
+            finishReplanWithoutDraft(c, traceContext, terminal, "SUCCEEDED", null);
+            return;
+        }
+        var receipt = terminal == null ? new PlanningRunTerminal("SUCCESS", "COMPLETED", null, result.provenance(),
+                null, null, null, null, null, null, null, null, null, null, false) : terminal;
+        supersedePreviousDraft(c, plan);
+        var summary = PlanningSummary.build(snapshot, validation, result, receipt.outcome(), c.policy());
+        long revision = revisions.saveAndFlush(PlanRevision.draft(
+                c.owner(), plan.getId(), plan.reserveRevisionNumber(now),
+                REPLAN, live.baseActiveRevisionId(), live.inputVersion(),
+                snapshot.cutoff().atZone(snapshot.zone()).toInstant(),
+                now, mapper.writeValueAsString(summary), snapshot.rulesVersion(), snapshot.zone().getId())).getId();
+        sessions.saveAll(replanIdentity.normalize(c.owner(), plan.getId(), revision, snapshot,
+                result.allocations(), result.provenance(), base, now));
+        storeWarnings(c, plan, revision, validation.warnings(), now);
+        replanSignals.persist(c.id(), captured.signals());
+        plan.publishDraft(revision, now);
+        plans.flush();
+        finishPublish(c, traceContext, receipt, revision);
+    }
+
+    void finishReplanWithoutDraft(Claim c, TraceContext context, PlanningRunTerminal previous,
+            String status, String error) {
+        var now = clock.instant();
+        var receipt = previous == null ? new PlanningRunTerminal("SUCCESS", "COMPLETED", null, null,
+                null, null, null, null, null, null, null, null, null, null, false) : previous;
+        if (runs.finishWithTerminal(c.id(), c.token(), status, null, error, receipt, now) != 1) {
+            throw new IllegalStateException("Planning claim expired or was lost");
+        }
+        traceTerminalAfterCommit(context, c.traceCorrelationId(), requestedStrategy(c.policy()), receipt, false);
+        events.publishEvent(new PlanningRunService.View(c.id(), c.week(), status, null, error));
     }
 
     private long storeDraft(Claim c, PlanningSnapshotService.Result live, WeeklyStudyPlan plan,
@@ -359,13 +443,6 @@ public class PlanningWorkerTransactions {
         };
     }
 
-    private static boolean stale(PlanningSnapshotService.Result live, Captured captured, Long draft) {
-        return live.inputVersion() != captured.inputs().inputVersion()
-                || !Objects.equals(
-                        live.baseActiveRevisionId(), captured.inputs().baseActiveRevisionId())
-                || !Objects.equals(draft, captured.draft());
-    }
-
     @Transactional
     public void fail(Claim c) {
         finish(c, "FAILED", "GENERATION_FAILED", null, null);
@@ -377,7 +454,7 @@ public class PlanningWorkerTransactions {
         finish(c, FAILED, reason, usage, context);
     }
 
-    private void finish(Claim claim, String status, String error,
+    boolean finish(Claim claim, String status, String error,
             PlanningRunTerminal previous, TraceContext context) {
         var now = clock.instant();
         boolean expired = !now.isBefore(claim.deadline());
@@ -385,7 +462,7 @@ public class PlanningWorkerTransactions {
             status = FAILED;
             error = DEADLINE_EXCEEDED;
         }
-        var terminal = failureTerminal(claim, status, error, previous, now);
+        var terminal = PlanningRunTerminalFactory.failureTerminal(claim, status, error, previous, now);
         int updated = expired
                 ? runs.expireClaim(claim.id(), claim.token(), terminal, now)
                 : runs.finishWithTerminal(claim.id(), claim.token(), status, null, error, terminal, now);
@@ -394,24 +471,7 @@ public class PlanningWorkerTransactions {
                     terminal, false);
             events.publishEvent(new PlanningRunService.View(claim.id(), claim.week(), status, null, error));
         }
-    }
-
-    private PlanningRunTerminal failureTerminal(
-            Claim claim, String status, String error,
-            PlanningRunTerminal previous, Instant now) {
-        Long elapsed = claim.policy() == null ? null : Duration.between(claim.policy().acceptedAt(), now).toMillis();
-        if (previous == null) {
-            return new PlanningRunTerminal(
-                    status, error, null, null, null, null, elapsed, null, null, null,
-                    null, null, null, null, false);
-        }
-        var terminal = new PlanningRunTerminal(
-                status, error, previous.actualStrategy(), null, previous.queueMillis(), previous.computeMillis(),
-                elapsed, previous.modelCalls(), previous.repairs(), previous.verifiedCandidates(),
-                previous.inputTokens(), previous.outputTokens(), previous.toolCalls(), previous.delegations(),
-                previous.usageAvailable(), previous.generationAttempts());
-        return previous.progress() == null ? terminal
-                : terminal.withProgress(previous.progress().terminal(false, false));
+        return updated == 1;
     }
 
     private static PlanningStrategyType requestedStrategy(PlanningRunPolicy policy) {
@@ -420,59 +480,6 @@ public class PlanningWorkerTransactions {
 
     private void traceTerminalAfterCommit(TraceContext context, String correlationId,
             PlanningStrategyType requested, PlanningRunTerminal terminal, boolean expiry) {
-        if (trace == null || !trace.isEnabled()) {
-            return;
-        }
-        TraceRecorder recorder = trace;
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override public void afterCommit() {
-                        if (expiry) {
-                            try {
-                                expiryTrace.execute(() -> recordTerminal(recorder, context, correlationId,
-                                        requested, terminal));
-                            } catch (RejectedExecutionException rejected) {
-                                LOG.warn("Operational expiry trace dropped: dispatcher unavailable or full");
-                            }
-                        } else {
-                            recordTerminal(recorder, context, correlationId, requested, terminal);
-                        }
-                    }
-                });
-    }
-
-    private void recordTerminal(TraceRecorder recorder, TraceContext context, String correlationId,
-            PlanningStrategyType requested, PlanningRunTerminal terminal) {
-        try {
-            var target = context == null ? recorder.startForPlanning(null, correlationId) : context;
-            var values = new HashMap<String, Object>();
-            values.put("outcome", terminal.outcome());
-            values.put("termination", terminal.termination());
-            if (requested != null) {
-                values.put("requested_strategy", requested.name());
-            }
-            if (terminal.actualStrategy() != null) {
-                values.put("strategy", terminal.actualStrategy().name());
-                values.put("actual_strategy", terminal.actualStrategy().name());
-            }
-            if (terminal.provenance() != null) {
-                values.put("provenance", terminal.provenance());
-            }
-            values.put("queue_ms", terminal.queueMillis());
-            values.put("compute_ms", terminal.computeMillis());
-            values.put("elapsed_ms", terminal.elapsedMillis());
-            values.put("model_calls", terminal.modelCalls());
-            values.put("generation_attempts", terminal.generationAttempts());
-            values.put("repairs", terminal.repairs());
-            values.put("candidates", terminal.verifiedCandidates());
-            values.put("tokens_in", terminal.inputTokens());
-            values.put("tokens_out", terminal.outputTokens());
-            values.put("tool_calls", terminal.toolCalls());
-            values.put("delegations", terminal.delegations());
-            values.put("usage_available", terminal.usageAvailable());
-            recorder.record(target, "lifecycle", "completed", values);
-        } catch (RuntimeException ignored) {
-            // Observability must not affect a committed receipt.
-        }
+        workerTrace.traceTerminalAfterCommit(trace, context, correlationId, requested, terminal, expiry);
     }
 }

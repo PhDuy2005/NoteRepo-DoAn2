@@ -56,6 +56,7 @@ class ArchivePreparationIntegrationTest {
     @Autowired tools.jackson.databind.ObjectMapper mapper;
     @Autowired jakarta.persistence.EntityManager em;
     @Autowired ArchivePreparationService service;
+    @Autowired com.uit.se.doan2.edumate.planning.service.ReplanSignals replanSignals;
     @Autowired PlanningCommandService commands;
     @Autowired CourseService courses;
 
@@ -190,6 +191,12 @@ class ArchivePreparationIntegrationTest {
                     true,
                     now);
         }
+        jdbc.update("insert into busy_block(owner_id,title,kind,local_date,start_minute,end_minute,"
+                + "created_at,updated_at,replan_one_off_create_version) "
+                + "values(?,'Simulated signal','ONE_OFF','2026-12-20',1380,1410,?,?,1)", owner, ts, ts);
+        var signalsBefore = replanSignals.capture(owner, LocalDate.of(2026, 12, 14), plans.get(0),
+                java.time.ZoneOffset.UTC, now);
+        assertThat(signalsBefore).hasSize(1);
         long history =
                 session(owner, plans.get(0), bases.get(0), task, now.minusSeconds(7200), true, now);
         em.clear();
@@ -292,6 +299,10 @@ class ArchivePreparationIntegrationTest {
         em.flush();
         em.clear();
         assertThat(receipt.inputVersion()).isEqualTo(1);
+        assertThat(replanSignals.capture(owner, LocalDate.of(2026, 12, 14), plans.get(0),
+                java.time.ZoneOffset.UTC, now)).isEqualTo(signalsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from weekly_replan_signal_ack where owner_id=?",
+                Integer.class, owner)).isZero();
         assertThat(
                         jdbc.queryForObject(
                                 "select archived_at from course where id=?",

@@ -145,7 +145,14 @@ public class PlanningSnapshotService {
                         unavailable,
                         demand,
                         protectedSessions,
-                        manualValidation.preservedOrigins(owner, p, active, protectedSessions, busyRows, now, zone));
+                        manualValidation.preservedOrigins(owner, p, active, protectedSessions, busyRows, now, zone),
+                        active.stream().filter(row -> row.getStartAt().isAfter(now) && !row.isPinned())
+                                .filter(row -> manualValidation.preservedOrigin(
+                                        owner, p, row, busyRows, now, zone) != null)
+                                .map(row -> new Allocation(row.getLogicalSessionId(), row.getTaskId(),
+                                        LocalDateTime.ofInstant(row.getStartAt(), zone),
+                                        LocalDateTime.ofInstant(row.getEndAt(), zone),
+                                        row.isPinned(), false)).toList());
         Long baseRevision =
                 plans.findByOwnerIdAndWeekStart(owner, week)
                         .map(plan -> plan.getActiveRevisionId())

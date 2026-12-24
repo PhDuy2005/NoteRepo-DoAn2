@@ -32,3 +32,5 @@ Reviewed W9 commit `b35df02281bc3952ba21318e21bd3bb1ab225fd9` có parent `main@3
 **Review thiết kế độc lập: PASS (Phase A).** Reviewer đối chiếu yêu cầu owner, F01–F05, quyết định W5–W8 và source baseline. Lượt đầu phát hiện thứ tự outcome preflight chưa nhất quán, cần quy tắc nâng cấp khi trùng lane, cần tách provenance đã lưu khỏi quyền waiver hiện tại và làm rõ khóa watermark/run. Đã sửa các điểm này trong thiết kế, AC và test plan liên quan; reviewer kiểm lại và xác nhận không còn P0/P1 hoặc xung đột chính sách. Kiểm tra tài liệu xác nhận 211 liên kết nội bộ, ánh xạ F01–F05 đến 8 AC và 9 nhóm test, và diff sạch lỗi whitespace.
 
 **Re-review của owner tại `w9@256e8e2`:** F01–F05 đã xử lý ở mức thiết kế. Owner yêu cầu sửa F06/F07 rồi cho phép triển khai Phase B. Runtime W9 **NOT RUN** tại thời điểm sửa tài liệu.
+
+Kết quả thực tế và trạng thái hiện hành: [dev-note W9](../../dev-note/W9-replan/test-plan-report.md).

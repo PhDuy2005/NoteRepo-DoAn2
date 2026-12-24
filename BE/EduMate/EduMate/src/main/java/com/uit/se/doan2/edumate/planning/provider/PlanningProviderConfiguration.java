@@ -56,6 +56,25 @@ final class PlanningProviderConfiguration {
         return OpenAiChatModel.builder().options(options).build();
     }
 
+    static OpenAiChatModel chat(String provider, String endpoint, String model, String key, Instant deadline,
+            com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext context, String invocation,
+            java.util.concurrent.atomic.AtomicReference<okhttp3.Call> active) {
+        if (context == null) {
+            return chat(provider, endpoint, model, key, deadline);
+        }
+        Duration remaining = Duration.between(Instant.now(), deadline);
+        var options = options(provider, endpoint, model, key, remaining).build();
+        return OpenAiChatModel.builder().options(options).httpClientBuilderCustomizer(builder -> builder
+                .maxIdleConnections(0).keepAliveDuration(Duration.ofSeconds(1)).interceptor(chain -> {
+                    var call = chain.call();
+                    if (!context.registerTransport(invocation, call)) {
+                        throw new java.io.IOException("Planning compute deadline reached");
+                    }
+                    active.set(call);
+                    return chain.proceed(chain.request());
+                })).build();
+    }
+
     static OpenAiChatOptions.Builder options(String provider, String endpoint, String model, String key,
             Duration timeout) {
         if (!validProvider(provider, endpoint, model)) {

@@ -159,8 +159,12 @@ public class AvailabilityService {
         List<Conflict> conflicts = conflicts(owner, id, input);
         confirm(owner, method, id, version, input, conflicts);
         if (target == null) {
-            target = blocks.saveAndFlush(new BusyBlock(owner, input.title(), input.kind(), input.weekday(),
-                    input.localDate(), input.startMinute(), input.endMinute()));
+            target = new BusyBlock(owner, input.title(), input.kind(), input.weekday(),
+                    input.localDate(), input.startMinute(), input.endMinute());
+            if ("ONE_OFF".equals(input.kind())) {
+                target.markOneOffCreated(Math.incrementExact(version));
+            }
+            target = blocks.saveAndFlush(target);
         } else {
             target.update(input.title(), input.kind(), input.weekday(), input.localDate(),
                     input.startMinute(), input.endMinute());
