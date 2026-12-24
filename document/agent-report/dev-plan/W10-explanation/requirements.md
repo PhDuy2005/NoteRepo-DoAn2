@@ -13,6 +13,6 @@
 
 | R7 | [W10-01](minor-adr.md), [bằng chứng B1–B3](evidence.md) và review ngày 24/12/2026 §3 F01–F05 | Phân loại theo lần phân bổ gốc. Đo riêng lịch cũ. Mọi quyết định mới phải có căn cứ đạt R1 kể cả chỉnh tay. Thiếu căn cứ trượt nghiệm thu W10. |
 
-Review độc lập *W10 — Final Design Revision* ngày 25/12/2026 trên `497d182` cụ thể hóa R6 bằng F07 (ngoại lệ sao trường origin chờ [W10-04](minor-adr.md)) và F09 (điều kiện W9). F08 yêu cầu hạn lưu gốc cho R1–R2. F10 quy định factors của R4 biểu diễn căn cứ R1 và mọi mô tả vẫn phải đạt R2. Xem [truy vết](evidence.md).
+Review độc lập *W10 — Final Design Revision* ngày 25/12/2026 trên `497d182` cụ thể hóa R6 bằng F07 ([W10-04 · APPROVED A](minor-adr.md) tại `df8d886`, bảo toàn audit theo [W9 §4](../W9-replan/detail-design.md)) và F09 (điều kiện W9). F08 yêu cầu hạn lưu gốc cho R1–R2. F10 quy định factors của R4 biểu diễn căn cứ R1 và mọi mô tả vẫn phải đạt R2. Xem [truy vết](evidence.md).
 
 Các hợp đồng dưới đây cụ thể hóa review trong dev-plan. Giữ nguyên tài liệu gốc, thuật toán, chính sách fallback, kiểm tra đầu vào và quy tắc xuất bản. Không thêm Explanation Agent, LLM, RAG, vector DB hoặc migration. Đánh giá so sánh toàn hệ thống thuộc W11.

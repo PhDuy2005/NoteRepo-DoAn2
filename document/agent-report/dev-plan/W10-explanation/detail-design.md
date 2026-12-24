@@ -1,6 +1,6 @@
 # Detail Design · W10
 
-[Index](../W10-explanation.md) · [R1–R7](requirements.md) · [B1–B6](evidence.md) · [ADR](minor-adr.md) · [AC](acceptance-criteria.md)
+[Index](../W10-explanation.md) · [R1–R7](requirements.md) · [B1–B8](evidence.md) · [ADR](minor-adr.md) · [AC](acceptance-criteria.md)
 
 ## D1. Quyết định gốc và tuổi dữ liệu · F01, F02
 
@@ -36,11 +36,22 @@ Theo [B1–B3](evidence.md), cột thao tác mô tả sự kiện trong luồng 
 
 ### D2.1. Nguồn xác nhận trùng lịch bận · F07
 
-**Đề xuất A chờ duyệt [W10-04](minor-adr.md)** theo [B2–B3, B7](evidence.md). Source, reasonFacts và originRevisionId mô tả lần xếp giờ. Audit thuộc allocation vật lý đã xác nhận, có thể ra đời muộn hơn. Không đọc ReasonFacts, source hoặc ID do model gửi để cấp quyền.
+**[W10-04 · APPROVED A](minor-adr.md) · [Sửa đổi W9 §4](../W9-replan/detail-design.md)** theo [B2–B3, B7](evidence.md). Source, reasonFacts và originRevisionId mô tả lần xếp giờ. Audit thuộc allocation vật lý đã xác nhận, có thể ra đời muộn hơn. Không đọc ReasonFacts, source hoặc ID do model gửi để cấp quyền.
 
 1. Với dòng gốc trực tiếp A, lấy O bằng overrideOriginAllocationId nếu có, nếu null chỉ xét chính A.id. Qua repository interface theo owner, nạp allocation O và audit SESSION_BUSY_OVERRIDE của O. Đối chiếu cùng plan, logicalSessionId, taskId, startAt/endAt theo Instant, pinned và audit đúng allocation, revision, thao tác, fingerprint và bằng chứng conflicts hợp lệ. Origin tường minh phải trỏ thẳng tới hàng được xác nhận. Cấm lần chuỗi, thử ID khác khi tham chiếu sai, tìm theo giờ hoặc khôi phục liên kết đã mất bằng suy đoán.
 2. Null thiếu audit tại A nghĩa là không có origin. Tham chiếu sai, audit mâu thuẫn hoặc không xác minh được thì từ chối kế thừa và dừng ghi bản sao lỗi. Lỗi đọc dừng transaction. Với bản sao cùng tuple đầy đủ kể cả pinned, ghi O đã xác minh hoặc null nếu không có. Giữ liên kết lịch sử khi lịch bận thay đổi. Không sửa hàng cũ hay audit. Chỉ dòng được xác nhận mới có thể có audit trực tiếp với trường null.
 3. Khi cần miễn BUSY, kiểm lại từng điều kiện trên với dòng đích và so chính xác danh sách Conflict hiện tại với snapshot audit theo hasAudit. Giữ guard W7 về xác nhận, giờ thức, cutoff, check-in, protected và mọi hard rule khác. PlanningSnapshotService dùng chung resolver trong copyOrigin, preservedOrigin(s) và hasAudit cho protected và exactBusyOverrides. Chỉ cho phép đúng dòng server ghép theo W9 sau khi kiểm cả Instant và logical ID. Không dùng bản đồ quyền live để ghi provenance. Xung đột đổi hoặc thiếu chứng cứ không được miễn. Dòng chỉnh phải xác nhận lại theo W7 khi còn trùng.
+
+**Giá trị phải ghi trên bản sao giữ nguyên phiên.** Áp dụng cho protected, exact match, sao tay và Archive. Origin hiệu lực là ID của allocation có audit đã xác minh. Ký hiệu ∅ nghĩa là không có origin, độc lập với quyền miễn BUSY hiện tại.
+
+| Raw tại dòng cha trực tiếp A | Bằng chứng | Raw bắt buộc tại B | Origin hiệu lực A và B |
+| --- | --- | --- | --- |
+| null | Audit trực tiếp hợp lệ tại A | A.id | A.id |
+| O tường minh | O được xác nhận trực tiếp, hợp lệ | O | O |
+| null | Không có audit tại A | null | ∅ |
+| Bất kỳ | Sai tham chiếu, audit mâu thuẫn hoặc lỗi đọc | Dừng giao dịch | Không cấp miễn trừ |
+
+Bản sao B không có audit riêng. Khi sao B sang C, giữ ID mà B tham chiếu trực tiếp nếu hợp lệ, giữ null nếu B không có origin, kể cả khi nguồn quyết định là AI hoặc RULE_BASED. Mọi truy vấn nằm trên repository interface.
 
 Với hàng đã bắt đầu, preservedOrigin hiện trả sớm. Giữ khóa lịch sử và quy tắc W8. Nếu verifier cần miễn BUSY, vẫn bắt buộc đối chiếu xung đột như bước 3. Không dùng riêng ID khác null làm quyền. Kiểm lại ở capture, publish, Apply và Archive. Tách kiểm tuple sau normalize khỏi kiểm slot của engine để chặn nhầm ID hoặc offset.
 
@@ -48,7 +59,7 @@ Với hàng đã bắt đầu, preservedOrigin hiện trả sớm. Giữ khóa l
 | --- | --- | --- | --- |
 | GENERATE A → Apply | AI hoặc RULE_BASED | null → ∅ | Chưa có audit |
 | Phát sinh busy, ghim B rồi bỏ ghim C khi còn ở tương lai, mỗi lần xác nhận riêng khi còn trùng | Giữ nguồn và JSON A | B null → B, C null → C | ManualRevisionPublisher lưu audit cùng transaction sau xác nhận fingerprint của từng dòng. Không tái dùng B cho C. Chỉ sao qua Replan nếu W5 cho phép. Dùng clock đưa B qua startAt để thử protected khi guard future pin chặn |
-| REPLAN → D, giữ B nếu ghim hoặc C nếu khớp editable | Sao quyết định A | B → B hoặc C → C | ReplanIdentity lấy từ base thật. Có thay đổi ở phiên khác |
+| REPLAN → D, giữ B nếu ghim hoặc C nếu khớp editable | Sao quyết định A | B.id → B.id hoặc C.id → C.id | ReplanIdentity lấy từ base thật. Có thay đổi ở phiên khác |
 | Apply rồi REPLAN → E → Apply | Giữ A | C → C trên cả D và E ở nhánh bỏ ghim | Apply đổi pointer. Kiểm lại audit C mỗi vòng |
 | Archive course khác → F → Archive and Apply | Giữ A | C → C | Chỉ hàng còn lại. Lần chỉnh dòng khác tiếp theo vẫn xác thực tại C |
 | Sao tay, kể cả nháp nối tiếp, hoặc Archive trực tiếp từ B | Giữ A | B → B ngay lần sao đầu | Dùng parent thực. Cùng luật cho MANUAL cũ có audit ngầm hoặc tường minh |
