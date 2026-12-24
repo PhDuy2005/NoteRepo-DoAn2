@@ -28,7 +28,8 @@ describe('planningApi', () => {
     expect(JSON.parse(String(options.body))).toEqual({ weekStart: '2026-12-14' });
   });
   it('preserves REPLAN mode and accepts an informative terminal result without a draft', async () => {
-    const result = { ...accepted, mode: 'REPLAN', status: 'SUCCEEDED', replanOutcome: 'NO_CHANGE', replanWarnings: [] };
+    const result = { ...accepted, mode: 'REPLAN', status: 'SUCCEEDED', replanOutcome: 'NO_CHANGE',
+      replanWarnings: [{ code: 'RESIDUAL_BELOW_MINIMUM', taskId: 12, unscheduledMinutes: 15 }] };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data: result }), { status: 200, headers: { 'content-type': 'application/json' } })));
     await expect(planningApi.run('9')).resolves.toMatchObject(result);
   });
@@ -79,6 +80,19 @@ describe('planningApi', () => {
       .mockResolvedValueOnce(sse(`event:status\ndata:${JSON.stringify(terminal)}\n\n`));
     vi.stubGlobal('fetch', fetcher);
     await expect(planningApi.waitForRun(accepted, new AbortController().signal)).resolves.toEqual(terminal);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it('recovers terminal REPLAN mode, outcome and warnings after SSE reconnect', async () => {
+    const queued: PlanningRun = { ...accepted, mode: 'REPLAN' };
+    const result: PlanningRun = { ...queued, status: 'SUCCEEDED', replanOutcome: 'NO_CAPACITY',
+      replanWarnings: [{ code: 'NO_AVAILABLE_SLOTS', unscheduledMinutes: 90 }] };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(sse(statusFrame(queued)))
+      .mockResolvedValueOnce(sse(statusFrame(result)));
+    vi.stubGlobal('fetch', fetcher);
+    const snapshots = vi.fn();
+    await expect(planningApi.waitForRun(queued, new AbortController().signal, { onSnapshot: snapshots })).resolves.toEqual(result);
+    expect(snapshots).toHaveBeenCalledExactlyOnceWith(result);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('delivers only newer snapshots across reconnect and prioritizes the terminal state', async () => {

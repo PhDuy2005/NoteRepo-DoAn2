@@ -16,6 +16,7 @@ import ManualSessionEditor from '@/components/domain/ManualSessionEditor.vue';
 import PlanRevisionHistory from '@/components/domain/PlanRevisionHistory.vue';
 import { newSessionForm } from '@/services/manualSessionApi';
 import PlanningRunProgress from '@/components/domain/PlanningRunProgress.vue';
+import ReplanRunResult from '@/components/domain/ReplanRunResult.vue';
 import {
   planningRunProgressConnection,
   planningRunProgressStatus,
@@ -63,8 +64,7 @@ const progressStatus = ref<PlanningRunProgressStatus | null>(null);
 const connection = ref<PlanningRunProgressConnection | null>(null);
 const trackedRun = ref<PlanningRun | null>(null);
 const progressError = ref('');
-const terminalMessage = ref('');
-const requestedMode = ref<'GENERATE' | 'REPLAN'>('GENERATE');
+const requestedMode = ref<'GENERATE' | 'REPLAN'>();
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 const reopenButton = ref<InstanceType<typeof BaseButton> | null>(null);
 const generateButton = ref<InstanceType<typeof BaseButton> | null>(null);
@@ -74,6 +74,13 @@ const weekLabel = computed(() => formatISOWeekLabel(selectedWeek.value));
 const compactStatus = computed(() => progressStatus.value
   ? planningRunProgressStatus(progressStatus.value, trackedRun.value?.progress)
   : '');
+const replanResult = computed(() => {
+  const run = trackedRun.value;
+  if (run?.mode !== 'REPLAN' || run.weekStart !== monday(selectedWeek.value)
+    || !['SUCCEEDED', 'FAILED'].includes(run.status)
+    || (!run.replanOutcome && !run.replanWarnings?.length)) return null;
+  return run.revisionId === null || run.revisionId === draftRevision.value?.revisionId ? run : null;
+});
 
 function trackingKey(name: string) {
   if (!auth.isAuthenticated || !auth.user || !auth.sessionId) return undefined;
@@ -218,6 +225,7 @@ function clearVisibleWeek() {
   progressOpen.value = false;
   progressStatus.value = null;
   trackedRun.value = null;
+  requestedMode.value = undefined;
   connection.value = null;
   progressError.value = '';
   dialogOpener = null;
@@ -285,8 +293,9 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
   const weekStart = monday(week);
   let runId = rememberedId;
   const isCurrent = () => epoch === viewEpoch && !stream.signal.aborted;
+  const matchesRun = (snapshot: PlanningRun) => snapshot.weekStart === weekStart && String(snapshot.runId) === runId;
   function receive(snapshot: PlanningRun) {
-    if (!isCurrent() || snapshot.weekStart !== weekStart || String(snapshot.runId) !== runId) return;
+    if (!isCurrent() || !matchesRun(snapshot)) return;
     const previous = trackedRun.value;
     const pending = snapshot.status === 'QUEUED' || snapshot.status === 'RUNNING';
     if (pending && previous) {
@@ -324,19 +333,20 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
       onConnected: () => { if (isCurrent()) connection.value = null; },
     }) : accepted;
     if (!isCurrent()) return;
+    if (!matchesRun(run)) throw new Error('Unexpected planning run');
     receive(run);
     connection.value = null;
     if (run.status === 'SUCCEEDED' && run.mode === 'REPLAN' && run.revisionId === null) {
-      await refreshReal(week, epoch);
-      if (!isCurrent()) return;
-      terminalMessage.value = ({ NO_CHANGE: 'Lịch hiện tại đã phù hợp.', NO_CAPACITY: 'Không còn khung giờ phù hợp. Hãy điều chỉnh thời gian rảnh.', NO_ELIGIBLE_DEMAND: 'Không còn công việc đủ điều kiện để xếp lịch.' } as Record<string, string>)[run.replanOutcome ?? ''] ?? 'Không có bản nháp mới.';
-      writeTracking(storageKey, null); progressStatus.value = null; progressOpen.value = false;
+      writeTracking(storageKey, null);
+      progressStatus.value = 'replan-complete';
+      await refreshAfterConflict(epoch);
     } else if (run.status === 'SUCCEEDED') {
       await loadGeneratedDraft(run, week, epoch, storageKey);
     } else {
       writeTracking(storageKey, null);
       progressStatus.value = run.status === 'STALE' ? 'stale' : 'failed';
       if (run.status === 'STALE') await refreshAfterConflict(epoch);
+      if (!isCurrent()) return;
       progressError.value = run.status === 'STALE'
         ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại trước khi tạo bản nháp mới.'
         : planningFailureMessage(run.errorCode);
@@ -450,7 +460,6 @@ function reloadProgressData() {
 
 async function handleGenerate(event?: Event) {
   requestedMode.value = !isMockMode && realWeek.value?.activeRevisionId ? 'REPLAN' : 'GENERATE';
-  terminalMessage.value = '';
   if (!isMockMode) {
     if (!auth.isAuthenticated || generationDisabled.value || (realWeek.value?.activeRevisionId && !realWeek.value.replan?.eligible)) return;
     const epoch = ++viewEpoch;
@@ -516,7 +525,8 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
 
 <template>
   <div class="sf-planner">
-    <FeedbackBanner v-if="terminalMessage" variant="info" title="Kết quả tái lập lịch" :description="terminalMessage" />
+    <ReplanRunResult v-if="replanResult && !progressOpen" :run="replanResult"
+      :timezone="profileTimezone" :tasks="planStore.tasks" :can-apply="progressStatus === 'draft-ready' && !draftRevision?.stale" />
     <FeedbackBanner v-if="!isMockMode && realWeek?.replan?.recommended" variant="warning" title="Bạn nên xem lại lịch tuần" :description="`Có ${realWeek.replan.unaddressedMissedCount} phiên bỏ lỡ chưa xử lý${realWeek.replan.hasNewOneOff ? ' và lịch bận mới' : ''}.`" />
     <FeedbackBanner v-if="realError && !isMockMode" variant="danger" title="Không thể hoàn tất thao tác kế hoạch" :description="realError" />
     <!-- Screen 15: Generation Config -->
@@ -706,6 +716,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       :open="progressOpen"
       :week-label="weekLabel.toLocaleLowerCase('vi')"
       :status="progressStatus"
+      :mode="trackedRun?.mode ?? requestedMode"
       :progress="trackedRun?.progress"
       :connection="connection"
       :failure-message="progressError"
@@ -716,7 +727,12 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       @retry-generate="handleGenerate()"
       @retry-draft="retryGeneratedDraft"
       @view-draft="viewGeneratedDraft"
-    />
+    >
+      <template v-if="replanResult" #result>
+        <ReplanRunResult :run="replanResult"
+          :timezone="profileTimezone" :tasks="planStore.tasks" :can-apply="progressStatus === 'draft-ready' && !draftRevision?.stale" />
+      </template>
+    </PlanningRunProgress>
   </div>
 </template>
 
