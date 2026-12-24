@@ -82,6 +82,8 @@ npm.cmd run build
 Pop-Location
 ```
 
+- **T01–T03 · F03, F08.** Kiểm schema, writer và reader với `America/New_York`, `Asia/Ho_Chi_Minh` hợp lệ và ZoneId không hợp lệ được từ chối an toàn. Từ chối `ReasonFacts.zoneId` không khớp múi giờ revision gốc. Sao phân bổ không đổi sau khi múi giờ hồ sơ thay đổi và xác nhận giữ nguyên zoneId theo vùng cùng Instant hạn gốc, kể cả DST overlap; không thay bằng zone revision đích hoặc offset cố định. Giữ các giới hạn chứng cứ legacy hiện hành.
+
 ## Test Report
 
 **NOT RUN · T01–T12, M01–M11 và toàn bộ ca triển khai W10.** Chưa có mẫu runtime. NOT VERIFIED là cách diễn giải chỉ số khi đánh giá mà thiếu bằng chứng. Khi thực thi, ghi trong dev-note từng lệnh thực tế, môi trường, seed, run ID, số đếm, artifact, PASS / FAIL / NOT RUN và các ca bỏ qua. Báo riêng tự động, trình duyệt thật và người đọc.

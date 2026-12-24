@@ -17,20 +17,20 @@
 
 ## Ma trận giải quyết review
 
-F01–F06 theo *W10 — Resolve Design Review Findings* ngày 24/12/2026 đã được chấp nhận ở mức thiết kế. F07–F10 theo *W10 — Final Design Revision* ngày 25/12/2026, verdict CONDITIONAL APPROVAL — Minor Changes Required trên `497d182`, đã sửa tại `df8d886` và chờ review độc lập cuối cùng. B7–B8 là đối chiếu mã tĩnh tại `497d182`. Toàn bộ ca triển khai **NOT RUN**.
+F01–F06 theo *W10 — Resolve Design Review Findings* ngày 24/12/2026 đã được chấp nhận ở mức thiết kế. F07–F10 theo *W10 — Final Design Revision* ngày 25/12/2026, verdict CONDITIONAL APPROVAL — Minor Changes Required trên `497d182`, đã sửa tại `df8d886`. B7–B8 là đối chiếu mã tĩnh tại `497d182`. Toàn bộ ca triển khai **NOT RUN**.
 
-**PENDING FINAL DESIGN REVIEW** cho cả bản sửa. F01–F06 giữ kết luận trước, F07–F10 chờ verdict độc lập. [Chỉ thị owner và điều kiện triển khai](../W10-explanation.md).
+Ngày 25/12/2026, review độc lập tại `853ee819af3148c8cfd10f6b91978acaacfe9c0f` yêu cầu thay đổi duy nhất D3 cho F03/F08; owner duyệt tài liệu và finding này. Reviewer độc lập sau đó trả **APPROVED** cho review có mục tiêu F03/F08 và hồi quy trực tiếp trên bản sửa working tree từ `853ee819`, không phải review lại toàn bộ. Nguồn: kết quả reviewer và chỉ thị owner trong phiên làm việc này. Phase 1 chờ owner cho phép triển khai rõ ràng; kiểm thử triển khai **NOT RUN**. [Điều kiện triển khai](../W10-explanation.md).
 
 | Finding | Yêu cầu | Giải pháp và hồ sơ | AC | Ca kiểm thử | Giới hạn còn lại |
 | --- | --- | --- | --- | --- | --- |
 | F01 P1 | R1, R6, R7 | D1–D3, W10-01, requirements và detail-design phân nhóm theo lần quyết định, giữ nguyên bản chép | AC01, AC02 | T01, T02, T03, T04, T10, T12 | Legacy thiếu bằng chứng có thể tiếp tục thiếu qua nhiều tuần |
 | F02 P1 | R3, R6 | D2, detail-design tách sự kiện khỏi căn cứ và audit | AC02, AC03 | T02, T03, T04, T12 | Phải kiểm tra copyOrigin sau xác nhận mới |
-| F03 P2 | R1–R3 | D3, W10-02, detail-design quy định v1 và bộ đọc cũ | AC01, AC04 | T01, T02, T05 | Chưa có bằng chứng so sánh từng lựa chọn |
+| F03 P2 | R1–R3 | D3, W10-02 quy định v1, zoneId theo revision gốc và bộ đọc cũ | AC01, AC04 | T01, T02, T05 | Chưa có bằng chứng so sánh từng lựa chọn |
 | F04 P2 | R4, R5 | D4–D6, W10-03, detail-design chốt DTO, OpenAPI và client | AC05, AC06, AC07 | T06, T07, T08, T09, T12 | Client cũ có thể tiếp tục dùng raw trong thời gian chuyển đổi |
 | F05 P2 | R1, R2, R7 | D1, D3, test-plan-report mở rộng E30 và rubric | AC01, AC04, AC08 | T01, T02, T05, T06, T10, T11, T12 | Cần mẫu thật để tính từng tỷ lệ |
 | F06 P3 | R5 | D6, W10-03, requirements và detail-design quy định phân bổ, chia nhỏ, tải và hạn | AC07 | T07, T08, T09 | Thiếu hạn lịch sử làm mất phần gần hạn, thiếu nhãn dùng giờ hoặc số liệu |
 | F07 P1 | R6, B2–B3, B7 | D2.1, [W10-04 APPROVED A](minor-adr.md), [W9 §4](../W9-replan/detail-design.md), liên kết đúng audit qua mọi lần sao, kiểm raw kỳ vọng và quyền live | AC02, AC03 | T02, T03, T04, T12 | Phải bác nháp mất liên kết và kiểm riêng quyền BUSY hiện tại |
-| F08 P2 | R1–R2, R5, B1, B8 | D2–D3 giữ Instant đầu vào riêng, D4 và D6 đọc cùng hạn | AC04, AC07 | T01, T02, T03, T09, T10 | Legacy thiếu offset có thể thiếu chứng cứ |
+| F08 P2 | R1–R2, R5, B1, B8 | D2–D3 giữ Instant và zoneId quyết định gốc qua bản sao, D4 và D6 đọc cùng hạn | AC04, AC07 | T01, T02, T03, T09, T10 | Legacy thiếu offset có thể thiếu chứng cứ |
 | F09 P2 | R6, B7–B8 | D2 giới hạn GENERATE, chuyển protected sang REPLAN | AC02, AC08 | T02, T10, T12 | Hộp trắng không tính E30 |
 | F10 P3 | R1–R2, R4, B4–B5 | D3–D5 tách căn cứ và mô tả trong DTO, OpenAPI và FE | AC04, AC05, AC06 | T05, T06, T07, T08, T10 | Ngữ nghĩa do backend và oracle kiểm |
 
@@ -38,4 +38,4 @@ F01–F06 theo *W10 — Resolve Design Review Findings* ngày 24/12/2026 đã đ
 
 - Đối chiếu [ADR](minor-adr.md), [W9-03](../W9-replan/minor-adr.md), [W9 §4](../W9-replan/detail-design.md) và D2.1. Null có audit trực tiếp đổi biểu diễn đúng một lần. ID tường minh và null thiếu audit giữ nguyên. So sánh thay đổi theo origin hiệu lực vẫn yêu cầu kiểm đúng raw khi ghi và Apply. W7 kiểm xung đột hiện tại riêng.
 - Đối chiếu [AC](acceptance-criteria.md) và [Test Plan](test-plan-report.md) với F01–F10. Giữ điều kiện GENERATE, hạn Instant, hợp đồng factors, lịch sử và E30. [Bằng chứng W9](../../dev-note/W9-replan/test-plan-report.md) về origin tường minh chỉ là mốc hồi quy.
-- Rủi ro còn lại gồm nháp cũ mất liên kết phải tạo lại khi base chứng minh sai lệch, audit không thể truy ra từ tuple và legacy thiếu offset. Tự rà soát chỉ kiểm tra tài liệu. [Yêu cầu reviewer độc lập](../W10-explanation.md) còn chờ phản hồi.
+- Rủi ro còn lại gồm nháp cũ mất liên kết phải tạo lại khi base chứng minh sai lệch, audit không thể truy ra từ tuple và legacy thiếu offset. Tự rà soát chỉ kiểm tra tài liệu. Kết quả review độc lập có mục tiêu được ghi tại ma trận trên.
