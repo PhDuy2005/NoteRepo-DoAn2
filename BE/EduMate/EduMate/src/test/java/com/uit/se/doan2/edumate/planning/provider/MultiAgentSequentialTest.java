@@ -5,7 +5,6 @@ import static com.uit.se.doan2.edumate.planning.provider.SingleAgentHttpFixture.
 import static com.uit.se.doan2.edumate.planning.provider.SingleAgentHttpFixture.allocation;
 import static com.uit.se.doan2.edumate.planning.provider.SingleAgentHttpFixture.completion;
 import static com.uit.se.doan2.edumate.planning.provider.SingleAgentHttpFixture.function;
-import static com.uit.se.doan2.edumate.planning.provider.SingleAgentHttpFixture.snapshot;
 import static com.uit.se.doan2.edumate.planning.provider.SingleAgentHttpFixture.toolResult;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -101,7 +100,11 @@ class MultiAgentSequentialTest {
             var policy = provider.currentPolicy(PlanningStrategyType.MULTI_AGENT,
                     now, now.plusSeconds(15), now.plusSeconds(20));
             var context = new PlanningExecutionContext(policy, traceContext, Clock.systemUTC());
-            assertThat(strategy.execute(snapshot(1, 91237, 540), context)).isNotNull();
+            var replanSnapshot = SingleAgentHttpFixture.replanSnapshot();
+            var candidate = strategy.execute(replanSnapshot, context);
+            assertThat(candidate).isNotNull();
+            assertThat(candidate.valid()).isTrue();
+            assertThat(candidate.allocations()).containsAll(replanSnapshot.protectedAllocations());
             assertThat(histories).hasSize(3);
             assertThat(histories.get(0)).doesNotContain(ref.get());
             assertThat(histories.get(1)).contains(ref.get()).doesNotContain("validate_plan");

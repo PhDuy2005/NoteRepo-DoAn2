@@ -66,6 +66,10 @@ final class SingleAgentHttpFixture implements AutoCloseable {
                 snapshot, new PlanningExecutionContext(policy, traceContext, Clock.systemUTC()));
     }
 
+    PlanningProvider provider() {
+        return provider;
+    }
+
     List<JsonNode> requests() {
         return List.copyOf(requests);
     }
@@ -110,6 +114,15 @@ final class SingleAgentHttpFixture implements AutoCloseable {
         return new PlanningSnapshot(owner, week, monday.plusMinutes(cutoff), ZoneOffset.UTC,
                 PlanningEngine.RULES_VERSION, 180, 60, "MORNING", List.of(),
                 List.of(new TaskDemand(taskId, owner, monday.plusHours(18), 1, 60, 0)), List.of());
+    }
+
+    static PlanningSnapshot replanSnapshot() {
+        var original = snapshot(1, 91237, 540);
+        var protectedRow = new PlanningSnapshot.Allocation(777, 91237,
+                original.weekStart().atTime(8, 0), original.weekStart().atTime(8, 30), false, true);
+        return new PlanningSnapshot(original.ownerId(), original.weekStart(), original.cutoff(), original.zone(),
+                original.rulesVersion(), original.dailyCapMinutes(), original.preferredDurationMinutes(),
+                original.preferredPeriod(), original.unavailable(), original.tasks(), List.of(protectedRow));
     }
 
     static String allocation(int start, int end) {

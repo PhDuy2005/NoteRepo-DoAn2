@@ -32,6 +32,25 @@ public class PlanningRun {
     @Column(nullable = false, length = 16)
     private String status;
 
+    @Column(nullable = false, length = 16, updatable = false)
+    private String mode = "GENERATE";
+
+    @Column(name = "accepted_base_revision_id", updatable = false)
+    private Long acceptedBaseRevisionId;
+
+    @Column(name = "accepted_input_version", updatable = false)
+    private Long acceptedInputVersion;
+
+    @Column(name = "replan_outcome")
+    private String replanOutcome;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "replan_warnings_json")
+    private java.util.List<ReplanWarning> replanWarnings;
+
+    public record ReplanWarning(String code, Long taskId, Long logicalSessionId,
+            Instant startAt, Instant endAt, Integer unscheduledMinutes) {}
+
     @Column(name = "claim_token", length = 36)
     private String claimToken;
 
@@ -85,6 +104,20 @@ public class PlanningRun {
         var run = queued(owner, week, key, policy.acceptedAt(), policy.executionDeadline());
         run.policy = policy;
         return run;
+    }
+
+    public static PlanningRun queued(long owner, LocalDate week, String key, PlanningRunPolicy policy,
+            String mode, Long base, Long inputVersion) {
+        var run = queued(owner, week, key, policy);
+        run.mode = mode;
+        run.acceptedBaseRevisionId = base;
+        run.acceptedInputVersion = inputVersion;
+        return run;
+    }
+
+    public void recordReplanResult(String outcome, java.util.List<ReplanWarning> warnings) {
+        this.replanOutcome = outcome;
+        this.replanWarnings = java.util.List.copyOf(warnings);
     }
 
     private static boolean invalidKey(String key) {

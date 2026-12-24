@@ -488,7 +488,7 @@ class PlanningWorkerIntegrationTest {
         var replacement = fixtureDraft(plan, active.getId());
         entityManager.flush();
 
-        var queued = runs.create(owner, week, "changed-pointer");
+        var queued = runs.create(owner, week, "changed-pointer", "REPLAN");
         var claim = worker.claim();
         var captured = worker.capture(claim);
         assertThat(captured.inputs().baseActiveRevisionId()).isEqualTo(active.getId());

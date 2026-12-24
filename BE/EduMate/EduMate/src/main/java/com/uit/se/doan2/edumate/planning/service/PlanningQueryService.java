@@ -39,6 +39,7 @@ public class PlanningQueryService {
   private final CheckedInSessions checkIns;
   private final ObjectMapper mapper;
   private final Clock clock;
+  private final ReplanSignals replanSignals;
 
   public PlanningQueryService(
       WeeklyStudyPlanRepository plans,
@@ -47,7 +48,7 @@ public class PlanningQueryService {
       PlanWarningRepository warnings,
       StudentProfileRepository profiles,
       CheckedInSessions checkIns,
-      ObjectMapper mapper, Clock clock) {
+      ObjectMapper mapper, Clock clock, ReplanSignals replanSignals) {
     this.plans = plans;
     this.revisions = revisions;
     this.sessions = sessions;
@@ -56,10 +57,14 @@ public class PlanningQueryService {
     this.checkIns = checkIns;
     this.mapper = mapper;
     this.clock = clock;
+    this.replanSignals = replanSignals;
   }
 
   public record Week(
-      Long planId, LocalDate weekStart, Long activeRevisionId, Long draftRevisionId) {}
+      Long planId, LocalDate weekStart, Long activeRevisionId, Long draftRevisionId, Replan replan) {}
+
+  public record Replan(boolean eligible, String unavailableReason, long unaddressedMissedCount,
+      boolean hasNewOneOff, boolean recommended, Instant asOf, Instant validUntil) {}
 
   public record Allocation(
       long allocationId,
@@ -127,7 +132,7 @@ public class PlanningQueryService {
         .getInputVersion();
   }
 
-  @Transactional(readOnly = true)
+  @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   public Result week(long owner, LocalDate weekStart) {
     if (weekStart.getDayOfWeek() != DayOfWeek.MONDAY) {
       throw new AppException(
@@ -135,6 +140,20 @@ public class PlanningQueryService {
     }
     long version = version(owner);
     var plan = plans.findByOwnerIdAndWeekStart(owner, weekStart);
+    var profile = profiles.findById(owner).orElseThrow(PlanningQueryService::missing);
+    var zone = ZoneId.of(profile.getTimezone());
+    var now = clock.instant();
+    var today = LocalDate.ofInstant(now, zone);
+    var currentWeek = today.minusDays(today.getDayOfWeek().getValue() - 1L);
+    boolean eligible = weekStart.equals(currentWeek) && plan.isPresent() && plan.get().getActiveRevisionId() != null;
+    var signals = eligible ? replanSignals.capture(owner, weekStart, plan.get().getId(), zone, now)
+        : List.<ReplanSignals.Signal>of();
+    long missed = signals.stream().filter(s -> s.kind().equals("MISSED")).count();
+    boolean oneOff = signals.stream().anyMatch(s -> s.kind().equals("ONE_OFF"));
+    var status = new Replan(eligible,
+        eligible ? null : weekStart.equals(currentWeek) ? "ACTIVE_PLAN_REQUIRED" : "REPLAN_WINDOW_CLOSED",
+        missed, oneOff, missed >= 2 || oneOff, now,
+        eligible ? replanSignals.validUntil(owner, weekStart, zone, now, signals) : null);
     return new Result(
         version,
         plan.map(
@@ -143,8 +162,8 @@ public class PlanningQueryService {
                         p.getId(),
                         p.getWeekStart(),
                         p.getActiveRevisionId(),
-                        p.getDraftRevisionId()))
-            .orElseGet(() -> new Week(null, weekStart, null, null)));
+                        p.getDraftRevisionId(), status))
+            .orElseGet(() -> new Week(null, weekStart, null, null, status)));
   }
 
   @Transactional(readOnly = true)
@@ -206,7 +225,7 @@ public class PlanningQueryService {
             json(revision.getSummaryJson()),
             allocations,
             foundWarnings,
-            diff(owner, planId, revision.getBaseActiveRevisionId(), allocations),
+            diff(owner, planId, revision.getBaseActiveRevisionId(), allocations, "REPLAN".equals(revision.getSource())),
             revision.getRulesVersion(),
             revision.getZoneId()));
   }
@@ -215,7 +234,7 @@ public class PlanningQueryService {
     return value == null ? null : mapper.readTree(value);
   }
 
-  private Diff diff(long owner, long planId, Long baseId, List<Allocation> current) {
+  private Diff diff(long owner, long planId, Long baseId, List<Allocation> current, boolean replan) {
     var base =
         baseId == null
             ? List.<Allocation>of()
@@ -245,18 +264,21 @@ public class PlanningQueryService {
     var added =
         after.keySet().stream()
             .filter(
-                id -> !before.containsKey(id) || before.get(id).taskId() != after.get(id).taskId())
+                id -> !before.containsKey(id) || before.get(id).taskId() != after.get(id).taskId()
+                    || replan && changed(before.get(id), after.get(id)))
             .sorted()
             .toList();
     var removed =
         before.keySet().stream()
             .filter(
-                id -> !after.containsKey(id) || before.get(id).taskId() != after.get(id).taskId())
+                id -> !after.containsKey(id) || before.get(id).taskId() != after.get(id).taskId()
+                    || replan && changed(before.get(id), after.get(id)))
             .sorted()
             .toList();
     var moved =
         after.keySet().stream()
             .filter(before::containsKey)
+            .filter(id -> !replan)
             .filter(id -> before.get(id).taskId() == after.get(id).taskId())
             .filter(id -> changed(before.get(id), after.get(id)))
             .sorted()

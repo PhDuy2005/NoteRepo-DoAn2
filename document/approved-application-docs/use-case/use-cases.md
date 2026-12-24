@@ -164,7 +164,7 @@
   3. Sinh viên nhấn "Lưu tiến độ".
   4. Hệ thống cập nhật trạng thái phiên học và điều chỉnh Remaining Effort của Academic Task tương ứng.
 - **Alternative Flow:**
-  - **4a. Phiên học bị Missed hoặc dở dang:** Hệ thống thông báo tiến độ bị chậm và hiển thị nút gợi ý "Tái lập kế hoạch" (Re-plan).
+  - **4a. Phiên học bị Missed hoặc dở dang:** Sau khi ghi nhận MISSED hoặc PARTIALLY_COMPLETED thành công, hệ thống thông báo tiến độ và phải hiển thị nút "Tái lập kế hoạch" nếu sinh viên đủ điều kiện UC-09. Nút này mở cùng luồng UC-09, độc lập với điều kiện hiển thị banner cấp tuần của FR-REPLAN-002. Bổ sung theo W9-01/02 và re-review F07 của owner.
 - **Postconditions:** Tiến độ thực tế được ghi nhận vào hệ thống; dữ liệu task được cập nhật số giờ còn lại.
 
 **Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 7, UC-08; được duyệt.
@@ -175,7 +175,7 @@
 - **Name:** Re-plan Study Schedule
 - **Actor:** Sinh viên
 - **Description:** Hệ thống tính toán lại và phân bổ lại các phiên học chưa hoàn thành vào các khung giờ rảnh còn lại trong tuần khi có sự cố trễ hạn hoặc thay đổi lịch rảnh.
-- **Preconditions:** Kế hoạch tuần đang Active, có phiên học bị bỏ lỡ hoặc sinh viên vừa thay đổi khung giờ bận trong tuần.
+- **Preconditions:** Sinh viên sở hữu kế hoạch Active của tuần hiện tại theo múi giờ địa phương và cửa sổ lập lịch của tuần chưa kết thúc. Sinh viên có thể yêu cầu thủ công dù chưa có check-in Missed/Partial hoặc thay đổi lịch bận. Tuần trước chỉ đọc. Kế hoạch Active tuần tới nằm ngoài UC-09.
 - **Trigger:** Sinh viên nhấn nút "Tái lập lịch tuần" (Re-plan Schedule).
 - **Main Flow:**
   1. Hệ thống xác định thời điểm hiện tại và giữ nguyên các phiên học đã hoàn thành (Completed) trong quá khứ.
@@ -185,10 +185,11 @@
   5. Hệ thống hiển thị bản kế hoạch điều chỉnh (Updated Plan) kèm thông báo những phiên học nào đã được chuyển dời.
   6. Sinh viên xem xét và xác nhận áp dụng kế hoạch mới.
 - **Alternative Flow:**
-  - **4a. Quỹ thời gian còn lại trong tuần không đủ bù đắp:** Hệ thống ưu tiên xếp các task có deadline gần nhất trong tuần; các task có deadline xa hơn được cảnh báo dời sang tuần sau hoặc hiển thị cảnh báo không đủ thời gian.
+  - **4a. Quỹ thời gian còn lại trong tuần không đủ bù đắp:** Hệ thống ưu tiên task có deadline gần nhất và hiển thị cảnh báo phần việc chưa xếp. Sinh viên có thể duyệt và áp dụng phương án hợp lệ chỉ xếp được một phần. Nếu không xếp được phút nào vào phiên tương lai có thể chỉnh và kết quả sẽ bỏ phiên tương lai hiện có, hệ thống giữ Active và hướng dẫn xử lý.
+  - **4b. Không có thay đổi thực chất:** Hệ thống thông báo kết quả, giữ nguyên Active và không tạo revision Active mới. Phiên tương lai có thể chỉnh được giữ danh tính khi task và giờ bắt đầu/kết thúc khớp chính xác. Phiên bù cho công việc quá khứ có danh tính mới.
 - **Postconditions:** Kế hoạch cho các ngày còn lại trong tuần được đồng bộ và cập nhật mới.
 
-**Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 7, UC-09; được duyệt.
+**Nguồn và trạng thái:** `docs/requirements_analysis_v0.1.md`, mục 7, UC-09; được duyệt. Bổ sung theo [W9-01–04, owner duyệt 2026-12-24](../system-design/08-decision-register.md#w9-owner-decisions--2026-12-24).
 
 ## UC-10: Explain Planning Decision
 

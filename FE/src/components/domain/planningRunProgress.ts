@@ -3,7 +3,7 @@ import type { PlanningRunProgress } from '@/services/planningApi';
 export type PlanningRunProgressDetails = Pick<PlanningRunProgress, 'phase' | 'completed' | 'activeRoles' | 'activity' | 'fallback'>;
 
 export type PlanningRunProgressStatus = 'submitting' | 'tracking' | 'queued' | 'running' | 'failed' | 'stale'
-  | 'loading-draft' | 'draft-ready' | 'draft-error' | 'draft-replaced' | 'submit-error';
+  | 'loading-draft' | 'draft-ready' | 'draft-error' | 'draft-replaced' | 'submit-error' | 'replan-complete';
 
 export type PlanningRunProgressConnection = 'reconnecting' | 'interrupted';
 
@@ -26,6 +26,7 @@ const statusLabels: Record<PlanningRunProgressStatus, string> = {
   'draft-error': 'Đã lưu bản nháp nhưng chưa tải được',
   'draft-replaced': 'Bản nháp vừa tạo không còn hiện hành',
   'submit-error': 'Chưa gửi được yêu cầu tạo lịch',
+  'replan-complete': 'Đã hoàn tất tái lập lịch',
 };
 
 export function planningRunProgressStatus(

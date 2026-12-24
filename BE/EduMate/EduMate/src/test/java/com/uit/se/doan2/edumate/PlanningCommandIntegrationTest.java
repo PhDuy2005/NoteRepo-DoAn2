@@ -61,6 +61,7 @@ class PlanningCommandIntegrationTest {
     @Autowired CheckInService checkIns;
     @Autowired WeeklyProgressService progress;
     @Autowired WeeklyProgressReader progressReader;
+    @Autowired org.springframework.transaction.support.TransactionTemplate fixtureTransactions;
     @MockitoBean Clock clock;
 
     @DynamicPropertySource
@@ -377,24 +378,23 @@ class PlanningCommandIntegrationTest {
     }
 
     @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     void secondApplySupersedesFirstActiveRevision() {
-        var s = setup();
+        var s = fixtureTransactions.execute(status -> setup());
         long historicalRows = jdbc.queryForObject(
                 SESSION_COUNT_QUERY, Long.class, s.revision());
         assertThat(historicalRows).isPositive();
         var firstReceipt = commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "first-apply");
-        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "second-generate");
+        jdbc.update("update academic_task set estimated_minutes=5000,remaining_minutes=5000 where owner_id=?",
+                s.owner());
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "second-replan", "REPLAN");
         var claim = worker.claim();
         var captured = worker.capture(claim);
         var fallback = PlanningEngine.generate(captured.inputs().snapshot());
-        worker.publish(claim, captured,
-                new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
-        em.flush();
-        em.clear();
+        worker.publish(claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
         long second = jdbc.queryForObject(
                 DRAFT_QUERY, Long.class, s.plan());
         commands.apply(s.owner(), s.plan(), second, "\"input-1\"", "second-apply");
-        em.flush();
         assertThat(jdbc.queryForObject(STATE_QUERY,
                 String.class, s.revision())).isEqualTo(SUPERSEDED);
         assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY,
@@ -405,17 +405,16 @@ class PlanningCommandIntegrationTest {
                 Long.class, s.plan())).isEqualTo(second);
         assertThat(commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "first-apply"))
                 .isEqualTo(firstReceipt);
-        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "third-generate");
+        jdbc.update("update academic_task set estimated_minutes=120,remaining_minutes=120 where owner_id=?",
+                s.owner());
+        runs.create(s.owner(), LocalDate.of(2026, 12, 14), "third-replan", "REPLAN");
         claim = worker.claim();
         captured = worker.capture(claim);
         fallback = PlanningEngine.generate(captured.inputs().snapshot());
         worker.publish(claim, captured, new PlanningProvider.Result(fallback.allocations(), RULE_BASED));
-        em.flush();
-        em.clear();
         long third = jdbc.queryForObject(DRAFT_QUERY,
                 Long.class, s.plan());
         commands.apply(s.owner(), s.plan(), third, "\"input-2\"", "third-apply");
-        em.flush();
         assertThat(jdbc.queryForObject(STATE_QUERY, String.class, second))
                 .isEqualTo(SUPERSEDED);
         assertThat(jdbc.queryForObject("select count(*) from plan_revision where plan_id=? and state='ACTIVE'",

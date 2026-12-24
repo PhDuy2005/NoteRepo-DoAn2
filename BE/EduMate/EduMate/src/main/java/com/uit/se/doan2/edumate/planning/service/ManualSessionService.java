@@ -122,6 +122,7 @@ public class ManualSessionService {
     }
 
     private void checkDraft(PlanRevision base, long inputVersion, Long activeRevision) {
+        ReplanApplyValidation.checkManualDraft(base);
         if (base.getInputVersion() != inputVersion
                 || !Objects.equals(base.getBaseActiveRevisionId(), activeRevision)) {
             throw conflict("STALE_INPUT", "Dữ liệu đã thay đổi. Hãy tạo lại bản nháp.");

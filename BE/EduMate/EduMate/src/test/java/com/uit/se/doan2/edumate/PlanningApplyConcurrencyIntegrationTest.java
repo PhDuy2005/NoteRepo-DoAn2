@@ -40,68 +40,45 @@ class PlanningApplyConcurrencyIntegrationTest extends PlanningCommandIntegration
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void concurrentPublicationSerializesAndPreservesHistory() throws Exception {
+    void laneRejectsCompetingRunAndPublicationPreservesHistory() {
         Setup setup = tx.execute(status -> setup());
-        var published = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
-        try (var executor = Executors.newFixedThreadPool(2)) {
+        try {
             commands.apply(setup.owner(), setup.plan(), setup.revision(), ZERO_VERSION, "initial");
-            long historicalRows = jdbc.queryForObject(
-                    SESSION_COUNT_QUERY, Long.class, setup.revision());
-            runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "existing-draft");
+            long historicalRows = jdbc.queryForObject(SESSION_COUNT_QUERY, Long.class, setup.revision());
+            jdbc.update("update academic_task set estimated_minutes=5000,remaining_minutes=5000 where owner_id=?",
+                    setup.owner());
+            runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "existing-draft", "REPLAN");
             var existingClaim = worker.claim();
             var existingCapture = worker.capture(existingClaim);
             var existingResult = PlanningEngine.generate(existingCapture.inputs().snapshot());
             worker.publish(existingClaim, existingCapture,
                     new PlanningProvider.Result(existingResult.allocations(), RULE_BASED));
             long oldDraft = runs.get(setup.owner(), existingClaim.id()).revisionId();
-            long oldDraftRows = jdbc.queryForObject(
-                    SESSION_COUNT_QUERY, Long.class, oldDraft);
-            runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "worker-one");
+            long oldDraftRows = jdbc.queryForObject(SESSION_COUNT_QUERY, Long.class, oldDraft);
+            jdbc.update("update academic_task set estimated_minutes=3000,remaining_minutes=3000 where owner_id=?",
+                    setup.owner());
+            runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "worker-one", "REPLAN");
             var firstClaim = worker.claim();
             var firstCapture = worker.capture(firstClaim);
-            runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "worker-two");
-            var secondClaim = worker.claim();
-            var secondCapture = worker.capture(secondClaim);
+            assertThatThrownBy(() -> runs.create(setup.owner(), LocalDate.of(2026, 12, 14),
+                    "worker-two", "REPLAN")).isInstanceOf(AppException.class)
+                    .extracting("code").isEqualTo("RUN_IN_PROGRESS");
             var firstResult = PlanningEngine.generate(firstCapture.inputs().snapshot());
-            var secondResult = PlanningEngine.generate(secondCapture.inputs().snapshot());
-            var first = executor.submit(() -> tx.execute(status -> {
-                worker.publish(firstClaim, firstCapture,
-                        new PlanningProvider.Result(firstResult.allocations(), RULE_BASED));
-                published.countDown();
-                try {
-                    if (!release.await(20, TimeUnit.SECONDS)) {
-                        throw new IllegalStateException("publication barrier timed out");
-                    }
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(ex);
-                }
-                return true;
-            }));
-            assertThat(published.await(20, TimeUnit.SECONDS)).isTrue();
-            var second = executor.submit(() -> worker.publish(secondClaim, secondCapture,
-                    new PlanningProvider.Result(secondResult.allocations(), RULE_BASED)));
-            waitForProfileLock();
-            release.countDown();
-            first.get(20, TimeUnit.SECONDS);
-            second.get(20, TimeUnit.SECONDS);
+            worker.publish(firstClaim, firstCapture,
+                    new PlanningProvider.Result(firstResult.allocations(), RULE_BASED));
             assertThat(runs.get(setup.owner(), firstClaim.id()).status()).isEqualTo("SUCCEEDED");
-            assertThat(runs.get(setup.owner(), secondClaim.id()).status()).isEqualTo("STALE");
             assertThat(jdbc.queryForObject("select active_revision_id from weekly_study_plan where id=?",
                     Long.class, setup.plan())).isEqualTo(setup.revision());
             assertThat(jdbc.queryForObject("select count(*) from plan_revision where plan_id=? and state='DRAFT'",
                     Long.class, setup.plan())).isEqualTo(1);
-            assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY,
-                    Long.class, setup.revision())).isEqualTo(historicalRows);
-            assertThat(jdbc.queryForObject("select state from plan_revision where id=?",
-                    String.class, oldDraft)).isEqualTo("SUPERSEDED");
-            assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY,
-                    Long.class, oldDraft)).isEqualTo(oldDraftRows);
+            assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY, Long.class, setup.revision()))
+                    .isEqualTo(historicalRows);
+            assertThat(jdbc.queryForObject("select state from plan_revision where id=?", String.class, oldDraft))
+                    .isEqualTo("SUPERSEDED");
+            assertThat(jdbc.queryForObject(SESSION_COUNT_QUERY, Long.class, oldDraft)).isEqualTo(oldDraftRows);
             assertThat(jdbc.queryForObject("select draft_revision_id from weekly_study_plan where id=?",
                     Long.class, setup.plan())).isEqualTo(runs.get(setup.owner(), firstClaim.id()).revisionId());
         } finally {
-            release.countDown();
             cleanup(setup.owner());
         }
     }
@@ -131,17 +108,16 @@ class PlanningApplyConcurrencyIntegrationTest extends PlanningCommandIntegration
     void receiptPersistenceFailureRollsBackApply() {
         Setup setup = tx.execute(status -> setup());
         try {
-            long replacement = tx.execute(status -> {
-                commands.apply(setup.owner(), setup.plan(), setup.revision(), ZERO_VERSION, "first");
-                runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "replacement");
-                var claim = worker.claim();
-                var captured = worker.capture(claim);
-                var result = PlanningEngine.generate(captured.inputs().snapshot());
-                worker.publish(claim, captured, new PlanningProvider.Result(result.allocations(), RULE_BASED));
-                em.flush();
-                return jdbc.queryForObject("select draft_revision_id from weekly_study_plan where id=?",
-                        Long.class, setup.plan());
-            });
+            commands.apply(setup.owner(), setup.plan(), setup.revision(), ZERO_VERSION, "first");
+            jdbc.update("update academic_task set estimated_minutes=5000,remaining_minutes=5000 where owner_id=?",
+                    setup.owner());
+            runs.create(setup.owner(), LocalDate.of(2026, 12, 14), "replacement", "REPLAN");
+            var claim = worker.claim();
+            var captured = worker.capture(claim);
+            var result = PlanningEngine.generate(captured.inputs().snapshot());
+            worker.publish(claim, captured, new PlanningProvider.Result(result.allocations(), RULE_BASED));
+            long replacement = jdbc.queryForObject("select draft_revision_id from weekly_study_plan where id=?",
+                    Long.class, setup.plan());
             doAnswer(invocation -> {
                 receipts.saveAndFlush(invocation.getArgument(0));
                 throw new IllegalStateException("receipt failure");
@@ -244,6 +220,9 @@ class PlanningApplyConcurrencyIntegrationTest extends PlanningCommandIntegration
         jdbc.update("delete from command_receipt where owner_id=?", owner);
         jdbc.update("update weekly_study_plan set active_revision_id=null,draft_revision_id=null"
                 + " where owner_id=?", owner);
+        jdbc.update("delete from planning_run_replan_signal where run_id in "
+                + "(select id from planning_run where owner_id=?)", owner);
+        jdbc.update("delete from weekly_replan_signal_ack where owner_id=?", owner);
         jdbc.update("delete from planning_run where owner_id=?", owner);
         jdbc.update("delete from plan_warning where owner_id=?", owner);
         jdbc.update("delete from plan_session where owner_id=?", owner);

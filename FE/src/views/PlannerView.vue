@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router';
 import { computed, nextTick, ref, watch, onBeforeUnmount, onMounted } from 'vue';
 import { isMockMode } from '@/config/runtimeMode';
 import { planningApi, type PlanningRevision, type PlanningRun, type PlanningWeek } from '@/services/planningApi';
@@ -15,6 +16,7 @@ import ManualSessionEditor from '@/components/domain/ManualSessionEditor.vue';
 import PlanRevisionHistory from '@/components/domain/PlanRevisionHistory.vue';
 import { newSessionForm } from '@/services/manualSessionApi';
 import PlanningRunProgress from '@/components/domain/PlanningRunProgress.vue';
+import ReplanRunResult from '@/components/domain/ReplanRunResult.vue';
 import {
   planningRunProgressConnection,
   planningRunProgressStatus,
@@ -33,6 +35,7 @@ import { usePlanStore } from '@/stores/planStore';
 import type { StudySession } from '@/types/study';
 import { formatISOWeekLabel, formatLocalDate, getAdjacentISOWeekOptions, getISOWeekKey } from '@/utils/localDate';
 
+const route = useRoute();
 const planStore = usePlanStore();
 const auth = useAuthStore();
 
@@ -61,6 +64,8 @@ const progressStatus = ref<PlanningRunProgressStatus | null>(null);
 const connection = ref<PlanningRunProgressConnection | null>(null);
 const trackedRun = ref<PlanningRun | null>(null);
 const progressError = ref('');
+const requestedMode = ref<'GENERATE' | 'REPLAN'>();
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 const reopenButton = ref<InstanceType<typeof BaseButton> | null>(null);
 const generateButton = ref<InstanceType<typeof BaseButton> | null>(null);
 const draftHeading = ref<HTMLElement | null>(null);
@@ -69,6 +74,13 @@ const weekLabel = computed(() => formatISOWeekLabel(selectedWeek.value));
 const compactStatus = computed(() => progressStatus.value
   ? planningRunProgressStatus(progressStatus.value, trackedRun.value?.progress)
   : '');
+const replanResult = computed(() => {
+  const run = trackedRun.value;
+  if (run?.mode !== 'REPLAN' || run.weekStart !== monday(selectedWeek.value)
+    || !['SUCCEEDED', 'FAILED'].includes(run.status)
+    || (!run.replanOutcome && !run.replanWarnings?.length)) return null;
+  return run.revisionId === null || run.revisionId === draftRevision.value?.revisionId ? run : null;
+});
 
 function trackingKey(name: string) {
   if (!auth.isAuthenticated || !auth.user || !auth.sessionId) return undefined;
@@ -97,7 +109,7 @@ const fallbackDraft = computed(() => summary.value?.executionOutcome === 'FALLBA
   || (summary.value?.executionOutcome === undefined && summary.value?.provenance === 'RULE_BASED'));
 const archiveOnlyDraft = computed(() => draftRevision.value?.summary.archivePreparation === true);
 const canEditDraft = computed(() => !isMockMode && !!draftRevision.value && !draftRevision.value.stale
-  && !archiveOnlyDraft.value && !realBusy.value);
+  && !archiveOnlyDraft.value && draftRevision.value.source !== 'REPLAN' && !realBusy.value);
 const emptyManualDraft = computed(() => !isMockMode && draftRevision.value?.source === 'MANUAL_DRAFT'
   && reviewSessions.value.length === 0);
 function canEditDraftSession(session: StudySession) {
@@ -181,6 +193,9 @@ async function refreshReal(week: string, epoch = viewEpoch, expectedDraft?: numb
     }
   }
   realWeek.value = p;
+  if (expiryTimer) clearTimeout(expiryTimer);
+  const expires = p.replan?.validUntil ? Date.parse(p.replan.validUntil) : NaN;
+  if (Number.isFinite(expires) && expires > Date.now()) expiryTimer = setTimeout(() => { if (epoch === viewEpoch) void refreshReal(week, epoch); }, Math.min(expires - Date.now() + 100, 2147483647));
   activeRevision.value = active?.value ?? null; draftRevision.value = draft?.value ?? null;
   planStore.activeSessions = mapAllocations(activeRevision.value);
 }
@@ -210,6 +225,7 @@ function clearVisibleWeek() {
   progressOpen.value = false;
   progressStatus.value = null;
   trackedRun.value = null;
+  requestedMode.value = undefined;
   connection.value = null;
   progressError.value = '';
   dialogOpener = null;
@@ -228,7 +244,7 @@ async function loadRealWeek(restoreWeek = false) {
     await loadCatalogs(epoch);
     if (epoch !== viewEpoch) return;
     if (restoreWeek) {
-      const savedWeek = readTracking(trackingKey('week'));
+      const savedWeek = typeof route?.query.week === 'string' ? route.query.week : readTracking(trackingKey('week'));
       selectedWeek.value = weekOptions.value.find(option => option.value === savedWeek)?.value
         ?? weekOptions.value[0]!.value;
     }
@@ -265,7 +281,7 @@ watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated],
   catalogLoaded.value = false;
   if (!isMockMode) void loadRealWeek(true);
 }, { flush: 'sync' });
-onBeforeUnmount(() => { viewEpoch++; stopRunStream(); });
+onBeforeUnmount(() => { viewEpoch++; stopRunStream(); if (expiryTimer) clearTimeout(expiryTimer); });
 onMounted(() => { if (!isMockMode) void loadRealWeek(true); });
 
 async function trackRealRun(epoch: number, week: string, storageKey: string | undefined, rememberedId: string | null) {
@@ -277,8 +293,9 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
   const weekStart = monday(week);
   let runId = rememberedId;
   const isCurrent = () => epoch === viewEpoch && !stream.signal.aborted;
+  const matchesRun = (snapshot: PlanningRun) => snapshot.weekStart === weekStart && String(snapshot.runId) === runId;
   function receive(snapshot: PlanningRun) {
-    if (!isCurrent() || snapshot.weekStart !== weekStart || String(snapshot.runId) !== runId) return;
+    if (!isCurrent() || !matchesRun(snapshot)) return;
     const previous = trackedRun.value;
     const pending = snapshot.status === 'QUEUED' || snapshot.status === 'RUNNING';
     if (pending && previous) {
@@ -316,13 +333,20 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
       onConnected: () => { if (isCurrent()) connection.value = null; },
     }) : accepted;
     if (!isCurrent()) return;
+    if (!matchesRun(run)) throw new Error('Unexpected planning run');
     receive(run);
     connection.value = null;
-    if (run.status === 'SUCCEEDED') {
+    if (run.status === 'SUCCEEDED' && run.mode === 'REPLAN' && run.revisionId === null) {
+      writeTracking(storageKey, null);
+      progressStatus.value = 'replan-complete';
+      await refreshAfterConflict(epoch);
+    } else if (run.status === 'SUCCEEDED') {
       await loadGeneratedDraft(run, week, epoch, storageKey);
     } else {
       writeTracking(storageKey, null);
       progressStatus.value = run.status === 'STALE' ? 'stale' : 'failed';
+      if (run.status === 'STALE') await refreshAfterConflict(epoch);
+      if (!isCurrent()) return;
       progressError.value = run.status === 'STALE'
         ? 'Dữ liệu đã thay đổi trong lúc tạo. Hãy tải lại trước khi tạo bản nháp mới.'
         : planningFailureMessage(run.errorCode);
@@ -346,6 +370,9 @@ async function trackRealRun(epoch: number, week: string, storageKey: string | un
 
 function planningFailureMessage(code: string | null) {
   switch (code) {
+    case 'DESTRUCTIVE_ZERO_ALLOCATION': return 'Không thể bỏ toàn bộ phiên tương lai. Hãy điều chỉnh thời gian rảnh hoặc phiên đang áp dụng.';
+    case 'PINNED_CONFLICT': return 'Phiên đã ghim xung đột với điều kiện hiện tại. Hãy kiểm tra lịch và thử lại.';
+    case 'EMPTY_DRAFT': return 'Không tìm được phiên phù hợp. Hãy kiểm tra thời gian rảnh.';
     case 'DEADLINE_EXCEEDED': return 'Đã hết thời gian xử lý. Hãy thử tạo lại.';
     case 'PLAN_INVALID': return 'Không tìm được phương án hợp lệ. Hãy kiểm tra dữ liệu học tập và thời gian rảnh.';
     case 'PROFILE_REQUIRED': return 'Hãy hoàn tất hồ sơ trước khi lập kế hoạch.';
@@ -356,7 +383,7 @@ function planningFailureMessage(code: string | null) {
 function startTrackedRun(weekStart: string, storageKey: string | undefined) {
   const inFlight = startingRuns.get(storageKey);
   if (inFlight) return inFlight;
-  const request = planningApi.start(weekStart).then(run => {
+  const request = (requestedMode.value === 'REPLAN' ? planningApi.start(weekStart, undefined, 'REPLAN') : planningApi.start(weekStart)).then(run => {
     if (run.weekStart === weekStart) writeTracking(storageKey, String(run.runId));
     return run;
   }).finally(() => startingRuns.delete(storageKey));
@@ -432,8 +459,9 @@ function reloadProgressData() {
 }
 
 async function handleGenerate(event?: Event) {
+  requestedMode.value = !isMockMode && realWeek.value?.activeRevisionId ? 'REPLAN' : 'GENERATE';
   if (!isMockMode) {
-    if (!auth.isAuthenticated || generationDisabled.value) return;
+    if (!auth.isAuthenticated || generationDisabled.value || (realWeek.value?.activeRevisionId && !realWeek.value.replan?.eligible)) return;
     const epoch = ++viewEpoch;
     stopRunStream();
     realError.value = '';
@@ -465,7 +493,8 @@ async function handleGenerate(event?: Event) {
 }
 
 const generationDisabled = computed(() => realBusy.value || plannerMode.value === 'loading'
-  || connection.value === 'interrupted' || progressStatus.value === 'stale' || progressStatus.value === 'draft-error');
+  || connection.value === 'interrupted' || progressStatus.value === 'stale' || progressStatus.value === 'draft-error'
+  || (!isMockMode && !!realWeek.value?.activeRevisionId && !realWeek.value.replan?.eligible));
 
 watch(draftRevision, (draft) => {
   if (progressStatus.value === 'draft-ready' && draft?.revisionId !== trackedRun.value?.revisionId) {
@@ -496,6 +525,9 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
 
 <template>
   <div class="sf-planner">
+    <ReplanRunResult v-if="replanResult && !progressOpen" :run="replanResult"
+      :timezone="profileTimezone" :tasks="planStore.tasks" :can-apply="progressStatus === 'draft-ready' && !draftRevision?.stale" />
+    <FeedbackBanner v-if="!isMockMode && realWeek?.replan?.recommended" variant="warning" title="Bạn nên xem lại lịch tuần" :description="`Có ${realWeek.replan.unaddressedMissedCount} phiên bỏ lỡ chưa xử lý${realWeek.replan.hasNewOneOff ? ' và lịch bận mới' : ''}.`" />
     <FeedbackBanner v-if="realError && !isMockMode" variant="danger" title="Không thể hoàn tất thao tác kế hoạch" :description="realError" />
     <!-- Screen 15: Generation Config -->
     <section class="sf-card sf-card-body sf-planner__config">
@@ -525,8 +557,9 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
           @click="handleGenerate"
         >
           <template #icon><AppIcon name="sparkles" :size="15" /></template>
-          {{ isMockMode ? 'Tạo đề xuất mẫu' : 'Tạo bản nháp' }}
+          {{ isMockMode ? 'Tạo đề xuất mẫu' : realWeek?.activeRevisionId ? 'Tái lập lịch tuần' : 'Tạo bản nháp' }}
         </BaseButton>
+      <p v-if="!isMockMode && realWeek?.activeRevisionId && !realWeek.replan?.eligible" class="sf-text-secondary">Chỉ có thể tái lập lịch trong tuần hiện tại. Bạn có thể chỉnh lịch thủ công nếu được phép.</p>
       </div>
     </section>
 
@@ -585,6 +618,13 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
         </template>
       </FeedbackBanner>
 
+      <section v-if="draftRevision?.source === 'REPLAN'" class="sf-card sf-card-body sf-stack" aria-label="Thay đổi lịch">
+        <h3>So sánh với lịch đang áp dụng</h3>
+        <p>Bản gốc #{{ draftRevision.baseActiveRevisionId }} · Bản nháp #{{ draftRevision.revisionId }}</p>
+        <p>Thêm {{ draftRevision.diff.added.length }} · Bỏ {{ draftRevision.diff.removed.length }} · Giữ nguyên {{ draftRevision.diff.unchanged.length }}</p>
+        <p v-for="session in mapAllocations(activeRevision).filter(s => draftRevision?.diff.removed.includes(Number(s.id)))" :key="`removed-${session.id}`">Bỏ: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
+        <p v-for="session in reviewSessions.filter(s => draftRevision?.diff.added.includes(Number(s.id)))" :key="`added-${session.id}`">Thêm: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
+      </section>
       <div class="sf-planner__review-grid">
         <section class="sf-card sf-card-body sf-stack">
           <FeedbackBanner v-if="draftRevision?.stale" variant="warning" title="Bản nháp đã cũ" description="Dữ liệu đầu vào đã thay đổi sau khi tạo bản nháp. Bản này không thể áp dụng hoặc hủy. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại; kế hoạch đang áp dụng vẫn được giữ nguyên." />
@@ -651,7 +691,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       :description="!isMockMode && catalogLoaded && planStore.tasks.length === 0 ? 'Chưa có công việc học tập để xếp lịch. Hãy thêm công việc rồi thử lại.' : 'Chọn tuần rồi tạo bản nháp để xem các phiên phù hợp với lịch hiện tại.'"
     >
       <template #actions>
-        <BaseButton variant="primary" :disabled="generationDisabled" @click="handleGenerate">{{ isMockMode ? 'Tạo đề xuất mẫu' : 'Tạo bản nháp' }}</BaseButton>
+        <BaseButton variant="primary" :disabled="generationDisabled" @click="handleGenerate">{{ isMockMode ? 'Tạo đề xuất mẫu' : realWeek?.activeRevisionId ? 'Tái lập lịch tuần' : 'Tạo bản nháp' }}</BaseButton>
       </template>
     </StateView>
 
@@ -676,6 +716,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       :open="progressOpen"
       :week-label="weekLabel.toLocaleLowerCase('vi')"
       :status="progressStatus"
+      :mode="trackedRun?.mode ?? requestedMode"
       :progress="trackedRun?.progress"
       :connection="connection"
       :failure-message="progressError"
@@ -686,7 +727,12 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       @retry-generate="handleGenerate()"
       @retry-draft="retryGeneratedDraft"
       @view-draft="viewGeneratedDraft"
-    />
+    >
+      <template v-if="replanResult" #result>
+        <ReplanRunResult :run="replanResult"
+          :timezone="profileTimezone" :tasks="planStore.tasks" :can-apply="progressStatus === 'draft-ready' && !draftRevision?.stale" />
+      </template>
+    </PlanningRunProgress>
   </div>
 </template>
 

@@ -306,8 +306,8 @@ flowchart TD
 | FR-PROGRESS-001 | Ghi nhận hoàn thành phiên học | Đánh dấu Completed và giảm Remaining Effort theo thời lượng. | Mục 9.6 | [Chi tiết](functional-requirement/progress-tracking.md#fr-progress-001) |
 | FR-PROGRESS-002 | Ghi nhận tiến độ dở dang hoặc bỏ lỡ phiên học | Ghi nhận thời lượng thực tế hoặc Missed. | Mục 9.6 | [Chi tiết](functional-requirement/progress-tracking.md#fr-progress-002) |
 | FR-PROGRESS-003 | Tổng kết tiến độ tuần | Hiển thị giờ học thực tế/kế hoạch và tỷ lệ hoàn thành. | Mục 9.6 | [Chi tiết](functional-requirement/progress-tracking.md#fr-progress-003) |
-| FR-REPLAN-001 | Tái lập kế hoạch động khi có biến động | Sắp xếp task chưa hoàn thành từ hiện tại tới cuối tuần. | Mục 9.7 | [Chi tiết](functional-requirement/replanning.md#fr-replan-001) |
-| FR-REPLAN-002 | Tự động kích hoạt đề xuất Re-plan khi có sai lệch | Gợi ý Re-plan khi có từ 2 session Missed hoặc lịch bận mới. | Mục 9.7 | [Chi tiết](functional-requirement/replanning.md#fr-replan-002) |
+| FR-REPLAN-001 | Tái lập kế hoạch theo yêu cầu | Sinh viên có lịch Active trong tuần hiện tại có thể yêu cầu xếp lại phần tuần còn lại. | Mục 9.7, W9-01/03/04 | [Chi tiết](functional-requirement/replanning.md#fr-replan-001) |
+| FR-REPLAN-002 | Banner gợi ý tái lập kế hoạch | Gợi ý khi có từ hai check-in MISSED chưa xử lý hoặc lịch bận ONE_OFF mới tác động đến phần tuần còn lại. | Mục 9.7, W9-02 | [Chi tiết](functional-requirement/replanning.md#fr-replan-002) |
 | FR-EXPLAIN-001 | Giải thích lý do phân bổ phiên học | Cung cấp giải thích ngắn về căn cứ xếp session. | Mục 9.8 | [Chi tiết](functional-requirement/explanation-transparency.md#fr-explain-001) |
 | FR-EXPLAIN-002 | Tóm tắt chiến lược lập lịch tuần | Tóm tắt chiến lược học trong tuần, tối đa 100 từ. | Mục 9.8 | [Chi tiết](functional-requirement/explanation-transparency.md#fr-explain-002) |
 
@@ -462,7 +462,7 @@ Bảng phân loại ưu tiên dưới đây được thiết kế để bảo đ
 | **FR-PLAN-004:** Cảnh báo quá tải lịch trình | **MUST** | Giúp đánh giá tính khả thi của tuần học. |
 | **FR-MODIFY-001 & 002:** Chỉnh sửa thủ công session | **MUST** | Bảo đảm quyền kiểm soát của người dùng. |
 | **FR-PROGRESS-001 & 002:** Ghi nhận tiến độ phiên học | **MUST** | Cung cấp dữ liệu để kích hoạt Re-plan. |
-| **FR-REPLAN-001:** Tái lập kế hoạch động | **MUST** | Tạo khác biệt so với ứng dụng lịch tĩnh. |
+| **FR-REPLAN-001:** Tái lập kế hoạch theo yêu cầu | **MUST** | Sinh viên có thể yêu cầu với lịch Active của tuần hiện tại. |
 | **FR-EXPLAIN-001:** Giải thích lý do phân bổ | **MUST** | Bảo đảm tính minh bạch của AI. |
 | **FR-SCHEDULE-003:** Đánh dấu bận đột xuất | **SHOULD** | Tiện ích bổ sung, có thể làm sau chức năng lịch lõi. |
 | **FR-TASK-004:** Quản lý trạng thái vòng đời Task | **SHOULD** | Nâng cao tính trực quan, có thể bắt đầu bằng trạng thái đơn giản. |

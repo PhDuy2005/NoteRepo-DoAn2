@@ -216,6 +216,7 @@ class PlanningQueueConsistencyIntegrationTest {
         when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
         long existing = owner();
         long contender = owner();
+        long other = owner();
         try {
             long expired = service.create(existing, WEEK, "will-expire").runId();
             jdbc.update("update planning_run set deadline_at=? where id=?",
@@ -227,11 +228,12 @@ class PlanningQueueConsistencyIntegrationTest {
             }
             assertThat(service.create(contender, WEEK, "last-live-slot").status()).isEqualTo(QUEUED);
             assertThat(service.get(existing, expired).status()).isEqualTo(QUEUED);
-            assertThatThrownBy(() -> service.create(contender, WEEK, "no-slot"))
+            assertThatThrownBy(() -> service.create(other, WEEK, "no-slot"))
                     .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getCode())
                             .isEqualTo(QUEUE_FULL));
         } finally {
             cleanOwners(existing, contender);
+            cleanOwners(other, other);
         }
     }
 

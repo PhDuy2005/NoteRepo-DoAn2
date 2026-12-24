@@ -14,13 +14,16 @@ export interface PlanningRunProgress {
   activity: PlanningRunActivity | null;
   fallback: boolean;
 }
-export interface PlanningRun { runId: string | number; status: PlanningRunStatus; weekStart: string; revisionId: number | null; errorCode: string | null; progress?: PlanningRunProgress }
+export type PlanningMode = 'GENERATE' | 'REPLAN';
+export interface ReplanWarning { code: string; taskId?: number; logicalSessionId?: number; startAt?: string; endAt?: string; unscheduledMinutes?: number }
+export interface PlanningRun { mode?: PlanningMode; replanOutcome?: string | null; replanWarnings?: ReplanWarning[]; runId: string | number; status: PlanningRunStatus; weekStart: string; revisionId: number | null; errorCode: string | null; progress?: PlanningRunProgress }
 interface RunStreamCallbacks {
   onSnapshot?: (run: PlanningRun) => void;
   onReconnect?: () => void;
   onConnected?: () => void;
 }
-export interface PlanningWeek { planId: number | null; weekStart: string; activeRevisionId: number | null; draftRevisionId: number | null }
+export interface ReplanProjection { eligible: boolean; unavailableReason?: string | null; unaddressedMissedCount: number; hasNewOneOff: boolean; recommended: boolean; asOf: string; validUntil?: string | null }
+export interface PlanningWeek { replan?: ReplanProjection; planId: number | null; weekStart: string; activeRevisionId: number | null; draftRevisionId: number | null }
 export interface AllocationCheckIn {
   outcome: 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'MISSED';
   actualMinutes: number;
@@ -53,10 +56,11 @@ function parseProgress(value: unknown): PlanningRunProgress | undefined {
 }
 function parseRun(x: unknown): PlanningRun {
   if (!obj(x) || !(typeof x.runId === 'string' || id(x.runId)) || !x.runId || typeof x.weekStart !== 'string' || !enumValue(x.status, ['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'STALE']) || !nullableId(x.revisionId) || !(x.errorCode === null || typeof x.errorCode === 'string')) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
-  if (x.status === 'SUCCEEDED' ? !id(x.revisionId) || x.errorCode !== null : x.revisionId !== null) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
+  if (x.status === 'SUCCEEDED' ? (x.revisionId === null && x.mode !== 'REPLAN') || x.errorCode !== null : x.revisionId !== null) throw new HttpClientError(200, 'Phản hồi tiến trình lập kế hoạch không hợp lệ.');
+  if ((x.mode !== undefined && x.mode !== 'GENERATE' && x.mode !== 'REPLAN') || (x.replanOutcome != null && !['CHANGED','PARTIAL_CAPACITY','NO_CHANGE','NO_CAPACITY','NO_ELIGIBLE_DEMAND','DESTRUCTIVE_ZERO_ALLOCATION','PINNED_CONFLICT','EMPTY_DRAFT'].includes(String(x.replanOutcome))) || (x.replanWarnings !== undefined && (!Array.isArray(x.replanWarnings) || !x.replanWarnings.every(w => obj(w) && typeof w.code === 'string' && ['taskId','logicalSessionId','unscheduledMinutes'].every(k => w[k] == null || safeInt(w[k])) && ['startAt','endAt'].every(k => w[k] == null || (typeof w[k] === 'string' && Number.isFinite(Date.parse(w[k] as string)))))))) throw new HttpClientError(200, 'Dữ liệu không hợp lệ.');
   const progress = parseProgress(x.progress);
   const { runId, status, weekStart, revisionId, errorCode } = x;
-  return { runId, status, weekStart, revisionId, errorCode, ...(progress && { progress }) };
+  return { runId, status, weekStart, revisionId, errorCode, ...(x.mode === 'GENERATE' || x.mode === 'REPLAN' ? { mode: x.mode } : {}), ...(typeof x.replanOutcome === 'string' || x.replanOutcome === null ? { replanOutcome: x.replanOutcome } : {}), ...(Array.isArray(x.replanWarnings) ? { replanWarnings: x.replanWarnings as ReplanWarning[] } : {}), ...(progress && { progress }) };
 }
 
 const streamError = 'Luồng trạng thái kế hoạch bị gián đoạn. Vui lòng tiếp tục theo dõi.';
@@ -151,16 +155,18 @@ export const planningApi = {
   async week(weekStart: string): Promise<Versioned<PlanningWeek>> {
     const { response, data } = await apiJson(`/weeks/${encodeURIComponent(weekStart)}/plan`, { cache: 'no-store' });
     if (!obj(data) || !nullableId(data.planId) || data.weekStart !== weekStart || !nullableId(data.activeRevisionId) || !nullableId(data.draftRevisionId)) throw new HttpClientError(response.status, 'Dữ liệu kế hoạch tuần không hợp lệ.');
+    const r = data.replan;
+    if (r !== undefined && (!obj(r) || typeof r.eligible !== 'boolean' || !safeInt(r.unaddressedMissedCount) || typeof r.hasNewOneOff !== 'boolean' || typeof r.recommended !== 'boolean' || typeof r.asOf !== 'string' || !Number.isFinite(Date.parse(r.asOf)) || (r.validUntil != null && (typeof r.validUntil !== 'string' || !Number.isFinite(Date.parse(r.validUntil)))) || (r.unavailableReason != null && typeof r.unavailableReason !== 'string'))) throw new HttpClientError(response.status, 'Dữ liệu không hợp lệ.');
     return version(response, data as unknown as PlanningWeek);
   },
   async revision(planId: number, revisionId: number): Promise<Versioned<PlanningRevision>> {
     const { response, data } = await apiJson(`/plans/${planId}/revisions/${revisionId}`, { cache: 'no-store' });
     return version(response, parseRevision(data));
   },
-  async start(weekStart: string, idempotencyKey?: string): Promise<PlanningRun> {
-    const scope = `${getRequestSessionKey() ?? 'anonymous'}:start:${weekStart}`;
+  async start(weekStart: string, idempotencyKey?: string, mode: PlanningMode = 'GENERATE'): Promise<PlanningRun> {
+    const scope = `${getRequestSessionKey() ?? 'anonymous'}:start:${weekStart}:${mode}`;
     const stable = retryKey(scope, idempotencyKey);
-    const { data } = await apiJson('/planning-runs', { method: 'POST', headers: headers(stable), body: JSON.stringify({ weekStart }) });
+    const { data } = await apiJson('/planning-runs', { method: 'POST', headers: headers(stable), body: JSON.stringify(mode === 'GENERATE' ? { weekStart } : { weekStart, mode }) });
     const run = parseRun(data); retryKeys.delete(scope); return run;
   },
   async run(runId: string, signal?: AbortSignal): Promise<PlanningRun> {

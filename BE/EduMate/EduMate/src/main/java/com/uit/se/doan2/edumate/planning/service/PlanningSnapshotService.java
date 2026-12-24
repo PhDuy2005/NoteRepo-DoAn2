@@ -145,7 +145,14 @@ public class PlanningSnapshotService {
                         unavailable,
                         demand,
                         protectedSessions,
-                        manualValidation.preservedOrigins(owner, p, active, protectedSessions, busyRows, now, zone));
+                        manualValidation.preservedOrigins(owner, p, active, protectedSessions, busyRows, now, zone),
+                        active.stream().filter(row -> row.getStartAt().isAfter(now) && !row.isPinned())
+                                .filter(row -> manualValidation.preservedOrigin(
+                                        owner, p, row, busyRows, now, zone) != null)
+                                .map(row -> new Allocation(row.getLogicalSessionId(), row.getTaskId(),
+                                        LocalDateTime.ofInstant(row.getStartAt(), zone),
+                                        LocalDateTime.ofInstant(row.getEndAt(), zone),
+                                        row.isPinned(), false)).toList());
         Long baseRevision =
                 plans.findByOwnerIdAndWeekStart(owner, week)
                         .map(plan -> plan.getActiveRevisionId())
@@ -163,7 +170,7 @@ public class PlanningSnapshotService {
                                                 s.getEndAt(),
                                                 s.isPinned()))
                         .toList();
-        return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot);
+        return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot, now);
     }
 
     private static void classifySessions(
@@ -233,7 +240,14 @@ public class PlanningSnapshotService {
             long inputVersion,
             Long baseActiveRevisionId,
             List<ActiveInput> activeInputs,
-            PlanningSnapshot snapshot) {
+            PlanningSnapshot snapshot,
+            Instant capturedAt) {
+        public Result(long inputVersion, Long baseActiveRevisionId, List<ActiveInput> activeInputs,
+                PlanningSnapshot snapshot) {
+            this(inputVersion, baseActiveRevisionId, activeInputs, snapshot,
+                    snapshot.cutoff().atZone(snapshot.zone()).toInstant());
+        }
+
         public Result {
             activeInputs = List.copyOf(activeInputs);
         }

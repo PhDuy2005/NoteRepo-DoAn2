@@ -64,7 +64,7 @@ stateDiagram-v2
   DISCARDED --> [*]
 ```
 
-Historical active revisions remain queryable. Week ending is a derived read-only/archive condition, not separate lifecycle state. Manual edit to active plan is explicit student command, creates new ACTIVE revision atomically; draft edit creates new DRAFT and supersedes prior draft. Reuse logical IDs for unchanged/moved same-task sessions; retask/delete creates/removes identity in new revision without destroying history. Check-ins remain attached to logical identity and executed allocation, never copied across revisions. For check-in history, read projected outcome only when that logical ID occurs in displayed revision; no aggregate across revision rows. Draft status is stale if inputVersion/base active mismatch; stale draft can be viewed but not edited/applied (regenerate). Active plan with changed inputs is flagged for replan, not silently modified.
+Historical active revisions remain queryable. Week ending is a derived read-only/archive condition, not separate lifecycle state. Manual edit to active plan is explicit student command, creates new ACTIVE revision atomically; draft edit creates new DRAFT and supersedes prior draft. W7 manual edits reuse logical IDs for unchanged sessions and eligible future same-task moves. Retask, delete and ended-session replacements follow W7 identity and history rules. W9 REPLAN reuses editable future IDs only for exact task/start/end matches. Check-ins remain attached to logical identity and executed allocation, never copied across revisions. For check-in history, read projected outcome only when that logical ID occurs in displayed revision; no aggregate across revision rows. Draft status is stale if inputVersion/base active mismatch; stale draft can be viewed but not edited/applied (regenerate). Active plan with changed inputs is flagged for replan, not silently modified. [W7-01 and W9-03](08-decision-register.md#w9-owner-decisions--2026-12-24)
 
 ```mermaid
 stateDiagram-v2
@@ -77,7 +77,7 @@ stateDiagram-v2
   OVERDUE --> COMPLETED: complete
 ```
 
-Task status is projected: completedAt/remaining=0 → COMPLETED; otherwise deadline < now → OVERDUE; otherwise credited work >0 → IN_PROGRESS; else PENDING. Archive is separate from status. No automatic reopening in MVP; corrections to effort/completed tasks require D-04 approval. Session execution status derived from check-in or clock: SCHEDULED (no check-in), IN_PROGRESS when start ≤ now < end (time-based only), UNREPORTED_PAST when end ≤ now; explicit COMPLETED/PARTIALLY_COMPLETED/MISSED overrides derived. Unreported past counts as missed for replan/suggestion but does not create fake actual record. No check-in on draft.
+Task status is projected: completedAt/remaining=0 → COMPLETED; otherwise deadline < now → OVERDUE; otherwise credited work >0 → IN_PROGRESS; else PENDING. Archive is separate from status. No automatic reopening in MVP; corrections to effort/completed tasks require D-04 approval. Session execution status derived from check-in or clock: SCHEDULED (no check-in), IN_PROGRESS when start ≤ now < end (time-based only), UNREPORTED_PAST when end ≤ now; explicit COMPLETED/PARTIALLY_COMPLETED/MISSED overrides derived. Unreported past leaves outstanding demand. The W9 banner counts actual MISSED check-ins only. No check-in on draft. [W9-02](08-decision-register.md#w9-owner-decisions--2026-12-24)
 
 ## Effort ledger
 

@@ -1,0 +1,85 @@
+package com.uit.se.doan2.edumate.planning.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.domain.StudySession;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
+import com.uit.se.doan2.edumate.planning.repository.StudySessionRepository;
+
+class ReplanIdentityTest {
+    @Test void pastTupleIsNotMatchedAsEditable() {
+        var now = Instant.parse("2026-12-24T10:00:00Z");
+        var start = now.minusSeconds(3600);
+        var end = now.minusSeconds(1800);
+        var past = new PlanSession(1, 2, 3, 40, 2, start, end, false, "AI", null, null, now);
+        var candidate = new PlanningSnapshot.Allocation(40, 2, LocalDateTime.ofInstant(start, ZoneOffset.UTC),
+                LocalDateTime.ofInstant(end, ZoneOffset.UTC), false, false);
+        var snapshot = new PlanningSnapshot(1, LocalDate.of(2026, 12, 21),
+                LocalDateTime.ofInstant(now, ZoneOffset.UTC), ZoneOffset.UTC, "v1", 480, 30, "ANY",
+                List.of(), List.of(), List.of());
+        var repository = mock(StudySessionRepository.class);
+        var generated = mock(StudySession.class);
+        when(generated.getId()).thenReturn(100L);
+        when(repository.saveAndFlush(any(StudySession.class))).thenReturn(generated);
+        var rows = new ReplanIdentity(repository).normalize(1, 2, 4, snapshot, List.of(candidate), "AI",
+                List.of(past), now);
+        assertThat(rows).extracting(PlanSession::getLogicalSessionId).containsExactly(100L);
+    }
+
+    @Test void matchingConsumesEachBaseIdentityOnlyOnce() {
+        var now = Instant.parse("2026-12-24T10:00:00Z");
+        var start = now.plusSeconds(3600);
+        var end = now.plusSeconds(5400);
+        var first = new PlanSession(1, 2, 3, 50, 2, start, end, false, "AI", null, null, now);
+        var second = new PlanSession(1, 2, 3, 90, 2, start, end, false, "AI", null, null, now);
+        var allocation = new PlanningSnapshot.Allocation(999, 2, LocalDateTime.ofInstant(start, ZoneOffset.UTC),
+                LocalDateTime.ofInstant(end, ZoneOffset.UTC), false, false);
+        var snapshot = new PlanningSnapshot(1, LocalDate.of(2026, 12, 21),
+                LocalDateTime.ofInstant(now, ZoneOffset.UTC), ZoneOffset.UTC, "v1", 480, 30, "ANY",
+                List.of(), List.of(), List.of());
+        var repository = mock(StudySessionRepository.class);
+        var generated = mock(StudySession.class);
+        when(generated.getId()).thenReturn(100L);
+        when(repository.saveAndFlush(any(StudySession.class))).thenReturn(generated);
+        var rows = new ReplanIdentity(repository).normalize(1, 2, 4, snapshot,
+                List.of(allocation, allocation, allocation), "AI", List.of(second, first), now);
+        assertThat(rows).extracting(PlanSession::getLogicalSessionId).containsExactly(50L, 90L, 100L);
+    }
+
+    @Test void preservesProtectedProvenanceAndSelectsSmallestExactMatch() {
+        var now = Instant.parse("2026-12-24T10:00:00Z");
+        var zone = ZoneOffset.UTC;
+        var past = new PlanSession(1, 2, 3, 40, 1, now.minusSeconds(3600), now.minusSeconds(1800), false,
+                "MANUAL", "{\"origin\":1}", 11L, now.minusSeconds(7200));
+        var late = new PlanSession(1, 2, 3, 90, 2, now.plusSeconds(3600), now.plusSeconds(5400), false,
+                "AI", null, null, now);
+        var early = new PlanSession(1, 2, 3, 50, 2, now.plusSeconds(3600), now.plusSeconds(5400), false,
+                "RULE_BASED", null, null, now);
+        var protectedAllocation = new PlanningSnapshot.Allocation(40, 1,
+                LocalDateTime.ofInstant(past.getStartAt(), zone),
+                LocalDateTime.ofInstant(past.getEndAt(), zone), false, true);
+        var future = new PlanningSnapshot.Allocation(999, 2, LocalDateTime.ofInstant(late.getStartAt(), zone),
+                LocalDateTime.ofInstant(late.getEndAt(), zone), false, false);
+        var snapshot = new PlanningSnapshot(1, LocalDate.of(2026, 12, 21), LocalDateTime.ofInstant(now, zone), zone,
+                "v1", 480, 30, "ANY", List.of(), List.of(), List.of(protectedAllocation));
+        var rows = new ReplanIdentity(mock(StudySessionRepository.class)).normalize(1, 2, 4, snapshot,
+                List.of(future, protectedAllocation), "AI", List.of(late, past, early), now);
+        assertThat(rows).extracting(PlanSession::getLogicalSessionId).containsExactly(40L, 50L);
+        assertThat(rows.getFirst().getSource()).isEqualTo("MANUAL");
+        assertThat(rows.getFirst().getReasonFacts()).isEqualTo("{\"origin\":1}");
+        assertThat(rows.getFirst().getOverrideOriginAllocationId()).isEqualTo(11L);
+        assertThat(rows.get(1).getSource()).isEqualTo("RULE_BASED");
+    }
+}

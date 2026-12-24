@@ -22,7 +22,7 @@ defineProps<{ progress: WeeklyProgress }>();
     <p v-if="progress.finalized" class="sf-text-secondary">Tổng kết tuần đã chốt</p>
     <FeedbackBanner v-if="progress.replanSuggested" variant="warning"
       title="Cân nhắc tái lập kế hoạch"
-      description="Có khối lượng học chưa hoàn thành. Tái lập kế hoạch tự động sẽ có ở W9." />
+      description="Có khối lượng học chưa hoàn thành. Hãy xem kế hoạch tuần để cân nhắc tái lập lịch." />
   </section>
 </template>
 

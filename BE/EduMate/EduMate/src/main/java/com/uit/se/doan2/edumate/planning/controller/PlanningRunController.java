@@ -32,14 +32,29 @@ public class PlanningRunController {
         this.events = events;
     }
 
-    public record CreateRequest(LocalDate weekStart) {}
+    public static class CreateRequest {
+        private LocalDate weekStart;
+        private String mode = "GENERATE";
+        public LocalDate getWeekStart() {
+            return weekStart;
+        }
+        public void setWeekStart(LocalDate weekStart) {
+            this.weekStart = weekStart;
+        }
+        public String getMode() {
+            return mode;
+        }
+        public void setMode(String mode) {
+            this.mode = mode;
+        }
+    }
 
     @PostMapping
     public ResponseEntity<Object> create(
             @AuthenticationPrincipal CurrentUser user,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
             @RequestBody CreateRequest body) {
-        var result = service.create(user.id(), body.weekStart(), key);
+        var result = service.create(user.id(), body.getWeekStart(), key, body.getMode());
         return ResponseEntity.accepted()
                 .location(URI.create("/api/v1/planning-runs/" + result.runId()))
                 .cacheControl(CacheControl.noStore())

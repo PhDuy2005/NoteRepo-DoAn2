@@ -18,6 +18,7 @@ const props = withDefaults(defineProps<{
   weekLabel: string;
   status: PlanningRunProgressStatus;
   progress?: PlanningRunProgressDetails | null;
+  mode?: 'GENERATE' | 'REPLAN';
   connection?: PlanningRunProgressConnection | null;
   failureMessage?: string;
   canRetry?: boolean;
@@ -107,7 +108,7 @@ const bannerDescription = computed(() => {
         @keydown="onKeydown"
       >
         <header class="run-progress__header">
-          <h2 id="planning-run-progress-title">Tạo lịch cho {{ weekLabel }}</h2>
+          <h2 id="planning-run-progress-title">{{ mode === 'REPLAN' ? 'Tái lập lịch cho' : 'Tạo lịch cho' }} {{ weekLabel }}</h2>
           <BaseButton variant="secondary" size="sm" @click="emit('close')">
             <template #icon><AppIcon name="close" :size="14" /></template>
             Đóng
@@ -116,12 +117,14 @@ const bannerDescription = computed(() => {
 
         <div class="run-progress__body">
           <FeedbackBanner
-            v-if="!steps.length || connectionLabel"
+            v-if="connectionLabel || !steps.length && !($slots.result && (status === 'failed' || status === 'replan-complete'))"
             :variant="bannerVariant"
             :title="connectionLabel ? `${connectionLabel} · ${headline}` : headline"
             :description="bannerDescription"
           />
           <p v-else class="sf-sr-only" role="status">{{ headline }}</p>
+
+          <slot name="result" />
 
           <ol v-if="steps.length" class="run-progress__steps" role="list" aria-label="Các bước tạo lịch">
             <li
@@ -156,7 +159,7 @@ const bannerDescription = computed(() => {
             Bạn có thể đóng cửa sổ này. Hệ thống vẫn tiếp tục tạo lịch.
           </p>
 
-          <div v-if="connection === 'interrupted' || !loading && status !== 'loading-draft'" class="run-progress__actions">
+          <div v-if="connection === 'interrupted' || !loading && status !== 'loading-draft' && status !== 'replan-complete'" class="run-progress__actions">
             <BaseButton v-if="connection === 'interrupted'" variant="primary" @click="emit('resume')">
               Tiếp tục theo dõi
             </BaseButton>

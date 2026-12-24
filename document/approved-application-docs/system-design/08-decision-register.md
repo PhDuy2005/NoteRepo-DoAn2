@@ -32,6 +32,17 @@ The owner approved these decisions in *W7–W8 — Final Remediation with Owner 
 | W7-02 · D-10 | APPROVED | Require Idempotency-Key and If-Match on manual POST, PATCH and DELETE. Retain the envelope, replay the original receipt and reject changed commands under the same key. |
 | W7-03 · D-05 | APPROVED | Warn for rest below 15 minutes. Busy overlap requires explicit fingerprint confirmation and audit. Other hard constraints remain non-overridable. |
 
+## W9 owner decisions · 2026-12-24
+
+Source: owner-provided *W9 — Resolve Review Findings & Finalize Design*, §2, reviewed commit `b35df02`. These decisions amend [UC-08/09](../use-case/use-cases.md#uc-09-re-plan-study-schedule) and [FR-REPLAN-001/002](../functional-requirement/replanning.md) within their stated scope. See the [W9 Minor ADR](../../agent-report/dev-plan/W9-replan/minor-adr.md).
+
+| Decision | Status | Approved outcome |
+|---|---|---|
+| W9-01 · Option C | APPROVED | Manual REPLAN for any Active plan in the owner's current local week with time remaining. Previous weeks are read-only. Next-week plans are outside REPLAN. Eligibility is independent of recommendation and remaining demand. |
+| W9-02 · Option A | APPROVED | Recommend on two actual unaddressed MISSED check-ins or a newly added ONE_OFF busy block affecting the remaining window. Only successful Replan Apply advances durable acknowledgement. Preserve W8 and D-09 history and statistics. |
+| W9-03 · Option A | APPROVED | Match editable future sessions by exact task and times, one-to-one on the server. Use added/removed for unmatched sessions and new IDs for compensating allocations. Preserve protected metadata and W7-01/D-09 attribution. |
+| W9-04 · Option B | APPROVED | Reject destructive zero-allocation replacements, allow valid partial-capacity Apply, preserve W6-06 and its confirmed archive exception, suppress semantic no-op Active revisions and skip unnecessary model calls when demand is exhausted. |
+
 ## W6.1 accepted amendments and decisions
 
 Source: owner W6-UPDATE-BRIEF.md, decision date **2026-12-20**. These amendments do not approve unrelated proposed decisions.

@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { planningApi, type PlanningRun } from '@/services/planningApi';
 import { HttpClientError } from '@/services/httpClient';
+import { tasksApi } from '@/services/tasksApi';
 import { useAuthStore } from '@/stores/authStore';
 import PlannerView from '../PlannerView.vue';
 
-const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2, rejectApply: false, rejectDiscard: false }));
+const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2 as number | null, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false }));
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
 vi.mock('@/stores/authStore', async () => {
   const { reactive } = await import('vue');
@@ -20,10 +21,11 @@ vi.mock('@/services/profileApi', () => ({ profileApi: { get: vi.fn().mockResolve
 vi.mock('@/services/coursesApi', () => ({ coursesApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
 vi.mock('@/services/tasksApi', () => ({ tasksApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
 vi.mock('@/services/planningApi', () => ({ planningApi: {
-  week: vi.fn(async (weekStart: string) => ({ value: { planId: 1, weekStart, activeRevisionId: fixture.activeId, draftRevisionId: fixture.draftId }, inputVersion: 1 })),
+  week: vi.fn(async (weekStart: string) => ({ value: { planId: 1, weekStart, activeRevisionId: fixture.activeId, draftRevisionId: fixture.draftId, replan: { eligible: true, recommended: fixture.recommended, unaddressedMissedCount: 2, hasNewOneOff: false, asOf: '2026-12-16T12:00:00Z' } }, inputVersion: 1 })),
   revision: vi.fn(async (_planId: number, revisionId: number) => ({
     value: {
-      planId: 1, revisionId, weekStart: vi.mocked(planningApi.week).mock.lastCall?.[0], source: 'GENERATE', inputVersion: 1,
+      planId: 1, revisionId, weekStart: vi.mocked(planningApi.week).mock.lastCall?.[0], source: fixture.replanDraft && revisionId === fixture.draftId ? 'REPLAN' : 'GENERATE', inputVersion: 1,
+      baseActiveRevisionId: 1, diff: { added: [1], removed: [], moved: [], unchanged: [] },
       stale: revisionId === fixture.draftId && fixture.stale,
       sessions: [{
         logicalSessionId: 1, taskId: 1,
@@ -55,9 +57,178 @@ beforeEach(() => {
   useAuthStore().user!.id = 1;
   useAuthStore().token = 'x';
   vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
-  Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false });
+  Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false });
 });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('W9 replan', () => {
+  const dialog = () => document.body.querySelector('[role="dialog"]');
+  const replanWeek = '2026-12-14';
+  const replanRun = {
+    runId: 9, weekStart: replanWeek, revisionId: null, status: 'SUCCEEDED', errorCode: null, mode: 'REPLAN',
+  } as const;
+  async function startReplan(wrapper: ReturnType<typeof mount>) {
+    await wrapper.findAll('button').find(b => b.text() === 'Tái lập lịch tuần')!.trigger('click');
+    await flushPromises();
+  }
+
+  it('shows the recommendation and a read-only diff for a replan draft', async () => {
+    fixture.activeId = 1;
+    fixture.recommended = true;
+    fixture.replanDraft = true;
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Bạn nên xem lại lịch tuần');
+    expect(wrapper.text()).toContain('So sánh với lịch đang áp dụng');
+    expect(wrapper.text()).toContain('Thêm 1');
+    expect(wrapper.text()).not.toContain('Thêm phiên học');
+    wrapper.unmount();
+  });
+
+  it('refreshes the week after a stale terminal run', async () => {
+    fixture.activeId = 1;
+    vi.mocked(planningApi.waitForRun).mockResolvedValueOnce({ runId: 9, weekStart: '2026-12-14', status: 'STALE', revisionId: null, errorCode: 'STALE_PLAN', mode: 'REPLAN' });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    const before = vi.mocked(planningApi.week).mock.calls.length;
+    await wrapper.findAll('button').find(b => b.text().includes('Tái lập lịch tuần'))!.trigger('click');
+    await flushPromises();
+    expect(planningApi.week).toHaveBeenCalledTimes(before + 1);
+    expect(fixture.activeId).toBe(1);
+    expect(document.body.textContent).toContain('Dữ liệu đã thay đổi');
+    wrapper.unmount();
+  });
+
+  it('shows a successful no-change result without requesting a draft', async () => {
+    fixture.activeId = 1;
+    fixture.draftId = null;
+    vi.mocked(planningApi.waitForRun).mockResolvedValueOnce({
+      ...replanRun, replanOutcome: 'NO_CHANGE',
+      replanWarnings: [{ code: 'UNSCHEDULED_DEMAND', taskId: 42, unscheduledMinutes: 45 }],
+    });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    await startReplan(wrapper);
+    expect(dialog()?.textContent).toContain('Lịch hiện tại đã phù hợp và được giữ nguyên');
+    expect(dialog()?.textContent).toContain('Công việc #42 · 45 phút chưa xếp');
+    dialog()?.querySelector<HTMLButtonElement>('button')?.click();
+    await flushPromises();
+    expect(wrapper.text()).toContain('45 phút chưa xếp');
+    await wrapper.findAll('button').find(b => b.text() === 'Xem tiến trình')!.trigger('click');
+    expect(dialog()?.textContent).toContain('45 phút chưa xếp');
+    expect(planningApi.revision).toHaveBeenCalledWith(1, 1);
+    expect(vi.mocked(planningApi.revision).mock.calls.every(([, id]) => id === 1)).toBe(true);
+    expect(wrapper.text()).not.toContain('Tải lại bản nháp');
+    expect(planningApi.start).toHaveBeenCalledTimes(1);
+    dialog()?.querySelector<HTMLButtonElement>('button')?.click();
+    vi.mocked(planningApi.start).mockResolvedValueOnce({
+      ...replanRun, runId: 10, status: 'QUEUED',
+    });
+    const next = deferRun();
+    vi.mocked(planningApi.waitForRun).mockReturnValueOnce(next.promise);
+    await startReplan(wrapper);
+    expect(dialog()?.textContent).not.toContain('45 phút chưa xếp');
+    next.finish({ ...replanRun, runId: 10, replanOutcome: 'NO_CHANGE', replanWarnings: [] });
+    await flushPromises();
+    wrapper.unmount();
+  });
+
+  it('restores a pin conflict from GET with session, task, times and guidance', async () => {
+    fixture.activeId = 1;
+    fixture.draftId = null;
+    sessionStorage.setItem(`edumate.planner:1:session-a:run:${replanWeek}`, '9');
+    vi.mocked(planningApi.run).mockResolvedValueOnce({
+      ...replanRun, status: 'FAILED', errorCode: 'PINNED_CONFLICT', replanOutcome: 'PINNED_CONFLICT',
+      replanWarnings: [{ code: 'UNAVAILABLE', taskId: 42, logicalSessionId: 7,
+        startAt: '2026-12-18T01:00:00Z', endAt: '2026-12-18T02:00:00Z' }],
+    });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Phiên #7 · Công việc #42 · 08:00 · 18/12/2026 – 09:00 · 18/12/2026');
+    expect(wrapper.text()).toContain('Nằm ngoài thời gian rảnh hoặc trùng lịch bận');
+    expect(wrapper.text()).toContain('bỏ ghim phiên');
+    await wrapper.findAll('button').find(b => b.text() === 'Xem tiến trình')!.trigger('click');
+    expect(dialog()?.textContent).toContain('Tái lập lịch cho');
+    expect(dialog()?.textContent).toContain('Phiên #7');
+    expect(planningApi.waitForRun).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('shows partial capacity from the stream and keeps the separate W6 execution outcome', async () => {
+    fixture.activeId = 1;
+    fixture.replanDraft = true;
+    fixture.executionOutcome = 'PARTIAL';
+    vi.mocked(planningApi.waitForRun).mockImplementationOnce(async () => {
+      fixture.draftId = 3;
+      return { ...replanRun, revisionId: 3, replanOutcome: 'PARTIAL_CAPACITY',
+        replanWarnings: [{ code: 'UNSCHEDULED_DEMAND', taskId: 27, unscheduledMinutes: 60 }] };
+    });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    await startReplan(wrapper);
+    expect(dialog()?.textContent).toContain('Chỉ xếp được một phần nhu cầu');
+    expect(dialog()?.textContent).toContain('Công việc #27 · 60 phút chưa xếp');
+    expect(dialog()?.textContent).toContain('chọn Áp dụng');
+    const review = [...(dialog()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.trim() === 'Xem bản nháp');
+    review?.click();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Đề xuất từ kết quả tạm thời');
+    const apply = wrapper.findAll('button').find(b => b.text() === 'Áp dụng')!;
+    expect(apply.attributes('disabled')).toBeUndefined();
+    await apply.trigger('click');
+    expect(dialog()?.textContent).toContain('Xác nhận áp dụng kế hoạch tuần');
+    expect(planningApi.apply).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['NO_CAPACITY', 'NO_AVAILABLE_SLOTS', 'Tổng cộng 25 phút chưa xếp', 'điều chỉnh thời gian rảnh'],
+    ['NO_ELIGIBLE_DEMAND', 'DEADLINE_PASSED', 'Đã qua hạn chót 17:00 · 17/12/2026', 'Không còn công việc đủ điều kiện'],
+    ['NO_ELIGIBLE_DEMAND', 'RESIDUAL_BELOW_MINIMUM', 'Thời lượng còn lại dưới mức tối thiểu', 'Không còn công việc đủ điều kiện'],
+    ['DESTRUCTIVE_ZERO_ALLOCATION', 'UNSCHEDULED_DEMAND', '25 phút chưa xếp', 'bỏ toàn bộ phiên có thể chỉnh'],
+  ])('renders %s with %s without a revision', async (outcome, code, detail, guidance) => {
+    fixture.activeId = 1;
+    fixture.draftId = null;
+    const catalog = { value: { items: [{ id: 42, title: 'Đọc chương 2', deadlineAt: '2026-12-17T10:00:00Z' }], totalPages: 1 }, inputVersion: 1 };
+    vi.mocked(tasksApi.list).mockResolvedValueOnce(catalog as Awaited<ReturnType<typeof tasksApi.list>>);
+    vi.mocked(planningApi.waitForRun).mockResolvedValueOnce({
+      ...replanRun, replanOutcome: outcome,
+      ...(outcome === 'DESTRUCTIVE_ZERO_ALLOCATION' && { status: 'FAILED', errorCode: outcome }),
+      replanWarnings: [{ code, taskId: 42, unscheduledMinutes: 25 }],
+    });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    await startReplan(wrapper);
+    expect(dialog()?.textContent).toContain(detail);
+    expect(dialog()?.textContent).toContain(guidance);
+    if (code !== 'NO_AVAILABLE_SLOTS') expect(dialog()?.textContent).toContain('Đọc chương 2');
+    expect(dialog()?.textContent).not.toContain('Xem bản nháp');
+    wrapper.unmount();
+  });
+
+  it('discards terminal warnings from another run and from a week the user has left', async () => {
+    fixture.activeId = 1;
+    fixture.draftId = null;
+    const stale = deferRun();
+    const warning = { ...replanRun, replanOutcome: 'NO_CAPACITY',
+      replanWarnings: [{ code: 'NO_AVAILABLE_SLOTS', unscheduledMinutes: 99 }] };
+    vi.mocked(planningApi.waitForRun).mockResolvedValueOnce({ ...warning, runId: 10 }).mockReturnValueOnce(stale.promise);
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    await startReplan(wrapper);
+    expect(dialog()?.textContent).not.toContain('99 phút');
+    vi.mocked(planningApi.run).mockResolvedValueOnce({ ...replanRun, status: 'RUNNING' });
+    const resume = [...(dialog()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.trim() === 'Tiếp tục theo dõi')!;
+    resume.click();
+    await flushPromises();
+    await wrapper.get('select').setValue('2026-W52');
+    stale.finish(warning);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('99 phút');
+    expect(dialog()).toBeNull();
+    wrapper.unmount();
+  });
+});
 
 describe('planner generation provenance', () => {
   it.each([
@@ -135,11 +306,11 @@ describe('stale draft handling', () => {
     fixture.activeId = 1;
     const wrapper = mount(PlannerView);
     await flushPromises();
-    const generate = wrapper.findAll('button').find(b => b.text().includes('Tạo bản nháp'))!;
+    const generate = wrapper.findAll('button').find(b => b.text().includes('Tái lập lịch tuần'))!;
     await generate.trigger('click');
     await vi.waitFor(() => expect(planningApi.revision).toHaveBeenCalledWith(1, 3));
     await flushPromises();
-    expect(planningApi.start).toHaveBeenCalled();
+    expect(planningApi.start).toHaveBeenCalledWith('2026-12-14', undefined, 'REPLAN');
     expect(wrapper.text()).toContain('Kế hoạch đang áp dụng');
     expect(fixture.activeId).toBe(1);
     wrapper.unmount();

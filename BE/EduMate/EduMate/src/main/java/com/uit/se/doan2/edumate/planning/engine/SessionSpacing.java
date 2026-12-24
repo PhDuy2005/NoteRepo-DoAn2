@@ -24,17 +24,18 @@ final class SessionSpacing {
                 }
                 if (previous.start().toLocalDate().equals(next.start().toLocalDate())
                         && !(historical.test(previous) && historical.test(next))) {
-                    addFinding(mode, next, next.start().isBefore(previous.end()), findings);
+                    addFinding(mode, previous, next, next.start().isBefore(previous.end()), findings);
                 }
             }
         }
     }
 
-    private static void addFinding(Mode mode, Allocation next, boolean overlap, List<Finding> findings) {
+    private static void addFinding(Mode mode, Allocation previous, Allocation next, boolean overlap,
+            List<Finding> findings) {
         if (mode == Mode.MANUAL_WARNING && !overlap) {
             findings.add(new Finding("BR-PLAN-007", "MANUAL_SHORT_BREAK", Long.toString(next.id())));
         } else if (mode == Mode.STRICT || mode == Mode.MANUAL_ERROR && overlap) {
-            findings.add(new Finding("BR-PLAN-007", "BREAK_OR_OVERLAP", Long.toString(next.id())));
+            findings.add(new Finding("BR-PLAN-007", "BREAK_OR_OVERLAP", Long.toString(next.id()), previous.id()));
         }
     }
 }
