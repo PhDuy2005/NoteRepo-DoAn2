@@ -2,6 +2,8 @@
 
 [Index](../W10-explanation.md) · [Yêu cầu](requirements.md) · [Thiết kế](detail-design.md) · [AC](acceptance-criteria.md) · [Test Plan](test-plan-report.md)
 
+Bằng chứng triển khai và runtime sau baseline được ghi tại [dev-note Evidence](../../dev-note/W10-explanation/evidence.md).
+
 Đọc tĩnh ngày 24/12/2026 tại `main@f87c773`, nhánh `w10` thêm plan ban đầu ở `2bcaa6f`. [Báo cáo W9](../../dev-note/W9-replan/test-plan-report.md) là mốc hồi quy. Các khác biệt dưới đây là khoảng trống cần triển khai sau review.
 
 | ID | Mã nguồn ở baseline | Điểm cần xử lý |

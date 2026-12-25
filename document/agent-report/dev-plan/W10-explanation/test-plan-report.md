@@ -4,7 +4,7 @@
 
 ## Test Plan
 
-Chỉ thực hiện sau khi đủ hai điều kiện tại [chỉ mục](../W10-explanation.md). T01–T12 và M01–M11 **NOT RUN**.
+Chỉ thực hiện sau khi đủ hai điều kiện tại [chỉ mục](../W10-explanation.md). Kết quả thực tế và các kiểm tra chưa chạy được ghi tại [dev-note Test Report](../../dev-note/W10-explanation/test-plan-report.md).
 
 MySQL test riêng, JVM UTC, clock cố định, hai sinh viên A/B và tài khoản thiếu quyền. FE dùng API thật ở T08. Dùng dữ liệu giả lập, không lưu token, prompt hoặc nội dung cá nhân. Lưu seed, build, zone, mode, chiến lược yêu cầu, provenance và outcome thực tế, ảnh chụp đầu vào, dòng trước/sau và mapping theo D1. Tạo expected độc lập từ fixture và phép tính thời gian, không dùng chính renderer làm đáp án.
 
@@ -86,4 +86,4 @@ Pop-Location
 
 ## Test Report
 
-**NOT RUN · T01–T12, M01–M11 và toàn bộ ca triển khai W10.** Chưa có mẫu runtime. NOT VERIFIED là cách diễn giải chỉ số khi đánh giá mà thiếu bằng chứng. Khi thực thi, ghi trong dev-note từng lệnh thực tế, môi trường, seed, run ID, số đếm, artifact, PASS / FAIL / NOT RUN và các ca bỏ qua. Báo riêng tự động, trình duyệt thật và người đọc.
+Kết quả và bằng chứng runtime được duy trì tại [dev-note Test Report](../../dev-note/W10-explanation/test-plan-report.md). NOT VERIFIED là cách diễn giải chỉ số khi đánh giá mà thiếu bằng chứng.
