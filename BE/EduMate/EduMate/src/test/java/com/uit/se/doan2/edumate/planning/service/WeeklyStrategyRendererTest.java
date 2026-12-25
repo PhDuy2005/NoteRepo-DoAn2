@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 
 class WeeklyStrategyRendererTest {
+  private static final String MONDAY = "2026-12-21T01:00:00Z";
+  private static final String UTC = "UTC";
   private final WeeklyStrategyRenderer renderer = new WeeklyStrategyRenderer();
 
   private PlanSession row(long logical, long task, String start, int minutes) {
@@ -32,7 +34,7 @@ class WeeklyStrategyRendererTest {
 
   @Test
   void rendersAllocationAndOnlyCompleteDeadlineEvidence() {
-    var a = row(1, 11, "2026-12-21T01:00:00Z", 60);
+    var a = row(1, 11, MONDAY, 60);
     var b = row(2, 11, "2026-12-22T01:00:00Z", 90);
     var c = row(3, 12, "2026-12-23T01:00:00Z", 90);
     var rows = List.of(a, b, c);
@@ -61,19 +63,40 @@ class WeeklyStrategyRendererTest {
   }
 
   @Test
+  void describesSplitTaskWhenLeadingTaskHasOnlyOneSession() {
+    var a = row(1, 11, MONDAY, 120);
+    var b = row(2, 12, "2026-12-22T01:00:00Z", 30);
+    var c = row(3, 12, "2026-12-23T01:00:00Z", 30);
+    var text = renderer.render(List.of(a, b, c), UTC, Map.of());
+    assertThat(text).contains("120 phút", "chia thành 1 phiên",
+        "Có 1 công việc được chia thành ít nhất hai phiên.");
+    assertThat(text.trim().split("\\s+").length).isLessThanOrEqualTo(100);
+  }
+
+  @Test
+  void doesNotRepeatSplitAlreadyDescribedByLeadingTask() {
+    var a = row(1, 11, MONDAY, 90);
+    var b = row(2, 11, "2026-12-22T01:00:00Z", 30);
+    var c = row(3, 12, "2026-12-23T01:00:00Z", 60);
+    assertThat(renderer.render(List.of(a, b, c), UTC, Map.of()))
+        .contains("chia thành 2 phiên")
+        .doesNotContain("công việc được chia thành ít nhất hai phiên");
+  }
+
+  @Test
   void rejectsDuplicatesAndHandlesEmptyAndInvalidZone() {
-    var a = row(1, 11, "2026-12-21T01:00:00Z", 60);
-    assertThat(renderer.render(List.of(), "UTC", Map.of())).isNull();
-    assertThat(renderer.render(List.of(a, a), "UTC", Map.of())).isNull();
+    var a = row(1, 11, MONDAY, 60);
+    assertThat(renderer.render(List.of(), UTC, Map.of())).isNull();
+    assertThat(renderer.render(List.of(a, a), UTC, Map.of())).isNull();
     assertThat(renderer.render(List.of(a), "bad/zone", Map.of()))
         .isEqualTo("Tuần này bạn dành 60 phút cho một phiên học.");
   }
 
   @Test
   void namesTiesInsteadOfChoosingOne() {
-    var a = row(1, 11, "2026-12-21T01:00:00Z", 60);
+    var a = row(1, 11, MONDAY, 60);
     var b = row(2, 12, "2026-12-22T01:00:00Z", 60);
-    assertThat(renderer.render(List.of(b, a), "UTC", Map.of()))
+    assertThat(renderer.render(List.of(b, a), UTC, Map.of()))
         .contains("2 ngày cùng", "2 công việc cùng nhiều thời gian nhất");
   }
 }

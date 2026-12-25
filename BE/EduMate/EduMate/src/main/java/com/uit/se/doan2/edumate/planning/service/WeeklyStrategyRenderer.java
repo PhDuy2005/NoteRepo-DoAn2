@@ -60,12 +60,16 @@ public final class WeeklyStrategyRenderer {
     String focus = focus(rows, zone, tasks, ranked, maxTask, ties, total);
     long splitCount = tasks.values().stream().filter(t -> t.size() >= 2).count();
     String split =
-        splitCount > 0 && (ties > 1 || splitCount > 1)
+        needsSplitSummary(splitCount, ties, ranked.getFirst())
             ? " Có " + splitCount + " công việc được chia thành ít nhất hai phiên."
             : "";
     String near = nearDeadline(rows, evidence);
     return fitText(opening, busiest, focus, split, near);
 
+  }
+
+  private static boolean needsSplitSummary(long splitCount, long ties, List<PlanSession> lead) {
+    return splitCount > 0 && (ties > 1 || splitCount > 1 || lead.size() == 1);
   }
 
   private static String fitText(String opening, String busiest, String focus,
