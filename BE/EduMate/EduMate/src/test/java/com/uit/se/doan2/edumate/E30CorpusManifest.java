@@ -32,6 +32,16 @@ final class E30CorpusManifest {
         if ("T04-MIXED-HISTORY".equals(caseId)) {
             return history(caseId);
         }
+        if (caseId.equals("NATIVE-FALLBACK") || caseId.equals("NATIVE-RESCUE")) {
+            String outcome = caseId.endsWith("FALLBACK") ? "FALLBACK" : "PARTIAL";
+            var slots = new LinkedHashMap<String, E30Corpus.Slot>();
+            for (int i = 0; i < 2; i++) {
+                String slot = "new-" + i;
+                slots.put(slot, new E30Corpus.Slot("N", slot, ORIGINAL,
+                        outcome.equals("FALLBACK") ? "RULE_BASED" : "AI", "GENERATE", outcome));
+            }
+            return new E30Corpus(caseId, slots);
+        }
         return matrix(caseId);
     }
 

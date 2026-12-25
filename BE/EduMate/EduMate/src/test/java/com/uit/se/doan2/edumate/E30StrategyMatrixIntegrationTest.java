@@ -159,6 +159,95 @@ class E30StrategyMatrixIntegrationTest {
         }
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void nativeFailureFallbackAndRescue(boolean rescue) throws Exception {
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            try (exchange) {
+                requests.add(new String(exchange.getRequestBody().readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8));
+                if (!rescue || requests.size() > 1) {
+                    exchange.sendResponseHeaders(500, -1);
+                    return;
+                }
+                String arguments = "{\"allocations\":[{\"task\":\"t1\",\"start\":3540,\"end\":3600},"
+                        + "{\"task\":\"t1\",\"start\":3660,\"end\":3720}]}";
+                var function = java.util.Map.of("name", "validate_plan", "arguments", arguments);
+                var call = java.util.Map.of("id", "fixture-validate", "type", "function", "function", function);
+                var message = java.util.Map.of("role", "assistant", "content", "", "tool_calls", List.of(call));
+                var payload = java.util.Map.of("id", "fixture", "object", "chat.completion", "created", 0,
+                        "model", "fixture-model", "choices", List.of(java.util.Map.of("index", 0,
+                        "finish_reason", "tool_calls", "message", message)), "usage", java.util.Map.of(
+                        "prompt_tokens", 8, "completion_tokens", 3, "total_tokens", 11));
+                byte[] bytes = mapper.writeValueAsBytes(payload);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        server.start();
+        long owner = fixture();
+        var originalType = ReflectionTestUtils.getField(runs, "strategy");
+        var originalProvider = ReflectionTestUtils.getField(runs, "provider");
+        var provider = new PlanningProvider("openai", "http://127.0.0.1:" + server.getAddress().getPort()
+                + "/v1", "fixture-model", "fixture-key");
+        try {
+            ReflectionTestUtils.setField(runs, "strategy", PlanningStrategyType.SINGLE_AGENT);
+            ReflectionTestUtils.setField(runs, "provider", provider);
+            var auth = authentication(new UsernamePasswordAuthenticationToken(new CurrentUser(owner, "simulated", 0),
+                    null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+            var response = mvc.perform(post("/api/v1/planning-runs").with(auth)
+                    .header("Idempotency-Key", "e30-native").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"weekStart\":\"2026-12-14\",\"mode\":\"GENERATE\"}"))
+                    .andExpect(status().isAccepted()).andReturn();
+            long run = mapper.readTree(response.getResponse().getContentAsString()).path(DATA).path("runId").asLong();
+            var nativeStrategy = new com.uit.se.doan2.edumate.planning.provider.SingleAgentPlanningStrategy(
+                    provider, mock(TraceRecorder.class));
+            var poller = new PlanningWorker(worker, provider, clock,
+                    List.of(nativeStrategy, new DeterministicPlanningStrategy()), mock(TraceRecorder.class));
+            try {
+                poller.poll();
+            } finally {
+                poller.shutdown();
+            }
+            assertThat(requests).isNotEmpty();
+            if (rescue) {
+                assertThat(requests).hasSizeGreaterThanOrEqualTo(2);
+                assertThat(requests.get(1)).contains("VALIDATED", "candidateRef");
+            }
+            var receipt = runs.get(owner, run);
+            assertThat(receipt.status()).isEqualTo("SUCCEEDED");
+            assertThat(receipt.revisionId()).isNotNull();
+            String outcome = rescue ? "PARTIAL" : "FALLBACK";
+            String provenance = rescue ? "AI" : "RULE_BASED";
+            var rows = allocationRows(receipt.revisionId());
+            assertThat(rows).hasSize(2);
+            long minutes = rows.stream().mapToLong(row -> java.time.Duration.between(
+                    (java.time.LocalDateTime) row.get("start_at"),
+                    (java.time.LocalDateTime) row.get("end_at")).toMinutes()).sum();
+            assertThat(minutes).isEqualTo(120); // Full fixture demand; PARTIAL is worker rescue, not capacity.
+            if (rescue) {
+                assertThat(rows).extracting(row -> row.get("start_at")).containsExactly(
+                        java.time.LocalDateTime.parse("2026-12-16T11:00:00"),
+                        java.time.LocalDateTime.parse("2026-12-16T13:00:00"));
+            }
+            long plan = ((Number) rows.get(0).get("plan_id")).longValue();
+            var claims = new ClaimLedger();
+            var corpus = E30Corpus.open(rescue ? "NATIVE-RESCUE" : "NATIVE-FALLBACK");
+            verifyRows(PlanningStrategyType.SINGLE_AGENT, "GENERATE", outcome, rows, List.of(), 0,
+                    receipt.revisionId(), provenance, plan, owner, auth, claims, corpus);
+            verifyTerminal(PlanningStrategyType.SINGLE_AGENT, "GENERATE", outcome, owner, plan,
+                    receipt.revisionId(), run, provenance, rows, auth, claims, corpus);
+            corpus.save(mapper);
+        } finally {
+            ReflectionTestUtils.setField(runs, "strategy", originalType);
+            ReflectionTestUtils.setField(runs, "provider", originalProvider);
+            server.stop(0);
+        }
+    }
+
     private java.util.List<java.util.Map<String, Object>> allocationRows(long revision) {
         return jdbc.queryForList("select plan_id,logical_session_id,source,start_at,end_at,task_id from plan_session "
                 + "where revision_id=? order by id", revision);

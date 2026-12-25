@@ -16,7 +16,7 @@ CASES = {
 }
 CASES |= {"LEGACY-NULL", "LEGACY-INCOMPLETE", "LEGACY-MISMATCH", "LEGACY-VALID", "T04-MIXED-HISTORY"}
 # Required cases still without adapters are deliberately listed, never silently omitted.
-CASES |= {"MANUAL-ADD-PATCH-REPLACE", "SUMMARY-TIED"}
+CASES |= {"MANUAL-ADD-PATCH-REPLACE", "SUMMARY-TIED", "NATIVE-FALLBACK", "NATIVE-RESCUE"}
 METRICS = ("M01", "M02", "M03", "M04", "M05", "M06")
 
 
@@ -28,6 +28,8 @@ def expected_slots(case):
                 for stage in ("origin", "replan-1", "replan-2", "manual-copy", "archive")}
     if case == "MANUAL-ADD-PATCH-REPLACE":
         return {"add", "patch", "replace"}
+    if case in ("NATIVE-FALLBACK", "NATIVE-RESCUE"):
+        return {"new-0", "new-1"}
     if case == "SUMMARY-TIED":
         return set()
     if "-GENERATE-" in case:
@@ -47,6 +49,7 @@ def main(directory):
     missing = []
     invalid = []
     bindings = set()
+    verified_native = set()
     groups = {}
     legacy = {"total": 0, "insufficient": 0, "grounded": 0, "other": 0}
     for case in sorted(CASES):
@@ -107,22 +110,33 @@ def main(directory):
                 totals[metric][3] |= denominator > 0 and value["status"] == "NOT VERIFIED"
             if partial:
                 invalid.append(f"{case}: missing read slots")
+            elif case in {"NATIVE-FALLBACK", "NATIVE-RESCUE"} and all(
+                    value["status"] != "FAIL" and value["numerator"] == value["denominator"]
+                    for value in observations.values()) and all(
+                    observations[metric]["status"] == "PASS" and observations[metric]["denominator"] > 0
+                    for metric in ("M01", "M02", "M03", "M04", "M06")):
+                verified_native.add(case)
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
             invalid.append(f"{case}: {error}")
+    gaps = dict(coverage_gaps.REQUIRED_GAPS)
+    native_cases = {"NATIVE-FALLBACK", "NATIVE-RESCUE"}
+    if verified_native == native_cases:
+        gaps.pop("T02_NATIVE_FALLBACK_AND_RESCUE")
     report = {"missing": missing, "invalid": invalid, "canonicalReads": len(bindings),
               "groups": groups, "legacy": legacy, "metrics": {}}
     for metric, (numerator, denominator, failed, incomplete) in totals.items():
         status = "FAIL" if failed else "NOT VERIFIED" if missing or invalid or incomplete or denominator == 0 else "PASS"
-        if status == "PASS" and coverage_gaps.gaps_for(metric):
+        metric_gaps = [key for key, gap in gaps.items() if metric in gap["metrics"]]
+        if status == "PASS" and metric_gaps:
             status = "NOT VERIFIED"
         report["metrics"][metric] = {"supported": numerator, "observed": denominator, "status": status,
-                                     "coverageGaps": coverage_gaps.gaps_for(metric)}
+                                     "coverageGaps": metric_gaps}
     side_metrics, side_errors = side_effects.score(directory)
     report["metrics"].update(side_metrics)
     report["sideEffectEvidenceGaps"] = side_errors + [
         "Complete Q and the full M07 principal/key/existence comparison matrix are not established"]
     report["metrics"]["M10"] = {"status": "NOT VERIFIED", **legacy}
-    report["coverageGaps"] = coverage_gaps.REQUIRED_GAPS
+    report["coverageGaps"] = gaps
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

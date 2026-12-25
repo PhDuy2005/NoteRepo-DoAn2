@@ -9,6 +9,12 @@ import evaluate
 
 
 class EvaluatorTest(unittest.TestCase):
+    def test_native_cases_are_required_before_capture(self):
+        for case in ("NATIVE-FALLBACK", "NATIVE-RESCUE"):
+            self.assertIn(case, evaluate.CASES)
+            self.assertEqual(evaluate.expected_slots(case), {"new-0", "new-1"})
+
+
     def test_counterexample_wins_over_missing_cases(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
@@ -29,6 +35,32 @@ class EvaluatorTest(unittest.TestCase):
             self.assertTrue(report["missing"])
             self.assertEqual(report["metrics"]["M02"]["status"], "FAIL")
             self.assertEqual(report["metrics"]["M02"]["observed"], 2)
+
+    def test_native_gap_requires_both_complete_clean_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            (path / "corpus-lock.json").write_text(json.dumps(sorted(evaluate.CASES)), encoding="utf-8")
+            def evaluate_gap():
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    evaluate.main(path)
+                return "T02_NATIVE_FALLBACK_AND_RESCUE" in json.loads(output.getvalue())["coverageGaps"]
+            self.assertTrue(evaluate_gap())
+            for offset, case in enumerate(("NATIVE-FALLBACK", "NATIVE-RESCUE")):
+                reads = {f"new-{i}": {"binding": {"owner": 1, "plan": 2,
+                         "revision": 3 + offset, "logical": 10 + i}} for i in range(2)}
+                manifest = {slot: {"writer": "AI", "mode": "GENERATE", "outcome": "PARTIAL",
+                                   "kind": "original", "label": "N"} for slot in reads}
+                metrics = {metric: {"numerator": 1, "denominator": 1, "status": "PASS"}
+                           for metric in evaluate.METRICS}
+                artifact = {"caseId": case, "manifest": manifest, "reads": reads, "metrics": metrics}
+                (path / f"{case}-corpus.json").write_text(json.dumps(artifact), encoding="utf-8")
+                if offset == 0:
+                    self.assertTrue(evaluate_gap())
+            self.assertFalse(evaluate_gap())
+            artifact["metrics"]["M01"] = {"numerator": 0, "denominator": 1, "status": "FAIL"}
+            (path / "NATIVE-RESCUE-corpus.json").write_text(json.dumps(artifact), encoding="utf-8")
+            self.assertTrue(evaluate_gap())
 
     def test_bad_manifest_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:

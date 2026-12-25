@@ -24,3 +24,8 @@
 | Đối chứng âm và T11: [test đối chứng](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/E30CopyHistoryIntegrationTest.java), [rubric](../../dev-plan/W10-explanation/test-plan-report.md) | M02 0/1, M05 0/1 và M10 thiếu 1/1 là ba fixture cố ý làm hỏng, báo riêng, **không** tính vào corpus chính; N được xác định từ đường GENERATE độc lập với facts. [Phiếu đọc mù](t11/phieu-doc-mu.md) chưa được điền; [mapping riêng](t11/mapping-rieng.md) dành cho owner. Thiếu bằng chứng native fallback/rescue và các dạng summary: T11/M11 NOT RUN. |
 
 Các invocation kế thừa, retry và chạy lại không tạo fixture độc lập mới; không cộng số test của các gate thành mẫu E30. T10 còn thiếu manifest khóa trước có đầy đủ S/N/L, đối chiếu toàn bộ writer/strategy/outcome và chuỗi lịch sử, cùng scorer/bằng chứng đầy đủ cho M01–M10, gồm mệnh đề top/tie, manual và legacy. T11 còn thiếu phiếu độc lập đã điền và tổng hợp M11. Các phạm vi **UNKNOWN** hoặc chưa chạy giữ E30 tổng thể **NOT VERIFIED**, không suy PASS từ các hàng trên.
+
+
+### T02 native worker evidence ? 26/12/2026
+
+Hai fixture native fallback v? worker PARTIAL rescue ?? ???c ki?m tra qua persistence v? explanation GET; k?t qu?, l?nh, gi?i h?n corpus v? ???ng d?n capture ? [Test Report T02](test-plan-report.md#t02--native-fallback-v?-worker-rescue--26122026). C?c metric E30 t?ng th? v?n NOT VERIFIED.
