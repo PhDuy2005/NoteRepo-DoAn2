@@ -263,6 +263,33 @@ class W10ReadSideEffectIntegrationTest {
     return result;
   }
 
+  private Map<String, Object> comparison(MvcResult actual, MvcResult missing, boolean explanation)
+      throws Exception {
+    String actualBody = actual.getResponse().getContentAsString();
+    String missingBody = missing.getResponse().getContentAsString();
+    String requestId = "\"requestId\":\"[^\"]*\"";
+    var actualJson = mapper.readTree(actualBody);
+    var missingJson = mapper.readTree(missingBody);
+    var evidence = new java.util.LinkedHashMap<String, Object>();
+    evidence.put("endpoint", explanation ? "EXPLANATION" : "REVISION");
+    evidence.put("sample", "MAIN");
+    evidence.put("kind", "EXISTENCE_COMPARISON");
+    evidence.put("statusMismatch", actual.getResponse().getStatus() != missing.getResponse().getStatus());
+    evidence.put("codeMismatch", !actualJson.path("error").path("code").asText()
+        .equals(missingJson.path("error").path("code").asText()));
+    evidence.put("bodyMismatch", !actualBody.replaceAll(requestId, "\"requestId\":\"<request>\"")
+        .equals(missingBody.replaceAll(requestId, "\"requestId\":\"<request>\"")));
+    return evidence;
+  }
+
+  private void compareMissing(MvcResult actual, MvcResult missing, boolean explanation)
+      throws Exception {
+    var evidence = comparison(actual, missing, explanation);
+    E30SideEffectEvidence.record(evidence);
+    assertThat(evidence).containsEntry("statusMismatch", false)
+        .containsEntry("codeMismatch", false).containsEntry("bodyMismatch", false);
+  }
+
   @Test
   void bothReadsDoNotWriteOrInvokePlanningProvidersAcrossScopes() throws Exception {
     String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
@@ -378,20 +405,29 @@ class W10ReadSideEffectIntegrationTest {
     measured(get(rev).header(AUTH, owner), 200, false, false);
     long twoRowSelects = lastSelectCount;
     assertThat(twoRowSelects).isPositive();
-    measured(get(explain), 401, true, true);
-    measured(get(rev), 401, false, true);
-    measured(get(explain).header(AUTH, other), 404, true, true);
-    measured(get(rev).header(AUTH, other), 404, false, true);
-    measured(get(explain).header(AUTH, noProfile), 404, true, false);
-    measured(get(rev).header(AUTH, noProfile), 404, false, false);
-    measured(get(explain).header(AUTH, admin), 403, true, true);
-    measured(get(rev).header(AUTH, admin), 403, false, true);
-    measured(
-        get(EXPLANATION.formatted(otherPlan, revision, logical)).header(AUTH, owner),
-        404,
-        true,
-        true);
-    measured(get(REVISION.formatted(otherPlan, revision)).header(AUTH, owner), 404, false, true);
+    for (String token : new String[] {"", other, noProfile, admin, owner}) {
+      int expected = token.isEmpty() ? 401 : token.equals(admin) ? 403 : 404;
+      String existingExplain = token.equals(owner)
+          ? EXPLANATION.formatted(otherPlan, revision, logical) : explain;
+      String existingRevision = token.equals(owner)
+          ? REVISION.formatted(otherPlan, revision) : rev;
+      var existingE = get(existingExplain);
+      var missingE = get(EXPLANATION.formatted(Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE));
+      var existingR = get(existingRevision);
+      var missingR = get(REVISION.formatted(Long.MAX_VALUE, Long.MAX_VALUE));
+      if (!token.isEmpty()) {
+        existingE.header(AUTH, token);
+        missingE.header(AUTH, token);
+        existingR.header(AUTH, token);
+        missingR.header(AUTH, token);
+      }
+      var actualE = measured(existingE, expected, true, true);
+      var absentE = measured(missingE, expected, true, true);
+      compareMissing(actualE, absentE, true);
+      var actualR = measured(existingR, expected, false, true);
+      var absentR = measured(missingR, expected, false, true);
+      compareMissing(actualR, absentR, false);
+    }
     measured(get(EXPLANATION.formatted(plan, revision, 0)).header(AUTH, owner), 400, true, false);
     measured(get(REVISION.formatted(plan, Long.MAX_VALUE)).header(AUTH, owner), 404, false, false);
     measured(
@@ -421,9 +457,9 @@ class W10ReadSideEffectIntegrationTest {
         .findByOwnerIdAndId(ownerId, plan);
     measured(get(explain).header(AUTH, owner), 500, true, false);
     measured(get(rev).header(AUTH, owner), 500, false, false);
-    assertThat(explanationRequests).isEqualTo(11);
-    assertThat(revisionRequests).isEqualTo(10);
-    assertThat(negativeRequests).isEqualTo(8);
+    assertThat(explanationRequests).isEqualTo(16);
+    assertThat(revisionRequests).isEqualTo(15);
+    assertThat(negativeRequests).isEqualTo(20);
     assertThat(writes).isZero();
     System.out.printf(
         "W10 T06 explanation=%d revision=%d security-negative=%d writes=%d provider=0 "

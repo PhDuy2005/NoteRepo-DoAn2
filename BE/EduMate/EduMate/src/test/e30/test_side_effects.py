@@ -26,6 +26,31 @@ class SideEffectsTest(unittest.TestCase):
             self.assertEqual(metrics["M08"]["observed"], 2)
             self.assertEqual(metrics["M08"]["byEndpoint"]["REVISION"]["channels"]["providerInteractions"]["max"], 2)
 
+    def test_existence_disclosure_fails_even_with_incomplete_evidence(self):
+        for field in ("statusMismatch", "codeMismatch", "bodyMismatch"):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory)
+                (path / "corpus-lock.json").write_text("[]", encoding="utf-8")
+                comparison = {"endpoint": "REVISION", "sample": "MAIN",
+                              "kind": "EXISTENCE_COMPARISON", "statusMismatch": False,
+                              "codeMismatch": False, "bodyMismatch": False}
+                comparison[field] = True
+                (path / "side-effects.jsonl").write_text(json.dumps(comparison), encoding="utf-8")
+                metrics, errors = side_effects.score(path)
+                self.assertFalse(errors)
+                self.assertEqual(metrics["M07"]["status"], "FAIL")
+                self.assertEqual(metrics["M08"]["status"], "NOT VERIFIED")
+
+    def test_status_mismatch_alone_is_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "corpus-lock.json").write_text("[]", encoding="utf-8")
+            record = {"endpoint": "EXPLANATION", "sample": "MAIN", "dbChanged": False,
+                      "statusMismatch": True}
+            (path / "side-effects.jsonl").write_text(json.dumps(record), encoding="utf-8")
+            metrics, _ = side_effects.score(path)
+            self.assertEqual(metrics["M07"]["status"], "FAIL")
+
     def test_zero_sample_and_clean_partial_remain_unverified(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

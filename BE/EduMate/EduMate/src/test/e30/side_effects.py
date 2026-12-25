@@ -23,6 +23,23 @@ def score(directory):
                 continue
             if record["sample"] != "MAIN":
                 raise ValueError("invalid sample")
+            if record.get("kind") == "EXISTENCE_COMPARISON":
+                fields = ("statusMismatch", "codeMismatch", "bodyMismatch")
+                if any(type(record.get(field)) is not bool for field in fields):
+                    raise ValueError("invalid existence comparison")
+                item = result["M07"]
+                group = item["byEndpoint"].setdefault(endpoint, {"observed": 0, "violations": 0, "channels": {}})
+                failed = any(record[field] for field in fields)
+                item["observed"] += 1
+                item["violations"] += int(failed)
+                group["observed"] += 1
+                group["violations"] += int(failed)
+                for field in fields:
+                    channel = group["channels"].setdefault(field, {"total": 0, "max": 0, "unknown": 0})
+                    value = int(record[field])
+                    channel["total"] += value
+                    channel["max"] = max(channel["max"], value)
+                continue
             values = {}
             for key in ("providerInteractions", "strategyInteractions", "outboundRequests", "sqlWrites", "entityWrites"):
                 value = record.get(key)
@@ -44,15 +61,15 @@ def score(directory):
                 "M09": {"sqlWrites": values["sqlWrites"], "entityWrites": values["entityWrites"],
                         "dbChanged": int(record["dbChanged"])},
             }
-            if leak is not None:
-                observations["M07"] = {"leak": int(leak), "statusMismatch":
+            if leak is not None or status_mismatch is not None:
+                observations["M07"] = {"leak": None if leak is None else int(leak), "statusMismatch":
                                        None if status_mismatch is None else int(status_mismatch)}
             for metric, channels in observations.items():
                 item = result[metric]
                 group = item["byEndpoint"].setdefault(endpoint, {"observed": 0, "violations": 0,
                                                                  "channels": {}})
                 failure = any(value is not None and value > 0 for name, value in channels.items()
-                              if name not in ("strategyInteractions", "statusMismatch"))
+                              if name != "strategyInteractions")
                 item["observed"] += 1
                 item["violations"] += int(failure)
                 group["observed"] += 1
