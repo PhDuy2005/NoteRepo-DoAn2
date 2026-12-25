@@ -103,6 +103,7 @@ function time(instant: string) {
       </div>
       <section v-if="selected" :aria-label="`Nội dung phiên bản ${selected.revisionNo}`">
         <h3>Phiên bản {{ selected.revisionNo }}</h3>
+        <p v-if="selected.weeklyStrategySummary">{{ selected.weeklyStrategySummary }}</p>
         <p v-if="selected.sessions.length === 0">Phiên bản này không có phiên học.</p>
         <ul v-else>
           <li v-for="session in selected.sessions" :key="session.allocationId">

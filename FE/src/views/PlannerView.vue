@@ -12,6 +12,7 @@ import { formatPlanningInstant } from '@/utils/planningTime';
 import { currentDateInTimeZone } from '@/utils/planningTime';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import { AiExplanationPanel, StudySessionCard } from '@/components/domain';
+import SavedSessionExplanation from '@/components/domain/SavedSessionExplanation.vue';
 import ManualSessionEditor from '@/components/domain/ManualSessionEditor.vue';
 import PlanRevisionHistory from '@/components/domain/PlanRevisionHistory.vue';
 import { newSessionForm } from '@/services/manualSessionApi';
@@ -102,7 +103,7 @@ function writeTracking(key: string | undefined, value: string | null) {
 }
 function localizedError(error: unknown, fallback: string) { if (!(error instanceof HttpClientError)) return fallback; const code = error.apiError?.code; return ({ PLANNING_QUEUE_FULL: 'Hệ thống đang bận. Hãy đợi một chút rồi thử lại.', STALE_PLAN: 'Dữ liệu đã thay đổi. Hãy tải lại kế hoạch trước khi thử lại.', DRAFT_NOT_CURRENT: 'Bản nháp không còn hiện hành. Hãy tải lại và tạo bản mới.', EMPTY_DRAFT: 'Không thể áp dụng bản nháp rỗng. Hãy cập nhật dữ liệu rồi tạo lại.', PLAN_INVALID: 'Bản nháp không còn hợp lệ. Hãy tạo lại để kiểm tra các quy tắc mới.', PROFILE_REQUIRED: 'Hãy hoàn tất hồ sơ trước khi lập kế hoạch.' } as Record<string, string>)[code ?? ''] ?? (error.status === 0 ? 'Không thể kết nối máy chủ. Hãy kiểm tra kết nối rồi thử lại.' : fallback); }
 const reviewSessions = computed(() => isMockMode ? (planStore.draftProposal?.sessions ?? []) : mapAllocations(draftRevision.value, true));
-const reviewSummary = computed(() => { const s = draftRevision.value?.summary as Record<string, unknown> | undefined; return typeof s?.strategy === 'string' ? s.strategy : typeof s?.summary === 'string' ? s.summary : ''; });
+const reviewSummary = computed(() => draftRevision.value?.weeklyStrategySummary ?? '');
 const activeTotal = computed(() => activeRevision.value?.summary.allocatedMinutes ?? null);
 const summary = computed(() => draftRevision.value?.summary ?? null);
 const fallbackDraft = computed(() => summary.value?.executionOutcome === 'FALLBACK'
@@ -147,28 +148,12 @@ const noCapacity = computed(() => summary.value?.capacityMinutes === 0 || draftR
 const unscheduledCount = computed(() => summary.value?.tasks.filter(t => t.shortfallMinutes > 0).length ?? draftRevision.value?.warnings.filter(w => w.code === 'UNSCHEDULED_DEMAND').length ?? 0);
 function warningText(code: string) { return ({ NO_CAPACITY: 'Tuần này không có khung giờ phù hợp.', UNSCHEDULED_DEMAND: 'Một số công việc chưa thể xếp vào lịch.', RESIDUAL_BELOW_MINIMUM: 'Thời lượng còn lại thấp hơn thời lượng tối thiểu của một phiên.' } as Record<string,string>)[code] ?? 'Có cảnh báo cần xem lại trong kế hoạch.'; }
 function summaryReason(code: string) { return ({ NONE: 'Đã xếp đủ thời lượng.', RESIDUAL_BELOW_MINIMUM: 'Phần còn lại thấp hơn thời lượng tối thiểu của một phiên.', UNSCHEDULED_DEMAND: 'Chưa tìm thấy đủ thời gian khả dụng.' } as Record<string,string>)[code] ?? 'Cần xem lại dữ liệu công việc.'; }
-function sessionDeadline(id: string) {
-  const facts = draftRevision.value?.sessions.find(session => String(session.logicalSessionId) === id)?.reasonFacts;
-  if (!facts || typeof facts !== 'object' || typeof (facts as Record<string, unknown>).deadlineAt !== 'string') return '';
-  const value = (facts as Record<string, unknown>).deadlineAt as string;
-  if (!Number.isFinite(Date.parse(value))) return '';
-  const formatted = formatPlanningInstant(value, profileTimezone.value);
-  return `${formatted.time} · ${formatLocalDate(formatted.date)}`;
-}
 function monday(week: string) { const [year, number] = week.split('-W').map(Number); const jan4 = new Date(year!, 0, 4); const day = (jan4.getDay() + 6) % 7; const date = new Date(year!, 0, 4 - day + (number! - 1) * 7); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
 function mapAllocations(revision: PlanningRevision | null, draft = false): StudySession[] {
   return (revision?.sessions ?? []).flatMap(a => {
     const task = planStore.tasks.find(x => Number(x.id) === a.taskId); const course = planStore.courses.find(x => x.id === task?.courseId);
     const start = formatPlanningInstant(a.startAt, profileTimezone.value); const end = formatPlanningInstant(a.endAt, profileTimezone.value);
-    const facts = a.reasonFacts && typeof a.reasonFacts === 'object' ? a.reasonFacts as Record<string, unknown> : {};
-    const labels: Record<string, string> = { priority: 'Ưu tiên', deadline: 'Hạn chót', availability: 'Thời gian rảnh', preference: 'Thói quen học', rationale: 'Lý do' };
-    const reason = typeof facts.text === 'string' && facts.text.trim()
-      ? facts.text.trim()
-      : Object.entries(facts)
-          .filter(([name, value]) => name in labels && ['string', 'number', 'boolean'].includes(typeof value))
-          .map(([name, value]) => `${labels[name]}: ${String(value)}`)
-          .join(' · ');
-    return [{ id: String(a.logicalSessionId), taskId: task?.id ?? `task-${a.taskId}`, courseId: course?.id ?? '', courseCode: course?.code ?? 'Môn học', courseColor: course?.color ?? '#64748b', taskTitle: task?.title ?? `Công việc #${a.taskId}`, date: start.date, dayOfWeek: start.dayOfWeek, startTime: start.time, endTime: end.time, durationMinutes: Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status: draft ? 'draft' as const : 'planned' as const, locked: a.pinned, explanation: { summary: reason || 'Chưa có thông tin giải thích cho phiên này.', deadlineFactor: '', priorityFactor: '', availabilityFactor: '', preferenceFactor: '' } }];
+    return [{ id: String(a.logicalSessionId), taskId: task?.id ?? `task-${a.taskId}`, courseId: course?.id ?? '', courseCode: course?.code ?? 'Môn học', courseColor: course?.color ?? '#64748b', taskTitle: task?.title ?? `Công việc #${a.taskId}`, date: start.date, dayOfWeek: start.dayOfWeek, startTime: start.time, endTime: end.time, durationMinutes: Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status: draft ? 'draft' as const : 'planned' as const, locked: a.pinned }];
   });
 }
 async function refreshReal(week: string, epoch = viewEpoch, expectedDraft?: number) {
@@ -579,8 +564,9 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
 
     <section v-if="!isMockMode && activeRevision" class="sf-card sf-card-body sf-stack" aria-label="Kế hoạch đang áp dụng">
       <div class="sf-row-between"><h3>Kế hoạch đang áp dụng</h3><StatusBadge status="active" label="Đang áp dụng" size="sm" /></div>
+      <p v-if="activeRevision.weeklyStrategySummary">{{ activeRevision.weeklyStrategySummary }}</p>
       <p class="sf-text-secondary">{{ mapAllocations(activeRevision).length }} phiên<span v-if="activeTotal !== null"> · {{ activeTotal }} phút được phân bổ</span>. Bản nháp bên dưới không thay đổi lịch này trước khi bạn xác nhận.</p>
-      <StudySessionCard v-for="session in mapAllocations(activeRevision)" :key="`active-${session.id}`" :session="session" read-only />
+      <div v-for="session in mapAllocations(activeRevision)" :key="`active-${session.id}`"><StudySessionCard :session="session" read-only /><SavedSessionExplanation v-if="activeRevision" :revision="activeRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" /></div>
     </section>
 
     <StateView
@@ -677,8 +663,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
           <p v-if="!reviewSessions.length" class="sf-text-secondary">Bản nháp chưa có phiên để giải thích.</p>
           <div v-for="session in reviewSessions" :key="`reason-${session.id}`" class="sf-stack">
             <strong>{{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</strong>
-            <p class="sf-text-secondary">{{ session.explanation?.summary }}</p>
-            <p v-if="sessionDeadline(session.id)" class="sf-text-secondary">Hạn chót {{ sessionDeadline(session.id) }}</p>
+            <SavedSessionExplanation v-if="draftRevision" :revision="draftRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" />
           </div>
         </section>
       </div>

@@ -32,7 +32,7 @@ export interface PlanningAllocation { allocationId: number; logicalSessionId: nu
 export interface PlanningWarning { code: string; severity: string; taskId: number | null; minutes: number | null; evidence: unknown }
 export interface PlanningSummaryTask { taskId: number; demandMinutes: number; allocatedMinutes: number; shortfallMinutes: number; reasonCode: 'NONE' | 'RESIDUAL_BELOW_MINIMUM' | 'UNSCHEDULED_DEMAND' }
 export interface PlanningSummary { provenance: string | null; executionOutcome?: 'SUCCESS' | 'PARTIAL' | 'FALLBACK'; demandMinutes: number | null; capacityMinutes: number | null; capacityKind: 'UPPER_BOUND' | null; allocatedMinutes: number | null; shortfallMinutes: number | null; tasks: PlanningSummaryTask[]; archivePreparation?: boolean; courseId?: number; confirmationFingerprint?: string }
-export interface PlanningRevision { planId: number; revisionId: number; revisionNo: number; state: string; source: string; baseActiveRevisionId: number | null; inputVersion: number; stale: boolean; weekStart: string; summary: PlanningSummary; sessions: PlanningAllocation[]; warnings: PlanningWarning[]; diff: { added: number[]; removed: number[]; moved: number[]; unchanged: number[] } }
+export interface PlanningRevision { weeklyStrategySummary?: string | null; planId: number; revisionId: number; revisionNo: number; state: string; source: string; baseActiveRevisionId: number | null; inputVersion: number; stale: boolean; weekStart: string; summary: PlanningSummary; sessions: PlanningAllocation[]; warnings: PlanningWarning[]; diff: { added: number[]; removed: number[]; moved: number[]; unchanged: number[] } }
 export interface Versioned<T> { value: T; inputVersion: number }
 export interface PlanningApplyReceipt { planId: number; revisionId: number; inputVersion: number; appliedAt: string }
 
@@ -148,10 +148,60 @@ function parseRevision(x: unknown): PlanningRevision {
     checkIn === undefined || (obj(checkIn) && enumValue(checkIn.outcome, ['COMPLETED', 'PARTIALLY_COMPLETED', 'MISSED']) && safeInt(checkIn.actualMinutes)),
   )) throw new HttpClientError(200, 'Tiến độ phiên học không hợp lệ.');
   if (!(x.warnings as unknown[]).every(w => obj(w) && typeof w.code === 'string' && typeof w.severity === 'string' && nullableId(w.taskId) && (w.minutes === null || safeInt(w.minutes)))) throw new HttpClientError(200, 'Cảnh báo trong bản kế hoạch không hợp lệ.');
-  return { ...x, summary: { ...(outcome === undefined ? {} : { executionOutcome: outcome }), provenance: typeof summary.provenance === 'string' ? summary.provenance : null, demandMinutes: safeInt(summary.demandMinutes) ? summary.demandMinutes : null, capacityMinutes: safeInt(summary.capacityMinutes) ? summary.capacityMinutes : null, capacityKind: summary.capacityKind === 'UPPER_BOUND' ? summary.capacityKind : null, allocatedMinutes: safeInt(summary.allocatedMinutes) ? summary.allocatedMinutes : null, shortfallMinutes: safeInt(summary.shortfallMinutes) ? summary.shortfallMinutes : null, tasks: Array.isArray(summary.tasks) ? summary.tasks as PlanningSummaryTask[] : [], ...(typeof summary.archivePreparation === 'boolean' ? { archivePreparation: summary.archivePreparation } : {}), ...(id(summary.courseId) ? { courseId: summary.courseId } : {}), ...(typeof summary.confirmationFingerprint === 'string' ? { confirmationFingerprint: summary.confirmationFingerprint } : {}) } } as unknown as PlanningRevision;
+  const weeklyStrategySummary = typeof x.weeklyStrategySummary === 'string' && x.weeklyStrategySummary.trim() && x.weeklyStrategySummary.trim().split(/\s+/u).length <= 100 ? x.weeklyStrategySummary : null;
+  return { ...x, weeklyStrategySummary, summary: { ...(outcome === undefined ? {} : { executionOutcome: outcome }), provenance: typeof summary.provenance === 'string' ? summary.provenance : null, demandMinutes: safeInt(summary.demandMinutes) ? summary.demandMinutes : null, capacityMinutes: safeInt(summary.capacityMinutes) ? summary.capacityMinutes : null, capacityKind: summary.capacityKind === 'UPPER_BOUND' ? summary.capacityKind : null, allocatedMinutes: safeInt(summary.allocatedMinutes) ? summary.allocatedMinutes : null, shortfallMinutes: safeInt(summary.shortfallMinutes) ? summary.shortfallMinutes : null, tasks: Array.isArray(summary.tasks) ? summary.tasks as PlanningSummaryTask[] : [], ...(typeof summary.archivePreparation === 'boolean' ? { archivePreparation: summary.archivePreparation } : {}), ...(id(summary.courseId) ? { courseId: summary.courseId } : {}), ...(typeof summary.confirmationFingerprint === 'string' ? { confirmationFingerprint: summary.confirmationFingerprint } : {}) } } as unknown as PlanningRevision;
+}
+
+
+export interface SessionExplanation { status: 'GROUNDED' | 'INSUFFICIENT_EVIDENCE'; text: string | null }
+const exactKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.prototype.hasOwnProperty.call(v, k));
+function instantMicros(value: unknown): bigint | null {
+  if (typeof value !== 'string') return null;
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?Z$/.exec(value);
+  if (!m) return null;
+  const ms = Date.parse(`${m[1]}Z`);
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0,19) !== m[1]) return null;
+  return BigInt(ms) * 1000n + BigInt((m[2] ?? '').padEnd(6, '0'));
+}
+function parseExplanation(value: unknown, planId: number, revisionId: number, logicalSessionId: number, endAt: string): SessionExplanation {
+  const fail = (): never => { throw new HttpClientError(200, 'Phản hồi lý do xếp lịch không hợp lệ.'); };
+  if (!obj(value) || !exactKeys(value, ['planId','revisionId','logicalSessionId','status','text','factors']) || value.planId !== planId || value.revisionId !== revisionId || value.logicalSessionId !== logicalSessionId || !Array.isArray(value.factors)) return fail();
+  if (value.status === 'INSUFFICIENT_EVIDENCE') {
+    if (value.text !== null || value.factors.length) return fail();
+    return { status: value.status, text: null };
+  }
+  if (value.status !== 'GROUNDED' || typeof value.text !== 'string' || value.factors.length < 1 || value.factors.length > 2) return fail();
+  const normalized = value.text.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  const words = normalized ? normalized.split(' ').length : 0;
+  if (words < 20 || words > 60 || !/^[^.]+\.(?: [^.]+\.)?$/u.test(normalized)) return fail();
+  const d = value.factors[0];
+  if (!obj(d) || !exactKeys(d, ['code','endAt','deadlineAt','minutesBeforeDeadline']) || d.code !== 'DEADLINE_DISTANCE' || !Number.isSafeInteger(d.minutesBeforeDeadline)) return fail();
+  const end = instantMicros(d.endAt), deadline = instantMicros(d.deadlineAt);
+  const offsetMatch = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(endAt);
+  const parsedEnd = offsetMatch ? Date.parse(`${offsetMatch[1]}${offsetMatch[3]}`) : NaN;
+  const expectedEnd = offsetMatch && Number.isFinite(parsedEnd) ? BigInt(parsedEnd) * 1000n + BigInt((offsetMatch[2] ?? '').padEnd(6, '0')) : null;
+  if (end === null || deadline === null || expectedEnd === null || end !== expectedEnd || (deadline - end) / 60000000n !== BigInt(d.minutesBeforeDeadline as number)) return fail();
+  if (value.factors.length === 2) {
+    const f = value.factors[1];
+    if (!obj(f) || !exactKeys(f, ['code','preferredPeriod','preferredPeriodMatched']) || f.code !== 'PREFERRED_START' || !['MORNING','AFTERNOON','EVENING'].includes(String(f.preferredPeriod)) || f.preferredPeriodMatched !== true) return fail();
+  }
+  return { status: 'GROUNDED', text: value.text };
 }
 
 export const planningApi = {
+  async explanation(planId: number, revisionId: number, logicalSessionId: number, endAt: string, signal?: AbortSignal): Promise<Versioned<SessionExplanation>> {
+    if (![planId, revisionId, logicalSessionId].every(id)) throw new HttpClientError(400, 'Liên kết phiên học không hợp lệ.');
+    const response = await apiResponse(`/plans/${planId}/revisions/${revisionId}/sessions/${logicalSessionId}/explanation`, { cache: 'no-store', signal });
+    if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new HttpClientError(200, 'Phản hồi lý do xếp lịch không hợp lệ.');
+    const payload: unknown = await response.json().catch(() => null);
+    if (!obj(payload) || !exactKeys(payload, ['statusCode','message','error','data']) || payload.statusCode !== response.status || typeof payload.message !== 'string') throw new HttpClientError(200, 'Phản hồi lý do xếp lịch không hợp lệ.');
+    if (!response.ok) {
+      if (payload.data !== null || !obj(payload.error) || typeof payload.error.code !== 'string' || typeof payload.error.requestId !== 'string' || !obj(payload.error.fieldErrors) || !Object.values(payload.error.fieldErrors).every(v => typeof v === 'string') || !(payload.error.details === null || obj(payload.error.details))) throw new HttpClientError(200, 'Phản hồi lý do xếp lịch không hợp lệ.');
+      throw new HttpClientError(response.status, 'Không thể tải lý do xếp lịch.', { code: payload.error.code, requestId: payload.error.requestId, message: '', fieldErrors: payload.error.fieldErrors as Record<string,string> });
+    }
+    if (response.status !== 200 || payload.error !== null) throw new HttpClientError(200, 'Phản hồi lý do xếp lịch không hợp lệ.');
+    return version(response, parseExplanation(payload.data, planId, revisionId, logicalSessionId, endAt));
+  },
   async week(weekStart: string): Promise<Versioned<PlanningWeek>> {
     const { response, data } = await apiJson(`/weeks/${encodeURIComponent(weekStart)}/plan`, { cache: 'no-store' });
     if (!obj(data) || !nullableId(data.planId) || data.weekStart !== weekStart || !nullableId(data.activeRevisionId) || !nullableId(data.draftRevisionId)) throw new HttpClientError(response.status, 'Dữ liệu kế hoạch tuần không hợp lệ.');

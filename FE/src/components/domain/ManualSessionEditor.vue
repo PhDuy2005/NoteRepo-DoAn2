@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import SavedSessionExplanation from '@/components/domain/SavedSessionExplanation.vue';
 import SessionEditDialog from '@/components/domain/SessionEditDialog.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import { getRequestSessionKey, HttpClientError } from '@/services/httpClient';
@@ -116,6 +117,7 @@ function formatConflict(value: string) {
     @change="pending = null; deleting = false"
   >
     <template #explanation>
+      <SavedSessionExplanation v-if="revision && !creating && revision.sessions.some(row => String(row.logicalSessionId) === session.id)" :revision="revision" :session-id="Number(session.id)" :scope="`${busy}:${session.id}`" editing />
       <p v-if="revision?.sessions.find(row => String(row.logicalSessionId) === session.id)?.pinned"
         class="sf-text-secondary">Lưu thao tác bỏ ghim trước khi đổi giờ, đổi công việc hoặc xóa phiên.</p>
     </template>
