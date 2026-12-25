@@ -894,11 +894,18 @@ class PlanningWorkerRaceIntegrationTest {
         }
         var v1First = mixedExplanation(owner, plan, origin, v1Logical, 200);
         assertThat(v1First.path(STATUS_FIELD).asString()).isEqualTo("GROUNDED");
+        var v1Tuple = jdbc.queryForMap("select logical_session_id,task_id,start_at,end_at,source,reason_facts "
+                + "from plan_session where revision_id=? and logical_session_id=?", origin, v1Logical);
         for (long revision : history) {
-            var saved = jdbc.queryForMap("select source,reason_facts from plan_session "
+            var saved = jdbc.queryForMap("select logical_session_id,task_id,start_at,end_at,source,reason_facts "
+                    + "from plan_session "
                     + REVISION_LOGICAL_WHERE, revision, v1Logical);
+            assertThat(saved).isEqualTo(v1Tuple);
             assertThat(saved.get(SOURCE_FIELD)).isEqualTo(v1.get(SOURCE_FIELD));
             assertThat(saved.get(REASON_FACTS)).isEqualTo(v1.get(REASON_FACTS));
+            var explanationOrigin = jdbc.queryForList("select explanation_origin_revision_id from plan_session "
+                    + REVISION_LOGICAL_WHERE, Long.class, revision, v1Logical);
+            assertThat(explanationOrigin).containsExactly((Long) null);
             var actual = mixedExplanation(owner, plan, revision, v1Logical, 200);
             assertThat(actual.path(STATUS_FIELD)).isEqualTo(v1First.path(STATUS_FIELD));
             assertThat(actual.path(TEXT_FIELD)).isEqualTo(v1First.path(TEXT_FIELD));
@@ -938,7 +945,8 @@ class PlanningWorkerRaceIntegrationTest {
         var clauses = valid ? java.util.List.of(new E30Corpus.Clause("deadline-distance",
                 "fixture end plus 120 minutes", contract)) : java.util.List.<E30Corpus.Clause>of();
         corpus.read(slot, new E30Corpus.Binding(owner, plan, revision, logical),
-                actual.path(STATUS_FIELD).asString(), valid ? actual.path(TEXT_FIELD).asString() : null,
+                actual.path(STATUS_FIELD).asString(), actual.path(TEXT_FIELD).isNull()
+                        ? null : actual.path(TEXT_FIELD).asString(),
                 e30Mapper.writeValueAsString(factors), expected, contract, clauses);
         if (revision != history.getFirst()) {
             corpus.pair(decision + "-origin", slot, factsEqual);
@@ -976,6 +984,8 @@ class PlanningWorkerRaceIntegrationTest {
                         + "b\u1ea1n \u01b0u ti\u00ean." : "");
         var factors = actual.path(FACTORS_FIELD);
         boolean contract = mixedV1Contract(factors, morning, end, deadline, minutes);
+        assertThat(actual.path(TEXT_FIELD).asString()).isEqualTo(expected);
+        assertThat(contract).isTrue();
         String slot = "v1-" + mixedStage(revision, history);
         var clauses = new java.util.ArrayList<E30Corpus.Clause>();
         clauses.add(new E30Corpus.Clause("duration", "session start and end",

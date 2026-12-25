@@ -14,6 +14,12 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+### T04 · mixed history · 26/12/2026
+
+- **PASS fixture tập trung:** Từ gốc repo chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/w10-e30-t04-run.ps1`; MySQL portable cô lập `127.0.0.1:15501/app_test`, JVM UTC, manifest được khóa trước capture. Script chạy từ `BE/EduMate/EduMate`: `./gradlew.bat --no-daemon --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=256m' --project-cache-dir D:/CodeLearning/NoteRepo/.tmp/w10-e30-t04-20261226/cache --init-script D:/CodeLearning/NoteRepo/.tmp/w10-e30-t04-20261226/build.init.gradle test --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --console=plain`. **1 test PASS, 0 failure/error/skipped**; log `.tmp/w10-e30-t04-20261226/run.log`, XML trong `.tmp/w10-e30-t04-20261226/build/test-results/test/`. Server đã tắt.
+- Test đi qua production services và GET endpoint bằng MockMvc; đối chiếu ba quyết định v1, legacy-valid, legacy-null qua origin, hai REPLAN/Apply, manual copy và Archive/Apply. Kiểm tuple, source, facts, provenance và status/text/factors; v1 và legacy-valid có oracle text/factors, legacy-null phải trả insufficient. Fixture dựng dữ liệu lịch sử legacy trong DB thử nghiệm; không giả lập GET hay artifact.
+- **Capture PASS về cấu trúc fixture:** `.tmp/w10-e30-t04-20261226/capture/T04-MIXED-HISTORY-corpus.json`; `evaluate.py evaluate` ghi `.tmp/w10-e30-t04-20261226/result.json`: 15 canonical reads, 12 cặp, `invalid: []`; 26 case khác thiếu do lượt này chỉ chạy fixture tập trung. Đây không phải replay toàn corpus; E30 tổng thể và các metric tổng hợp vẫn **NOT VERIFIED**. Không sửa manifest hay evaluator.
+
 ### T10 · kiểm tra bộ chấm E30 · 25/12/2026
 
 - **Bộ chấm đã sửa:** `E30CorpusScorer` không cho câu GROUNDED rỗng đạt M01; M06 không thể PASS nếu text summary hoặc câu GROUNDED khác oracle mà chưa có kết luận từng mệnh đề. Nếu đã có phản ví dụ, M06 vẫn FAIL. `E30Corpus` phân loại legacy GROUNDED chỉ khi đạt kiểm tra hợp đồng, oracle, căn cứ và định dạng; phản hồi insufficient sai hợp đồng hoặc có text được tính vào `other`. `evaluate.py` cộng số liệu legacy do scorer tính và kiểm tra tính hợp lệ của tổng trước khi báo M10; không tự suy ra M07–M09 từ corpus thiếu số liệu quan sát.
