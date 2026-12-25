@@ -119,9 +119,12 @@ public class PlanningSnapshotService {
         Set<Long> checkedIn = checkIns.findLogicalIds(owner, active.stream().map(PlanSession::getLogicalSessionId)
                 .toList());
         classifySessions(active, week, zone, now, checkedIn, reservations, protectedSessions);
+        var demandTasks = tasks.findByOwnerIdAndArchivedAtIsNullAndCompletedAtIsNull(owner).stream()
+                .filter(t -> !archivedTaskIds.contains(t.getId())).toList();
+        var originalDeadlines = demandTasks.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+                t -> t.getId(), t -> t.getDeadlineAt()));
         var demand =
-                tasks.findByOwnerIdAndArchivedAtIsNullAndCompletedAtIsNull(owner).stream()
-                        .filter(t -> !archivedTaskIds.contains(t.getId()))
+                demandTasks.stream()
                         .map(
                                 t ->
                                         new TaskDemand(
@@ -170,7 +173,7 @@ public class PlanningSnapshotService {
                                                 s.getEndAt(),
                                                 s.isPinned()))
                         .toList();
-        return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot, now);
+        return new Result(p.getInputVersion(), baseRevision, activeInputs, snapshot, now, originalDeadlines);
     }
 
     private static void classifySessions(
@@ -241,7 +244,12 @@ public class PlanningSnapshotService {
             Long baseActiveRevisionId,
             List<ActiveInput> activeInputs,
             PlanningSnapshot snapshot,
-            Instant capturedAt) {
+            Instant capturedAt,
+            Map<Long, Instant> originalDeadlines) {
+        public Result(long inputVersion, Long baseActiveRevisionId, List<ActiveInput> activeInputs,
+                PlanningSnapshot snapshot, Instant capturedAt) {
+            this(inputVersion, baseActiveRevisionId, activeInputs, snapshot, capturedAt, Map.of());
+        }
         public Result(long inputVersion, Long baseActiveRevisionId, List<ActiveInput> activeInputs,
                 PlanningSnapshot snapshot) {
             this(inputVersion, baseActiveRevisionId, activeInputs, snapshot,
@@ -250,6 +258,7 @@ public class PlanningSnapshotService {
 
         public Result {
             activeInputs = List.copyOf(activeInputs);
+            originalDeadlines = Map.copyOf(originalDeadlines);
         }
     }
 }

@@ -7,8 +7,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import jakarta.annotation.PreDestroy;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,8 +27,6 @@ import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.domain.StudySession;
 import com.uit.se.doan2.edumate.planning.domain.WeeklyStudyPlan;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
-import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
-import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.TaskDemand;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSummary;
 import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
@@ -302,6 +298,7 @@ public class PlanningWorkerTransactions {
         var snapshot = live.snapshot();
         var base = sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                 c.owner(), plan.getId(), run.getAcceptedBaseRevisionId());
+        new ReplanBaseValidation(replanIdentity).validate(c.owner(), captured.baseRows(), base);
         var decision = ReplanPublishDecision.evaluate(base, snapshot, result, validation);
         run.recordReplanResult(decision.outcome(), decision.warnings());
         if (DESTRUCTIVE_ZERO.equals(decision.outcome()) || "EMPTY_DRAFT".equals(decision.outcome())) {
@@ -324,7 +321,7 @@ public class PlanningWorkerTransactions {
                 snapshot.cutoff().atZone(snapshot.zone()).toInstant(),
                 now, mapper.writeValueAsString(summary), snapshot.rulesVersion(), snapshot.zone().getId())).getId();
         sessions.saveAll(replanIdentity.normalize(c.owner(), plan.getId(), revision, snapshot,
-                result.allocations(), result.provenance(), base, now));
+                result.allocations(), result.provenance(), base, now, live.originalDeadlines()));
         storeWarnings(c, plan, revision, validation.warnings(), now);
         replanSignals.persist(c.id(), captured.signals());
         plan.publishDraft(revision, now);
@@ -354,7 +351,7 @@ public class PlanningWorkerTransactions {
                 plan.reserveRevisionNumber(now), "GENERATE", live.baseActiveRevisionId(), live.inputVersion(),
                 snapshot.cutoff().atZone(snapshot.zone()).toInstant(), now, mapper.writeValueAsString(summary),
                 snapshot.rulesVersion(), snapshot.zone().getId())).getId();
-        storeSessions(c, snapshot, plan, revision, result, now);
+        storeSessions(c, live, plan, revision, result, now);
         storeWarnings(c, plan, revision, validation.warnings(), now);
         plan.publishDraft(revision, now);
         // Flush every draft write before the final deadline and claim CAS.
@@ -362,39 +359,41 @@ public class PlanningWorkerTransactions {
         return revision;
     }
 
-    private void storeSessions(Claim c, PlanningSnapshot snapshot, WeeklyStudyPlan plan, long revision,
+    private void storeSessions(Claim c, PlanningSnapshotService.Result live, WeeklyStudyPlan plan, long revision,
             PlanningProvider.Result result, Instant now) {
-        var tasks = snapshot.tasks().stream()
-                .collect(Collectors.toMap(TaskDemand::id, Function.identity()));
+        var snapshot = live.snapshot();
+        var active = snapshot.protectedAllocations().isEmpty() || plan.getActiveRevisionId() == null
+                ? List.<PlanSession>of() : sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
+                        c.owner(), plan.getId(), plan.getActiveRevisionId());
         for (var a : result.allocations()) {
+            var start = a.start().atZone(snapshot.zone()).toInstant();
+            var end = a.end().atZone(snapshot.zone()).toInstant();
             boolean protectedAllocation = snapshot.protectedAllocations().contains(a);
-            long sessionId =
-                    protectedAllocation
-                            ? a.id()
-                            : logical.saveAndFlush(new StudySession(c.owner(), plan.getId(), now))
-                                    .getId();
-            sessions.save(
-                    new PlanSession(
-                            c.owner(),
-                            plan.getId(),
-                            revision,
-                            sessionId,
-                            a.taskId(),
-                            a.start().atZone(snapshot.zone()).toInstant(),
-                            a.end().atZone(snapshot.zone()).toInstant(),
-                            a.pinned(),
-                            result.provenance(),
-                            mapper.writeValueAsString(PlanningSummary.sessionReason(
-                                    a, tasks.get(a.taskId()), snapshot, protectedAllocation)),
-                            snapshot.preservedOverrideOrigins().get(a.id()),
-                            now));
+            if (protectedAllocation) {
+                var original = active.stream().filter(row -> row.getPlanId().equals(plan.getId())
+                        && row.getLogicalSessionId().equals(a.id()) && row.getTaskId().equals(a.taskId())
+                        && java.time.LocalDateTime.ofInstant(row.getStartAt(), snapshot.zone()).equals(a.start())
+                        && java.time.LocalDateTime.ofInstant(row.getEndAt(), snapshot.zone()).equals(a.end())
+                        && row.isPinned() == a.pinned()).toList();
+                if (original.size() != 1) {
+                    throw new IllegalStateException("Protected allocation mismatch");
+                }
+                sessions.save(replanIdentity.copyProtected(
+                        c.owner(), plan.getId(), revision, original.getFirst(), now));
+                continue;
+            }
+            long sessionId = logical.saveAndFlush(new StudySession(c.owner(), plan.getId(), now)).getId();
+            sessions.save(new PlanSession(c.owner(), plan.getId(), revision, sessionId, a.taskId(), start, end,
+                    a.pinned(), result.provenance(), ReasonFactsWriter.create("GENERATE", result.provenance(),
+                            revision, sessionId, a.taskId(), start, end, live.originalDeadlines().get(a.taskId()),
+                            snapshot.zone(), snapshot.preferredPeriod()), null, now));
         }
     }
 
     private void storeWarnings(Claim c, WeeklyStudyPlan plan, long revision,
             List<PlanningEngine.Finding> findings, Instant now) {
         for (var warning : findings) {
-            Long taskId = warningTaskId(warning.code(), warning.evidence());
+            Long taskId = PlanningWarningTask.warningTaskId(warning.code(), warning.evidence());
             warnings.save(
                     new PlanWarning(
                             c.owner(),
@@ -436,13 +435,6 @@ public class PlanningWorkerTransactions {
                     .orElseThrow()
                     .supersede();
         }
-    }
-
-    private static Long warningTaskId(String code, String evidence) {
-        return switch (code) {
-            case "RESIDUAL_BELOW_MINIMUM", "UNSCHEDULED_DEMAND" -> Long.valueOf(evidence);
-            default -> null;
-        };
     }
 
     @Transactional

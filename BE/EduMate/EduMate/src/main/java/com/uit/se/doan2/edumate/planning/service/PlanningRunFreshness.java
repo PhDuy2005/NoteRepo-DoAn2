@@ -61,7 +61,8 @@ final class PlanningRunFreshness {
     }
     static boolean stale(PlanningSnapshotService.Result live, PlanningWorkerTransactions.Captured captured,
             Long draft) {
-        return live.inputVersion() != captured.inputs().inputVersion()
+        return !Objects.equals(live.originalDeadlines(), captured.inputs().originalDeadlines())
+                || live.inputVersion() != captured.inputs().inputVersion()
                 || !Objects.equals(live.baseActiveRevisionId(), captured.inputs().baseActiveRevisionId())
                 || !Objects.equals(draft, captured.draft());
     }

@@ -40,4 +40,27 @@ class ReplanPublishDecisionTest {
         assertThat(ReplanPublishDecision.invalidOutcome(true, List.of(), snapshot, invalidCandidate,
                 invalidValidation)).isNull();
     }
+    @Test void noChangeRecognizesProtectedSecondDstOffset() {
+        var zone = java.time.ZoneId.of("America/New_York");
+        var start = java.time.Instant.parse("2026-11-01T06:00:00Z");
+        var end = java.time.Instant.parse("2026-11-01T06:30:00Z");
+        var now = java.time.Instant.parse("2026-11-01T07:00:00Z");
+        var old = new PlanSession(1, 2, 3, 4, 1, start, end, false, "AI", null, null, now);
+    var allocation =
+        new PlanningSnapshot.Allocation(
+            4,
+            1,
+            java.time.LocalDateTime.ofInstant(start, zone),
+            java.time.LocalDateTime.ofInstant(end, zone),
+            false,
+            true);
+        var snapshot = new PlanningSnapshot(1, LocalDate.of(2026, 10, 26),
+                java.time.LocalDateTime.ofInstant(now, zone), zone, "W5-1", 240, 60, "ANY",
+                List.of(), List.of(), List.of(allocation));
+        var candidate = new PlanningProvider.Result(List.of(allocation), "RULE_BASED");
+        var validation = PlanningEngine.validate(snapshot, candidate.allocations());
+        assertThat(validation.valid()).isTrue();
+        assertThat(ReplanPublishDecision.evaluate(List.of(old), snapshot, candidate, validation).outcome())
+                .isEqualTo("NO_CHANGE");
+    }
 }

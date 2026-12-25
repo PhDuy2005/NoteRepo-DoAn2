@@ -32,9 +32,19 @@ final class ReplanPublishDecision {
         var warnings = warnings(snapshot, result, validation);
         var before = base.stream().map(a -> new Slot(a.getTaskId(), a.getStartAt(), a.getEndAt(), a.isPinned()))
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
-        var after = result.allocations().stream().map(a -> new Slot(a.taskId(),
-                a.start().atZone(snapshot.zone()).toInstant(), a.end().atZone(snapshot.zone()).toInstant(), a.pinned()))
-                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        var protectedById = base.stream().filter(row -> protectedIds.contains(row.getLogicalSessionId()))
+                .collect(Collectors.toMap(PlanSession::getLogicalSessionId, Function.identity()));
+        var after = result.allocations().stream().map(a -> {
+            var original = protectedById.get(a.id());
+            if (original != null && original.getTaskId() == a.taskId()
+                    && original.isPinned() == a.pinned()
+                    && java.time.LocalDateTime.ofInstant(original.getStartAt(), snapshot.zone()).equals(a.start())
+                    && java.time.LocalDateTime.ofInstant(original.getEndAt(), snapshot.zone()).equals(a.end())) {
+                return new Slot(a.taskId(), original.getStartAt(), original.getEndAt(), a.pinned());
+            }
+            return new Slot(a.taskId(), a.start().atZone(snapshot.zone()).toInstant(),
+                    a.end().atZone(snapshot.zone()).toInstant(), a.pinned());
+        }).collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
         if (before.equals(after)) {
             return new Decision("NO_CHANGE", warnings);
         }

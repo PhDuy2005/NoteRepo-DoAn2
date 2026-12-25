@@ -37,6 +37,11 @@ class ManualRevisionPublisher {
     private final ManualOverrideAuditRepository audits;
     private final ManualSessionValidation validator;
     private final ObjectMapper mapper;
+    private ExplanationOrigin explanationOrigin;
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExplanationOrigin(ExplanationOrigin value) {
+        this.explanationOrigin = value;
+    }
 
     ManualRevisionPublisher(PlanRevisionRepository revisions, PlanSessionRepository sessions,
             StudySessionRepository studySessions, PlanWarningRepository warnings,
@@ -58,11 +63,19 @@ class ManualRevisionPublisher {
         var snapshot = validation.snapshot();
         String source = base.draft() ? "MANUAL_DRAFT" : "MANUAL_ACTIVE";
         var summary = PlanningSummary.build(snapshot, validation.validation(), source);
-        var revision = revisions.save(PlanRevision.draft(owner, planId, plan.reserveRevisionNumber(now),
+        var revision = PlanRevision.draft(owner, planId, plan.reserveRevisionNumber(now),
                 source, plan.getActiveRevisionId(), profile.getInputVersion(), now, now,
-                mapper.writeValueAsString(summary), snapshot.rulesVersion(), snapshot.zone().getId()));
+                mapper.writeValueAsString(summary), snapshot.rulesVersion(), snapshot.zone().getId());
+        if (base.draft()) {
+            revision.setManualParentRevisionId(base.revision().getId());
+        }
+        revision = revisions.save(revision);
         var mapping = storeRevisedRows(owner, planId, revision.getId(), action, prepared);
         if (base.draft()) {
+            if (prepared.changed() != null) {
+                revision.recordManualChangedLogicalSessionId(
+                    mapping.get(prepared.candidates().indexOf(prepared.changed())).logicalSessionId());
+            }
             base.revision().discard();
             plan.publishDraft(revision.getId(), now);
         } else {
@@ -79,7 +92,7 @@ class ManualRevisionPublisher {
         Long addedId = null;
         for (var row : prepared.candidates()) {
             boolean modified = row.equals(prepared.changed());
-            var stored = store(owner, planId, revision, row, modified, action, prepared.now());
+            var stored = store(owner, planId, revision, row, modified, action, prepared);
             mapping.add(new Mapping(stored.getLogicalSessionId(), stored.getId()));
             if (row.logicalId() == ManualSessionService.NEW_LOGICAL_ID) {
                 addedId = stored.getLogicalSessionId();
@@ -104,14 +117,40 @@ class ManualRevisionPublisher {
     }
 
     private PlanSession store(long owner, long planId, long revision, Candidate row,
-            boolean modified, Action action, Instant now) {
+            boolean modified, Action action, Prepared prepared) {
+        Instant now = prepared.now();
         long logical = row.logicalId() == ManualSessionService.NEW_LOGICAL_ID
                 ? studySessions.save(new StudySession(owner, planId, now)).getId() : row.logicalId();
         var previous = row.previous();
-        String reason = modified ? mapper.writeValueAsString(Map.of("code", "MANUAL_EDIT", "operation", action,
-                "text", "Phiên do sinh viên chỉnh trên lịch.")) : previous.getReasonFacts();
-        return sessions.save(new PlanSession(owner, planId, revision, logical, row.taskId(), row.start(),
-                row.end(), row.pinned(), modified ? "MANUAL" : previous.getSource(), reason,
-                modified ? null : validator.copyOrigin(owner, previous), now));
+        var original = modified ? prepared.original() : previous;
+        boolean sameDecision = sameDecision(original, row);
+        String decision = decision(original, row);
+        String reason = sameDecision ? original.getReasonFacts()
+                : ReasonFactsWriter.create(decision, "MANUAL", revision, logical, row.taskId(), row.start(),
+                        row.end(), prepared.decisionDeadline(), prepared.validation().snapshot().zone(),
+                        prepared.validation().snapshot().preferredPeriod());
+        var copy = new PlanSession(owner, planId, revision, logical, row.taskId(), row.start(),
+                row.end(), row.pinned(), sameDecision ? original.getSource() : "MANUAL", reason,
+                overrideOrigin(owner, modified, sameDecision, original, row, prepared), now);
+        if (sameDecision) {
+            copy.inheritExplanationOrigin(explanationOrigin.copy(original));
+        }
+        return sessions.save(copy);
     }
+    private static boolean sameDecision(PlanSession original, Candidate row) {
+        return original != null && original.getTaskId() == row.taskId()
+                && original.getStartAt().equals(row.start()) && original.getEndAt().equals(row.end());
+    }
+
+    private static String decision(PlanSession original, Candidate row) {
+        return original == null ? "MANUAL_ADD" : original.getTaskId() != row.taskId()
+                ? "MANUAL_REPLACE" : "MANUAL_RESCHEDULE";
+    }
+
+    private Long overrideOrigin(long owner, boolean modified, boolean sameDecision, PlanSession original,
+            Candidate row, Prepared prepared) {
+        return !modified || (sameDecision && original.isPinned() == row.pinned() && prepared.conflicts().isEmpty())
+                ? validator.copyOrigin(owner, original) : null;
+    }
+
 }
