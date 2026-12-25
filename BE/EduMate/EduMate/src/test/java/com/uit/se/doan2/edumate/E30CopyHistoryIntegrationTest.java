@@ -451,7 +451,19 @@ class E30CopyHistoryIntegrationTest {
                         new E30Corpus.Clause("two days", "fixture start dates", matches),
                         new E30Corpus.Clause("day tie", "60 minutes on each fixture day", matches),
                         new E30Corpus.Clause("task tie", "60 minutes per fixture task", matches)));
+        jdbc.update("update academic_task set title=?, deadline_at=? where id=?",
+                "Changed simulated task", "2027-01-31 10:00:00", otherTask);
+        em.flush();
+        em.clear();
+        var repeated = readProbe.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/v1/plans/{plan}/revisions/{revision}", s.plan(), s.revision()).with(auth), 200,
+                E30ReadSideProbe.Endpoint.REVISION);
+        var repeatedData = mapper.readTree(repeated.getResponse().getContentAsString()).path("data");
+        assertThat(repeatedData.path("revisionId").asLong()).isEqualTo(s.revision());
+        String repeatedText = repeatedData.path("weeklyStrategySummary").asString();
+        corpus.repeatSummary(s.owner(), s.plan(), s.revision(), repeatedText);
         corpus.save(mapper);
+        assertThat(repeatedText).isEqualTo(expected);
     }
 
     private void assertInsufficientHttp(Setup s, long revision, long logical) throws Exception {

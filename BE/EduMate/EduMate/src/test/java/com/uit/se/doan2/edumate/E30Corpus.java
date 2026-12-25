@@ -28,6 +28,7 @@ final class E30Corpus {
             boolean contract, List<Clause> clauses) { }
     record Pair(String original, String copy, boolean factsEqual) { }
     record Summary(long owner, long plan, long revision, String text, String expectedText, List<Clause> clauses) { }
+    record RepeatedSummary(long owner, long plan, long revision, String text) { }
     record Metric(int numerator, int denominator, String status) { }
 
     private final String caseId;
@@ -35,6 +36,7 @@ final class E30Corpus {
     private final Map<String, Read> reads = new LinkedHashMap<>();
     private final List<Pair> pairs = new ArrayList<>();
     private Summary summary;
+    private RepeatedSummary repeatedSummary;
 
     E30Corpus(String caseId, Map<String, Slot> manifest) {
         this.caseId = caseId;
@@ -74,8 +76,16 @@ final class E30Corpus {
         summary = new Summary(owner, plan, revision, text, expectedText, List.copyOf(clauses));
     }
 
+    void repeatSummary(long owner, long plan, long revision, String text) {
+        if (summary == null || repeatedSummary != null || text == null
+                || owner != summary.owner() || plan != summary.plan() || revision != summary.revision()) {
+            throw new IllegalArgumentException("invalid or duplicate repeated summary");
+        }
+        repeatedSummary = new RepeatedSummary(owner, plan, revision, text);
+    }
+
     Map<String, Metric> score() {
-        return E30CorpusScorer.score(manifest, reads, pairs, summary);
+        return E30CorpusScorer.score(manifest, reads, pairs, summary, repeatedSummary);
     }
 
     Map<String, Integer> legacyCounts() {
@@ -110,6 +120,7 @@ final class E30Corpus {
         artifact.put("reads", reads);
         artifact.put("pairs", pairs);
         artifact.put("summary", summary);
+        artifact.put("repeatedSummary", repeatedSummary);
         artifact.put("metrics", score());
         artifact.put("legacy", legacyCounts());
         mapper.writeValue(path.resolve(caseId + "-corpus.json").toFile(), artifact);

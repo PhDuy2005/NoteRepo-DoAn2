@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -203,10 +204,43 @@ class W10ReadSideEffectIntegrationTest {
         () -> resultHolder[0] = mvc.perform(request).andReturn());
     MvcResult result = resultHolder[0];
     var afterTables = E30ReadSideProbe.databaseFingerprint(jdbc);
-    assertThat(afterTables).as("Committed database fingerprint across request").isEqualTo(beforeTables);
-    assertThat(result.getResponse().getStatus()).isEqualTo(expected);
     long observed = counts.writes();
     int outboundRequests = OUTBOUND.get() - outboundBefore;
+    long providerCalls = mockingDetails(provider).getInvocations().size();
+    long strategyCalls = 0;
+    for (Object spy : List.of(workflow, single, multi)) {
+      strategyCalls += mockingDetails(spy).getInvocations().size();
+    }
+    var evidence = new java.util.LinkedHashMap<String, Object>();
+    evidence.put("endpoint", explanation ? "EXPLANATION" : "REVISION");
+    evidence.put("sample", "MAIN");
+    evidence.put("providerInteractions", providerCalls);
+    evidence.put("strategyInteractions", strategyCalls);
+    evidence.put("outboundRequests", outboundRequests);
+    evidence.put("sqlWrites", observed);
+    evidence.put("entityWrites", null); // This fixture does not collect Hibernate statistics.
+    evidence.put("dbChanged", !afterTables.equals(beforeTables));
+    if (negative) {
+      String body = result.getResponse().getContentAsString();
+      evidence.put("statusMismatch", result.getResponse().getStatus() != expected);
+      Boolean leak = null;
+      if (body.contains("untrusted fixture") || body.contains("DEADLINE_DISTANCE")) {
+        leak = true;
+      } else {
+        try {
+          var parsed = mapper.readTree(body);
+          if (parsed != null && parsed.has(DATA)) {
+            leak = !parsed.path(DATA).isNull();
+          }
+        } catch (RuntimeException ignored) {
+          // Unknown response content must not suppress independent side-effect observations.
+        }
+      }
+      evidence.put("leak", leak);
+    }
+    E30SideEffectEvidence.record(evidence);
+    assertThat(afterTables).as("Committed database fingerprint across request").isEqualTo(beforeTables);
+    assertThat(result.getResponse().getStatus()).isEqualTo(expected);
     System.out.printf("W10_READ endpoint=%s http=%d sql_writes=%d loopback_requests=%d%n",
         explanation ? "EXPLANATION" : "REVISION", result.getResponse().getStatus(), observed,
         outboundRequests);

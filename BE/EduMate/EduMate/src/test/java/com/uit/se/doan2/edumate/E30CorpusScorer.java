@@ -10,7 +10,8 @@ final class E30CorpusScorer {
     private E30CorpusScorer() { }
 
     static Map<String, E30Corpus.Metric> score(Map<String, E30Corpus.Slot> manifest,
-            Map<String, E30Corpus.Read> reads, List<E30Corpus.Pair> pairs, E30Corpus.Summary summary) {
+            Map<String, E30Corpus.Read> reads, List<E30Corpus.Pair> pairs, E30Corpus.Summary summary,
+            E30Corpus.RepeatedSummary repeatedSummary) {
         boolean complete = reads.keySet().equals(manifest.keySet());
         var grounded = reads.values().stream().filter(r -> "GROUNDED".equals(r.status())).toList();
         var newReads = reads.entrySet().stream().filter(e -> "N".equals(manifest.get(e.getKey()).label()))
@@ -21,6 +22,8 @@ final class E30CorpusScorer {
         int lengthFailures = (int) grounded.stream().filter(r -> !length(r)).count();
         int sentenceFailures = (int) grounded.stream().filter(r -> !sentences(r)).count();
         int historyFailures = (int) pairs.stream().filter(p -> !history(p, reads)).count();
+        boolean summaryHistoryFailure = repeatedSummary != null
+                && (summary == null || !Objects.equals(summary.text(), repeatedSummary.text()));
         int expectedPairs = (int) manifest.values().stream().filter(s -> "copy".equals(s.kind())).count();
         var clauses = new java.util.ArrayList<E30Corpus.Clause>();
         grounded.forEach(r -> clauses.addAll(r.clauses()));
@@ -33,7 +36,10 @@ final class E30CorpusScorer {
         result.put("M02", metric(newReads.size(), coverageFailures, complete));
         result.put("M03", metric(grounded.size(), lengthFailures, complete));
         result.put("M04", metric(grounded.size(), sentenceFailures, complete));
-        result.put("M05", metric(pairs.size(), historyFailures, complete && pairs.size() == expectedPairs));
+        var historyMetric = metric(pairs.size(), historyFailures,
+                complete && pairs.size() == expectedPairs && summary != null && repeatedSummary != null);
+        result.put("M05", summaryHistoryFailure
+                ? new E30Corpus.Metric(historyMetric.numerator(), historyMetric.denominator(), "FAIL") : historyMetric);
         result.put("M06", metric(clauses.size(), unsupported, complete && summary != null
                 && summary.text() != null && summary.expectedText() != null
                 && Objects.equals(summary.text(), summary.expectedText())

@@ -3,6 +3,9 @@ import json
 import sys
 from pathlib import Path
 
+import coverage_gaps
+import side_effects
+
 
 STRATEGIES = ("DETERMINISTIC", "WORKFLOW", "SINGLE_AGENT", "MULTI_AGENT")
 CASES = {
@@ -57,9 +60,10 @@ def main(directory):
         try:
             artifact = json.loads(file.read_text(encoding="utf-8"))
             slots = expected_slots(case)
-            if (artifact["caseId"] != case or set(artifact["reads"]) != slots
+            if (artifact["caseId"] != case or not set(artifact["reads"]) <= slots
                     or set(artifact["manifest"]) != slots):
                 raise ValueError("case or slot mismatch")
+            partial = set(artifact["reads"]) != slots
             case_bindings = set()
             for read in artifact["reads"].values():
                 key = tuple(read["binding"][key] for key in ("owner", "plan", "revision", "logical"))
@@ -75,7 +79,7 @@ def main(directory):
                 if not (0 <= numerator <= denominator) or value["status"] not in ("PASS", "FAIL", "NOT VERIFIED"):
                     raise ValueError("invalid metric counts")
                 observations[metric] = value
-            legacy_slots = sum(slot["label"] == "L" for slot in artifact["manifest"].values())
+            legacy_slots = sum(artifact["manifest"][slot]["label"] == "L" for slot in artifact["reads"])
             legacy_case = artifact.get("legacy")
             if legacy_slots:
                 if not isinstance(legacy_case, dict):
@@ -101,19 +105,24 @@ def main(directory):
                 totals[metric][1] += denominator
                 totals[metric][2] |= value["status"] == "FAIL" or numerator < denominator
                 totals[metric][3] |= denominator > 0 and value["status"] == "NOT VERIFIED"
+            if partial:
+                invalid.append(f"{case}: missing read slots")
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
             invalid.append(f"{case}: {error}")
     report = {"missing": missing, "invalid": invalid, "canonicalReads": len(bindings),
               "groups": groups, "legacy": legacy, "metrics": {}}
     for metric, (numerator, denominator, failed, incomplete) in totals.items():
         status = "FAIL" if failed else "NOT VERIFIED" if missing or invalid or incomplete or denominator == 0 else "PASS"
-        # This manifest covers selected fixtures only, not every mandatory T03/T04/T10 slice.
-        # Individual case scores remain in the artifacts; an aggregate cannot claim completion.
-        if status == "PASS":
+        if status == "PASS" and coverage_gaps.gaps_for(metric):
             status = "NOT VERIFIED"
-        report["metrics"][metric] = {"supported": numerator, "observed": denominator, "status": status}
-    report["metrics"].update({metric: {"status": "NOT VERIFIED"} for metric in ("M07", "M08", "M09")})
+        report["metrics"][metric] = {"supported": numerator, "observed": denominator, "status": status,
+                                     "coverageGaps": coverage_gaps.gaps_for(metric)}
+    side_metrics, side_errors = side_effects.score(directory)
+    report["metrics"].update(side_metrics)
+    report["sideEffectEvidenceGaps"] = side_errors + [
+        "Complete Q and the full M07 principal/key/existence comparison matrix are not established"]
     report["metrics"]["M10"] = {"status": "NOT VERIFIED", **legacy}
+    report["coverageGaps"] = coverage_gaps.REQUIRED_GAPS
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

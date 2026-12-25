@@ -104,10 +104,15 @@ final class E30ReadSideProbe {
             writes += observed;
             flushes += requestFlushes;
             entityWrites += requestEntityWrites;
-            long providerCalls = 0;
-            for (Object spy : spies) {
-                providerCalls += mockingDetails(spy).getInvocations().size();
+            long providerCalls = mockingDetails(spies[0]).getInvocations().size();
+            long strategyCalls = 0;
+            for (int i = 1; i < spies.length; i++) {
+                strategyCalls += mockingDetails(spies[i]).getInvocations().size();
             }
+            E30SideEffectEvidence.record(Map.of("endpoint", endpoint.name(), "sample", sample.name(),
+                    "providerInteractions", providerCalls, "sqlWrites", observed,
+                    "strategyInteractions", strategyCalls, "entityWrites", requestEntityWrites,
+                    "dbChanged", databaseChanged));
             System.out.printf("E30_READ endpoint=%s sample=%s http=%d sql_writes=%d "
                     + "hibernate_flushes=%d hibernate_entity_writes=%d provider_interactions=%d "
                     + "db_changed=%s%n",

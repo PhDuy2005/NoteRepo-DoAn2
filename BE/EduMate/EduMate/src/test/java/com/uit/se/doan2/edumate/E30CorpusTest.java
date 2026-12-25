@@ -62,6 +62,38 @@ class E30CorpusTest {
     }
 
     @Test
+    void changedRepeatedSummaryFailsHistory() {
+        var corpus = E30Corpus.open("SUMMARY-TIED");
+        corpus.summary(1, 2, 3, "original", "original", SUPPORTED);
+        corpus.repeatSummary(1, 2, 3, "changed");
+        assertThat(corpus.score().get("M05").status()).isEqualTo("FAIL");
+        assertThat(corpus.score().get("M05").denominator()).isZero();
+    }
+
+    @Test
+    void historyNeedsRepeatedSummaryAndChecksItsBinding() {
+        var corpus = E30Corpus.open("LEGACY-VALID");
+        corpus.read("origin", new E30Corpus.Binding(1, 2, 3, 4), "GROUNDED", TEXT, "[]", TEXT, true, SUPPORTED);
+        corpus.read("copy", new E30Corpus.Binding(1, 2, 5, 4), "GROUNDED", TEXT, "[]", TEXT, true, SUPPORTED);
+        corpus.pair("origin", "copy", true);
+        corpus.summary(1, 2, 3, "summary", "summary", SUPPORTED);
+        assertThat(corpus.score().get("M05").status()).isEqualTo("NOT VERIFIED");
+        assertThatThrownBy(() -> corpus.repeatSummary(1, 2, 5, "summary"))
+                .isInstanceOf(IllegalArgumentException.class);
+        corpus.repeatSummary(1, 2, 3, "summary");
+        assertThat(corpus.score().get("M05").status()).isEqualTo("PASS");
+        assertThat(corpus.score().get("M05").denominator()).isEqualTo(1);
+    }
+
+    @Test
+    void changedSummaryFailsEvenWhenOtherSlotsAreMissing() {
+        var corpus = E30Corpus.open("WORKFLOW-REPLAN-SUCCESS");
+        corpus.summary(1, 2, 3, "original", "original", SUPPORTED);
+        corpus.repeatSummary(1, 2, 3, "changed");
+        assertThat(corpus.score().get("M05").status()).isEqualTo("FAIL");
+    }
+
+    @Test
     void malformedInsufficientLegacyIsCountedAsOther() {
         var corpus = E30Corpus.open("LEGACY-NULL");
         corpus.read("origin", new E30Corpus.Binding(1, 2, 3, 4), "INSUFFICIENT_EVIDENCE",
