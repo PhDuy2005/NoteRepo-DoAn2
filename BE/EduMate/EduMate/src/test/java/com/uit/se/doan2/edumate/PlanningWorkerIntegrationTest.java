@@ -545,8 +545,9 @@ class PlanningWorkerIntegrationTest {
     }
 
     private long dstManualCopy(long owner, long plan, long revision) {
-        long anotherTask = createTask(owner, Instant.parse("2026-11-01T06:30:00Z"));
-        var start = Instant.parse("2026-11-01T05:00:00Z");
+        long anotherTask = createTask(owner, Instant.parse("2026-11-01T09:00:00Z"));
+        // 01:00–01:59 occurs twice during the overlap and is rejected by the hard time rules.
+        var start = Instant.parse("2026-11-01T07:30:00Z");
         var input = new com.uit.se.doan2.edumate.planning.service.ManualSessionService.Input(
                 anotherTask, start, start.plusSeconds(1800), false, null, null);
         var result = manual.edit(owner, plan, revision, null, "\"" + revision + "\"", "dst-copy",
