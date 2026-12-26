@@ -223,20 +223,7 @@ class W10ReadSideEffectIntegrationTest {
     if (negative) {
       String body = result.getResponse().getContentAsString();
       evidence.put("statusMismatch", result.getResponse().getStatus() != expected);
-      Boolean leak = null;
-      if (body.contains("untrusted fixture") || body.contains("DEADLINE_DISTANCE")) {
-        leak = true;
-      } else {
-        try {
-          var parsed = mapper.readTree(body);
-          if (parsed != null && parsed.has(DATA)) {
-            leak = !parsed.path(DATA).isNull();
-          }
-        } catch (RuntimeException ignored) {
-          // Unknown response content must not suppress independent side-effect observations.
-        }
-      }
-      evidence.put("leak", leak);
+      evidence.put("leak", detectLeak(body));
     }
     E30SideEffectEvidence.record(evidence);
     assertThat(afterTables).as("Committed database fingerprint across request").isEqualTo(beforeTables);
@@ -261,6 +248,21 @@ class W10ReadSideEffectIntegrationTest {
     assertThat(outboundRequests).as("Requests to configured loopback provider").isZero();
     verifyNoInteractions(provider, workflow, single, multi);
     return result;
+  }
+
+  private Boolean detectLeak(String body) {
+    if (body.contains("untrusted fixture") || body.contains("DEADLINE_DISTANCE")) {
+      return true;
+    }
+    try {
+      var parsed = mapper.readTree(body);
+      if (parsed != null && parsed.has(DATA)) {
+        return !parsed.path(DATA).isNull();
+      }
+    } catch (RuntimeException ignored) {
+      // Unknown response content must not suppress independent side-effect observations.
+    }
+    return null;
   }
 
   private Map<String, Object> comparison(MvcResult actual, MvcResult missing, boolean explanation)

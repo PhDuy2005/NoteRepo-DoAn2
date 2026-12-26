@@ -56,6 +56,10 @@ import com.uit.se.doan2.edumate.security.CurrentUser;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class E30StrategyMatrixIntegrationTest {
+    private static final String STRATEGY_FIELD = "strategy";
+    private static final String PROVIDER_FIELD = "provider";
+    private static final String FALLBACK = "FALLBACK";
+    private static final String START_AT = "start_at";
     private static final String STATUS_FIELD = "status";
     private static final String FACTORS_FIELD = "factors";
     private static final String DATA = "data";
@@ -111,15 +115,15 @@ class E30StrategyMatrixIntegrationTest {
         "WORKFLOW,REPLAN,PARTIAL", "SINGLE_AGENT,REPLAN,PARTIAL", "MULTI_AGENT,REPLAN,PARTIAL"})
     void publicStartAndRealWorker(PlanningStrategyType type, String mode, String outcome) throws Exception {
         long owner = fixture();
-        var originalType = ReflectionTestUtils.getField(runs, "strategy");
-        var originalProvider = ReflectionTestUtils.getField(runs, "provider");
+        var originalType = ReflectionTestUtils.getField(runs, STRATEGY_FIELD);
+        var originalProvider = ReflectionTestUtils.getField(runs, PROVIDER_FIELD);
         var provider = new PlanningProvider("openai", "https://example.invalid/v1", "fixture-model", "fixture-key");
         try {
             long baseRevision = "REPLAN".equals(mode) ? prepareActive(owner) : 0;
             var baseRows = baseRevision == 0 ? List.<java.util.Map<String, Object>>of()
                     : allocationRows(baseRevision);
-            ReflectionTestUtils.setField(runs, "strategy", type);
-            ReflectionTestUtils.setField(runs, "provider", provider);
+            ReflectionTestUtils.setField(runs, STRATEGY_FIELD, type);
+            ReflectionTestUtils.setField(runs, PROVIDER_FIELD, provider);
             var auth = authentication(new UsernamePasswordAuthenticationToken(new CurrentUser(owner, "simulated", 0),
                     null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
             var response = mvc.perform(post("/api/v1/planning-runs").with(auth)
@@ -140,7 +144,7 @@ class E30StrategyMatrixIntegrationTest {
             var receipt = runs.get(owner, run);
             assertThat(receipt.status()).isEqualTo("SUCCEEDED");
             assertThat(receipt.revisionId()).isNotNull();
-            String provenance = type == PlanningStrategyType.DETERMINISTIC || "FALLBACK".equals(outcome)
+            String provenance = type == PlanningStrategyType.DETERMINISTIC || FALLBACK.equals(outcome)
                     ? "RULE_BASED" : "AI";
             var rows = allocationRows(receipt.revisionId());
             assertThat(rows).isNotEmpty();
@@ -154,8 +158,8 @@ class E30StrategyMatrixIntegrationTest {
             capture(type.name() + "-" + mode + "-" + outcome + "-claims", claims.report());
             corpus.save(mapper);
         } finally {
-            ReflectionTestUtils.setField(runs, "strategy", originalType);
-            ReflectionTestUtils.setField(runs, "provider", originalProvider);
+            ReflectionTestUtils.setField(runs, STRATEGY_FIELD, originalType);
+            ReflectionTestUtils.setField(runs, PROVIDER_FIELD, originalProvider);
         }
     }
 
@@ -189,13 +193,13 @@ class E30StrategyMatrixIntegrationTest {
         });
         server.start();
         long owner = fixture();
-        var originalType = ReflectionTestUtils.getField(runs, "strategy");
-        var originalProvider = ReflectionTestUtils.getField(runs, "provider");
+        var originalType = ReflectionTestUtils.getField(runs, STRATEGY_FIELD);
+        var originalProvider = ReflectionTestUtils.getField(runs, PROVIDER_FIELD);
         var provider = new PlanningProvider("openai", "http://127.0.0.1:" + server.getAddress().getPort()
                 + "/v1", "fixture-model", "fixture-key");
         try {
-            ReflectionTestUtils.setField(runs, "strategy", PlanningStrategyType.SINGLE_AGENT);
-            ReflectionTestUtils.setField(runs, "provider", provider);
+            ReflectionTestUtils.setField(runs, STRATEGY_FIELD, PlanningStrategyType.SINGLE_AGENT);
+            ReflectionTestUtils.setField(runs, PROVIDER_FIELD, provider);
             var auth = authentication(new UsernamePasswordAuthenticationToken(new CurrentUser(owner, "simulated", 0),
                     null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
             var response = mvc.perform(post("/api/v1/planning-runs").with(auth)
@@ -220,16 +224,16 @@ class E30StrategyMatrixIntegrationTest {
             var receipt = runs.get(owner, run);
             assertThat(receipt.status()).isEqualTo("SUCCEEDED");
             assertThat(receipt.revisionId()).isNotNull();
-            String outcome = rescue ? "PARTIAL" : "FALLBACK";
+            String outcome = rescue ? "PARTIAL" : FALLBACK;
             String provenance = rescue ? "AI" : "RULE_BASED";
             var rows = allocationRows(receipt.revisionId());
             assertThat(rows).hasSize(2);
             long minutes = rows.stream().mapToLong(row -> java.time.Duration.between(
-                    (java.time.LocalDateTime) row.get("start_at"),
+                    (java.time.LocalDateTime) row.get(START_AT),
                     (java.time.LocalDateTime) row.get("end_at")).toMinutes()).sum();
             assertThat(minutes).isEqualTo(120); // Full fixture demand; PARTIAL is worker rescue, not capacity.
             if (rescue) {
-                assertThat(rows).extracting(row -> row.get("start_at")).containsExactly(
+                assertThat(rows).extracting(row -> row.get(START_AT)).containsExactly(
                         java.time.LocalDateTime.parse("2026-12-16T11:00:00"),
                         java.time.LocalDateTime.parse("2026-12-16T13:00:00"));
             }
@@ -242,8 +246,8 @@ class E30StrategyMatrixIntegrationTest {
                     receipt.revisionId(), run, provenance, rows, auth, claims, corpus);
             corpus.save(mapper);
         } finally {
-            ReflectionTestUtils.setField(runs, "strategy", originalType);
-            ReflectionTestUtils.setField(runs, "provider", originalProvider);
+            ReflectionTestUtils.setField(runs, STRATEGY_FIELD, originalType);
+            ReflectionTestUtils.setField(runs, PROVIDER_FIELD, originalProvider);
             server.stop(0);
         }
     }
@@ -272,18 +276,18 @@ class E30StrategyMatrixIntegrationTest {
             var revisionSummary = revisionData.path("summary");
             assertThat(revisionSummary.path("executionOutcome").asString()).isEqualTo(outcome);
             assertThat(revisionSummary.path("fallbackReason").asString())
-                    .isEqualTo("FALLBACK".equals(outcome) ? "PROVIDER_FAILED" : "NONE");
+                    .isEqualTo(FALLBACK.equals(outcome) ? "PROVIDER_FAILED" : "NONE");
             var terminal = mapper.readTree(jdbc.queryForObject(
                     "select terminal_json from planning_run where id=?", String.class, run));
             assertThat(terminal.path("outcome").asString()).isEqualTo(outcome);
             assertThat(terminal.path("provenance").asString()).isEqualTo(provenance);
             assertThat(terminal.path("actualStrategy").asString())
-                    .isEqualTo("FALLBACK".equals(outcome) ? "DETERMINISTIC" : type.name());
+                    .isEqualTo(FALLBACK.equals(outcome) ? "DETERMINISTIC" : type.name());
             assertThat(terminal.path("termination").asString())
                     .isEqualTo("SUCCESS".equals(outcome) ? "COMPLETED" : "PROVIDER_FAILED");
             var policy = mapper.readTree(jdbc.queryForObject(
                     "select policy_json from planning_run where id=?", String.class, run));
-            assertThat(policy.path("strategy").asString()).isEqualTo(type.name());
+            assertThat(policy.path(STRATEGY_FIELD).asString()).isEqualTo(type.name());
     }
 
     // One task, UTC, a fixed deadline beyond this fixture week: derive every summary claim
@@ -293,7 +297,7 @@ class E30StrategyMatrixIntegrationTest {
         long total = 0;
         var tasks = new java.util.HashSet<Object>();
         for (var row : rows) {
-            var start = (java.time.LocalDateTime) row.get("start_at");
+            var start = (java.time.LocalDateTime) row.get(START_AT);
             var end = (java.time.LocalDateTime) row.get("end_at");
             long minutes = java.time.Duration.between(start, end).toMinutes();
             total += minutes;
@@ -491,7 +495,7 @@ class E30StrategyMatrixIntegrationTest {
             java.util.Map<String, Object> prior, java.util.Map<String, Object> row,
             org.springframework.test.web.servlet.request.RequestPostProcessor auth) throws Exception {
         assertThat(row.get("task_id")).isEqualTo(prior.get("task_id"));
-        assertThat(row.get("start_at")).isEqualTo(prior.get("start_at"));
+        assertThat(row.get(START_AT)).isEqualTo(prior.get(START_AT));
         assertThat(row.get("end_at")).isEqualTo(prior.get("end_at"));
         String route = "/api/v1/plans/{plan}/revisions/{revision}/sessions/{logical}/explanation";
         var before = readProbe.perform(get(route, plan, baseRevision, logical).with(auth), 200,
@@ -525,7 +529,7 @@ class E30StrategyMatrixIntegrationTest {
         when(strategy.execute(any(), any())).thenAnswer(inv -> {
             PlanningSnapshot snapshot = inv.getArgument(0);
             PlanningExecutionContext context = inv.getArgument(1);
-            if ("FALLBACK".equals(outcome)) {
+            if (FALLBACK.equals(outcome)) {
                 throw new IllegalStateException("scripted provider failure");
             }
             var candidate = PlanningEngine.generate(snapshot);

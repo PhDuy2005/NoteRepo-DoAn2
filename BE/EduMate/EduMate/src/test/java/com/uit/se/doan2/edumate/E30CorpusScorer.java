@@ -40,12 +40,15 @@ final class E30CorpusScorer {
                 complete && pairs.size() == expectedPairs && summary != null && repeatedSummary != null);
         result.put("M05", summaryHistoryFailure
                 ? new E30Corpus.Metric(historyMetric.numerator(), historyMetric.denominator(), "FAIL") : historyMetric);
-        result.put("M06", metric(clauses.size(), unsupported, complete && summary != null
-                && summary.text() != null && summary.expectedText() != null
+        result.put("M06", metric(clauses.size(), unsupported, complete && supportedTextComplete(summary, grounded)));
+        return result;
+    }
+
+    private static boolean supportedTextComplete(E30Corpus.Summary summary, List<E30Corpus.Read> grounded) {
+        return summary != null && summary.text() != null && summary.expectedText() != null
                 && Objects.equals(summary.text(), summary.expectedText())
                 && grounded.stream().allMatch(r -> !r.clauses().isEmpty()
-                        && r.text() != null && Objects.equals(r.text(), r.expectedText()))));
-        return result;
+                        && r.text() != null && Objects.equals(r.text(), r.expectedText()));
     }
 
     private static boolean correct(E30Corpus.Read read) {
