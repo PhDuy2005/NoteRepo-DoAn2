@@ -272,11 +272,20 @@ class E30StrategyMatrixIntegrationTest {
             var revisionRead = readProbe.perform(get("/api/v1/plans/{plan}/revisions/{revision}",
                     plan, revisionId).with(auth), 200, E30ReadSideProbe.Endpoint.REVISION);
             var revisionData = mapper.readTree(revisionRead.getResponse().getContentAsString()).path(DATA);
+            assertThat(revisionData.path("planId").asLong()).isEqualTo(plan);
+            assertThat(revisionData.path("revisionId").asLong()).isEqualTo(revisionId);
             var summary = revisionData.path("weeklyStrategySummary");
             String expected = expectedSummary(rows, claims);
             assertThat(summary.asString()).isEqualTo(expected);
             corpus.summary(owner, plan, revisionId, summary.asString(), expected,
                     claims.summaryClauses(summary.asString().equals(expected)));
+            if ("REPLAN".equals(mode)) {
+                var repeat = readProbe.perform(get("/api/v1/plans/{plan}/revisions/{revision}",
+                        plan, revisionId).with(auth), 200, E30ReadSideProbe.Endpoint.REVISION);
+                var data = mapper.readTree(repeat.getResponse().getContentAsString()).path(DATA);
+                corpus.repeatSummary(owner, data.path("planId").asLong(), data.path("revisionId").asLong(),
+                        data.path("weeklyStrategySummary").asString());
+            }
             if (summary.isString()) {
                 capture(type.name() + "-" + mode + "-" + outcome + "-summary", summary.asString());
             }

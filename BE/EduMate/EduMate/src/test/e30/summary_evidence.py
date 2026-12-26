@@ -102,3 +102,51 @@ def evaluate(directory, lock, tied):
         results[case] = "FAIL" if errors else "PASS" if valid else "NOT VERIFIED"
         failed.update(errors)
     return results, failed
+
+
+def validate_case(artifact, scores):
+    """Recheck raw observations even when the saved scorer verdict is PASS."""
+    def mark(metric, status="NOT VERIFIED"):
+        if scores[metric]["status"] != "FAIL":
+            scores[metric]["status"] = status
+
+    reads = artifact["reads"]
+    paired = any(slot["kind"] == "copy" for slot in artifact["manifest"].values())
+    summary = artifact.get("summary")
+    try:
+        key = binding(summary)
+        if key not in {binding(row["binding"]) for row in reads.values()} or not summary["text"].strip():
+            raise ValueError("missing or unbound summary")
+    except (KeyError, TypeError, ValueError, AttributeError):
+        if paired:
+            mark("M05")
+        mark("M06")
+        return
+    if paired:
+        repeat = artifact.get("repeatedSummary")
+        try:
+            if binding(repeat) != key or not repeat["text"].strip():
+                mark("M05")
+            elif repeat["text"] != summary["text"]:
+                mark("M05", "FAIL")
+        except (KeyError, TypeError, ValueError, AttributeError):
+            mark("M05")
+
+    clauses = summary.get("clauses")
+    grounded = [row for row in reads.values() if row.get("status") == "GROUNDED"]
+    count = sum(len(row.get("clauses", [])) for row in grounded)
+    if not summary.get("expectedText"):
+        mark("M06")
+    elif summary["text"] != summary["expectedText"]:
+        mark("M06", "FAIL")
+    if not isinstance(clauses, list) or not clauses:
+        mark("M06")
+        return
+    if count + len(clauses) != scores["M06"]["denominator"]:
+        mark("M06")
+    for clause in clauses:
+        if clause.get("supported") is False:
+            mark("M06", "FAIL")
+        elif clause.get("supported") is not True or not all(
+                isinstance(clause.get(k), str) and clause[k].strip() for k in ("name", "evidence")):
+            mark("M06")

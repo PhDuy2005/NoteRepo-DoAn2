@@ -95,8 +95,45 @@ def check_summaries(directory):
             print(f"PASS {name} missing and corrupt")
 
 
+def check_case_summaries(directory):
+    """Mutate raw evidence only. Keep the original PASS scores as negative controls."""
+    baseline = report(directory)
+    if any(baseline["metrics"][m]["status"] != "PASS" for m in ("M05", "M06")):
+        raise ValueError("Clean M05 and M06 baseline required")
+    with tempfile.TemporaryDirectory() as temporary:
+        path = Path(temporary)
+        for file in directory.glob("*.json"):
+            shutil.copy2(file, path)
+        for case, keys, value, metric, verdict in [
+            ("WORKFLOW-REPLAN-SUCCESS", ("repeatedSummary",), None, "M05", "NOT VERIFIED"),
+            ("LEGACY-NULL", ("repeatedSummary", "revision"), 0, "M05", "NOT VERIFIED"),
+            ("T04-MIXED-HISTORY", ("repeatedSummary", "text"), "changed", "M05", "FAIL"),
+            ("T03-EDITS", ("summary",), None, "M06", "NOT VERIFIED"),
+            ("T03-DRAFT", ("summary", "clauses"), [], "M06", "NOT VERIFIED"),
+            ("F08-GENERATE-LATE", ("summary", "clauses", 0, "supported"), False, "M06", "FAIL"),
+            ("LEGACY-VALID", ("summary", "text"), "wrong", "M06", "FAIL"),
+        ]:
+            target = path / f"{case}-corpus.json"
+            original = target.read_bytes()
+            artifact = json.loads(original)
+            item = artifact
+            for key in keys[:-1]:
+                item = item[key]
+            item[keys[-1]] = value
+            target.write_text(json.dumps(artifact), encoding="utf-8")
+            result = report(path)
+            if (result["metrics"][metric]["status"] != verdict
+                    or result["cases"][case]["metrics"][metric]["status"] != verdict):
+                raise AssertionError(f"{case} {keys}: expected {verdict}")
+            target.write_bytes(original)
+            print(f"PASS {case} {keys} -> {metric} {verdict}")
+
+
 if __name__ == "__main__":
     capture = Path(sys.argv[1])
-    check(capture)
+    if "--case-summaries" in sys.argv[2:]:
+        check_case_summaries(capture)
+    else:
+        check(capture)
     if "--summaries" in sys.argv[2:]:
         check_summaries(capture)

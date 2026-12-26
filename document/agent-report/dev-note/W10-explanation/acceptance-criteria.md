@@ -4,7 +4,7 @@
 
 **IN PROGRESS.** Kết quả trong report là bằng chứng từng phần, không phải kết luận hoàn thành AC01–AC08. Gate backend cuối PASS trên MySQL portable cô lập sau lượt Docker bị chặn. E30 toàn corpus và các phần ngoài review độc lập phạm vi hẹp vẫn chờ.
 
-[Capture tổng hợp](test-plan-report.md#e30-t09) có đủ 42 case và 6 nhóm quan sát D6 bổ sung. AC07 có đối chứng T09 trên backend. Chưa chạy lại hai view. M01–M04 PASS trong corpus, M05–M09 NOT VERIFIED, M10 chỉ báo cáo. [Bộ B](t11/phieu-doc-mu-b.md) chưa có đánh giá, checklist dưới đây chỉ áp dụng cho bộ cũ.
+[Capture tổng hợp](test-plan-report.md#e30-t09) có đủ 42 case và 6 nhóm quan sát D6 bổ sung. AC07 có đối chứng T09 trên backend. Chưa chạy lại hai view. M01–M04 PASS trong corpus, [M05–M06 PASS trong lượt focused](test-plan-report.md#m05-m06), M07–M09 NOT VERIFIED, M10 chỉ báo cáo. [Bộ B](t11/phieu-doc-mu-b.md) chưa có đánh giá, checklist dưới đây chỉ áp dụng cho bộ cũ.
 
 ## Checklist hoàn tất T11 · 27/12/2026
 

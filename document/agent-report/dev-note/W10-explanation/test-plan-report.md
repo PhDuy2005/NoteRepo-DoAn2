@@ -14,6 +14,30 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="m05-m06"></a>
+### M05 và M06 · 27/12/2026 · focused
+
+Theo [rubric](../../dev-plan/W10-explanation/test-plan-report.md), **M05 PASS 130/130 cặp**, thêm 27/27 summary đọc lại khớp owner, plan, revision và text. **M06 PASS 0/499 mệnh đề thiếu căn cứ**. 16 case thiếu summary bổ sung 81 mệnh đề. Ba case LEGACY-NULL, INCOMPLETE và MISMATCH không có G nhưng summary dùng cho M05 vẫn có 12 mệnh đề phải chấm. Tổng 406 + 81 + 12. Không tính lượt lặp vào 219 khóa canonical hoặc mẫu số cặp.
+
+Dùng nền `2c52b22` và [capture T09 bên dưới](#e30-t09). Đây là kết quả ghép hai lượt. Trong bản sao `D:/e30m56/combined`, thay đúng 29 artifact thuộc hợp hai danh sách thiếu của `D:/e30t09/report.json` sau kiểm tra lock, manifest và thời điểm capture. Giữ 13 case còn lại và 6 nhóm D6 gốc. Không thiếu hoặc loại artifact. Matrix REPLAN đọc lại bằng MockMvc, các fixture lịch sử qua PlanningQueryService trên revision của slot đã đọc. Oracle đối chiếu nguyên văn theo fixture và lưu từng mệnh đề. Không kết luận lại các metric khác.
+
+- **PASS** 39 integration (4 legacy, 12 manual/F08, 20 matrix, 3 T04), 0 bỏ qua. Phương thức matrix chạy cả 10 GENERATE, không thay các artifact này. XML `D:/e30m56/build/test-results/test`, log `focused.log`, kết quả `D:/e30m56/report.json`. Lượt thăm dò `inspect` **FAIL** compile do biến kind ngoài phạm vi. Đã dùng seed T04, `inspect2` và `focused` **PASS**.
+- **PASS** 10 unit Python và 7 đối chứng trên bản sao giữ điểm PASS cũ. Thiếu lượt lặp, sai binding, mất summary hoặc danh sách mệnh đề rỗng cho NOT VERIFIED. Đổi text lặp, đánh dấu mệnh đề sai hoặc đổi text so với oracle cho FAIL.
+- **NOT RUN** toàn suite, tạo lại corpus và chạy lại T09 theo phạm vi owner yêu cầu.
+
+Lệnh từ `BE/EduMate/EduMate`, JDK 21 UTC, MySQL 8.4 riêng tại 127.0.0.1:15495/app_test. Runner local đặt biến môi trường và gọi `python src/test/e30/evaluate.py init D:/e30m56/focused` trước Gradle. Các lượt thăm dò dùng cùng runner với đối số probe, inspect, inspect2.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File D:/e30m56/run.ps1 focused
+# Lệnh Gradle trong runner với $w='D:/e30m56'
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain test --tests '*E30CopyHistoryIntegrationTest.legacyCorpusOriginAndManualCopy' --tests '*E30ManualHistoryIntegrationTest.manualSameSlotPatchPreservesDecisionButTaskReplacementCreatesNewOne' --tests '*E30ManualHistoryIntegrationTest.overlapHistory' --tests '*E30ManualHistoryIntegrationTest.sourceAndOverride' --tests '*E30ManualHistoryIntegrationTest.draft*' --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*E30StrategyMatrixIntegrationTest.publicStartAndRealWorker'
+python D:/e30m56/overlay.py
+Set-Location src/test/e30
+python -m unittest test_summary_evidence test_evaluate test_partial_evaluate
+python -X utf8 evaluate.py evaluate D:/e30m56/combined | Set-Content -Encoding utf8 D:/e30m56/report.json
+python check_history.py D:/e30m56/combined --case-summaries
+```
+
 <a id="e30-t09"></a>
 ### E30 tổng hợp và T09 · 27/12/2026
 

@@ -937,6 +937,7 @@ class PlanningWorkerRaceIntegrationTest {
         evidence.put("removed", removed);
         evidence.put("audit", jdbc.queryForObject("select allocation_id from manual_override_audit where owner_id=?",
                 Long.class, owner));
+        corpus.observeSummary(queries, seeds.values().iterator().next().decision() + "-origin");
         corpus.save(e30Mapper, evidence);
     }
 

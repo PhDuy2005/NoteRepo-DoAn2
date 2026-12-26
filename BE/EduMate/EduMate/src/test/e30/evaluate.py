@@ -67,6 +67,7 @@ def complete_history_metrics(artifact):
     if (not grounded or any(not r["clauses"] for r in grounded)
             or not all(c["supported"] is True for c in clauses) or len(artifact["pairs"]) != copies):
         return False
+    clauses.extend((artifact.get("summary") or {}).get("clauses", []))
     expected = {"M01": len(grounded), "M02": sum(s["label"] == "N" for s in manifest.values()),
                 "M03": len(grounded), "M04": len(grounded), "M05": copies, "M06": len(clauses)}
     for metric, count in expected.items():
@@ -305,6 +306,8 @@ def main(directory):
                         or value["status"] not in ("PASS", "FAIL", "NOT VERIFIED")):
                     raise ValueError("invalid metric counts")
                 observations[metric] = value
+            if not partial and case != "SUMMARY-TIED":
+                summary_evidence.validate_case(artifact, observations)
             legacy_slots = sum(artifact["manifest"][slot]["label"] == "L" for slot in artifact["reads"])
             legacy_case = artifact.get("legacy")
             if legacy_slots:
@@ -335,7 +338,7 @@ def main(directory):
                 totals[metric][0] += numerator
                 totals[metric][1] += denominator
                 totals[metric][2] |= value["status"] == "FAIL" or numerator < denominator
-                totals[metric][3] |= denominator > 0 and value["status"] == "NOT VERIFIED"
+                totals[metric][3] |= (denominator > 0 or metric == "M06") and value["status"] == "NOT VERIFIED"
             if not partial and case != "SUMMARY-TIED":
                 # Zero scores cannot substitute for a missing denominator on a populated cohort.
                 grounded = sum(read.get("status") == "GROUNDED" for read in artifact["reads"].values())

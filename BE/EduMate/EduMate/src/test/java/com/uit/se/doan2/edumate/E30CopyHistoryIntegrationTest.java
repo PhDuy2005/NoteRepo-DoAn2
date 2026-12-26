@@ -378,6 +378,7 @@ class E30CopyHistoryIntegrationTest {
         String copyFacts = jdbc.queryForObject("select reason_facts from plan_session "
                 + REVISION_LOGICAL, String.class, copyRevision, kept.logical());
         corpus.pair("origin", "copy", java.util.Objects.equals(originFacts, copyFacts));
+        corpus.observeSummary(queries, "origin");
         corpus.save(mapper);
     }
 

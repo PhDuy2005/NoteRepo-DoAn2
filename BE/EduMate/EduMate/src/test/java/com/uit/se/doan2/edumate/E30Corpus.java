@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
+
 import tools.jackson.databind.ObjectMapper;
 
 /** A predeclared test corpus. Missing cases and slots remain visible, not inferred from facts. */
@@ -67,6 +69,26 @@ final class E30Corpus {
             throw new IllegalArgumentException("invalid or duplicate history pair");
         }
         pairs.add(new Pair(original, copy, factsEqual));
+    }
+
+    void observeSummary(PlanningQueryService queries, String slot) {
+        var key = reads.get(slot).binding();
+        var first = revision(queries, key);
+        var oracle = E30SummaryEvidence.history(caseId);
+        String text = first.weeklyStrategySummary();
+        summary(key.owner(), key.plan(), key.revision(), text, oracle.text(), oracle.clauses(text));
+        if (!pairs.isEmpty()) {
+            var repeat = revision(queries, key);
+            repeatSummary(key.owner(), repeat.planId(), repeat.revisionId(), repeat.weeklyStrategySummary());
+        }
+    }
+
+    private static PlanningQueryService.Revision revision(PlanningQueryService queries, Binding key) {
+        var view = (PlanningQueryService.Revision) queries.revision(key.owner(), key.plan(), key.revision()).body();
+        if (view.planId() != key.plan() || view.revisionId() != key.revision()) {
+            throw new IllegalStateException("Unexpected summary revision");
+        }
+        return view;
     }
 
     void summary(long owner, long plan, long revision, String text, String expectedText, List<Clause> clauses) {

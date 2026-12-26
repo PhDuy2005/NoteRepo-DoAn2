@@ -347,6 +347,7 @@ class E30ManualHistoryIntegrationTest {
         manualRead(corpus, s, "replace", replaced, replacementLogical, replaceText,
                 "2026-12-27T10:00:00Z", 9810, true);
         corpus.pair("add", "patch", factsEqual);
+        corpus.observeSummary(queries, "add");
         corpus.save(mapper);
     }
 
@@ -444,6 +445,7 @@ class E30ManualHistoryIntegrationTest {
         readDecision(corpus, "copy", copy, logical, oracle);
         assertThat(explanation(s, s.revision(), logical).text()).isEqualTo(text);
         corpus.pair(ORIGIN, "copy", saved.equals(original));
+        corpus.observeSummary(queries, "origin");
         corpus.save(mapper, java.util.Map.of(ORIGIN, facts, "copy", mapper.readTree((String) saved.get(REASON_FACTS)),
                 "copyZone", zone, "currentDeadline", jdbc.queryForObject(
                         "select deadline_at from academic_task where id=?", java.sql.Timestamp.class, task)
@@ -594,6 +596,7 @@ class E30ManualHistoryIntegrationTest {
         var audits = jdbc.queryForList("select a.allocation_id,p.pinned,p.revision_id,p.logical_session_id "
                 + "from manual_override_audit a join plan_session p on p.id=a.allocation_id "
                 + "where a.owner_id=? order by a.id", owner);
+        corpus.observeSummary(queries, "origin");
         corpus.save(mapper, java.util.Map.of("pin", pinId, "unpin", unpinId, ORIGIN, facts, "audits", audits));
     }
 
@@ -706,6 +709,7 @@ class E30ManualHistoryIntegrationTest {
         checkReschedule(corpus, "move", moved, logical, "2026-12-18T15:30:00Z", 11190);
         checkReschedule(corpus, "past", past, logical, "2026-12-18T16:00:00Z", 11160);
         checkReschedule(corpus, "future", future, next, "2026-12-19T14:00:00Z", 9840);
+        corpus.observeSummary(queries, "shorten");
         corpus.save(mapper);
     }
 
@@ -764,6 +768,7 @@ class E30ManualHistoryIntegrationTest {
         readDecision(corpus, "replace", replaced, next, new DecisionOracle(
                 "Bạn đã đổi nhiệm vụ của phiên học này. Theo thông tin được ghi trong lịch đã lưu, "
                         + "phiên học kết thúc trước hạn nộp 11280 phút.", end, "2026-12-27T10:00:00Z", 11280));
+        corpus.observeSummary(queries, "add");
         corpus.save(mapper);
     }
 
