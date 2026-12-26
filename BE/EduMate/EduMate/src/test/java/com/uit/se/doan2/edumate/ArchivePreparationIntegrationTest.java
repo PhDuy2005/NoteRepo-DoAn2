@@ -58,6 +58,7 @@ class ArchivePreparationIntegrationTest {
     @Autowired ArchivePreparationService service;
     @Autowired com.uit.se.doan2.edumate.planning.service.ReplanSignals replanSignals;
     @Autowired PlanningCommandService commands;
+    @Autowired com.uit.se.doan2.edumate.planning.service.PlanningQueryService summaryQueries;
     @Autowired CourseService courses;
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
@@ -119,7 +120,7 @@ class ArchivePreparationIntegrationTest {
     }
 
     @Test
-    void preparesAllWeeksAndAppliesAtomicallyWithReplay() {
+    void preparesAllWeeksAndAppliesAtomicallyWithReplay() throws Exception {
         Instant now = Instant.parse("2026-12-16T10:00:00Z");
         when(clock.instant()).thenReturn(now);
         var ts = timestamp(now);
@@ -351,6 +352,14 @@ class ArchivePreparationIntegrationTest {
         var receipt = service.archiveAndApply(owner, course, INPUT_VERSION, "archive-key", command);
         em.flush();
         em.clear();
+        var empty = prep.revisions().get(1);
+        var view = (com.uit.se.doan2.edumate.planning.service.PlanningQueryService.Revision)
+                summaryQueries.revision(owner, empty.planId(), empty.revisionId()).body();
+        E30SummaryEvidence.record("archive", java.util.Arrays.asList(owner, empty.planId(), empty.revisionId(),
+                view.revisionId(), view.state(), view.sessions().size(), view.weeklyStrategySummary()));
+        assertThat(view.revisionId()).isEqualTo(empty.revisionId());
+        assertThat(view.sessions()).isEmpty();
+        assertThat(view.weeklyStrategySummary()).isNull();
         assertThat(receipt.inputVersion()).isEqualTo(1);
         assertThat(replanSignals.capture(owner, LocalDate.of(2026, 12, 14), plans.get(0),
                 java.time.ZoneOffset.UTC, now)).isEqualTo(signalsBefore);

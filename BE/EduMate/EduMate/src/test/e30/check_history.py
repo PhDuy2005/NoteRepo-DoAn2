@@ -27,9 +27,13 @@ def check(directory):
         "T04-LEGACY-HISTORY": ("T04_LEGACY_AND_PROTECTED_HISTORY",
                                ("legacy-editable-archive-again", "override_origin_allocation_id"), None),
     }
+    if (directory / "NATIVE-RESCUE-corpus.json").is_file():
+        native = "T02_NATIVE_FALLBACK_AND_RESCUE"
+        cases.update({"NATIVE-RESCUE": (native, ("requests",), 1),
+                      "NATIVE-FALLBACK": (native, ("strategy",), "SINGLE_AGENT")})
     baseline = report(directory)
     if baseline["invalid"] or any(gap in baseline["coverageGaps"] for gap, _, _ in cases.values()):
-        raise ValueError("Complete clean F08, T03 and T04 capture required")
+        raise ValueError("Clean history and selected native fixtures required")
     for case, (gap, keys, replacement) in cases.items():
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
@@ -52,5 +56,47 @@ def check(directory):
             print(f"PASS {case} missing and corrupt")
 
 
+def check_summaries(directory):
+    """Replay a fresh T09 baseline with one deletion or mutation at a time."""
+    gap = "T09_SUMMARY_BOUNDARIES_AND_STABILITY"
+    if gap in report(directory)["coverageGaps"]:
+        raise ValueError("Complete clean T09 capture required")
+    mutations = {
+        "d6-bounds": ((2,), "wrong", "M06"),
+        "d6-distribution": ((1,), "wrong", "M05"),
+        "d6-budget": ((1,), "word " * 101, None),
+        "d6-archive": ((6,), "invented session", "M06"),
+        "d6-lifecycle": ((4, "text"), "changed", "M05"),
+        "d6-selects": ((1,), 999, None),
+        "SUMMARY-TIED-corpus": (("repeatedSummary", "text"), "changed", "M05"),
+    }
+    with tempfile.TemporaryDirectory() as temporary:
+        path = Path(temporary)
+        for file in directory.glob("*.json"):
+            shutil.copy2(file, path)
+        for name, (keys, replacement, metric) in mutations.items():
+            target = path / (name + ".json")
+            original = target.read_bytes()
+            target.unlink()
+            absent = report(path)
+            if gap not in absent["coverageGaps"] or absent["metrics"]["M06"]["status"] != "NOT VERIFIED":
+                raise AssertionError(f"Missing summary accepted: {name}")
+            rows = json.loads(original)
+            item = rows
+            for key in keys[:-1]:
+                item = item[key]
+            item[keys[-1]] = replacement
+            target.write_text(json.dumps(rows), encoding="utf-8")
+            changed = report(path)
+            if (gap not in changed["coverageGaps"] or "FAIL" not in changed["summaryChecks"].values()
+                    or metric and changed["metrics"][metric]["status"] != "FAIL"):
+                raise AssertionError(f"Counterexample lost: {name}")
+            target.write_bytes(original)
+            print(f"PASS {name} missing and corrupt")
+
+
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    capture = Path(sys.argv[1])
+    check(capture)
+    if "--summaries" in sys.argv[2:]:
+        check_summaries(capture)

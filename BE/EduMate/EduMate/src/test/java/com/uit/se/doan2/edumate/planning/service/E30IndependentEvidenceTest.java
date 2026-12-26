@@ -10,6 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.uit.se.doan2.edumate.E30SummaryEvidence;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 
 class E30IndependentEvidenceTest {
@@ -54,7 +55,7 @@ class E30IndependentEvidenceTest {
   }
 
   @Test
-  void checksEveryClaimInFiveSessionWeeklySummaryAndDeadlineBoundaries() {
+  void checksEveryClaimInFiveSessionWeeklySummaryAndDeadlineBoundaries() throws Exception {
     var rows =
         List.of(
             row(1, 11, "2026-12-21T01:00:00Z", 60),
@@ -78,11 +79,51 @@ class E30IndependentEvidenceTest {
             + " Công việc bắt đầu lúc 8:00 thứ Hai chiếm 150 phút trên tổng 240 phút,"
             + " chia thành 3 phiên. Có 2 công việc được chia thành ít nhất hai phiên.";
     var renderer = new WeeklyStrategyRenderer();
-    assertThat(renderer.render(rows, ZONE_NAME, facts))
-        .isEqualTo(withoutDeadline + " Có 2 phiên kết thúc trong vòng 24 giờ trước hạn nộp.");
+    String full = renderer.render(rows, ZONE_NAME, facts);
+    String reversed = renderer.render(rows.reversed(), ZONE_NAME, facts);
     facts.remove(3L);
-    assertThat(renderer.render(rows, ZONE_NAME, facts)).isEqualTo(withoutDeadline);
+    String partial = renderer.render(rows, ZONE_NAME, facts);
+    E30SummaryEvidence.record("distribution", java.util.Arrays.asList(full, reversed, partial));
+    assertThat(full).isEqualTo(withoutDeadline + " Có 2 phiên kết thúc trong vòng 24 giờ trước hạn nộp.");
+    assertThat(reversed).isEqualTo(full);
+    assertThat(partial).isEqualTo(withoutDeadline);
     assertThat(renderer.render(List.of(), ZONE_NAME, Map.of())).isNull();
+  }
+
+  @Test
+  void isolatedThresholdsAndInvalidAllocations() throws Exception {
+    var renderer = new WeeklyStrategyRenderer();
+    var session = row(1, 11, "2026-12-21T16:30:00Z", 60); // 23:30 Monday through Tuesday
+    var rows = List.of(session);
+    var actual = new java.util.ArrayList<String>();
+    for (long seconds : new long[] {0, 86400, 86401, -1}) {
+      var end = session.getEndAt();
+      var fact = new ExplanationRenderer.Facts("GENERATE", end, end.plusSeconds(seconds),
+          60, seconds / 60, null, false);
+      actual.add(renderer.render(rows, ZONE_NAME, Map.of(1L, fact)));
+    }
+    actual.add(renderer.render(rows, null, Map.of()));
+    actual.add(renderer.render(List.of(session, session), ZONE_NAME, Map.of()));
+    actual.add(renderer.render(List.of(), ZONE_NAME, Map.of()));
+    E30SummaryEvidence.record("bounds", actual);
+    String single = "Tuần này bạn dành 60 phút cho một phiên học vào thứ Hai.";
+    String near = single + " Có 1 phiên kết thúc trong vòng 24 giờ trước hạn nộp.";
+    assertThat(actual).containsExactly(near, near, single, single,
+        "Tuần này bạn dành 60 phút cho một phiên học.", null, null);
+  }
+
+  @Test
+  void exactWordBudgetDropsOnlyOverflowingClause() throws Exception {
+    // Fixed public templates are shorter. Exercise the real composition seam directly.
+    var fit = WeeklyStrategyRenderer.class.getDeclaredMethod("fitText",
+        String.class, String.class, String.class, String.class, String.class);
+    fit.setAccessible(true);
+    String base = "a ".repeat(98) + "b.";
+    String atLimit = (String) fit.invoke(null, base, "", "", "", " c.");
+    String over = (String) fit.invoke(null, base, "", "", "", " c d.");
+    E30SummaryEvidence.record("budget", java.util.Arrays.asList(atLimit, over));
+    assertThat(atLimit).isEqualTo(base + " c.");
+    assertThat(over).isEqualTo(base);
   }
 
   private PlanSession factRow(String json) {

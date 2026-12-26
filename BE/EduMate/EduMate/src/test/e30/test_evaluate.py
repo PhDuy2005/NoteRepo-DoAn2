@@ -36,7 +36,7 @@ class EvaluatorTest(unittest.TestCase):
             self.assertEqual(report["metrics"]["M02"]["status"], "FAIL")
             self.assertEqual(report["metrics"]["M02"]["observed"], 2)
 
-    def test_native_gap_requires_both_complete_clean_cases(self):
+    def test_clean_aggregate_scores_alone_cannot_clear_native_gap(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
             (path / "corpus-lock.json").write_text(json.dumps(sorted(evaluate.CASES)), encoding="utf-8")
@@ -57,7 +57,7 @@ class EvaluatorTest(unittest.TestCase):
                 (path / f"{case}-corpus.json").write_text(json.dumps(artifact), encoding="utf-8")
                 if offset == 0:
                     self.assertTrue(evaluate_gap())
-            self.assertFalse(evaluate_gap())
+            self.assertTrue(evaluate_gap())
             artifact["metrics"]["M01"] = {"numerator": 0, "denominator": 1, "status": "FAIL"}
             (path / "NATIVE-RESCUE-corpus.json").write_text(json.dumps(artifact), encoding="utf-8")
             self.assertTrue(evaluate_gap())

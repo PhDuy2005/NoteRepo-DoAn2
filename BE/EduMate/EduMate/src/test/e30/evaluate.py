@@ -1,10 +1,12 @@
 """Evaluate one fresh E30_CAPTURE directory; partial evidence never becomes a pass."""
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import coverage_gaps
 import side_effects
+import summary_evidence
 
 
 STRATEGIES = ("DETERMINISTIC", "WORKFLOW", "SINGLE_AGENT", "MULTI_AGENT")
@@ -18,17 +20,19 @@ CASES |= {"LEGACY-NULL", "LEGACY-INCOMPLETE", "LEGACY-MISMATCH", "LEGACY-VALID"}
 HISTORY_CASES = {"T04-MIXED-HISTORY", "T04-V1-HISTORY", "T04-LEGACY-HISTORY"}
 CASES |= HISTORY_CASES
 STAGES = ("origin", "replan-1", "replan-2", "manual-copy", "archive", "manual-again", "archive-again")
-# Required cases still without adapters are deliberately listed, never silently omitted.
+# Dedicated captures supplement the strategy matrix.
 CASES |= {"SUMMARY-TIED", "NATIVE-FALLBACK", "NATIVE-RESCUE"}
 DST_CASES = {f"F08-{mode}-{offset}" for mode in ("GENERATE", "REPLAN", "MANUAL")
              for offset in ("EARLY", "LATE")}
 CASES |= DST_CASES
 MANUAL_CASES = {"MANUAL-ADD-PATCH-REPLACE", "T03-DRAFT", "T03-EDITS", "T03-AI", "T03-RULE_BASED", "T03-MANUAL"}
-CASES |= MANUAL_CASES
+CASES |= MANUAL_CASES | summary_evidence.CASES
 METRICS = ("M01", "M02", "M03", "M04", "M05", "M06")
 
 
 def expected_slots(case):
+    if case in summary_evidence.CASES:
+        return set()
     if case == "T03-DRAFT":
         return {"add", "replace"}
     if case == "T03-EDITS":
@@ -206,6 +210,48 @@ def verified_chain(artifact):
             and list(revisions.values()) == sorted(revisions.values()))
 
 
+def native_text_matches(read, slot, rescue):
+    factor, = json.loads(read["factors"])
+    deadline = "2026-12-26T10:00:00Z"
+    end = factor["endAt"]
+    # Validated rescue candidate ends at week minutes 3600 and 3720.
+    if rescue and end != {"new-0": "2026-12-16T12:00:00Z", "new-1": "2026-12-16T14:00:00Z"}[slot]:
+        return False
+    minutes = int((datetime.fromisoformat(deadline) - datetime.fromisoformat(end)).total_seconds() / 60)
+    expected = ("Theo dữ liệu đã được ghi lại khi xếp lịch, phiên học này kéo dài 60"
+                f" phút và kết thúc trước hạn nộp {minutes} phút.")
+    return (minutes > 1440 and read["text"] == expected
+            and factor == {"code": "DEADLINE_DISTANCE", "deadlineAt": deadline,
+                           "endAt": end, "minutesBeforeDeadline": minutes})
+
+
+def verified_native_case(case, artifact):
+    rescue = case == "NATIVE-RESCUE"
+    source, outcome = ("AI", "PARTIAL") if rescue else ("RULE_BASED", "FALLBACK")
+    trace = artifact["history"]
+    summary = artifact["summary"]
+    key = summary_evidence.binding(summary)
+    expected = {"revision": key[2], "status": "SUCCEEDED", "outcome": outcome,
+                "strategy": "SINGLE_AGENT" if rescue else "DETERMINISTIC",
+                "termination": "PROVIDER_FAILED", "provenance": source,
+                "minutes": 120, "sources": [source, source]}
+    if (not all(trace[k] == v for k, v in expected.items())
+            or not summary_evidence.positive(trace["requests"]) or rescue and trace["requests"] < 2
+            or summary["text"] != summary_evidence.ACTIVE or summary["text"] != summary["expectedText"]
+            or len(summary["clauses"]) != 4 or not all(c["supported"] is True for c in summary["clauses"])):
+        return False
+    for slot, read in artifact["reads"].items():
+        declaration = {"writer": source, "mode": "GENERATE", "outcome": outcome, "label": "N",
+                       "kind": "original", "decision": slot}
+        if (artifact["manifest"][slot] != declaration or summary_evidence.binding(read["binding"]) != key
+                or read["status"] != "GROUNDED" or read["contract"] is not True
+                or not native_text_matches(read, slot, rescue) or read["text"] != read["expectedText"]
+                or len(read["clauses"]) != 2 or not all(c["supported"] is True for c in read["clauses"])):
+            return False
+    return all(artifact["metrics"][m]["denominator"] == (8 if m == "M06" else 2)
+               for m in ("M01", "M02", "M03", "M04", "M06"))
+
+
 def main(directory):
     directory = Path(directory)
     lock = directory / "corpus-lock.json"
@@ -223,8 +269,11 @@ def main(directory):
     verified_edits = set()
     verified_history = set()
     groups = {}
+    cases = {}
+    new_decisions = 0
     legacy = {"total": 0, "insufficient": 0, "grounded": 0, "other": 0}
-    for case in sorted(CASES):
+    tied = None
+    for case in sorted(CASES - summary_evidence.CASES):
         file = directory / f"{case}-corpus.json"
         if not file.is_file():
             missing.append(case)
@@ -242,7 +291,7 @@ def main(directory):
             case_bindings = set()
             for read in artifact["reads"].values():
                 key = tuple(read["binding"][key] for key in ("owner", "plan", "revision", "logical"))
-                if any(not isinstance(value, int) or value <= 0 for value in key):
+                if any(type(value) is not int or value <= 0 for value in key):
                     raise ValueError("invalid canonical binding")
                 if key in bindings or key in case_bindings:
                     raise ValueError("duplicate canonical binding")
@@ -251,7 +300,9 @@ def main(directory):
             for metric in METRICS:
                 value = artifact["metrics"][metric]
                 numerator, denominator = value["numerator"], value["denominator"]
-                if not (0 <= numerator <= denominator) or value["status"] not in ("PASS", "FAIL", "NOT VERIFIED"):
+                if (type(numerator) is not int or type(denominator) is not int
+                        or not 0 <= numerator <= denominator
+                        or value["status"] not in ("PASS", "FAIL", "NOT VERIFIED")):
                     raise ValueError("invalid metric counts")
                 observations[metric] = value
             legacy_slots = sum(artifact["manifest"][slot]["label"] == "L" for slot in artifact["reads"])
@@ -263,6 +314,11 @@ def main(directory):
                 if (any(type(value) is not int or value < 0 for value in counts)
                         or counts[0] != legacy_slots or counts[0] != sum(counts[1:])):
                     raise ValueError("invalid legacy scoring")
+            originals = [artifact["manifest"][s] for s in artifact["reads"]
+                         if artifact["manifest"][s]["kind"] == "original"]
+            new_decisions += sum(s["label"] == "N" for s in originals)
+            cases[case] = {"reads": len(case_bindings), "originals": len(originals), "metrics": observations,
+                           "legacy": legacy_case, "pairs": len(artifact.get("pairs", []))}
             bindings.update(case_bindings)
             for slot, read in artifact["reads"].items():
                 declaration = artifact["manifest"][slot]
@@ -280,8 +336,21 @@ def main(directory):
                 totals[metric][1] += denominator
                 totals[metric][2] |= value["status"] == "FAIL" or numerator < denominator
                 totals[metric][3] |= denominator > 0 and value["status"] == "NOT VERIFIED"
+            if not partial and case != "SUMMARY-TIED":
+                # Zero scores cannot substitute for a missing denominator on a populated cohort.
+                grounded = sum(read.get("status") == "GROUNDED" for read in artifact["reads"].values())
+                expected_counts = {"M01": grounded, "M03": grounded, "M04": grounded,
+                                   "M02": sum(s["label"] == "N" for s in artifact["manifest"].values()),
+                                   "M05": sum(s["kind"] == "copy" for s in artifact["manifest"].values())}
+                for metric, expected_count in expected_counts.items():
+                    if observations[metric]["denominator"] != expected_count:
+                        invalid.append(f"{case}: inconsistent {metric} denominator")
+                if grounded and not observations["M06"]["denominator"]:
+                    invalid.append(f"{case}: missing clause denominator")
             if partial:
                 invalid.append(f"{case}: missing read slots")
+            elif case == "SUMMARY-TIED":
+                tied = artifact
             elif case in HISTORY_CASES | MANUAL_CASES | DST_CASES:
                 if not complete_history_metrics(artifact):
                     invalid.append(f"{case}: inconsistent history scores")
@@ -298,10 +367,18 @@ def main(directory):
                     for value in observations.values()) and all(
                     observations[metric]["status"] == "PASS" and observations[metric]["denominator"] > 0
                     for metric in ("M01", "M02", "M03", "M04", "M06")):
-                verified_native.add(case)
-        except (IndexError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+                if verified_native_case(case, artifact):
+                    verified_native.add(case)
+                else:
+                    invalid.append(f"{case}: incomplete native evidence")
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
             invalid.append(f"{case}: {error}")
     gaps = dict(coverage_gaps.REQUIRED_GAPS)
+    summaries, failures = summary_evidence.evaluate(directory, lock, tied)
+    if all(value == "PASS" for value in summaries.values()):
+        gaps.pop(summary_evidence.GAP)
+    for metric in failures & totals.keys():
+        totals[metric][2] = True
     native_cases = {"NATIVE-FALLBACK", "NATIVE-RESCUE"}
     if verified_history == HISTORY_CASES:
         gaps.pop("T04_LEGACY_AND_PROTECTED_HISTORY")
@@ -311,7 +388,7 @@ def main(directory):
         gaps.pop("F08_DST_WRITERS_AND_HISTORY")
     if verified_native == native_cases:
         gaps.pop("T02_NATIVE_FALLBACK_AND_RESCUE")
-    report = {"missing": missing, "invalid": invalid, "canonicalReads": len(bindings),
+    report = {"summaryChecks": summaries, "missing": missing, "invalid": invalid, "canonicalReads": len(bindings),
               "groups": groups, "legacy": legacy, "metrics": {}}
     for metric, (numerator, denominator, failed, incomplete) in totals.items():
         status = "FAIL" if failed else "NOT VERIFIED" if missing or invalid or incomplete or denominator == 0 else "PASS"
@@ -324,8 +401,18 @@ def main(directory):
     report["metrics"].update(side_metrics)
     report["sideEffectEvidenceGaps"] = side_errors + [
         "Complete Q and the full M07 principal/key/existence comparison matrix are not established"]
+    report["summaryEvidenceMissing"] = [k for k, status in summaries.items() if status == "NOT VERIFIED"]
     report["metrics"]["M10"] = {"status": "NOT VERIFIED", **legacy}
     report["coverageGaps"] = gaps
+    report["cases"] = cases
+    report["newOriginals"] = new_decisions
+    report["incompleteCases"] = {
+        m: [case for case, data in cases.items()
+            if data["metrics"][m]["denominator"] and data["metrics"][m]["status"] == "NOT VERIFIED"]
+        for m in METRICS
+    }
+    report["verifiedFixtures"] = {"T02": sorted(verified_native), "F08": sorted(verified_dst),
+                                  "T03": sorted(verified_edits), "T04": sorted(verified_history)}
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

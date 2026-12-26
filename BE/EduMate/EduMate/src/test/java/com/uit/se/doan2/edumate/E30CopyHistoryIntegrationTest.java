@@ -407,6 +407,60 @@ class E30CopyHistoryIntegrationTest {
     private record LegacyRow(long logical, Instant start, Instant end) { }
 
     @Test
+    void stableSummaryThroughRevisionLifecycle() throws Exception {
+        var s = setup();
+        var rows = jdbc.query("select logical_session_id,start_at from plan_session where revision_id=? "
+                + "order by start_at", (rs, index) -> new Row(rs.getLong(1), rs.getTimestamp(2).toInstant()),
+                s.revision());
+        assertThat(rows).hasSize(2);
+        var snapshots = new java.util.ArrayList<Snapshot>();
+        snapshots.add(snapshot(s));
+        commands.apply(s.owner(), s.plan(), s.revision(), INPUT_VERSION, "d6-apply");
+        snapshots.add(snapshot(s));
+        when(clock.instant()).thenReturn(rows.getFirst().start());
+        String match = "\"" + s.revision() + "\"";
+        checkIns.record(new CheckInService.Target(s.owner(), s.plan(), s.revision(), rows.getFirst().logical()),
+                match, "d6-progress", new com.uit.se.doan2.edumate.progress.service.CheckInInput(
+                        com.uit.se.doan2.edumate.progress.domain.SessionOutcome.COMPLETED, null, null, null));
+        snapshots.add(snapshot(s));
+        var start = Instant.parse("2026-12-20T14:00:00Z");
+        manual.edit(s.owner(), s.plan(), s.revision(), rows.getLast().logical(), match, "d6-move",
+                Action.EDIT, new Input(null, start, start.plusSeconds(1800), null, null, null));
+        snapshots.add(snapshot(s));
+        assertThat(jdbc.update("update student_profile set zone_id='Pacific/Auckland' where user_id=?",
+                s.owner())).isOne();
+        snapshots.add(snapshot(s));
+        assertThat(jdbc.update("update academic_task set archived_at=now(),deadline_at='2026-12-16 15:00:00' "
+                + "where owner_id=?", s.owner())).isOne();
+        snapshots.add(snapshot(s));
+        E30SummaryEvidence.record("lifecycle", snapshots);
+        assertThat(snapshots).extracting(Snapshot::state)
+                .containsExactly("DRAFT", "ACTIVE", "ACTIVE", SUPERSEDED, SUPERSEDED, SUPERSEDED);
+        assertThat(snapshots).extracting(Snapshot::text).containsOnly(
+                "Tuần này bạn có 120 phút học trong 2 phiên trải trên 1 ngày."
+                + " Công việc này được chia thành 2 phiên.");
+    }
+
+    private record Snapshot(long owner, long plan, long revision, String state, String text) { }
+
+    private Snapshot snapshot(Setup s) throws Exception {
+        em.flush();
+        em.clear();
+        var principal = new com.uit.se.doan2.edumate.security.CurrentUser(s.owner(), "simulated", 0);
+        var auth = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .authentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        principal, null, java.util.List.of(new org.springframework.security.core.authority
+                                .SimpleGrantedAuthority("ROLE_USER"))));
+        var response = readProbe.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/v1/plans/{plan}/revisions/{revision}", s.plan(), s.revision()).with(auth), 200,
+                E30ReadSideProbe.Endpoint.REVISION);
+        var data = mapper.readTree(response.getResponse().getContentAsString()).path("data");
+        assertThat(data.path("revisionId").asLong()).isEqualTo(s.revision());
+        return new Snapshot(s.owner(), s.plan(), data.path("revisionId").asLong(), data.path("state").asString(),
+                data.path("weeklyStrategySummary").asString());
+    }
+
+    @Test
     void tiedDayAndTaskSummaryMatchesExactRevisionGet() throws Exception {
         var s = setup();
         var ids = jdbc.queryForList("select logical_session_id from plan_session where revision_id=? order by id",
@@ -424,28 +478,13 @@ class E30CopyHistoryIntegrationTest {
         jdbc.update("update plan_session set task_id=?,start_at=?,end_at=?,reason_facts=null "
                 + REVISION_LOGICAL, otherTask, "2026-12-15 08:00:00",
                 "2026-12-15 09:00:00", s.revision(), ids.get(1));
-        em.flush();
-        em.clear();
-        var principal = new com.uit.se.doan2.edumate.security.CurrentUser(s.owner(), "simulated", 0);
-        var auth = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
-                .authentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
-                        principal, null, java.util.List.of(new org.springframework.security.core.authority
-                                .SimpleGrantedAuthority("ROLE_USER"))));
-        var response = readProbe.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .get("/api/v1/plans/{plan}/revisions/{revision}", s.plan(), s.revision()).with(auth), 200,
-                E30ReadSideProbe.Endpoint.REVISION);
-        var data = mapper.readTree(response.getResponse().getContentAsString()).path("data");
-        assertThat(data.path("revisionId").asLong()).isEqualTo(s.revision());
-        assertThat(data.path("weeklyStrategySummary").asString()).isEqualTo(
-                "Tuần này bạn có 120 phút học trong 2 phiên trải trên 2 ngày."
-                + " Có 2 ngày cùng có nhiều giờ học nhất, mỗi ngày 60 phút."
-                + " Có 2 công việc cùng nhiều thời gian nhất, mỗi công việc 60 phút.");
+        String actual = snapshot(s).text();
         String expected = "Tuần này bạn có 120 phút học trong 2 phiên trải trên 2 ngày."
                 + " Có 2 ngày cùng có nhiều giờ học nhất, mỗi ngày 60 phút."
                 + " Có 2 công việc cùng nhiều thời gian nhất, mỗi công việc 60 phút.";
-        boolean matches = expected.equals(data.path("weeklyStrategySummary").asString());
+        boolean matches = expected.equals(actual);
         var corpus = E30Corpus.open("SUMMARY-TIED");
-        corpus.summary(s.owner(), s.plan(), s.revision(), data.path("weeklyStrategySummary").asString(), expected,
+        corpus.summary(s.owner(), s.plan(), s.revision(), actual, expected,
                 java.util.List.of(new E30Corpus.Clause("120 minutes", "two fixture intervals of 60 minutes", matches),
                         new E30Corpus.Clause("two sessions", "two fixture allocation rows", matches),
                         new E30Corpus.Clause("two days", "fixture start dates", matches),
@@ -453,14 +492,7 @@ class E30CopyHistoryIntegrationTest {
                         new E30Corpus.Clause("task tie", "60 minutes per fixture task", matches)));
         jdbc.update("update academic_task set title=?, deadline_at=? where id=?",
                 "Changed simulated task", "2027-01-31 10:00:00", otherTask);
-        em.flush();
-        em.clear();
-        var repeated = readProbe.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .get("/api/v1/plans/{plan}/revisions/{revision}", s.plan(), s.revision()).with(auth), 200,
-                E30ReadSideProbe.Endpoint.REVISION);
-        var repeatedData = mapper.readTree(repeated.getResponse().getContentAsString()).path("data");
-        assertThat(repeatedData.path("revisionId").asLong()).isEqualTo(s.revision());
-        String repeatedText = repeatedData.path("weeklyStrategySummary").asString();
+        String repeatedText = snapshot(s).text();
         corpus.repeatSummary(s.owner(), s.plan(), s.revision(), repeatedText);
         corpus.save(mapper);
         assertThat(repeatedText).isEqualTo(expected);

@@ -30,10 +30,10 @@ def score(directory):
                 item = result["M07"]
                 group = item["byEndpoint"].setdefault(endpoint, {"observed": 0, "violations": 0, "channels": {}})
                 failed = any(record[field] for field in fields)
-                item["observed"] += 1
-                item["violations"] += int(failed)
-                group["observed"] += 1
-                group["violations"] += int(failed)
+                # These compare already counted requests. Keep the comparison unit separate.
+                for bucket in (item, group):
+                    bucket["comparisons"] = bucket.get("comparisons", 0) + 1
+                    bucket["disclosures"] = bucket.get("disclosures", 0) + int(failed)
                 for field in fields:
                     channel = group["channels"].setdefault(field, {"total": 0, "max": 0, "unknown": 0})
                     value = int(record[field])
@@ -84,7 +84,7 @@ def score(directory):
         except (ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
             errors.append(f"side-effects.jsonl:{line_no}: {error}")
     for item in result.values():
-        if item["violations"]:
+        if item["violations"] or item.get("disclosures"):
             item["status"] = "FAIL"
     # Request logs currently do not prove complete Q or the full M07 comparison matrix.
     return result, errors

@@ -452,6 +452,7 @@ class W10ReadSideEffectIntegrationTest {
     long tenRowSelects = lastSelectCount;
     assertThat(mapper.readTree(tenRows.getResponse().getContentAsString()).path(DATA).path("sessions").size())
         .isEqualTo(10);
+    E30SummaryEvidence.record("selects", java.util.List.of(twoRowSelects, tenRowSelects));
     assertThat(tenRowSelects).as("revision reads must not grow with the number of sessions")
         .isEqualTo(twoRowSelects);
     doThrow(new IllegalStateException("synthetic storage failure"))

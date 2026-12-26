@@ -14,6 +14,61 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="e30-t09"></a>
+### E30 tổng hợp và T09 · 27/12/2026
+
+**T09 PASS trong fixture backend. E30 NOT VERIFIED.** Một capture mới từ nền `912cc21` cùng thay đổi test trong commit này. Lock 48 mục gồm 42 case corpus và 6 nhóm D6 bổ sung. Không thiếu case, không có artifact bị loại. 219 khóa owner/plan/revision/logical khác nhau, 89 quyết định gốc và 130 bản sao. Không cộng lượt đọc lại, đối chứng âm hoặc tuần rỗng vào S.
+
+| Chỉ số | Kết quả | Phạm vi và giới hạn |
+| --- | --- | --- |
+| M01 | PASS 157/157 | G có căn cứ theo oracle fixture. |
+| M02 | PASS 134/134 | N gồm 74 gốc và 60 bản sao. Cả 74/74 quyết định mới đạt trên mọi lượt đã khai báo. |
+| M03 | PASS 157/157 | G dài 20–60 từ. |
+| M04 | PASS 157/157 | G có 1–2 câu theo bộ chấm. |
+| M05 | NOT VERIFIED 130/130 | Cặp lịch sử khớp. 27 case có cặp còn thiếu summary lặp theo từng case. Không cộng T09 vào mẫu cặp phiên. |
+| M06 | NOT VERIFIED 0/406 | 406 mệnh đề trong ledger có đối chứng. 16 case có mệnh đề nhưng thiếu summary tương ứng. Các phép so D6 bổ sung tính riêng. |
+| M07 | NOT VERIFIED 0/20 | 10 request âm mỗi endpoint, thêm 5 cặp so tồn tại mỗi endpoint, 0/10 khác status, code hoặc body sau chuẩn hóa request ID. Chưa đủ ma trận T06. |
+| M08 | NOT VERIFIED 0/222 | 177 GET explanation, 45 GET revision. Spy provider và strategy tổng và max 0. Outbound 0 trên 16 và 15 lượt, chưa đo 161 và 30 lượt tương ứng. |
+| M09 | NOT VERIFIED 0/222 | Cùng hai nhóm, SQL ghi và thay đổi fingerprint tổng và max 0. Ghi ORM 0 trên 161 và 30 lượt, chưa đo 16 và 15 lượt. Chưa chứng minh đủ Q, đặc biệt chuỗi T04 ngoài probe. |
+| M10 | NOT VERIFIED · chỉ báo cáo | L thiếu 62/85, grounded 23/85, khác 0/85. NULL, INCOMPLETE, MISMATCH mỗi loại 2 thiếu, VALID 2 grounded qua một lần copy. T04 qua sáu lần copy mỗi gốc có 28 thiếu và 14 grounded trong legacy, 28 thiếu và 7 grounded trong mixed. Không đặt ngưỡng đạt. |
+
+| Nhóm | Case | Gốc | Sao | G | N | Mệnh đề |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DETERMINISTIC | 2 | 5 | 2 | 7 | 7 | 22 |
+| WORKFLOW, SINGLE_AGENT, MULTI_AGENT mỗi strategy | 6 | 15 | 6 | 21 | 21 | 66 |
+| Native fallback và rescue | 2 | 4 | 0 | 4 | 4 | 16 |
+| F08 | 6 | 6 | 6 | 12 | 12 | 24 |
+| T03 gồm ADD/PATCH/REPLACE | 6 | 11 | 16 | 27 | 27 | 55 |
+| T04 | 3 | 14 | 84 | 42 | 21 | 84 |
+| Legacy một lần copy | 4 | 4 | 4 | 2 | 0 | 2 |
+| SUMMARY-TIED | 1 | 0 | 0 | 0 | 0 | 5 |
+
+Matrix chạy GENERATE và REPLAN, DETERMINISTIC chỉ SUCCESS, ba strategy còn lại có SUCCESS, FALLBACK và PARTIAL với double. Hai ca native GENERATE dùng SINGLE_AGENT với HTTP loopback, terminal PROVIDER_FAILED. Một request dẫn đến FALLBACK/RULE_BASED, hai request gồm validate rồi lỗi dẫn đến PARTIAL/AI, mỗi ca đủ 120 phút. Evaluator kiểm receipt, nguồn, revision, factor và text. F08, T03, T04 qua kiểm tra history. Chỉ còn gap cứng `T06_COMPLETE_NEGATIVE_REQUEST_MATRIX`. Xem `groups`, `cases`, `incompleteCases` và `verifiedFixtures` trong `D:/e30t09/report.json` cho từng writer, mode, outcome và case. Trạng thái chưa đủ bằng chứng của từng metric vẫn được giữ khi gap riêng đã đóng.
+
+**T09 · 7/7 nhóm PASS.** Oracle độc lập so nguyên văn. Renderer kiểm một phiên qua nửa đêm theo ngày bắt đầu, khoảng cách 0, 86400, 86401 và −1 giây riêng biệt, thiếu zone, trùng logical ID và tuần rỗng. Mẫu 240 phút có ngày 60/120/60, hai task 150/90, hai phiên gần hạn. Đảo thứ tự giữ nguyên, bỏ một fact mất cả câu gần hạn. Biên 100/101 từ gọi trực tiếp hàm ghép câu bằng reflection với chuỗi tổng hợp vì mẫu công khai ngắn hơn. GET hai ngày và hai task đồng hạng với facts null giữ nguyên sau sửa task. Sáu GET cùng revision 13 qua draft, Apply, check-in, chuyển phiên ở revision mới, đổi zone hồ sơ và archive task bằng SQL giữ nguyên từng ký tự. Archive/Apply thật trả revision 11 ACTIVE rỗng với summary null qua query service. General log ghi 7 SELECT cho cả 2 và 10 phiên. Không ngoại suy cho mọi kích thước tuần.
+
+**T11 bộ B.** [Phiếu đọc](t11/phieu-doc-mu-b.md) gồm 9 giải thích và 5 tóm tắt. [Mapping riêng](t11/mapping-rieng-b.md) ghi khóa của từng mẫu. Đọc và chấm bộ B **NOT RUN**. Giữ nguyên hai phiếu cũ và kết quả cũ.
+
+**Lệnh và môi trường.** Từ `BE/EduMate/EduMate`, JDK 21, Python 3.14, MySQL 8.4.9 riêng tại 127.0.0.1:15493/app_test, root và mật khẩu thử qua DB_USERNAME, DB_PASSWORD. Hai lần khởi tạo Docker đầu FAIL trước test do native AIO. Server dùng `--innodb-use-native-aio=OFF`. Init script chỉ đổi buildDir thành `D:/e30t09/build`. UUID lấy từ server riêng, general log trống trước capture. Log `D:/e30t09/pre.log`, `run.log`, XML `build/test-results/test/` và lock, JSON trong `capture/` cùng thư mục gốc. Không lưu bí mật vào repo.
+
+```powershell
+$w='D:/e30t09'
+$env:DB_URL='jdbc:mysql://127.0.0.1:15493/app_test?allowPublicKeyRetrieval=true&useSSL=false'
+$env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
+$env:JWT_SECRET_BASE64=[Convert]::ToBase64String([byte[]]::new(32))
+$env:PYTHONUTF8=1
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain test --tests '*E30CopyHistoryIntegrationTest.*Summary*' --tests '*E30IndependentEvidenceTest' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' checkstyleTest pmdTest --continue
+$env:W10_READ_AUDIT='true'; $env:W10_READ_AUDIT_EXCLUSIVE='true'; $env:W10_READ_AUDIT_DB_URL=$env:DB_URL; $env:W10_READ_AUDIT_SERVER_UUID='325d8443-015b-11f2-97e0-1aa563af392d'; $env:E30_CAPTURE="$w/capture";
+python src/test/e30/evaluate.py init $env:E30_CAPTURE
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain test --tests '*E30*Test' --tests '*WeeklyStrategyRendererTest' --tests '*ReasonFactsReaderTest' --tests '*ReasonFactsWriterTest' --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' --tests '*W10ReadSideEffectIntegrationTest' checkstyleTest pmdTest --continue
+python src/test/e30/evaluate.py evaluate $env:E30_CAPTURE
+python -m unittest discover -s src/test/e30
+python src/test/e30/check_history.py D:/e30t09/capture --summaries
+git diff --check
+```
+
+Lượt đầu **PASS** 7 test Java và Checkstyle, **FAIL** PMD do lặp chuỗi source. Sau khi dùng hằng SOURCE, capture **PASS** 98 lượt Java trong 17 XML, 0 lỗi, 0 skip, gồm hai test F07 nested mỗi test chạy ba lần. CheckstyleTest và pmdTest **PASS**. Python **PASS** 14/14. Replay **PASS** 14 ca, mỗi ca thử thiếu và sửa sai trên bản sao. Diff **PASS**. Full gate, browser và Prompt 6 **NOT RUN**.
+
 <a id="e30-history"></a>
 ### E30 lịch sử F08, T03, T04 · 26/12/2026
 

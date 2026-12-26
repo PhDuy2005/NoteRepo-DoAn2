@@ -56,6 +56,7 @@ import com.uit.se.doan2.edumate.security.CurrentUser;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class E30StrategyMatrixIntegrationTest {
+    private static final String SOURCE = "source";
     private static final String STRATEGY_FIELD = "strategy";
     private static final String PROVIDER_FIELD = "provider";
     private static final String FALLBACK = "FALLBACK";
@@ -244,7 +245,13 @@ class E30StrategyMatrixIntegrationTest {
                     receipt.revisionId(), provenance, plan, owner, auth, claims, corpus);
             verifyTerminal(PlanningStrategyType.SINGLE_AGENT, "GENERATE", outcome, owner, plan,
                     receipt.revisionId(), run, provenance, rows, auth, claims, corpus);
-            corpus.save(mapper);
+            var terminal = mapper.readTree(jdbc.queryForObject(
+                    "select terminal_json from planning_run where id=?", String.class, run));
+            corpus.save(mapper, java.util.Map.of("revision", receipt.revisionId(), "status", receipt.status(),
+                    "requests", requests.size(), "outcome", terminal.path("outcome"),
+                    "strategy", terminal.path("actualStrategy"), "termination", terminal.path("termination"),
+                    "provenance", terminal.path("provenance"), "minutes", minutes,
+                    "sources", rows.stream().map(row -> row.get(SOURCE)).toList()));
         } finally {
             ReflectionTestUtils.setField(runs, STRATEGY_FIELD, originalType);
             ReflectionTestUtils.setField(runs, PROVIDER_FIELD, originalProvider);
@@ -442,7 +449,7 @@ class E30StrategyMatrixIntegrationTest {
         var facts = mapper.readTree(jdbc.queryForObject("select reason_facts from plan_session "
                 + "where revision_id=? and logical_session_id=?", String.class, revisionId, logical));
         assertThat(facts.path("schemaVersion").asInt()).isEqualTo(1);
-        assertThat(facts.path("source").asString()).isEqualTo(row.get("source"));
+        assertThat(facts.path(SOURCE).asString()).isEqualTo(row.get(SOURCE));
         assertThat(facts.path("originRevisionId").asLong()).isEqualTo(expectedOrigin);
         assertThat(facts.path("logicalSessionId").asLong()).isEqualTo(logical);
         assertThat(facts.path("taskId").asLong()).isEqualTo(((Number) row.get("task_id")).longValue());
@@ -483,10 +490,10 @@ class E30StrategyMatrixIntegrationTest {
             java.util.Map<String, Object> row,
             org.springframework.test.web.servlet.request.RequestPostProcessor auth) throws Exception {
         if (isNew) {
-            assertThat(row.get("source")).isEqualTo(provenance);
+            assertThat(row.get(SOURCE)).isEqualTo(provenance);
         } else {
             assertThat(mode).isEqualTo("REPLAN");
-            assertThat(row.get("source")).isEqualTo("RULE_BASED");
+            assertThat(row.get(SOURCE)).isEqualTo("RULE_BASED");
             verifyCopy(plan, baseRevision, revisionId, logical, prior, row, auth);
         }
     }

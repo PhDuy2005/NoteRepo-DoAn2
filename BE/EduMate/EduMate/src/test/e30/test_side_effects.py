@@ -38,6 +38,9 @@ class SideEffectsTest(unittest.TestCase):
                 (path / "side-effects.jsonl").write_text(json.dumps(comparison), encoding="utf-8")
                 metrics, errors = side_effects.score(path)
                 self.assertFalse(errors)
+                self.assertEqual(metrics["M07"]["observed"], 0)
+                self.assertEqual(metrics["M07"]["comparisons"], 1)
+                self.assertEqual(metrics["M07"]["disclosures"], 1)
                 self.assertEqual(metrics["M07"]["status"], "FAIL")
                 self.assertEqual(metrics["M08"]["status"], "NOT VERIFIED")
 
