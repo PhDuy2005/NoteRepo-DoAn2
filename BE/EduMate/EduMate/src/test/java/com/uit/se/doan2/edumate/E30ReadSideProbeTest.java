@@ -19,13 +19,13 @@ class E30ReadSideProbeTest {
 
     @Test
     void refusesEnabledProbeWithoutAllProviderSpies() {
-        assertThatThrownBy(() -> new E30ReadSideProbe(null, null, null, null, true, new Object()))
+        assertThatThrownBy(() -> new E30ReadSideProbe(null, null, null, null, true, null, new Object()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void refusesControlWhenDisabled() {
-        var probe = new E30ReadSideProbe(null, null, null, null, false);
+        var probe = new E30ReadSideProbe(null, null, null, null, false, null);
         assertThatThrownBy(() -> probe.verifyWriteControl(() -> { }))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(probe.explanationRequests()).isZero();

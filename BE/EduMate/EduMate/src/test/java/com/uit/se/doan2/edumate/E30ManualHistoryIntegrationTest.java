@@ -93,12 +93,20 @@ class E30ManualHistoryIntegrationTest {
     @org.junit.jupiter.api.BeforeEach
     void setupReadProbe() {
         readProbe = new E30ReadSideProbe(mvc, jdbc, environment, entityManagerFactory,
-                "true".equals(System.getenv("W10_READ_AUDIT")), providerSpy, workflowSpy, singleSpy, multiSpy);
+                "true".equals(System.getenv("W10_READ_AUDIT")), WITNESS, providerSpy, workflowSpy, singleSpy, multiSpy);
     }
 
 
+    private static final E30ReadSideProbe.Witness WITNESS = new E30ReadSideProbe.Witness();
+
+    @org.junit.jupiter.api.AfterAll
+    static void stopWitness() {
+        WITNESS.stop();
+    }
+
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
+        WITNESS.register(r);
         if (!IsolatedTestDatasource.isAllowed(System.getenv("DB_URL"))) {
             throw new IllegalStateException("Unsafe database");
         }

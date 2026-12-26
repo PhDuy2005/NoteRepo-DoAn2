@@ -402,8 +402,12 @@ def main(directory):
                                      "coverageGaps": metric_gaps}
     side_metrics, side_errors = side_effects.score(directory)
     report["metrics"].update(side_metrics)
+    pending = [key for key, item in side_metrics.items() if item["status"] != "PASS"]
+    if not pending:
+        gaps.pop(side_effects.GAP)
     report["sideEffectEvidenceGaps"] = side_errors + [
-        "Complete Q and the full M07 principal/key/existence comparison matrix are not established"]
+        f"{key}: {side_metrics[key]['status']} (see missingRequests, missingComparisons and unknownChannels)"
+        for key in pending]
     report["summaryEvidenceMissing"] = [k for k, status in summaries.items() if status == "NOT VERIFIED"]
     report["metrics"]["M10"] = {"status": "NOT VERIFIED", **legacy}
     report["coverageGaps"] = gaps

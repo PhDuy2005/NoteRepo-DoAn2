@@ -14,6 +14,37 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="t06-m07-m09"></a>
+### T06 và M07–M09 · 27/12/2026 · focused
+
+**PASS** trong capture mới `D:/e30t06/focused`. [D4](../../dev-plan/W10-explanation/detail-design.md) và [T06](../../dev-plan/W10-explanation/test-plan-report.md) được đối chiếu trên hai GET qua MockMvc, JWT, MySQL 8.4 riêng và worker tắt. `side-effects.jsonl` có 79 request T06, 11 request bổ sung từ các fixture copy, manual và native dùng chung probe, cùng 22 bản ghi so sánh. Các cặp không cộng thêm vào mẫu số. Xem `D:/e30t06/report.json`, `focused.log` và XML trong `D:/e30t06/build/test-results/test`.
+
+| Metric | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| M07 | PASS 0/46 | 27 explanation và 19 revision. 0/22 cặp khác status, code hoặc body sau chuẩn hóa requestId. Thiếu đăng nhập, JWT hết hạn, ADMIN, thiếu role, thiếu profile, hai chiều khác chủ, sai tuần, ghép chéo revision và session, allocationId khác logical ID và ID vắng. |
+| M08 | PASS 0/90 | 53 explanation và 37 revision. Tổng và max từng kênh provider, ba strategy và HTTP tới provider loopback đều 0. |
+| M09 | PASS 0/90 | Cùng tập request. Tổng và max SQL ghi, Hibernate entity writes và thay đổi fingerprint đều 0. Không thấy flush. |
+
+- **PASS** 9 test Java, 0 bỏ qua. Có 22 HTTP 200, 20 HTTP 400, 8 HTTP 401, 8 HTTP 403, 30 HTTP 404 và 2 HTTP 500. Kiểm ID sai kiểu, tràn long, 0 và âm tại từng segment. Đọc lặp cả hai nhánh explanation, revision draft stale và lịch sử cùng logical ID. Header owner 7 khác snapshot 0. Đối chứng ngoài Q phát hiện 1 JDBC update, 1 ORM update có flush rồi rollback và 1 HTTP loopback.
+- **PASS** 8 test Python và 11 đối chứng trên bản sao capture. Thiếu retry, cặp, HTTP, ORM hoặc sai principal, allocation trả NOT VERIFIED. Lộ body, sai code, rò dữ liệu, HTTP hoặc ORM dương trả FAIL, kể cả khi kênh khác thiếu. Evaluator chỉ bỏ `T06_COMPLETE_NEGATIVE_REQUEST_MATRIX` khi cả ba metric PASS.
+- **FAIL trước sửa** `audit2` trả 404 cho planId 0 ở GET revision. Bổ sung kiểm tra ID dương trong `PlanningQueryService.revision`, lượt `audit3` và `focused` PASS. Hai lần chuẩn bị trước đó không vào test do giới hạn native AIO và tham số host MySQL. Runner tắt native AIO riêng cho container thử, dùng host loopback tường minh.
+- **NOT RUN** toàn suite, toàn corpus và kiểm tra OpenAPI riêng. Không suy kết quả ngoài M07–M09 từ capture này. HTTP chỉ đo trên các endpoint provider đã cấu hình.
+
+Lệnh ở `BE/EduMate/EduMate`, JDK 21 UTC. Runner local tạo MySQL 8.4 mới trên port loopback động, đặt DB_URL, DB_USERNAME, DB_PASSWORD và W10_READ_AUDIT, W10_READ_AUDIT_EXCLUSIVE, W10_READ_AUDIT_DB_URL, W10_READ_AUDIT_SERVER_UUID theo server riêng. Runner khởi tạo E30_CAPTURE trước Gradle rồi dừng container. Các lượt trước dùng cùng runner với tên baseline, audit1, audit2, audit3 và chỉ hai bộ test W10ReadSideEffectIntegrationTest, E30ReadSideProbeTest.
+
+```powershell
+$w='D:/e30t06'
+powershell -NoProfile -ExecutionPolicy Bypass -File D:/e30t06/run.ps1 focused
+# Hai lệnh trong runner
+python src/test/e30/evaluate.py init $env:E30_CAPTURE
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain test --tests '*W10ReadSideEffectIntegrationTest' --tests '*E30ReadSideProbeTest' --tests '*E30StrategyMatrixIntegrationTest.nativeFailureFallbackAndRescue' --tests '*E30ManualHistoryIntegrationTest.manualSameSlotPatchPreservesDecisionButTaskReplacementCreatesNewOne' --tests '*E30CopyHistoryIntegrationTest.tiedDayAndTaskSummaryMatchesExactRevisionGet'
+# Sau runner
+python -X utf8 src/test/e30/evaluate.py evaluate $w/focused | Set-Content -Encoding utf8 $w/report.json
+python $w/controls.py $w/focused
+Set-Location src/test/e30
+python -m unittest test_side_effects
+```
+
 <a id="m05-m06"></a>
 ### M05 và M06 · 27/12/2026 · focused
 

@@ -6,16 +6,22 @@ import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.InetSocketAddress;
 import java.sql.Timestamp;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+
+import com.sun.net.httpserver.HttpServer;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -32,6 +38,48 @@ final class E30ReadSideProbe {
             "(?is)^\\s*(?:/\\*.*?\\*/\\s*)*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|"
             + "RENAME|GRANT|REVOKE|LOAD|CALL)\\b.*");
     private static final Pattern SELECT = Pattern.compile("(?is)^\\s*(?:/\\*.*?\\*/\\s*)*SELECT\\b.*");
+    /** One loopback provider per test context. The native worker fixture also counts its HTTP handler. */
+    static final class Witness {
+        final AtomicInteger calls = new AtomicInteger();
+        private HttpServer server;
+
+        void register(DynamicPropertyRegistry registry) {
+            if (!"true".equals(System.getenv("W10_READ_AUDIT"))) {
+                return;
+            }
+            verifyDeclaredServer();
+            try {
+                server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                server.createContext("/", exchange -> {
+                    calls.incrementAndGet();
+                    exchange.sendResponseHeaders(400, -1);
+                    exchange.close();
+                });
+                server.start();
+            } catch (java.io.IOException failure) {
+                throw new IllegalStateException("Cannot start provider witness", failure);
+            }
+            registry.add("edumate.planning.provider", () -> "openai");
+            registry.add("edumate.planning.endpoint", this::endpoint);
+            registry.add("edumate.planning.model", () -> "w10-fixture");
+            registry.add("edumate.planning.api-key", () -> "fixture");
+            registry.add("edumate.planning.max-repairs", () -> 0);
+        }
+
+        String endpoint() {
+            return "http://127.0.0.1:" + server.getAddress().getPort();
+        }
+
+        void stop() {
+            if (server != null) {
+                server.stop(0);
+                server = null;
+            }
+        }
+    }
+
+    private final Witness witness;
+    private long lastSelects;
     private final MockMvc mvc;
     private final JdbcTemplate jdbc;
     private final Environment environment;
@@ -45,15 +93,16 @@ final class E30ReadSideProbe {
     private long entityWrites;
 
     E30ReadSideProbe(MockMvc mvc, JdbcTemplate jdbc, Environment environment,
-            EntityManagerFactory entityManagerFactory, boolean enabled, Object... spies) {
+            EntityManagerFactory entityManagerFactory, boolean enabled, Witness witness, Object... spies) {
         this.mvc = mvc;
         this.jdbc = jdbc;
         this.environment = environment;
         this.entityManagerFactory = entityManagerFactory;
         this.enabled = enabled;
+        this.witness = witness;
         this.spies = spies.clone();
-        if (enabled && (spies.length != 4 || entityManagerFactory == null)) {
-            throw new IllegalArgumentException("Audit requires Hibernate and provider plus three strategy spies");
+        if (enabled && (spies.length != 4 || entityManagerFactory == null || witness == null)) {
+            throw new IllegalArgumentException("Audit requires HTTP witness, Hibernate, provider and three strategy spies");
         }
     }
 
@@ -63,6 +112,20 @@ final class E30ReadSideProbe {
 
     MvcResult perform(MockHttpServletRequestBuilder request, int expected, Endpoint endpoint, Sample sample)
             throws Exception {
+        return perform(request, expected, endpoint, sample, (result, evidence) -> { });
+    }
+
+    @FunctionalInterface
+    interface Observation {
+        void add(MvcResult result, Map<String, Object> evidence) throws Exception;
+    }
+
+    long lastSelects() {
+        return lastSelects;
+    }
+
+    MvcResult perform(MockHttpServletRequestBuilder request, int expected, Endpoint endpoint, Sample sample,
+            Observation observation) throws Exception {
         if (endpoint == null) {
             throw new IllegalArgumentException("Endpoint is required");
         }
@@ -74,7 +137,9 @@ final class E30ReadSideProbe {
         }
         synchronized (SERVER_LOCK) {
             verifyIsolatedServer(jdbc, environment);
+            assertThat(environment.getProperty("edumate.planning.endpoint")).isEqualTo(witness.endpoint());
             clearInvocations(spies);
+            int outboundBefore = witness.calls.get();
             Map<String, TableFingerprint> beforeTables = databaseFingerprint(jdbc);
             MvcResult[] result = new MvcResult[1];
             var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
@@ -87,7 +152,9 @@ final class E30ReadSideProbe {
                 long beforeFlush = statistics.getFlushCount();
                 long beforeWrites = statistics.getEntityInsertCount() + statistics.getEntityUpdateCount()
                         + statistics.getEntityDeleteCount();
-                observed = capture(jdbc, environment, () -> result[0] = mvc.perform(request).andReturn()).writes();
+                var counts = capture(jdbc, environment, () -> result[0] = mvc.perform(request).andReturn());
+                observed = counts.writes();
+                lastSelects = counts.selects();
                 requestFlushes = statistics.getFlushCount() - beforeFlush;
                 requestEntityWrites = statistics.getEntityInsertCount() + statistics.getEntityUpdateCount()
                         + statistics.getEntityDeleteCount() - beforeWrites;
@@ -109,10 +176,15 @@ final class E30ReadSideProbe {
             for (int i = 1; i < spies.length; i++) {
                 strategyCalls += mockingDetails(spies[i]).getInvocations().size();
             }
-            E30SideEffectEvidence.record(Map.of("endpoint", endpoint.name(), "sample", sample.name(),
+            int outbound = witness.calls.get() - outboundBefore;
+            var evidence = new LinkedHashMap<String, Object>(Map.of("endpoint", endpoint.name(), "sample", sample.name(),
                     "providerInteractions", providerCalls, "sqlWrites", observed,
                     "strategyInteractions", strategyCalls, "entityWrites", requestEntityWrites,
-                    "dbChanged", databaseChanged));
+                    "dbChanged", databaseChanged, "outboundRequests", outbound,
+                    "http", result[0].getResponse().getStatus(), "flushes", requestFlushes));
+            observation.add(result[0], evidence);
+            E30SideEffectEvidence.record(evidence);
+            assertThat(outbound).as("Configured provider HTTP requests").isZero();
             System.out.printf("E30_READ endpoint=%s sample=%s http=%d sql_writes=%d "
                     + "hibernate_flushes=%d hibernate_entity_writes=%d provider_interactions=%d "
                     + "db_changed=%s%n",

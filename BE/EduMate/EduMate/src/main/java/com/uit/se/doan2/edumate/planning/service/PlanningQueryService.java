@@ -273,6 +273,10 @@ public class PlanningQueryService {
 
   @Transactional(readOnly = true)
   public Result revision(long owner, long planId, long revisionId) {
+    if (planId <= 0 || revisionId <= 0) {
+      throw new AppException(
+          HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed");
+    }
     long version = version(owner);
     var plan = plans.findByOwnerIdAndId(owner, planId).orElseThrow(PlanningQueryService::missing);
     var revision =

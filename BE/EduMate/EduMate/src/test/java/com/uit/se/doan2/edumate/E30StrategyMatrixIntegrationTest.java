@@ -85,8 +85,16 @@ class E30StrategyMatrixIntegrationTest {
     private E30ReadSideProbe readProbe;
     @MockitoBean Clock clock;
 
+    private static final E30ReadSideProbe.Witness WITNESS = new E30ReadSideProbe.Witness();
+
+    @org.junit.jupiter.api.AfterAll
+    static void stopWitness() {
+        WITNESS.stop();
+    }
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        WITNESS.register(registry);
         if (!IsolatedTestDatasource.isAllowed(System.getenv("DB_URL"))) {
             throw new IllegalStateException("Unsafe database");
         }
@@ -98,7 +106,7 @@ class E30StrategyMatrixIntegrationTest {
     @BeforeEach
     void initialize() {
         readProbe = new E30ReadSideProbe(mvc, jdbc, environment, entityManagerFactory,
-                "true".equals(System.getenv("W10_READ_AUDIT")), providerSpy, workflowSpy, singleSpy, multiSpy);
+                "true".equals(System.getenv("W10_READ_AUDIT")), WITNESS, providerSpy, workflowSpy, singleSpy, multiSpy);
         when(clock.instant()).thenReturn(NOW);
         when(clock.withZone(any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
         jdbc.update("update planning_run set status='STALE',error_code='TEST_FIXTURE_RESET',"
@@ -170,6 +178,7 @@ class E30StrategyMatrixIntegrationTest {
         var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
         var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", exchange -> {
+            WITNESS.calls.incrementAndGet();
             try (exchange) {
                 requests.add(new String(exchange.getRequestBody().readAllBytes(),
                         java.nio.charset.StandardCharsets.UTF_8));
