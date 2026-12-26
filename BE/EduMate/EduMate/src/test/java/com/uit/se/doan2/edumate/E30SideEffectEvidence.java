@@ -6,11 +6,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Map;
+
 import tools.jackson.databind.ObjectMapper;
 
-/** Append observations before assertions, so a failed request remains evidence. */
+/**
+ * Append observations before assertions, so a failed request remains evidence.
+ */
 final class E30SideEffectEvidence {
-    private E30SideEffectEvidence() { }
+    private E30SideEffectEvidence() {
+    }
 
     static synchronized void record(Map<String, Object> observation) throws IOException {
         String directory = System.getenv("E30_CAPTURE");
