@@ -2,6 +2,7 @@
 
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
+- **E30 lịch sử · 26/12/2026.** [Báo cáo F08, T03, T04](test-plan-report.md#e30-history) ghi các lượt tập trung trên MySQL cô lập. [Manifest Java](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/E30CorpusManifest.java) và [bộ chấm](../../../../BE/EduMate/EduMate/src/test/e30/evaluate.py) khóa case và slot trước khi đọc. Ba gap chỉ được bỏ khỏi báo cáo của capture có đủ bằng chứng tương ứng. [Đối chứng](../../../../BE/EduMate/EduMate/src/test/e30/check_history.py) dùng bản sao tạm để kiểm trường hợp thiếu và sai dữ liệu.
 - **Đã quan sát:** Chrome headless với dữ liệu sinh viên và công việc mô phỏng trên API thật. Backend snapshot W10 tại loopback `18281`, Vite tại `15181`, MySQL container `edumate-w10-browser-db` tại `13341/edumate_w10_browser`; không dùng container W9.
 - **Artifact cục bộ:** `%TEMP%/w10-browser.cjs`, `%TEMP%/w10-browser-evidence/result.json` và ảnh cùng thư mục. Không lưu token hoặc mật khẩu trong artifact kết quả. Đây là file tạm cục bộ, không phải artifact đã phát hành.
 - **Giới hạn:** Browser Network ghi nhận request từ trang; phép đo này không chứng minh không ghi DB hay không gọi provider. Hai tuần trong fixture có hai plan/revision; không suy ra đã kiểm mọi dạng lịch sử hoặc cả hai đầu tuần.

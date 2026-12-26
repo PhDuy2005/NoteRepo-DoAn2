@@ -14,6 +14,33 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="e30-history"></a>
+### E30 lịch sử F08, T03, T04 · 26/12/2026
+
+**PASS cho ba nhóm history trong capture `final`.** Chạy tuần tự trên MySQL 8.4 riêng tại `127.0.0.1:15489/edumate_test`, JDK 21, từ `BE/EduMate/EduMate`. Gán `DB_USERNAME=root`, mật khẩu riêng qua `DB_PASSWORD`, `DB_URL=jdbc:mysql://127.0.0.1:15489/edumate_test?allowPublicKeyRetrieval=true&useSSL=false`, `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC -XX:TieredStopAtLevel=1`. Init script chỉ đổi thư mục build thành `D:/e30hist/build`. Trước mỗi lượt, khai báo case và slot trong Java/Python, đặt `$w='D:/e30hist'`, `$env:E30_CAPTURE="$w/$id"` với ID mới, chạy `python src/test/e30/evaluate.py init $env:E30_CAPTURE` trên thư mục trống. Chạy `python src/test/e30/evaluate.py evaluate $env:E30_CAPTURE` sau capture. Các lock cũ phản ánh danh mục tại thời điểm chạy, dùng lock mới khi chạy lại.
+
+| ID | Kết quả kiểm tập trung |
+|---|---|
+| f2 | **PASS 22**. Hai Instant 05:30Z và 06:30Z cùng 01:30 New York. Writer với cuối phiên 04:30Z cho 60 và 120 phút, D6 thử 1440 và 1500 phút. Sáu cặp GENERATE, REPLAN, MANUAL kiểm GET, v1 và bản sao sau đổi hạn và zone sang UTC. Các slot tích hợp ban ngày qua verifier. f1 **FAIL** hai lượt REPLAN khi publish, tách persistence context giữa tạo run, claim và worker rồi chạy lại. |
+| t4 | **PASS 13** gồm F08 chạy lại. Ba nguồn AI, RULE_BASED và MANUAL qua PATCH cùng giờ, đổi hạn và sở thích, từ chối busy, xác nhận ghim, từ chối fingerprint cũ, xác nhận bỏ ghim, sửa dòng khác rồi REPLAN exact và Apply. Kiểm hai audit, pinned và origin riêng. Có thêm, đổi task trên draft và active, đổi độ dài, dời giờ, sửa quá khứ và cấp ID mới khi dời sang tương lai. t1, t2 **PASS** các lát cắt trước. t3 **FAIL** khi candidate thiếu demand. Sửa fixture bằng GENERATE đủ rồi REMOVE qua editor. |
+| h1 | **PASS 4** gồm tuần trống hợp lệ và ba chuỗi với dữ liệu gốc legacy, v1, hỗn hợp. Mỗi chuỗi có hai REPLAN/Apply, hai lần thêm course khác rồi Archive/Apply và replay. Đối chiếu protected, editable, tuple, audit, origin, GET qua bảy revision, 200 ở bản cũ và 404 sau loại. Đổi hạn và buổi, đổi UTC sang Europe/London cùng offset mùa đông. Oracle dùng hạn đầu vào cố định. |
+| final | **PASS 46 lượt Java**, không lỗi hoặc skip, gồm hai test nested F07 chạy lặp ba lần. **PASS** Checkstyle. **FAIL** lệnh Gradle tổng hợp do PMD còn 9 vi phạm tại E30CorpusScorer, E30CorpusTest, E30StrategyMatrixIntegrationTest và W10ReadSideEffectIntegrationTest ngoài diff. Lượt history trước đó có thêm hai vi phạm complexity trong manifest, đã sửa. |
+
+Lệnh tương ứng các dòng trên, theo thứ tự. Log `D:/e30hist/<id>.log`, XML `D:/e30hist/<id>-TEST-*.xml`, artifact và lock `D:/e30hist/<id>/`, báo cáo `D:/e30hist/<id>.json` lưu cục bộ.
+
+```powershell
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle test --tests '*ReasonFactsWriterTest' --tests '*E30ManualHistoryIntegrationTest.overlapHistory' --tests '*WeeklyStrategyRendererTest' --console=plain
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle test --tests '*E30ManualHistoryIntegrationTest' --console=plain
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle test --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' --console=plain
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle test --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ReasonFactsReaderTest' --tests '*ReasonFactsWriterTest' --tests '*WeeklyStrategyRendererTest' --tests '*E30ManualHistoryIntegrationTest' checkstyleTest pmdTest --continue --console=plain
+python -m unittest discover -s src/test/e30 -p 'test*evaluate.py'
+python src/test/e30/check_history.py D:/e30hist/final
+```
+
+- **PASS** 6 test Python và 5 cặp đối chứng thiếu/sai (zone, deadline, pinned, malformed, override origin). Capture cuối có 15 artifact, 137 GET phân biệt, 106/106 cặp sao khớp, 77 lượt legacy gồm 56 thiếu căn cứ và 21 grounded. Không có artifact invalid. MySQL cột JSON lưu chuỗi chứa payload hỏng, kiểm cú pháp JSON hỏng trực tiếp tại reader và kiểm cả hai offset legacy. MANUAL_EDIT và PRESERVED_PIN trả thiếu căn cứ.
+- **Giới hạn**. AI ở T03 dùng candidate fixture qua worker, không gọi provider ngoài. Audit ban đầu của T04 được gieo trực tiếp, T03 và F07 có xác nhận qua production. Chưa chạy tích Descartes của các nguồn với mọi nhánh F07 hoặc toàn bộ ma trận giả mạo âm T03–T04. **NOT RUN** toàn suite và 27 case khác của corpus trong lượt này. T02 native, T06 và T09 vẫn hiện trong báo cáo tập trung. Không suy PASS toàn bộ T01–T04, M01–M10 hay E30 từ các lượt trên.
+
+
 ### T02 ? native fallback v? worker rescue ? 26/12/2026
 
 - **PASS hai fixture b?t bu?c; E30 t?ng th? NOT VERIFIED.** T? g?c repo ch?y `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/w10-e30-native-final-run.ps1`. Script kh?i t?o MySQL 8.4 c? l?p `127.0.0.1:15532/app_test`, UTC, ch?y `evaluate.py init` tr??c capture, r?i t? `BE/EduMate/EduMate` ch?y `./gradlew.bat --no-daemon --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=256m' --project-cache-dir D:/CodeLearning/NoteRepo/.tmp/w10-e30-native-final-20261226/cache --init-script D:/CodeLearning/NoteRepo/.tmp/w10-e30-native-final-20261226/build.init.gradle test --tests '*E30StrategyMatrixIntegrationTest.nativeFailureFallbackAndRescue' checkstyleTest --console=plain`. **2 test PASS, 0 failure/error/skipped; Checkstyle PASS**. Log, XML, manifest, capture v? k?t qu? ? `.tmp/w10-e30-native-final-20261226/`; server ?? t?t.

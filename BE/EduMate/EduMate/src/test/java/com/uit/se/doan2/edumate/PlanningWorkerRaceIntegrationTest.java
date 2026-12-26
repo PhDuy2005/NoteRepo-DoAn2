@@ -749,8 +749,11 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(revision.diff().moved()).isEmpty();
     }
 
-    @Test
-    void exactEditableAuditOriginSurvivesTwoReplansAndApplies() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"MIXED", "V1", "LEGACY"})
+    void exactEditableAuditOriginSurvivesTwoReplansAndApplies(String kind) throws Exception {
+        var mixedHistory = new MixedHistory();
+        var corpus = E30Corpus.open("T04-" + kind + "-HISTORY");
         long owner = owner();
         long plan = setupActiveForReplan(owner);
         long active = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
@@ -774,8 +777,11 @@ class PlanningWorkerRaceIntegrationTest {
                 + "JSON_OBJECT('blockId',?,'startAt',?,'endAt',?))),?)", owner, owner, originalId,
                 active, "a".repeat(64), busy, start.toInstant(ZoneOffset.UTC).toString(),
                 end.toInstant(ZoneOffset.UTC).toString(), Timestamp.from(NOW));
-        var mixedHistory = new MixedHistory();
-        var legacy = mixedHistory.setupMixedLegacy(owner, plan, active, logical);
+        var decisions = mixedHistory.seed(owner, plan, active, logical, kind);
+        row.put(REASON_FACTS, decisions.get(logical).tuple().get(REASON_FACTS));
+        jdbc.update("update academic_task set deadline_at='2026-12-25 12:00:00' where owner_id=?", owner);
+        jdbc.update("update student_profile set preferred_period='EVENING',zone_id='Europe/London' "
+                + "where user_id=?", owner);
         var history = new java.util.ArrayList<Long>();
         history.add(active);
         for (int round = 1; round <= 2; round++) {
@@ -788,7 +794,12 @@ class PlanningWorkerRaceIntegrationTest {
             assertThat(claim.id()).isEqualTo(run);
             var captured = worker.capture(claim);
             var snapshot = captured.inputs().snapshot();
+            assertThat(snapshot.zone().getId()).isEqualTo("Europe/London");
             assertThat(snapshot.exactBusyOverrides()).anySatisfy(a -> assertThat(a.id()).isEqualTo(logical));
+            var protectedIds = new java.util.HashSet<>(decisions.keySet());
+            protectedIds.remove(logical);
+            assertThat(snapshot.protectedAllocations()).extracting(a -> a.id())
+                    .containsExactlyInAnyOrderElementsOf(protectedIds);
             var candidate = new java.util.ArrayList<>(snapshot.protectedAllocations());
             candidate.add(new com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation(
                     logical, task, start, end, false, false));
@@ -814,126 +825,153 @@ class PlanningWorkerRaceIntegrationTest {
             assertThat(jdbc.queryForObject(AUDIT_COUNT,
                     Long.class, owner)).isEqualTo(1L);
         }
-        W10ArchiveContinuityAssertions.verify(jdbc, manualSessions, archives, courseService, queries,
-                owner, plan, originalId, logical, start, row, history);
-        mixedHistory.assertMixedHistory(owner, plan, active, logical, row, legacy, history);
+        var removed = new java.util.ArrayList<Long>();
+        for (int pass = 0; pass < 2; pass++) {
+            W10ArchiveContinuityAssertions.verify(jdbc, manualSessions, archives, courseService, queries,
+                    owner, plan, originalId, logical, start, row, history);
+            removed.add(mixedHistory.verifyRemoval(owner, plan, history.get(history.size() - 2), history.getLast()));
+        }
+        assertThat(removed).doesNotHaveDuplicates();
+        mixedHistory.assertMixedHistory(corpus, owner, plan, decisions, history, removed);
     }
+
+    private record Seed(String decision, java.util.Map<String, Object> tuple) { }
 
     private class MixedHistory {
-    private java.util.List<java.util.Map<String, Object>> setupMixedLegacy(long owner, long plan,
-            long revision, long v1Logical) throws Exception {
-        var original = jdbc.queryForMap("select logical_session_id,start_at,end_at from plan_session "
-                + "where revision_id=? and logical_session_id<>? order by id limit 1", revision, v1Logical);
-        long legacyLogical = ((Number) original.get(LOGICAL_SESSION_ID)).longValue();
-        var start = (java.time.LocalDateTime) original.get(START_AT_FIELD);
-        var end = (java.time.LocalDateTime) original.get(END_AT_FIELD);
-        var deadline = end.plusHours(2).toInstant(ZoneOffset.UTC);
-        String facts = e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "AVAILABLE_BEFORE_DEADLINE",
-                "durationMinutes", java.time.Duration.between(start, end).toMinutes(), DEADLINE_FIELD, deadline,
-                MINUTES_FIELD, 120, "preferredPeriodMatched", false, TEXT_FIELD, "untrusted"));
-        jdbc.update("update plan_session set reason_facts=?,pinned=true where revision_id=? and logical_session_id=?",
-                facts, revision, legacyLogical);
-        long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
-        jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + TASK_60_VALUES,
-                owner, course, "Legacy null task", Timestamp.from(NOW.plusSeconds(864000)));
-        long task = jdbc.queryForObject("select max(id) from academic_task where owner_id=?", Long.class, owner);
-        jdbc.update("insert into study_session(owner_id,plan_id,created_at) values(?,?,?)", owner, plan,
-                Timestamp.from(NOW));
-        long missing = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
-        jdbc.update("insert into plan_session(owner_id,plan_id,revision_id,logical_session_id,task_id,"
-                + "start_at,end_at,pinned,source,reason_facts,created_at) "
-                + "values(?,?,?,?,?,?,?,true,'RULE_BASED',null,?)",
-                owner, plan, revision, missing, task, start.plusDays(4), end.plusDays(4), Timestamp.from(NOW));
-        jdbc.update(BUMP_INPUT, owner);
-        return jdbc.queryForList("select logical_session_id,task_id,start_at,end_at,source,reason_facts,pinned "
-                + "from plan_session where revision_id=? and logical_session_id in (?,?) order by logical_session_id",
-                revision, legacyLogical, missing);
+    private static final String TUPLE = "select logical_session_id,task_id,start_at,end_at,source,reason_facts,"
+            + "pinned from plan_session " + REVISION_LOGICAL_WHERE;
+
+    private java.util.Map<Long, Seed> seed(long owner, long plan, long revision, long editable, String kind) {
+        var labels = new java.util.LinkedHashMap<Long, String>();
+        long pin = jdbc.queryForObject("select logical_session_id from plan_session "
+                + "where revision_id=? and logical_session_id<>?", Long.class, revision, editable);
+        jdbc.update("update plan_session set pinned=true " + REVISION_LOGICAL_WHERE, revision, pin);
+        labels.put(editable, "v1");
+        labels.put(pin, "v1-pin");
+        if (!"V1".equals(kind)) {
+            validLegacy(revision, pin);
+            labels.put(pin, "legacy-valid");
+            if ("LEGACY".equals(kind)) {
+                validLegacy(revision, editable);
+                labels.put(editable, "legacy-editable");
+            }
+            long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
+            int hour = 9;
+            for (String label : java.util.List.of("legacy-null", "legacy-malformed", "legacy-manual", "legacy-pin")) {
+                long id = seedInsufficient(owner, plan, revision, course, label, hour);
+                labels.put(id, label);
+                hour += 2;
+            }
+        }
+        var result = new java.util.LinkedHashMap<Long, Seed>();
+        labels.forEach((id, label) -> result.put(id, new Seed(label, jdbc.queryForMap(TUPLE, revision, id))));
+        return result;
     }
 
-    private void assertMixedHistory(long owner, long plan, long origin, long v1Logical,
-            java.util.Map<String, Object> v1, java.util.List<java.util.Map<String, Object>> legacy,
-            java.util.List<Long> history) throws Exception {
-        assertThat(legacy).hasSize(2);
-        var corpus = E30Corpus.open("T04-MIXED-HISTORY");
-        for (var base : legacy) {
-            long logical = ((Number) base.get(LOGICAL_SESSION_ID)).longValue();
-            boolean valid = base.get(REASON_FACTS) != null;
-            var first = mixedExplanation(owner, plan, origin, logical, 200);
+    private void validLegacy(long revision, long logical) {
+        var base = jdbc.queryForMap(TUPLE, revision, logical);
+        var start = (java.time.LocalDateTime) base.get(START_AT_FIELD);
+        var end = (java.time.LocalDateTime) base.get(END_AT_FIELD);
+        String facts = e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "AVAILABLE_BEFORE_DEADLINE",
+                "durationMinutes", java.time.Duration.between(start, end).toMinutes(), DEADLINE_FIELD,
+                end.plusHours(2).toInstant(ZoneOffset.UTC), MINUTES_FIELD, 120,
+                "preferredPeriodMatched", false, TEXT_FIELD, "untrusted"));
+        jdbc.update("update plan_session set reason_facts=? " + REVISION_LOGICAL_WHERE, facts, revision, logical);
+    }
+
+    private long seedInsufficient(long owner, long plan, long revision, long course, String label, int hour) {
+        jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + TASK_60_VALUES,
+                owner, course, label, Timestamp.from(NOW.plusSeconds(864000)));
+        long task = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
+        jdbc.update("insert into study_session(owner_id,plan_id,created_at) values(?,?,?)", owner, plan,
+                Timestamp.from(NOW));
+        long id = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
+        var start = java.time.LocalDateTime.of(2026, 12, 20, hour, 0);
+        String facts = switch (label) {
+            case "legacy-null" -> null;
+            case "legacy-malformed" -> e30Mapper.writeValueAsString("{broken");
+            case "legacy-manual" -> e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "MANUAL_EDIT"));
+            case "legacy-pin" -> e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "PRESERVED_PIN"));
+            default -> throw new IllegalArgumentException(label);
+        };
+        jdbc.update("insert into plan_session(owner_id,plan_id,revision_id,logical_session_id,task_id,"
+                + "start_at,end_at,pinned,source,reason_facts,created_at) values(?,?,?,?,?,?,?,true,?,?,?)",
+                owner, plan, revision, id, task, start, start.plusHours(1),
+                "legacy-manual".equals(label) ? "MANUAL" : RULE_BASED, facts, Timestamp.from(NOW));
+        return id;
+    }
+
+    private void assertMixedHistory(E30Corpus corpus, long owner, long plan, java.util.Map<Long, Seed> seeds,
+            java.util.List<Long> history, java.util.List<Long> removed) throws Exception {
+        var evidence = new java.util.LinkedHashMap<String, Object>();
+        for (var entry : seeds.entrySet()) {
+            long logical = entry.getKey();
+            var seed = entry.getValue();
+            String decision = seed.decision();
+            boolean v1 = decision.startsWith("v1");
+            boolean valid = v1 || validLegacyDecision(decision);
+            var first = mixedExplanation(owner, plan, history.getFirst(), logical, 200);
             assertThat(first.path(STATUS_FIELD).asString()).isEqualTo(valid ? "GROUNDED" : "INSUFFICIENT_EVIDENCE");
-            if (valid) {
-                var end = ((java.time.LocalDateTime) base.get(END_AT_FIELD)).toInstant(ZoneOffset.UTC);
-                assertThat(first.path(TEXT_FIELD).asString()).isEqualTo(
-                        "D\u1ef1a tr\u00ean th\u1eddi \u0111i\u1ec3m \u0111\u01b0\u1ee3c ghi l\u1ea1i trong "
-                        + "d\u1eef li\u1ec7u \u0111\u00e3 l\u01b0u khi x\u1ebfp l\u1ecbch, "
-                        + "phi\u00ean h\u1ecdc n\u00e0y k\u1ebft th\u00fac "
-                        + "tr\u01b0\u1edbc h\u1ea1n n\u1ed9p 120 ph\u00fat.");
-                assertThat(first.path(FACTORS_FIELD).size()).isEqualTo(1);
-                assertThat(first.path(FACTORS_FIELD).get(0).path(CODE_FIELD).asString()).isEqualTo("DEADLINE_DISTANCE");
-                assertThat(first.path(FACTORS_FIELD).get(0).path("endAt").asString()).isEqualTo(end.toString());
-                assertThat(first.path(FACTORS_FIELD).get(0).path(DEADLINE_FIELD).asString())
-                        .isEqualTo(end.plusSeconds(7200).toString());
-                assertThat(first.path(FACTORS_FIELD).get(0).path(MINUTES_FIELD).asLong()).isEqualTo(120);
-            } else {
-                assertThat(first.path(TEXT_FIELD).isNull()).isTrue();
-                assertThat(first.path(FACTORS_FIELD).isEmpty()).isTrue();
-            }
             for (long revision : history) {
-                var actual = jdbc.queryForMap("select logical_session_id,task_id,start_at,end_at,source,reason_facts,"
-                        + "pinned from plan_session where revision_id=? and logical_session_id=?", revision, logical);
-                assertThat(actual).isEqualTo(base);
-                var originColumn = jdbc.queryForList("select explanation_origin_revision_id from plan_session "
+                var saved = jdbc.queryForMap(TUPLE, revision, logical);
+                assertThat(saved).isEqualTo(seed.tuple());
+                var origin = jdbc.queryForList("select explanation_origin_revision_id from plan_session "
                         + REVISION_LOGICAL_WHERE, Long.class, revision, logical);
-                assertThat(originColumn).containsExactly(valid && revision != origin ? origin : null);
-                var explanation = mixedExplanation(owner, plan, revision, logical, 200);
-                assertThat(explanation.path(STATUS_FIELD)).isEqualTo(first.path(STATUS_FIELD));
-                assertThat(explanation.path(TEXT_FIELD)).isEqualTo(first.path(TEXT_FIELD));
-                assertThat(explanation.path(FACTORS_FIELD)).isEqualTo(first.path(FACTORS_FIELD));
-                recordMixedLegacy(corpus, owner, plan, revision, logical, base, explanation, history,
-                        actual.equals(base));
+                boolean explicit = !v1 && !"legacy-null".equals(decision) && revision != history.getFirst();
+                assertThat(origin).containsExactly(explicit ? history.getFirst() : null);
+                var actual = mixedExplanation(owner, plan, revision, logical, 200);
+                for (String field : java.util.List.of(STATUS_FIELD, TEXT_FIELD, FACTORS_FIELD)) {
+                    assertThat(actual.path(field)).isEqualTo(first.path(field));
+                }
+                evidence.put(decision + "-" + mixedStage(revision, history),
+                        observation(saved, revision, logical));
+                if (v1) {
+                    recordMixedV1(corpus, owner, plan, revision, logical, seed.tuple(), actual, history,
+                            saved.equals(seed.tuple()), decision);
+                } else {
+                    recordMixedLegacy(corpus, owner, plan, revision, logical, seed.tuple(), actual, history,
+                            saved.equals(seed.tuple()), decision);
+                }
             }
         }
-        var v1First = mixedExplanation(owner, plan, origin, v1Logical, 200);
-        assertThat(v1First.path(STATUS_FIELD).asString()).isEqualTo("GROUNDED");
-        var v1Tuple = jdbc.queryForMap("select logical_session_id,task_id,start_at,end_at,source,reason_facts "
-                + "from plan_session where revision_id=? and logical_session_id=?", origin, v1Logical);
-        for (long revision : history) {
-            var saved = jdbc.queryForMap("select logical_session_id,task_id,start_at,end_at,source,reason_facts "
-                    + "from plan_session "
-                    + REVISION_LOGICAL_WHERE, revision, v1Logical);
-            assertThat(saved).isEqualTo(v1Tuple);
-            assertThat(saved.get(SOURCE_FIELD)).isEqualTo(v1.get(SOURCE_FIELD));
-            assertThat(saved.get(REASON_FACTS)).isEqualTo(v1.get(REASON_FACTS));
-            var explanationOrigin = jdbc.queryForList("select explanation_origin_revision_id from plan_session "
-                    + REVISION_LOGICAL_WHERE, Long.class, revision, v1Logical);
-            assertThat(explanationOrigin).containsExactly((Long) null);
-            var actual = mixedExplanation(owner, plan, revision, v1Logical, 200);
-            assertThat(actual.path(STATUS_FIELD)).isEqualTo(v1First.path(STATUS_FIELD));
-            assertThat(actual.path(TEXT_FIELD)).isEqualTo(v1First.path(TEXT_FIELD));
-            assertThat(actual.path(FACTORS_FIELD)).isEqualTo(v1First.path(FACTORS_FIELD));
-            recordMixedV1(corpus, owner, plan, revision, v1Logical, v1, actual, history,
-                    java.util.Objects.equals(saved.get(SOURCE_FIELD), v1.get(SOURCE_FIELD))
-                            && java.util.Objects.equals(saved.get(REASON_FACTS), v1.get(REASON_FACTS)));
-        }
-        corpus.save(e30Mapper);
-        long beforeArchive = history.get(history.size() - 2);
-        long archived = history.getLast();
+        evidence.put("removed", removed);
+        evidence.put("audit", jdbc.queryForObject("select allocation_id from manual_override_audit where owner_id=?",
+                Long.class, owner));
+        corpus.save(e30Mapper, evidence);
+    }
+
+    private java.util.Map<String, Object> observation(java.util.Map<String, Object> tuple, long revision, long id) {
+        var observation = jdbc.queryForMap("select p.id,p.override_origin_allocation_id,"
+                + "p.explanation_origin_revision_id,r.zone_id from plan_session p "
+                + "join plan_revision r on r.id=p.revision_id where p.revision_id=? and p.logical_session_id=?",
+                revision, id);
+        observation.put("tuple", tuple);
+        return observation;
+    }
+
+    private boolean validLegacyDecision(String decision) {
+        return "legacy-valid".equals(decision) || "legacy-editable".equals(decision);
+    }
+
+    private long verifyRemoval(long owner, long plan, long beforeArchive, long archived) throws Exception {
         long removed = jdbc.queryForObject("select logical_session_id from plan_session where revision_id=? "
                 + "and logical_session_id not in (select logical_session_id from plan_session where revision_id=?)",
                 Long.class, beforeArchive, archived);
         mixedExplanation(owner, plan, beforeArchive, removed, 200);
         mixedExplanation(owner, plan, archived, removed, 404);
+        return removed;
     }
 
     private String mixedStage(long revision, java.util.List<Long> history) {
         int index = history.indexOf(revision);
-        return java.util.List.of("origin", "replan-1", "replan-2", "manual-copy", "archive").get(index);
+        return java.util.List.of("origin", "replan-1", "replan-2", "manual-copy", "archive",
+                "manual-again", "archive-again").get(index);
     }
 
     private void recordMixedLegacy(E30Corpus corpus, long owner, long plan, long revision, long logical,
             java.util.Map<String, Object> base, tools.jackson.databind.JsonNode actual,
-            java.util.List<Long> history, boolean factsEqual) throws Exception {
-        boolean valid = base.get(REASON_FACTS) != null;
-        String decision = valid ? "legacy-valid" : "legacy-null";
+            java.util.List<Long> history, boolean factsEqual, String decision) throws Exception {
+        boolean valid = validLegacyDecision(decision);
         String slot = decision + "-" + mixedStage(revision, history);
         String expected = valid ? "D\u1ef1a tr\u00ean th\u1eddi \u0111i\u1ec3m \u0111\u01b0\u1ee3c ghi l\u1ea1i trong "
                 + "d\u1eef li\u1ec7u \u0111\u00e3 l\u01b0u khi x\u1ebfp l\u1ecbch, "
@@ -942,6 +980,8 @@ class PlanningWorkerRaceIntegrationTest {
         var end = ((java.time.LocalDateTime) base.get(END_AT_FIELD)).toInstant(ZoneOffset.UTC);
         var factors = actual.path(FACTORS_FIELD);
         boolean contract = mixedLegacyContract(valid, end, actual);
+        assertThat(contract).isTrue();
+        assertThat(actual.path(TEXT_FIELD).isNull() ? null : actual.path(TEXT_FIELD).asString()).isEqualTo(expected);
         var clauses = valid ? java.util.List.of(new E30Corpus.Clause("deadline-distance",
                 "fixture end plus 120 minutes", contract)) : java.util.List.<E30Corpus.Clause>of();
         corpus.read(slot, new E30Corpus.Binding(owner, plan, revision, logical),
@@ -965,12 +1005,10 @@ class PlanningWorkerRaceIntegrationTest {
 
     private void recordMixedV1(E30Corpus corpus, long owner, long plan, long revision, long logical,
             java.util.Map<String, Object> base, tools.jackson.databind.JsonNode actual,
-            java.util.List<Long> history, boolean factsEqual) throws Exception {
+            java.util.List<Long> history, boolean factsEqual, String decision) throws Exception {
         var start = ((java.time.LocalDateTime) base.get(START_AT_FIELD)).toInstant(ZoneOffset.UTC);
         var end = ((java.time.LocalDateTime) base.get(END_AT_FIELD)).toInstant(ZoneOffset.UTC);
-        long task = ((Number) base.get(TASK_ID_FIELD)).longValue();
-        var deadline = jdbc.queryForObject("select deadline_at from academic_task where id=?",
-                java.time.LocalDateTime.class, task).toInstant(ZoneOffset.UTC);
+        var deadline = Instant.parse("2026-12-26T10:00:00Z");
         long minutes = java.time.Duration.between(end, deadline).toMinutes();
         long duration = java.time.Duration.between(start, end).toMinutes();
         boolean morning = start.atZone(ZoneOffset.UTC).getHour() >= 5
@@ -986,7 +1024,7 @@ class PlanningWorkerRaceIntegrationTest {
         boolean contract = mixedV1Contract(factors, morning, end, deadline, minutes);
         assertThat(actual.path(TEXT_FIELD).asString()).isEqualTo(expected);
         assertThat(contract).isTrue();
-        String slot = "v1-" + mixedStage(revision, history);
+        String slot = decision + "-" + mixedStage(revision, history);
         var clauses = new java.util.ArrayList<E30Corpus.Clause>();
         clauses.add(new E30Corpus.Clause("duration", "session start and end",
                 expected.equals(actual.path(TEXT_FIELD).asString())));
@@ -998,7 +1036,7 @@ class PlanningWorkerRaceIntegrationTest {
                 actual.path(STATUS_FIELD).asString(), actual.path(TEXT_FIELD).asString(),
                 e30Mapper.writeValueAsString(factors), expected, contract, clauses);
         if (revision != history.getFirst()) {
-            corpus.pair("v1-origin", slot, factsEqual);
+            corpus.pair(decision + "-origin", slot, factsEqual);
         }
     }
 

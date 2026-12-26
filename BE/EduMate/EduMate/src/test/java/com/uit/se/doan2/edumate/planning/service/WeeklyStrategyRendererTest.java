@@ -33,6 +33,21 @@ class WeeklyStrategyRendererTest {
   }
 
   @Test
+  void sameLocalDeadlineCrossesTwentyFourHourThreshold() {
+    var session = row(1, 11, "2026-10-31T04:30:00Z", 60);
+    var end = Instant.parse("2026-10-31T05:30:00Z");
+    var early = new ExplanationRenderer.Facts(
+        "GENERATE", end, Instant.parse("2026-11-01T05:30:00Z"), 60, 1440, null, false);
+    var late = new ExplanationRenderer.Facts(
+        "GENERATE", end, Instant.parse("2026-11-01T06:30:00Z"), 60, 1500, null, false);
+    String zone = "America/New_York";
+    assertThat(renderer.render(List.of(session), zone, Map.of(1L, early)))
+        .contains("1 phiên kết thúc trong vòng 24 giờ trước hạn nộp");
+    assertThat(renderer.render(List.of(session), zone, Map.of(1L, late))).doesNotContain("hạn nộp");
+    assertThat(renderer.render(List.of(session), zone, Map.of())).doesNotContain("hạn nộp");
+  }
+
+  @Test
   void rendersAllocationAndOnlyCompleteDeadlineEvidence() {
     var a = row(1, 11, MONDAY, 60);
     var b = row(2, 11, "2026-12-22T01:00:00Z", 90);

@@ -86,13 +86,21 @@ class ReasonFactsReaderTest {
   }
 
   @Test
-  void rejectsLegacyDeadlineInDstOverlap() {
+  void malformedLegacyDoesNotPreventReadingItsNeighbor() {
+    var bad = session(3, "{broken");
+    assertThat(reader.read(bad, bad, ZONE_NAME)).isNull();
+    assertThat(reader.read(session(6, V1), session(3, V1), ZONE_NAME)).isNotNull();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({"05,60", "06,120"})
+  void rejectsLegacyDeadlineInDstOverlap(String hour, int minutes) {
     String legacy =
         """
         {"code":"AVAILABLE_BEFORE_DEADLINE","durationMinutes":60,\
-        "deadlineAt":"2026-11-01T06:30:00Z","minutesBeforeDeadline":120,\
+        "deadlineAt":"2026-11-01T%s:30:00Z","minutesBeforeDeadline":%d,\
         "preferredPeriodMatched":false,"text":"old"}
-        """;
+        """.formatted(hour, minutes);
     var row =
         new PlanSession(
             1,

@@ -21,7 +21,8 @@ final class W10ArchiveContinuityAssertions {
     static void verify(JdbcTemplate jdbc, ManualSessionService manual, ArchivePreparationService archive,
             CourseService courses, PlanningQueryService queries, long owner, long plan, long origin,
             long logical, LocalDateTime start, Map<String, Object> original, List<Long> history) {
-        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Simulated archive course");
+        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')",
+                owner, "Simulated archive course " + history.size());
         long course = jdbc.queryForObject("select last_insert_id()", Long.class);
         jdbc.update("insert into academic_task(owner_id,course_id,title,type,deadline_at,"
                 + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,60,60,30)",
@@ -31,7 +32,7 @@ final class W10ArchiveContinuityAssertions {
         jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
         long active = history.getLast();
         var addStart = start.plusDays(3).toInstant(ZoneOffset.UTC);
-        var add = manual.edit(owner, plan, active, null, "\"" + active + "\"", "e30-chain-add",
+        var add = manual.edit(owner, plan, active, null, "\"" + active + "\"", "e30-chain-add-" + course,
                 ManualSessionService.Action.ADD, new ManualSessionService.Input(task, addStart,
                         addStart.plusSeconds(3600), false, null, null));
         history.add(add.revisionId());
@@ -45,11 +46,12 @@ final class W10ArchiveContinuityAssertions {
                 Long.class, draft, task)).isZero();
         var confirmation = new ArchivePreparationService.Confirmation(true,
                 impact.confirmationFingerprint(), prepared.revisions());
-        var receipt = archive.archiveAndApply(owner, course, match, "e30-chain-archive", confirmation);
+        String key = "e30-chain-archive-" + course;
+        var receipt = archive.archiveAndApply(owner, course, match, key, confirmation);
         assertThat(jdbc.queryForObject("select active_revision_id from weekly_study_plan where id=?",
                 Long.class, plan)).isEqualTo(draft);
         long revisions = jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner);
-        assertThat(archive.archiveAndApply(owner, course, match, "e30-chain-archive", confirmation))
+        assertThat(archive.archiveAndApply(owner, course, match, key, confirmation))
                 .isEqualTo(receipt);
         assertThat(jdbc.queryForObject("select count(*) from plan_revision where owner_id=?", Long.class, owner))
                 .isEqualTo(revisions);

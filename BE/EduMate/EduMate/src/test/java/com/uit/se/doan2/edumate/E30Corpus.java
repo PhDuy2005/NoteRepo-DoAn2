@@ -108,6 +108,10 @@ final class E30Corpus {
     }
 
     void save(ObjectMapper mapper) throws IOException {
+        save(mapper, Map.of());
+    }
+
+    void save(ObjectMapper mapper, Map<String, ?> evidence) throws IOException {
         String directory = System.getenv("E30_CAPTURE");
         if (directory == null || directory.isBlank()) {
             return;
@@ -117,6 +121,9 @@ final class E30Corpus {
         Map<String, Object> artifact = new LinkedHashMap<>();
         artifact.put("caseId", caseId);
         artifact.put("manifest", manifest);
+        if (!evidence.isEmpty()) {
+            artifact.put("history", evidence);
+        }
         artifact.put("reads", reads);
         artifact.put("pairs", pairs);
         artifact.put("summary", summary);
