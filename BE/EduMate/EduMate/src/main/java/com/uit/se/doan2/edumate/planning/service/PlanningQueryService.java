@@ -48,7 +48,9 @@ public class PlanningQueryService {
       PlanWarningRepository warnings,
       StudentProfileRepository profiles,
       CheckedInSessions checkIns,
-      ObjectMapper mapper, Clock clock, ReplanSignals replanSignals) {
+      ObjectMapper mapper,
+      Clock clock,
+      ReplanSignals replanSignals) {
     this.plans = plans;
     this.revisions = revisions;
     this.sessions = sessions;
@@ -61,10 +63,20 @@ public class PlanningQueryService {
   }
 
   public record Week(
-      Long planId, LocalDate weekStart, Long activeRevisionId, Long draftRevisionId, Replan replan) {}
+      Long planId,
+      LocalDate weekStart,
+      Long activeRevisionId,
+      Long draftRevisionId,
+      Replan replan) {}
 
-  public record Replan(boolean eligible, String unavailableReason, long unaddressedMissedCount,
-      boolean hasNewOneOff, boolean recommended, Instant asOf, Instant validUntil) {}
+  public record Replan(
+      boolean eligible,
+      String unavailableReason,
+      long unaddressedMissedCount,
+      boolean hasNewOneOff,
+      boolean recommended,
+      Instant asOf,
+      Instant validUntil) {}
 
   public record Allocation(
       long allocationId,
@@ -103,25 +115,36 @@ public class PlanningQueryService {
       List<Warning> warnings,
       Diff diff,
       String rulesVersion,
-      String zoneId) {}
+      String zoneId,
+      String weeklyStrategySummary) {}
 
   public record Result(long version, Object body) {}
 
-  public record RevisionItem(long revisionId, int revisionNo, String state, String source, Instant createdAt) {}
+  public record RevisionItem(
+      long revisionId, int revisionNo, String state, String source, Instant createdAt) {}
 
-  public record History(List<RevisionItem> items, int page, int size, long totalElements, int totalPages) {}
+  public record History(
+      List<RevisionItem> items, int page, int size, long totalElements, int totalPages) {}
 
   @Transactional(readOnly = true)
   public Result history(long owner, long planId, int page, int size) {
     if (page < 0 || size < 1 || size > 100) {
-      throw new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Trang lịch sử không hợp lệ.");
+      throw new AppException(
+          HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Trang lịch sử không hợp lệ.");
     }
     var plan = plans.findByOwnerIdAndId(owner, planId).orElseThrow(PlanningQueryService::missing);
-    var result = revisions.findByOwnerIdAndPlanIdOrderByRevisionNoDesc(owner, plan.getId(), PageRequest.of(page, size));
-    var items = result.map(r -> new RevisionItem(r.getId(), r.getRevisionNo(), r.getState(),
-        r.getSource(), r.getCreatedAt()));
-    return new Result(version(owner),
-        new History(items.getContent(), page, size, items.getTotalElements(), items.getTotalPages()));
+    var result =
+        revisions.findByOwnerIdAndPlanIdOrderByRevisionNoDesc(
+            owner, plan.getId(), PageRequest.of(page, size));
+    var items =
+        result.map(
+            r ->
+                new RevisionItem(
+                    r.getId(), r.getRevisionNo(), r.getState(), r.getSource(), r.getCreatedAt()));
+    return new Result(
+        version(owner),
+        new History(
+            items.getContent(), page, size, items.getTotalElements(), items.getTotalPages()));
   }
 
   private long version(long owner) {
@@ -132,7 +155,9 @@ public class PlanningQueryService {
         .getInputVersion();
   }
 
-  @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+  @Transactional(
+      readOnly = true,
+      isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   public Result week(long owner, LocalDate weekStart) {
     if (weekStart.getDayOfWeek() != DayOfWeek.MONDAY) {
       throw new AppException(
@@ -145,15 +170,27 @@ public class PlanningQueryService {
     var now = clock.instant();
     var today = LocalDate.ofInstant(now, zone);
     var currentWeek = today.minusDays(today.getDayOfWeek().getValue() - 1L);
-    boolean eligible = weekStart.equals(currentWeek) && plan.isPresent() && plan.get().getActiveRevisionId() != null;
-    var signals = eligible ? replanSignals.capture(owner, weekStart, plan.get().getId(), zone, now)
-        : List.<ReplanSignals.Signal>of();
+    boolean eligible =
+        weekStart.equals(currentWeek)
+            && plan.isPresent()
+            && plan.get().getActiveRevisionId() != null;
+    var signals =
+        eligible
+            ? replanSignals.capture(owner, weekStart, plan.get().getId(), zone, now)
+            : List.<ReplanSignals.Signal>of();
     long missed = signals.stream().filter(s -> s.kind().equals("MISSED")).count();
     boolean oneOff = signals.stream().anyMatch(s -> s.kind().equals("ONE_OFF"));
-    var status = new Replan(eligible,
-        eligible ? null : weekStart.equals(currentWeek) ? "ACTIVE_PLAN_REQUIRED" : "REPLAN_WINDOW_CLOSED",
-        missed, oneOff, missed >= 2 || oneOff, now,
-        eligible ? replanSignals.validUntil(owner, weekStart, zone, now, signals) : null);
+    var status =
+        new Replan(
+            eligible,
+            eligible
+                ? null
+                : weekStart.equals(currentWeek) ? "ACTIVE_PLAN_REQUIRED" : "REPLAN_WINDOW_CLOSED",
+            missed,
+            oneOff,
+            missed >= 2 || oneOff,
+            now,
+            eligible ? replanSignals.validUntil(owner, weekStart, zone, now, signals) : null);
     return new Result(
         version,
         plan.map(
@@ -162,8 +199,76 @@ public class PlanningQueryService {
                         p.getId(),
                         p.getWeekStart(),
                         p.getActiveRevisionId(),
-                        p.getDraftRevisionId(), status))
+                        p.getDraftRevisionId(),
+                        status))
             .orElseGet(() -> new Week(null, weekStart, null, null, status)));
+  }
+
+  public record Explanation(
+      long planId,
+      long revisionId,
+      long logicalSessionId,
+      String status,
+      String text,
+      List<Map<String, Object>> factors) {}
+
+  @Transactional(readOnly = true)
+  public Result explanation(long owner, long planId, long revisionId, long logicalSessionId) {
+    if (planId <= 0 || revisionId <= 0 || logicalSessionId <= 0) {
+      throw new AppException(
+          HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed");
+    }
+    long currentVersion = version(owner);
+    plans.findByOwnerIdAndId(owner, planId).orElseThrow(PlanningQueryService::missing);
+    var revision =
+        revisions
+            .findByOwnerIdAndPlanIdAndId(owner, planId, revisionId)
+            .orElseThrow(PlanningQueryService::missing);
+    var row =
+        sessions
+            .findByOwnerIdAndPlanIdAndRevisionIdAndLogicalSessionId(
+                owner, planId, revisionId, logicalSessionId)
+            .orElseThrow(PlanningQueryService::missing);
+    var reader = new ReasonFactsReader(mapper);
+    var rendered = renderExplanation(owner, planId, logicalSessionId, revision, row, reader);
+    var explanation =
+        rendered == null
+            ? new Explanation(
+                planId, revisionId, logicalSessionId, "INSUFFICIENT_EVIDENCE", null, List.of())
+            : new Explanation(
+                planId,
+                revisionId,
+                logicalSessionId,
+                "GROUNDED",
+                rendered.text(),
+                rendered.factors());
+    return new Result(currentVersion, explanation);
+  }
+
+  private ExplanationRenderer.Result renderExplanation(long owner, long planId,
+      long logicalSessionId, PlanRevision revision, PlanSession row, ReasonFactsReader reader) {
+    Long v1OriginId = reader.originRevisionId(row.getReasonFacts());
+    Long originId = v1OriginId != null ? v1OriginId : row.getExplanationOriginRevisionId();
+    PlanSession origin = null;
+    String zone = null;
+    if (originId != null) {
+      origin =
+          sessions
+              .findByOwnerIdAndPlanIdAndRevisionIdAndLogicalSessionId(
+                  owner, planId, originId, logicalSessionId)
+              .orElse(null);
+      var originRevision =
+          revisions.findByOwnerIdAndPlanIdAndId(owner, planId, originId).orElse(null);
+      if (originRevision != null && (v1OriginId != null || legacyOriginal(originRevision))) {
+        zone = originRevision.getZoneId();
+      }
+    } else if (legacyOriginal(revision)) {
+      origin = row;
+      zone = revision.getZoneId();
+    }
+    var facts = reader.read(row, origin, zone);
+    var rendered = facts == null ? null : new ExplanationRenderer().render(facts);
+    return rendered;
   }
 
   @Transactional(readOnly = true)
@@ -176,10 +281,11 @@ public class PlanningQueryService {
             .orElseThrow(PlanningQueryService::missing);
     var summaries = checkIns.allocationSummaries(owner, revisionId);
     var startSnapshots = committedStarts(owner, plan, revision);
+    var rows =
+        sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
+            owner, planId, revisionId);
     var allocations =
-        sessions
-            .findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(owner, planId, revisionId)
-            .stream()
+        rows.stream()
             .map(
                 s ->
                     new Allocation(
@@ -193,8 +299,8 @@ public class PlanningQueryService {
                         json(s.getReasonFacts()),
                         s.getOverrideOriginAllocationId(),
                         summaries.get(s.getId()),
-                        !summaries.containsKey(s.getId()) && s.sameExecution(
-                            startSnapshots.get(s.getLogicalSessionId()))))
+                        !summaries.containsKey(s.getId())
+                            && s.sameExecution(startSnapshots.get(s.getLogicalSessionId()))))
             .toList();
     var foundWarnings =
         warnings.findByOwnerIdAndPlanIdAndRevisionIdOrderByIdAsc(owner, planId, revisionId).stream()
@@ -225,16 +331,94 @@ public class PlanningQueryService {
             json(revision.getSummaryJson()),
             allocations,
             foundWarnings,
-            diff(owner, planId, revision.getBaseActiveRevisionId(), allocations, "REPLAN".equals(revision.getSource())),
+            diff(
+                owner,
+                planId,
+                revision.getBaseActiveRevisionId(),
+                allocations,
+                "REPLAN".equals(revision.getSource())),
             revision.getRulesVersion(),
-            revision.getZoneId()));
+            revision.getZoneId(),
+            new WeeklyStrategyRenderer()
+                .render(
+                    rows, revision.getZoneId(), validatedEvidence(owner, planId, revision, rows))));
+  }
+
+  private Map<Long, ExplanationRenderer.Facts> validatedEvidence(
+      long owner, long planId, PlanRevision revision, List<PlanSession> rows) {
+    var reader = new ReasonFactsReader(mapper);
+    var originIds =
+        rows.stream()
+            .map(row -> evidenceOriginId(reader, row))
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    var logicalIds =
+        rows.stream()
+            .map(PlanSession::getLogicalSessionId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    Map<Long, PlanRevision> originRevisions =
+        originIds.isEmpty()
+            ? Map.of()
+            : revisions.findByOwnerIdAndPlanIdAndIdIn(owner, planId, originIds).stream()
+                .collect(Collectors.toMap(PlanRevision::getId, Function.identity()));
+    record OriginKey(Long revisionId, Long logicalId) {}
+    Map<OriginKey, PlanSession> origins =
+        originIds.isEmpty() || logicalIds.isEmpty()
+            ? Map.of()
+            : sessions
+                .findByOwnerIdAndPlanIdAndRevisionIdInAndLogicalSessionIdIn(
+                    owner, planId, originIds, logicalIds)
+                .stream()
+                .collect(
+                    Collectors.toMap(
+                        s -> new OriginKey(s.getRevisionId(), s.getLogicalSessionId()),
+                        Function.identity()));
+    var result = new java.util.HashMap<Long, ExplanationRenderer.Facts>();
+    for (var row : rows) {
+      var facts = validatedRow(reader, row, revision, originRevisions,
+          id -> origins.get(new OriginKey(id, row.getLogicalSessionId())));
+      if (facts != null) {
+        result.put(row.getLogicalSessionId(), facts);
+      }
+    }
+    return result;
+  }
+
+  private static ExplanationRenderer.Facts validatedRow(ReasonFactsReader reader, PlanSession row,
+      PlanRevision revision, Map<Long, PlanRevision> originRevisions,
+      Function<Long, PlanSession> lookup) {
+      Long v1Id = reader.originRevisionId(row.getReasonFacts());
+      Long id = evidenceOriginId(reader, row);
+      var original = id == null ? null : lookup.apply(id);
+      var originalRevision = id == null ? null : originRevisions.get(id);
+      String zone =
+          originalRevision != null && (v1Id != null || legacyOriginal(originalRevision))
+              ? originalRevision.getZoneId()
+              : null;
+      if (id == null && legacyOriginal(revision)) {
+        original = row;
+        zone = revision.getZoneId();
+      }
+      var facts = reader.read(row, original, zone);
+    return facts;
+  }
+
+  private static Long evidenceOriginId(ReasonFactsReader reader, PlanSession row) {
+    Long v1Id = reader.originRevisionId(row.getReasonFacts());
+    return v1Id != null ? v1Id : row.getExplanationOriginRevisionId();
+  }
+
+  private static boolean legacyOriginal(PlanRevision revision) {
+    return "GENERATE".equals(revision.getSource()) && revision.getBaseActiveRevisionId() == null;
   }
 
   private JsonNode json(String value) {
     return value == null ? null : mapper.readTree(value);
   }
 
-  private Diff diff(long owner, long planId, Long baseId, List<Allocation> current, boolean replan) {
+  private Diff diff(
+      long owner, long planId, Long baseId, List<Allocation> current, boolean replan) {
     var base =
         baseId == null
             ? List.<Allocation>of()
@@ -264,15 +448,19 @@ public class PlanningQueryService {
     var added =
         after.keySet().stream()
             .filter(
-                id -> !before.containsKey(id) || before.get(id).taskId() != after.get(id).taskId()
-                    || replan && changed(before.get(id), after.get(id)))
+                id ->
+                    !before.containsKey(id)
+                        || before.get(id).taskId() != after.get(id).taskId()
+                        || replan && changed(before.get(id), after.get(id)))
             .sorted()
             .toList();
     var removed =
         before.keySet().stream()
             .filter(
-                id -> !after.containsKey(id) || before.get(id).taskId() != after.get(id).taskId()
-                    || replan && changed(before.get(id), after.get(id)))
+                id ->
+                    !after.containsKey(id)
+                        || before.get(id).taskId() != after.get(id).taskId()
+                        || replan && changed(before.get(id), after.get(id)))
             .sorted()
             .toList();
     var moved =
@@ -297,8 +485,10 @@ public class PlanningQueryService {
     return !a.startAt().equals(b.startAt()) || !a.endAt().equals(b.endAt());
   }
 
-  private Map<Long, PlanSession> committedStarts(long owner, WeeklyStudyPlan plan, PlanRevision revision) {
-    if (!"ACTIVE".equals(revision.getState()) || revision.getId() == null
+  private Map<Long, PlanSession> committedStarts(
+      long owner, WeeklyStudyPlan plan, PlanRevision revision) {
+    if (!"ACTIVE".equals(revision.getState())
+        || revision.getId() == null
         || !Objects.equals(plan.getActiveRevisionId(), revision.getId())) {
       return Map.of();
     }
@@ -308,9 +498,13 @@ public class PlanningQueryService {
     if (!now.isBefore(weekEnd)) {
       return Map.of();
     }
-    return sessions.startedAtEffectiveRevision(owner, plan.getId(),
-            plan.getWeekStart().atStartOfDay(zone).toInstant(), weekEnd, now).stream()
-        .collect(Collectors.toMap(PlanSession::getLogicalSessionId, Function.identity(), (first, later) -> first));
+    return sessions
+        .startedAtEffectiveRevision(
+            owner, plan.getId(), plan.getWeekStart().atStartOfDay(zone).toInstant(), weekEnd, now)
+        .stream()
+        .collect(
+            Collectors.toMap(
+                PlanSession::getLogicalSessionId, Function.identity(), (first, later) -> first));
   }
 
   private static AppException missing() {

@@ -19,6 +19,13 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 import com.uit.se.doan2.edumate.planning.repository.StudySessionRepository;
 
 class ReplanIdentityTest {
+    private ReplanIdentity identity(StudySessionRepository repository, ManualSessionValidation validator) {
+        var result = new ReplanIdentity(repository, validator);
+        var origins = mock(ExplanationOrigin.class);
+        when(origins.copy(any())).thenReturn(null);
+        result.setExplanationOrigin(origins);
+        return result;
+    }
     @Test void pastTupleIsNotMatchedAsEditable() {
         var now = Instant.parse("2026-12-24T10:00:00Z");
         var start = now.minusSeconds(3600);
@@ -33,8 +40,18 @@ class ReplanIdentityTest {
         var generated = mock(StudySession.class);
         when(generated.getId()).thenReturn(100L);
         when(repository.saveAndFlush(any(StudySession.class))).thenReturn(generated);
-        var rows = new ReplanIdentity(repository).normalize(1, 2, 4, snapshot, List.of(candidate), "AI",
-                List.of(past), now);
+    var rows =
+        identity(repository, mock(ManualSessionValidation.class))
+            .normalize(
+                1,
+                2,
+                4,
+                snapshot,
+                List.of(candidate),
+                "AI",
+                List.of(past),
+                now,
+                java.util.Map.of(2L, now.plusSeconds(86400)));
         assertThat(rows).extracting(PlanSession::getLogicalSessionId).containsExactly(100L);
     }
 
@@ -53,8 +70,18 @@ class ReplanIdentityTest {
         var generated = mock(StudySession.class);
         when(generated.getId()).thenReturn(100L);
         when(repository.saveAndFlush(any(StudySession.class))).thenReturn(generated);
-        var rows = new ReplanIdentity(repository).normalize(1, 2, 4, snapshot,
-                List.of(allocation, allocation, allocation), "AI", List.of(second, first), now);
+    var rows =
+        identity(repository, mock(ManualSessionValidation.class))
+            .normalize(
+                1,
+                2,
+                4,
+                snapshot,
+                List.of(allocation, allocation, allocation),
+                "AI",
+                List.of(second, first),
+                now,
+                java.util.Map.of(2L, now.plusSeconds(86400)));
         assertThat(rows).extracting(PlanSession::getLogicalSessionId).containsExactly(50L, 90L, 100L);
     }
 
@@ -74,12 +101,49 @@ class ReplanIdentityTest {
                 LocalDateTime.ofInstant(late.getEndAt(), zone), false, false);
         var snapshot = new PlanningSnapshot(1, LocalDate.of(2026, 12, 21), LocalDateTime.ofInstant(now, zone), zone,
                 "v1", 480, 30, "ANY", List.of(), List.of(), List.of(protectedAllocation));
-        var rows = new ReplanIdentity(mock(StudySessionRepository.class)).normalize(1, 2, 4, snapshot,
-                List.of(future, protectedAllocation), "AI", List.of(late, past, early), now);
+        var validator = mock(ManualSessionValidation.class);
+        when(validator.copyOrigin(1, past)).thenReturn(11L);
+    var rows =
+        identity(mock(StudySessionRepository.class), validator)
+            .normalize(
+                1,
+                2,
+                4,
+                snapshot,
+                List.of(future, protectedAllocation),
+                "AI",
+                List.of(late, past, early),
+                now,
+                java.util.Map.of());
         assertThat(rows).extracting(PlanSession::getLogicalSessionId).containsExactly(40L, 50L);
         assertThat(rows.getFirst().getSource()).isEqualTo("MANUAL");
         assertThat(rows.getFirst().getReasonFacts()).isEqualTo("{\"origin\":1}");
         assertThat(rows.getFirst().getOverrideOriginAllocationId()).isEqualTo(11L);
         assertThat(rows.get(1).getSource()).isEqualTo("RULE_BASED");
+    }
+    @Test void historicalProtectedSlotKeepsSecondDstOffset() {
+        var zone = java.time.ZoneId.of("America/New_York");
+        var start = Instant.parse("2026-11-01T06:00:00Z");
+        var end = Instant.parse("2026-11-01T06:30:00Z");
+        var now = Instant.parse("2026-11-01T07:00:00Z");
+        var original = new PlanSession(1, 2, 3, 40, 1, start, end, false, "AI", null, null, now);
+        var allocation = new PlanningSnapshot.Allocation(40, 1,
+                LocalDateTime.ofInstant(start, zone), LocalDateTime.ofInstant(end, zone), false, true);
+        var snapshot = new PlanningSnapshot(1, LocalDate.of(2026, 10, 26), LocalDateTime.ofInstant(now, zone),
+                zone, "v1", 480, 30, "ANY", List.of(), List.of(), List.of(allocation));
+    var rows =
+        identity(mock(StudySessionRepository.class), mock(ManualSessionValidation.class))
+            .normalize(
+                1,
+                2,
+                4,
+                snapshot,
+                List.of(allocation),
+                "AI",
+                List.of(original),
+                now,
+                java.util.Map.of());
+        assertThat(rows.getFirst().getStartAt()).isEqualTo(start);
+        assertThat(rows.getFirst().getEndAt()).isEqualTo(end);
     }
 }

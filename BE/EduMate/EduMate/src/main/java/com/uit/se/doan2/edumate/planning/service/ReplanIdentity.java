@@ -20,15 +20,36 @@ import com.uit.se.doan2.edumate.planning.repository.StudySessionRepository;
 @Service
 public class ReplanIdentity {
     private final StudySessionRepository logical;
-    public ReplanIdentity(StudySessionRepository logical) {
+    private final ManualSessionValidation validator;
+    private ExplanationOrigin explanationOrigin;
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExplanationOrigin(ExplanationOrigin value) {
+        this.explanationOrigin = value;
+    }
+    public ReplanIdentity(StudySessionRepository logical, ManualSessionValidation validator) {
         this.logical = logical;
+        this.validator = validator;
+    }
+    PlanSession copyProtected(long owner, long plan, long revision, PlanSession original, Instant now) {
+        var copy = new PlanSession(owner, plan, revision, original.getLogicalSessionId(), original.getTaskId(),
+                original.getStartAt(), original.getEndAt(), original.isPinned(), original.getSource(),
+                original.getReasonFacts(), validator.copyOrigin(owner, original), now);
+        copy.inheritExplanationOrigin(explanationOrigin.copy(original));
+        return copy;
+    }
+    void validateOrigin(long owner, PlanSession row) {
+        validator.copyOrigin(owner, row);
+        if (row.getExplanationOriginRevisionId() != null) {
+            explanationOrigin.copy(row);
+        }
     }
     private record Slot(long task, Instant start, Instant end) {}
     private static Slot slot(PlanSession s) {
         return new Slot(s.getTaskId(), s.getStartAt(), s.getEndAt());
     }
     public List<PlanSession> normalize(long owner, long plan, long revision, PlanningSnapshot snapshot,
-            List<PlanningSnapshot.Allocation> allocations, String provenance, List<PlanSession> base, Instant now) {
+            List<PlanningSnapshot.Allocation> allocations, String provenance, List<PlanSession> base, Instant now,
+            Map<Long, Instant> originalDeadlines) {
         var cutoff = snapshot.cutoff().atZone(snapshot.zone()).toInstant();
         var protectedIds = new HashSet<Long>();
         snapshot.protectedAllocations().forEach(a -> protectedIds.add(a.id()));
@@ -48,35 +69,52 @@ public class ReplanIdentity {
         List<PlanSession> result = new ArrayList<>();
         for (var a : ordered) {
             result.add(normalizeOne(owner, plan, revision, snapshot, a, provenance, now,
-                    protectedIds, byId, editable));
+                    protectedIds, byId, editable, originalDeadlines));
         }
         return List.copyOf(result);
     }
 
     private PlanSession normalizeOne(long owner, long plan, long revision, PlanningSnapshot snapshot,
             PlanningSnapshot.Allocation a, String provenance, Instant now, java.util.Set<Long> protectedIds,
-            Map<Long, PlanSession> byId, Map<Slot, PriorityQueue<PlanSession>> editable) {
+            Map<Long, PlanSession> byId, Map<Slot, PriorityQueue<PlanSession>> editable,
+            Map<Long, Instant> originalDeadlines) {
         var start = a.start().atZone(snapshot.zone()).toInstant();
         var end = a.end().atZone(snapshot.zone()).toInstant();
-        var original = original(a, new Slot(a.taskId(), start, end), protectedIds, byId, editable);
+        var original = original(a, new Slot(a.taskId(), start, end), protectedIds, byId, editable, snapshot);
+        if (original != null && protectedIds.contains(a.id())) {
+            start = original.getStartAt();
+            end = original.getEndAt();
+        }
         long id = original == null ? logical.saveAndFlush(new StudySession(owner, plan, now)).getId()
                 : original.getLogicalSessionId();
-        return new PlanSession(owner, plan, revision, id, a.taskId(), start, end, a.pinned(),
+        var copy = new PlanSession(owner, plan, revision, id, a.taskId(), start, end, a.pinned(),
                 original == null ? provenance : original.getSource(),
-                original == null ? null : original.getReasonFacts(),
-                original == null ? null : original.getOverrideOriginAllocationId(), now);
+                original == null ? ReasonFactsWriter.create("REPLAN", provenance, revision, id, a.taskId(),
+                        start, end, originalDeadlines.get(a.taskId()), snapshot.zone(), snapshot.preferredPeriod())
+                        : original.getReasonFacts(),
+                original == null ? null : validator.copyOrigin(owner, original), now);
+        if (original != null) {
+            copy.inheritExplanationOrigin(explanationOrigin.copy(original));
+        }
+        return copy;
     }
 
     private PlanSession original(PlanningSnapshot.Allocation a, Slot key, java.util.Set<Long> protectedIds,
-            Map<Long, PlanSession> byId, Map<Slot, PriorityQueue<PlanSession>> editable) {
+            Map<Long, PlanSession> byId, Map<Slot, PriorityQueue<PlanSession>> editable, PlanningSnapshot snapshot) {
         if (protectedIds.contains(a.id())) {
             var row = byId.get(a.id());
-            if (row == null || !slot(row).equals(key) || row.isPinned() != a.pinned()) {
-                throw new IllegalStateException("Protected allocation mismatch");
-            }
+            validateProtected(row, a, snapshot);
             return row;
         }
         var pool = editable.get(key);
         return pool == null || pool.isEmpty() ? null : pool.remove();
     }
+    private void validateProtected(PlanSession row, PlanningSnapshot.Allocation a, PlanningSnapshot snapshot) {
+        if (row == null || row.getTaskId() != a.taskId() || row.isPinned() != a.pinned()
+                || !java.time.LocalDateTime.ofInstant(row.getStartAt(), snapshot.zone()).equals(a.start())
+                || !java.time.LocalDateTime.ofInstant(row.getEndAt(), snapshot.zone()).equals(a.end())) {
+            throw new IllegalStateException("Protected allocation mismatch");
+        }
+    }
+
 }

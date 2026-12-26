@@ -44,6 +44,7 @@ public class PlanningCommandService {
     private final com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository runs;
     private final ReplanSignals replanSignals;
     private final ReplanApplyValidation replanValidation;
+    private ExplanationOrigin explanationOrigin;
 
     public PlanningCommandService(
             WeeklyStudyPlanRepository plans,
@@ -68,7 +69,13 @@ public class PlanningCommandService {
         this.manualValidation = manualValidation;
         this.runs = runs;
         this.replanSignals = replanSignals;
-        this.replanValidation = new ReplanApplyValidation(sessions, clock);
+        this.replanValidation = new ReplanApplyValidation(sessions, clock, manualValidation);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExplanationOrigin(ExplanationOrigin value) {
+        explanationOrigin = value;
+        replanValidation.setExplanationOrigin(value);
     }
 
     public record Receipt(
@@ -110,6 +117,10 @@ public class PlanningCommandService {
             var weekEnd = plan.getWeekStart().plusWeeks(1)
                     .atStartOfDay(java.time.ZoneId.of(profile.getTimezone())).toInstant();
             guardReplanCommit(clock, weekEnd);
+        }
+        if ("MANUAL_DRAFT".equals(rev.getSource())) {
+            new ManualOriginApplyValidation(sessions, revisions, manualValidation, explanationOrigin)
+                    .validateManualOrigins(owner, planId, rev, rows);
         }
         validateAllocations(owner, profile, live, rows, "MANUAL_DRAFT".equals(rev.getSource()));
         var now = clock.instant();

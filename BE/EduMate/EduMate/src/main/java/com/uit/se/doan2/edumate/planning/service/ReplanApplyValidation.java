@@ -16,9 +16,15 @@ final class ReplanApplyValidation {
     private static final String STALE_PLAN = "STALE_PLAN";
     private final PlanSessionRepository sessions;
     private final Clock clock;
-    ReplanApplyValidation(PlanSessionRepository sessions, Clock clock) {
+    private final ManualSessionValidation validator;
+    private ExplanationOrigin explanationOrigin;
+    void setExplanationOrigin(ExplanationOrigin value) {
+        this.explanationOrigin = value;
+    }
+    ReplanApplyValidation(PlanSessionRepository sessions, Clock clock, ManualSessionValidation validator) {
         this.sessions = sessions;
         this.clock = clock;
+        this.validator = validator;
     }
     static void checkManualDraft(com.uit.se.doan2.edumate.planning.domain.PlanRevision base) {
         if ("REPLAN".equals(base.getSource())) {
@@ -80,12 +86,17 @@ final class ReplanApplyValidation {
     private boolean sameProvenance(PlanSession old, PlanSession copy) {
         return old.sameExecution(copy) && java.util.Objects.equals(old.getSource(), copy.getSource())
                 && java.util.Objects.equals(old.getReasonFacts(), copy.getReasonFacts())
-                && java.util.Objects.equals(old.getOverrideOriginAllocationId(), copy.getOverrideOriginAllocationId());
+                && java.util.Objects.equals(explanationOrigin.copy(old), copy.getExplanationOriginRevisionId())
+                && java.util.Objects.equals(explanationOrigin.copy(copy), copy.getExplanationOriginRevisionId())
+                && java.util.Objects.equals(validator.copyOrigin(old.getOwnerId(), old),
+                        copy.getOverrideOriginAllocationId())
+                && java.util.Objects.equals(validator.copyOrigin(copy.getOwnerId(), copy),
+                        copy.getOverrideOriginAllocationId());
     }
 
     private void validateChange(List<PlanSession> base, List<PlanSession> rows, java.time.Instant now) {
-        var before = base.stream().map(ReplanApplyValidation::semantic).sorted().toList();
-        var after = rows.stream().map(ReplanApplyValidation::semantic).sorted().toList();
+        var before = base.stream().map(this::semantic).sorted().toList();
+        var after = rows.stream().map(this::semantic).sorted().toList();
         boolean oldEditable = base.stream().anyMatch(s -> !s.isPinned() && s.getStartAt().isAfter(now));
         boolean newEditable = rows.stream().anyMatch(s -> !s.isPinned() && s.getStartAt().isAfter(now));
         if (oldEditable && !newEditable) {
@@ -99,9 +110,9 @@ final class ReplanApplyValidation {
         }
     }
 
-    private static String semantic(PlanSession row) {
+    private String semantic(PlanSession row) {
         return row.getTaskId() + "|" + row.getStartAt() + "|" + row.getEndAt() + "|"
-                + row.isPinned() + "|" + row.getOverrideOriginAllocationId();
+                + row.isPinned() + "|" + validator.copyOrigin(row.getOwnerId(), row);
     }
 
     private static AppException conflict(String code) {

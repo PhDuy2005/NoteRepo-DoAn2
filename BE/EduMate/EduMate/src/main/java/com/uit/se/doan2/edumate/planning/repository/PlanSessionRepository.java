@@ -16,6 +16,9 @@ public interface PlanSessionRepository extends JpaRepository<PlanSession, Long> 
   List<PlanSession> findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
       Long ownerId, Long planId, Long revisionId);
 
+  List<PlanSession> findByOwnerIdAndPlanIdAndRevisionIdInAndLogicalSessionIdIn(
+      long ownerId, long planId, java.util.Collection<Long> revisionIds, java.util.Collection<Long> logicalIds);
+
   @Query("""
       select s from PlanSession s, PlanRevision r
       where s.ownerId = :owner and s.planId = :plan

@@ -21,6 +21,7 @@ vi.mock('@/services/profileApi', () => ({ profileApi: { get: vi.fn().mockResolve
 vi.mock('@/services/coursesApi', () => ({ coursesApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
 vi.mock('@/services/tasksApi', () => ({ tasksApi: { list: vi.fn().mockResolvedValue({ value: { items: [], totalPages: 0 }, inputVersion: 1 }) } }));
 vi.mock('@/services/planningApi', () => ({ planningApi: {
+  explanation: vi.fn(),
   week: vi.fn(async (weekStart: string) => ({ value: { planId: 1, weekStart, activeRevisionId: fixture.activeId, draftRevisionId: fixture.draftId, replan: { eligible: true, recommended: fixture.recommended, unaddressedMissedCount: 2, hasNewOneOff: false, asOf: '2026-12-16T12:00:00Z' } }, inputVersion: 1 })),
   revision: vi.fn(async (_planId: number, revisionId: number) => ({
     value: {
@@ -30,9 +31,10 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
       sessions: [{
         logicalSessionId: 1, taskId: 1,
         startAt: '2026-12-14T01:00:00Z', endAt: '2026-12-14T02:00:00Z', pinned: false,
+        rawText: 'PLANNER_RAW_MARKER', rationale: 'PLANNER_RATIONALE_MARKER',
         reasonFacts: {
           code: 'AVAILABLE_BEFORE_DEADLINE',
-          text: 'Khung giờ này có 60 phút học và kết thúc kịp hạn nộp.',
+          text: 'PLANNER_FACTS_MARKER',
           deadlineAt: '2026-12-20T10:00:00Z',
         },
       }],
@@ -60,6 +62,39 @@ beforeEach(() => {
   Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false });
 });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('W10 saved explanation lifecycle', () => {
+  it('shows only the explanation response, never raw session fields', async () => {
+    vi.mocked(planningApi.explanation).mockResolvedValueOnce({ value: { status: 'GROUNDED', text: 'SAVED_EXPLANATION' }, inputVersion: 1 });
+    const wrapper = mount(PlannerView, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.findAll('button').find(button => button.text() === 'Tại sao?')!.trigger('click');
+    await flushPromises();
+    expect(document.body.textContent).toContain('SAVED_EXPLANATION');
+    for (const marker of ['PLANNER_RAW_MARKER', 'PLANNER_RATIONALE_MARKER', 'PLANNER_FACTS_MARKER']) {
+      expect(document.body.textContent).not.toContain(marker);
+    }
+    wrapper.unmount();
+  });
+  it.each(['week', 'logout', 'apply'] as const)('aborts the saved explanation on %s', async change => {
+    let finish!: (value: unknown) => void;
+    const pending = new Promise(resolve => { finish = resolve; });
+    vi.mocked(planningApi.explanation).mockReturnValueOnce(pending as ReturnType<typeof planningApi.explanation>);
+    const wrapper = mount(PlannerView, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.findAll('button').find(button => button.text() === 'Tại sao?')!.trigger('click');
+    const signal = vi.mocked(planningApi.explanation).mock.calls[0]![4]!;
+    if (change === 'week') await wrapper.get('select').setValue('2026-W52');
+    if (change === 'logout') useAuthStore().state = 'unauthenticated';
+    if (change === 'apply') await wrapper.findAll('button').find(button => button.text().trim() === 'Áp dụng')!.trigger('click');
+    await flushPromises();
+    expect(signal.aborted).toBe(true);
+    finish({ value: { status: 'GROUNDED', text: 'LATE_OLD_REASON' }, inputVersion: 1 });
+    await flushPromises();
+    expect(document.body.textContent).not.toContain('LATE_OLD_REASON');
+    wrapper.unmount();
+  });
+});
 
 describe('W9 replan', () => {
   const dialog = () => document.body.querySelector('[role="dialog"]');
@@ -244,12 +279,9 @@ describe('planner generation provenance', () => {
     await flushPromises();
     expect(wrapper.text().includes('Đề xuất dùng phương án dự phòng')).toBe(fallback);
     expect(wrapper.text().includes('Đề xuất từ kết quả tạm thời')).toBe(partial);
-    expect(wrapper.text()).toContain('Khung giờ này có 60 phút học và kết thúc kịp hạn nộp.');
     expect(wrapper.text()).not.toContain('AVAILABLE_BEFORE_DEADLINE');
-    const panel = wrapper.findAll('section').find(section => section.find('h3').exists() && section.find('h3').text() === 'Lý do phân bổ')!;
-    expect(panel.text()).toContain('Khung giờ này có 60 phút học và kết thúc kịp hạn nộp.');
-    expect(panel.text()).toContain('Hạn chót 17:00 · 20/12/2026');
-    expect(wrapper.text().split('Khung giờ này có 60 phút học và kết thúc kịp hạn nộp.')).toHaveLength(2);
+    expect(wrapper.text()).not.toContain('Khung gi');
+    expect(wrapper.findComponent({ name: 'SavedSessionExplanation' }).exists()).toBe(true);
     wrapper.unmount();
   });
 });
