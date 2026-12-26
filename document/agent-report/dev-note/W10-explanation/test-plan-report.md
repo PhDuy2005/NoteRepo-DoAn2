@@ -137,7 +137,19 @@ python src/test/e30/check_history.py D:/e30hist/final
 - **Backend gate lịch sử: FAIL.** `gradlew.bat --no-daemon --max-workers=2 -I D:/w10-final-gate.init.gradle --project-cache-dir D:/w10-final-gate-cache clean check bootJar`, JVM UTC và MySQL test riêng: 673 test, 0 failure, 14 skipped; Checkstyle và bootJar PASS, `pmdMain` FAIL 29 vi phạm. Log `%TEMP%/w10-final-fresh.log`, XML `%TEMP%/w10-final-gate-673-xml`. Gate cuối đã chạy lại và PASS như trên.
 - **Backend gate sau sửa PMD, lịch sử: FAIL.** `gradlew.bat --no-daemon --max-workers=2 --project-cache-dir D:/w10-final-gate-cache --init-script D:/w10-final-gate.init.gradle clean check bootJar --console=plain`, JVM UTC: 673 test, 2 failure, 14 skipped; log `%TEMP%/w10-final-post-pmd.log`. Hai test `E30IndependentEvidenceTest.rejectsIndependentMutationsEvenWhenOriginalAndCopyMatch` và `ReasonFactsReaderTest.validatesOriginalAndRendersMatchedFactors` thất bại do fixture JSON bị sửa nhầm theo handoff backend; đã khôi phục và gate cuối PASS.
 - **T08 replay trước bản cuối: FAIL/BLOCKED.** `$env:NODE_PATH="$env:TEMP/edumate-playwright/node_modules"; node "$env:TEMP/w10-browser-final.cjs"`: lượt đầu fetch lỗi khi backend chưa sẵn sàng; lượt sau timeout chờ heading Planner do Vite thiếu proxy. Log `%TEMP%/w10-browser-prefinal-run.log`. Lệnh dừng instance Vite và lệnh tạo instance riêng bị automatic approval review từ chối `blocked by policy`; người dùng sau đó mở Vite đúng proxy và các lượt cuối chạy như trên. Không suy lỗi sản phẩm từ cấu hình này.
-- **T11/M11: NOT RUN**, chờ người đọc. Không xác nhận toàn bộ acceptance.
+
+### T11 · Đánh giá người đọc · 27/12/2026
+
+**COMPLETED_WITH_LIMITATIONS.** [Hai phiếu và kết quả M11](t11/ket-qua.md) ghi nguyên văn phản hồi, điểm theo nhóm, tỷ lệ hoàn thành và đề xuất UX. User 001 (người phát triển) chấm 6/10 mẫu, Hikari (độc lập) chấm 5/10. Gộp 11/20 lượt có đủ điểm (55%), độ rõ 39/11 = 3,55 và hữu ích 37/11 = 3,36 trên thang 5. Có 8/20 lượt vừa điền diễn giải vừa chấm đủ (40%). Không điền thay điểm thiếu.
+
+**PASS** khi đối chiếu bản chép với bốn trang PDF và kiểm tra số học. Trạng thái này chỉ áp dụng cho kiểm tra tài liệu. Không chạy lại kiểm thử ứng dụng. Lệnh kiểm tổng từ thư mục note W10 trong PowerShell
+
+```powershell
+$rows = Get-Content -Encoding utf8 t11/ket-qua.md | Where-Object { $_ -match '^\| \d{2} \|' }
+foreach ($col in 3,4) {
+    $rows | ForEach-Object { ($_ -split '\|')[$col].Trim() } | Where-Object { $_ -match '^[1-5]$' } | Measure-Object -Sum -Average
+}
+```
 
 
 ### Frontend và browser · 25/12/2026
@@ -153,7 +165,7 @@ python src/test/e30/check_history.py D:/e30hist/final
 | T09 số truy vấn | PASS từng phần | Cùng test và general log: GET cùng revision với 2 rồi 10 phiên đều quan sát 7 SELECT, gồm filter. Tám dòng thêm vào là legacy đủ căn cứ, được seed ngoài request. Không kết luận cho mọi loại facts, số phiên hoặc nội dung summary; kiểm tra T09 còn lại chưa đủ. |
 | Backend T01–T05, phần còn lại T09, T12 tại thời điểm cũ | NOT RUN khi đó | Gate cuối đã chạy như trên; không suy đủ từng kịch bản từ browser hoặc từ số test tổng. |
 | T10 E30 | NOT VERIFIED | Replay trước gate UTC trên 20 tổ hợp strategy/mode/outcome có 50 lượt đọc allocation (30 mới, 20 bản sao); oracle đối chiếu 50/50, thêm một mẫu manual và kiểm copy history. Lệnh và giới hạn bên dưới. Chưa đủ toàn bộ corpus/chỉ số, không kết luận đạt E30. |
-| T11 người đọc, M11 | NOT RUN | Chưa có người đọc hoặc điểm thật. [Phiếu đọc mù](t11/phieu-doc-mu.md); [mapping riêng](t11/mapping-rieng.md) chỉ dành cho owner. Capture là fixture mô phỏng, không phải dữ liệu người dùng thực; các nhánh matrix dùng strategy double. Chưa xác minh mẫu native fallback/rescue và chưa đủ các dạng summary, nên bộ này chưa chứng minh đủ nhóm T11. |
+| T11 người đọc, M11 | COMPLETED_WITH_LIMITATIONS (27/12/2026) | [Kết quả và giới hạn](t11/ket-qua.md). Chỉ một người độc lập. Không suy PASS cho AC04 hoặc AC08. |
 | M01–M10 | NOT VERIFIED toàn bộ | Các lát cắt từng phần trong report không thay thế corpus, mẫu và gate bắt buộc của từng chỉ số. |
 
 **Gate backend UTC lịch sử: FAIL**, theo handoff điều phối: 665 test, 9 failure, 14 skipped. Gate cuối đã chạy lại như trên. Không coi gate lịch sử hoặc kết quả browser trước gate là xác nhận toàn bộ backend.
