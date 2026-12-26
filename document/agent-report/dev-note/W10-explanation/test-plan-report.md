@@ -2,17 +2,115 @@
 
 [Index](../W10-explanation.md) · [Plan T01–T12](../../dev-plan/W10-explanation/test-plan-report.md) · [Evidence](evidence.md)
 
-### T08 chạy lại luồng chính · 25/12/2026
-
-- **PASS trong fixture được kiểm; T08 toàn bộ chưa xác nhận.** Từ gốc repo, với MySQL 8.4 cô lập `127.0.0.1:15391/w10_t08_test`, backend JAR gate trước ở `19391`, Vite source FE hiện tại ở `15392` và tài khoản mô phỏng, chạy `$env:NODE_PATH="$env:TEMP/edumate-playwright/node_modules"; node .tmp/w10-t08-rerun/run.cjs`. Exit 0, log `.tmp/w10-t08-rerun/run2.log`, kết quả `.tmp/w10-t08-rerun/evidence/result.json`; ảnh cùng thư mục. Script là bản sao runner trước, đổi thư mục output. Chrome headless 1366×900 và 375×900; đã xem ảnh Planner mobile.
-- Planner → giải thích → Apply → Calendar → giải thích PASS, response 200; Tab/Shift+Tab, Escape, trả focus và giữ thay đổi ghim chưa lưu PASS. Không prefetch explanation, mỗi lần mở được đo gửi một GET; chỉ có POST Apply trong các request ghi từ browser. Overflow ngang trang đo 0. Cùng logical ID qua revision 1→2 hiển thị text/factors khớp; hai đầu tuần khác mở thành công. Thiếu auth 401, session thiếu và chủ khác 404; retry được kiểm bằng một 500 tiêm rồi GET API thật 200.
-- **Lượt chuẩn bị FAIL trước nghiệp vụ:** backend đầu bị từ chối MySQL do mật khẩu fixture, đã sửa cấu hình; runner đầu fetch thất bại do backend chưa sẵn sàng, sau health UP chạy lại PASS. Không đo SQL/provider, không chạy thiết bị vật lý hoặc lặp toàn bộ fixture null/JSON sai. Backend dùng JAR gate trước, không phải build mới trong lượt này. Tiêu đề danh sách trên mobile xuống nhiều dòng; chưa có ngưỡng thiết kế riêng để kết luận lỗi. Các dịch vụ thử nghiệm đã tắt.
-
 ## Test Plan
 
 Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-explanation/test-plan-report.md). Ghi kết quả thực tế bên dưới, không coi việc lập kế hoạch là đã chạy.
 
 ## Test Report
+
+<a id="t10-final"></a>
+### T10 · Capture cuối E30 · 27/12/2026
+
+**T10 PASS trên corpus đã khóa.** [Kết quả evaluator](e30/report.json) ghi M01–M09 PASS trong cùng một lượt. [Lock](e30/corpus-lock.json) có 42 case và 6 nhóm D6 bổ sung. Không thiếu, loại hay ghép artifact. `coverageGaps` rỗng, không có case chưa đủ mẫu bắt buộc, request hoặc cặp so sánh bị thiếu, kênh chưa đo hay lỗi binding. 219 khóa owner/plan/revision/logical khác nhau gồm 89 quyết định gốc và 130 bản sao. Các lượt lặp, đối chứng âm và tuần trống không làm tăng S.
+
+| Chỉ số | Kết quả | Đối chiếu |
+| --- | --- | --- |
+| M01 | PASS 157/157 | Mọi câu GROUNDED khớp căn cứ và oracle của fixture. |
+| M02 | PASS 134/134 | 74 gốc mới và 60 bản sao. Cả 74/74 quyết định mới đạt ở mọi lượt đã khai báo. |
+| M03 | PASS 157/157 | 20–60 từ mỗi lời giải thích. |
+| M04 | PASS 157/157 | 1–2 câu hoàn chỉnh mỗi lời giải thích. |
+| M05 | PASS 130/130 | Khớp gốc và bản sao. 27/27 case có cặp cũng khớp summary đọc lại cùng revision. |
+| M06 | PASS 0/499 thiếu căn cứ | Evaluator ghi 499/499 mệnh đề được chứng minh, gồm cả summary. |
+| M07 | PASS 0/46 | 27 GET giải thích, 19 GET revision thuộc ma trận âm. 0/22 cặp lộ khác biệt về status, code hoặc body sau chuẩn hóa requestId (13 và 9 cặp). |
+| M08 | PASS 0/340 và 0/73 | GET giải thích và GET revision. Tổng và max từng kênh provider, strategy và HTTP tới provider loopback đều 0. |
+| M09 | PASS 0/340 và 0/73 | Cùng hai nhóm. Tổng và max SQL ghi, ghi entity qua Hibernate và thay đổi fingerprint đều 0. Không thấy flush. |
+| M10 | Chỉ báo cáo | 62/85 L trả INSUFFICIENT_EVIDENCE, 23/85 GROUNDED hợp lệ, 0/85 khác. |
+| M11 | Chỉ báo cáo | [T11 và điểm từng nhóm](t11/ket-qua.md) giữ **COMPLETED_WITH_LIMITATIONS** theo owner. Hai phiếu, một người độc lập. Độ rõ 39/11, hữu ích 37/11. Bộ B **NOT RUN**. |
+
+**M10 và nhãn NOT VERIFIED.** [Evaluator](../../../../BE/EduMate/EduMate/src/test/e30/evaluate.py#L412) gán cố định nhãn này cho M10. Giữ nguyên JSON. Đối chiếu từng slot L với manifest cho đủ 15 gốc và 70 bản sao. Không có mẫu L thiếu kết quả và không có metric bắt buộc nào còn NOT VERIFIED. Theo [rubric](../../dev-plan/W10-explanation/test-plan-report.md), M10 không có ngưỡng PASS/FAIL. Không cần thêm fixture để giải thích nhãn này.
+
+- Một lần sao mỗi gốc LEGACY-NULL, INCOMPLETE, MISMATCH cho 2 lượt thiếu mỗi loại. VALID cho 2 lượt có căn cứ.
+- Sáu lần sao mỗi gốc T04. Hai chuỗi LEGACY và MIXED có tổng cộng 14 lượt thiếu mỗi loại null, malformed, MANUAL_EDIT, PRESERVED_PIN. Có 14 lượt valid và 7 lượt editable có căn cứ. Tách theo chuỗi lần lượt là 28 thiếu và 14 có căn cứ trên 42 L, 28 thiếu và 7 có căn cứ trên 35 L.
+
+#### Phạm vi và mẫu số
+
+| Nhóm | Case | Gốc | Sao | G | N | Mệnh đề M06 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DETERMINISTIC | 2 | 5 | 2 | 7 | 7 | 22 |
+| WORKFLOW, SINGLE_AGENT, MULTI_AGENT cộng lại | 18 | 45 | 18 | 63 | 63 | 198 |
+| Native fallback và rescue | 2 | 4 | 0 | 4 | 4 | 16 |
+| F08 | 6 | 6 | 6 | 12 | 12 | 48 |
+| T03 gồm ADD/PATCH/REPLACE | 6 | 11 | 16 | 27 | 27 | 83 |
+| T04 | 3 | 14 | 84 | 42 | 21 | 108 |
+| Legacy một lần sao | 4 | 4 | 4 | 2 | 0 | 19 |
+| SUMMARY-TIED | 1 | 0 | 0 | 0 | 0 | 5 |
+| Tổng | 42 | 89 | 130 | 157 | 134 | 499 |
+
+Tra `groups` theo writer/mode/outcome, `cases` theo strategy và từng chỉ số trong [JSON](e30/report.json). Mẫu số 0 ở case riêng là N/A. Matrix có SUCCESS cho cả bốn strategy, thêm FALLBACK và PARTIAL cho từng strategy AI dùng double. Mỗi tổ hợp có GENERATE (2 gốc, 0 sao, 8 mệnh đề) và REPLAN (3 gốc kể cả hai gốc trước REPLAN, 2 sao, 14 mệnh đề). Protected chỉ ở REPLAN. Hai ca SINGLE_AGENT native GENERATE qua HTTP loopback kiểm FALLBACK/RULE_BASED và PARTIAL/AI sau lỗi provider. DETERMINISTIC trong lock chỉ có SUCCESS. Lượt này không xác nhận riêng nhánh thiếu sức chứa của T02. D6 PASS 7/7 gồm đồng hạng trong corpus, 6 nhóm riêng và phép đo 7 SELECT cho cả 2 và 10 phiên.
+
+**Đối chiếu GET.** Lượt đầu `capture` trên nền `086c6b0` PASS 98 test, evaluator ghi 280 GET chính nhưng T04 và F07 đi thẳng qua MockMvc. Chỉ dùng lượt `final` sau khi nối [mixedExplanation](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java) vào probe có sẵn. Hai lượt có cùng danh sách case và kết quả từng case. XML và JSONL của lượt cuối khớp theo endpoint, nhóm và HTTP. 438 dòng gồm 413 request chính, 22 cặp so tồn tại và 3 request đối chứng âm. Có 339 HTTP 200, 20 HTTP 400, 8 HTTP 401, 8 HTTP 403, 36 HTTP 404 và 2 HTTP 500 theo kịch bản.
+
+| Nguồn | GET giải thích | GET revision |
+| --- | ---: | ---: |
+| Matrix và native | 114 | 32 |
+| Manual và F08 | 39 | 0 |
+| Copy và summary | 8 | 8 |
+| T04 gồm 6 lần kiểm 404 sau archive | 124 | 0 |
+| F07 gồm các lần chạy kế thừa | 9 | 0 |
+| T06 | 46 | 33 |
+| Tổng | 340 | 73 |
+
+#### Lệnh và kiểm tra thực tế
+
+Từ `BE/EduMate/EduMate`, JDK 21 UTC, Python 3.14, MySQL 8.4.9 riêng, worker nền tắt. Runner cục bộ tạo lock trước Gradle, đặt DB_USERNAME, DB_PASSWORD, DB_URL, JWT_SECRET_BASE64 và các biến W10_READ_AUDIT, W10_READ_AUDIT_EXCLUSIVE, W10_READ_AUDIT_DB_URL, W10_READ_AUDIT_SERVER_UUID rồi dừng container sau test. Init script chỉ đổi buildDir. [Evidence](evidence.md#t10-final) ghi vị trí artifact và cách nhận diện lượt chạy. Dùng tên thư mục mới nếu chạy lại.
+
+```powershell
+$w='D:/e30t10-086c6b0'
+$env:PYTHONUTF8=1
+powershell -NoProfile -ExecutionPolicy Bypass -File "$w/run.ps1" capture
+python -X utf8 src/test/e30/evaluate.py evaluate "$w/capture" | Set-Content -Encoding UTF8 "$w/baseline.json"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$w/run.ps1" final
+```
+
+Hai lệnh bên trong runner, với E30_CAPTURE trỏ đến thư mục riêng của từng lượt
+
+```powershell
+python src/test/e30/evaluate.py init $env:E30_CAPTURE
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain test --tests '*E30*Test' --tests '*WeeklyStrategyRendererTest' --tests '*ReasonFactsReaderTest' --tests '*ReasonFactsWriterTest' --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' --tests '*W10ReadSideEffectIntegrationTest'
+```
+
+Đánh giá và đối chứng sau capture, từ cùng thư mục backend
+
+```powershell
+$env:E30_CAPTURE="$w/final"
+Get-ChildItem "$w/final" -File | Get-FileHash | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content "$w/before.sha256" -Encoding ascii
+python -X utf8 src/test/e30/evaluate.py evaluate $env:E30_CAPTURE | Set-Content -Encoding utf8 "$w/report.json"
+python "$w/verify.py"
+python -m unittest discover -v -s src/test/e30
+python src/test/e30/check_history.py $env:E30_CAPTURE --summaries
+python src/test/e30/check_history.py $env:E30_CAPTURE --case-summaries
+python D:/e30t06/controls.py $env:E30_CAPTURE
+Get-ChildItem "$w/final" -File | Get-FileHash | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content "$w/after.sha256" -Encoding ascii
+if (Compare-Object (Get-Content "$w/before.sha256") (Get-Content "$w/after.sha256")) {throw 'capture changed'}
+Remove-Item Env:E30_CAPTURE
+$env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain checkstyleTest pmdTest --continue
+```
+
+- **PASS** 98 lượt Java trong 17 XML, 0 lỗi, 0 bỏ qua. Ba đối chứng trên lịch thật trong DB thử phát hiện M02 0/1 và M05 0/1 FAIL như dự kiến, M10 thiếu 1/1. Lịch giữ nguyên. Tập rỗng và thiếu strategy giữ NOT VERIFIED, phản ví dụ giữ FAIL. Đối chứng ngoài Q ghi nhận JDBC write, ORM update rồi rollback và HTTP loopback.
+- **PASS** 18 test Python. **PASS** 14 ca replay, mỗi ca xóa rồi làm sai bằng chứng trên bản sao (28 phép thử). **PASS** 7 đối chứng M05–M06 (4 NOT VERIFIED, 3 FAIL đúng dự kiến) và 11 đối chứng M07–M09 (6 NOT VERIFIED, 5 FAIL đúng dự kiến). **PASS** đối chiếu XML, JSONL, slot, nhãn legacy và SHA-256 trước/sau đối chứng cho cả 182 file.
+- **FAIL** kiểm tra tĩnh bổ sung. Checkstyle báo 4 lỗi ở E30Corpus (import) và E30ReadSideProbe (import, độ dài dòng). PMD báo 6 lỗi ở E30ManualHistoryIntegrationTest (literal), E30SummaryEvidence (độ phức tạp) và W10ReadSideEffectIntegrationTest (literal, độ phức tạp). Cả năm file giữ nguyên từ `086c6b0`. Không có lỗi được báo ở file test đã sửa. Xem `static.log` và `build/reports/{checkstyle,pmd}/test.xml`. Đây là lỗi còn mở trước gate hồi quy.
+- **NOT RUN** full regression gate, browser và bộ B theo phạm vi lượt này. Không đổi UX, policy, fixture hoặc rubric. Kết quả T10 không kết luận toàn bộ W10.
+
+## Lịch sử kiểm chứng
+
+Các trạng thái bên dưới áp dụng cho từng lượt tại thời điểm ghi nhận. Dùng [capture cuối T10](#t10-final) để tra kết quả E30 hiện tại. Giữ riêng kết quả cũ và các lần chạy lỗi để truy vết.
+
+### T08 chạy lại luồng chính · 25/12/2026
+
+- **PASS trong fixture được kiểm; T08 toàn bộ chưa xác nhận.** Từ gốc repo, với MySQL 8.4 cô lập `127.0.0.1:15391/w10_t08_test`, backend JAR gate trước ở `19391`, Vite source FE hiện tại ở `15392` và tài khoản mô phỏng, chạy `$env:NODE_PATH="$env:TEMP/edumate-playwright/node_modules"; node .tmp/w10-t08-rerun/run.cjs`. Exit 0, log `.tmp/w10-t08-rerun/run2.log`, kết quả `.tmp/w10-t08-rerun/evidence/result.json`; ảnh cùng thư mục. Script là bản sao runner trước, đổi thư mục output. Chrome headless 1366×900 và 375×900; đã xem ảnh Planner mobile.
+- Planner → giải thích → Apply → Calendar → giải thích PASS, response 200; Tab/Shift+Tab, Escape, trả focus và giữ thay đổi ghim chưa lưu PASS. Không prefetch explanation, mỗi lần mở được đo gửi một GET; chỉ có POST Apply trong các request ghi từ browser. Overflow ngang trang đo 0. Cùng logical ID qua revision 1→2 hiển thị text/factors khớp; hai đầu tuần khác mở thành công. Thiếu auth 401, session thiếu và chủ khác 404; retry được kiểm bằng một 500 tiêm rồi GET API thật 200.
+- **Lượt chuẩn bị FAIL trước nghiệp vụ:** backend đầu bị từ chối MySQL do mật khẩu fixture, đã sửa cấu hình; runner đầu fetch thất bại do backend chưa sẵn sàng, sau health UP chạy lại PASS. Không đo SQL/provider, không chạy thiết bị vật lý hoặc lặp toàn bộ fixture null/JSON sai. Backend dùng JAR gate trước, không phải build mới trong lượt này. Tiêu đề danh sách trên mobile xuống nhiều dòng; chưa có ngưỡng thiết kế riêng để kết luận lỗi. Các dịch vụ thử nghiệm đã tắt.
 
 <a id="t06-m07-m09"></a>
 ### T06 và M07–M09 · 27/12/2026 · focused
@@ -72,7 +170,7 @@ python check_history.py D:/e30m56/combined --case-summaries
 <a id="e30-t09"></a>
 ### E30 tổng hợp và T09 · 27/12/2026
 
-**T09 PASS trong fixture backend. E30 NOT VERIFIED.** Một capture mới từ nền `912cc21` cùng thay đổi test trong commit này. Lock 48 mục gồm 42 case corpus và 6 nhóm D6 bổ sung. Không thiếu case, không có artifact bị loại. 219 khóa owner/plan/revision/logical khác nhau, 89 quyết định gốc và 130 bản sao. Không cộng lượt đọc lại, đối chứng âm hoặc tuần rỗng vào S.
+**T09 PASS trong fixture backend. E30 NOT VERIFIED.** Một capture mới từ nền `912cc21` cùng thay đổi test tại `2c52b22`. Lock 48 mục gồm 42 case corpus và 6 nhóm D6 bổ sung. Không thiếu case, không có artifact bị loại. 219 khóa owner/plan/revision/logical khác nhau, 89 quyết định gốc và 130 bản sao. Không cộng lượt đọc lại, đối chứng âm hoặc tuần rỗng vào S.
 
 | Chỉ số | Kết quả | Phạm vi và giới hạn |
 | --- | --- | --- |
@@ -151,13 +249,13 @@ python src/test/e30/check_history.py D:/e30hist/final
 - **Giới hạn**. AI ở T03 dùng candidate fixture qua worker, không gọi provider ngoài. Audit ban đầu của T04 được gieo trực tiếp, T03 và F07 có xác nhận qua production. Chưa chạy tích Descartes của các nguồn với mọi nhánh F07 hoặc toàn bộ ma trận giả mạo âm T03–T04. **NOT RUN** toàn suite và 27 case khác của corpus trong lượt này. T02 native, T06 và T09 vẫn hiện trong báo cáo tập trung. Không suy PASS toàn bộ T01–T04, M01–M10 hay E30 từ các lượt trên.
 
 
-### T02 ? native fallback v? worker rescue ? 26/12/2026
+<a id="t02-native"></a>
+### T02 · Native fallback và worker rescue · 26/12/2026
 
-- **PASS hai fixture b?t bu?c; E30 t?ng th? NOT VERIFIED.** T? g?c repo ch?y `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/w10-e30-native-final-run.ps1`. Script kh?i t?o MySQL 8.4 c? l?p `127.0.0.1:15532/app_test`, UTC, ch?y `evaluate.py init` tr??c capture, r?i t? `BE/EduMate/EduMate` ch?y `./gradlew.bat --no-daemon --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=256m' --project-cache-dir D:/CodeLearning/NoteRepo/.tmp/w10-e30-native-final-20261226/cache --init-script D:/CodeLearning/NoteRepo/.tmp/w10-e30-native-final-20261226/build.init.gradle test --tests '*E30StrategyMatrixIntegrationTest.nativeFailureFallbackAndRescue' checkstyleTest --console=plain`. **2 test PASS, 0 failure/error/skipped; Checkstyle PASS**. Log, XML, manifest, capture v? k?t qu? ? `.tmp/w10-e30-native-final-20261226/`; server ?? t?t.
-- SINGLE_AGENT th?t g?i provider HTTP loopback: l?i ngay d?n ??n FALLBACK/RULE_BASED; l??t kia g?i `validate_plan`, nh?n `VALIDATED` v? candidateRef, sau ?? provider l?i, worker xu?t candidate v?i PARTIAL/AI. C? hai qua worker, persistence v? explanation GET; assertion ??i chi?u receipt, terminal strategy/outcome/termination, provenance, ReasonFacts, ID, th?i ?i?m, deadline, factor, text v? summary v?i fixture ho?c allocation v?t l?. Hai allocation ??p ?ng ?? 120 ph?t demand; PARTIAL ? ??y l? worker rescue sau l?i provider, kh?ng ph?i k?t qu? thi?u capacity. C?c chi?n l??c kh?ng b? double v? kh?ng ??i orchestration policy.
-- Capture c? 4 canonical reads, `invalid=[]`; M01?M04 m?i metric 4/4, M06 16/16, M05 0/0 (kh?ng c? c?p copy). C?n 27 case kh?c kh?ng ch?y trong l??t t?p trung, n?n c?c metric t?ng h?p NOT VERIFIED. Hai case native ???c ??ng k? tr??c capture; evaluator ch? b? gap T02 khi c? hai artifact ??y ?? v? quan s?t li?n quan ??t. C?c gap kh?c v?n m?. L??t ??u `.tmp/w10-e30-native-20261226/` c? 2 test PASS nh?ng **Checkstyle FAIL** m?t d?ng qu? d?i; ?? s?a v? ch?y l?i nh? tr?n.
-- **PASS Python:** `& 'D:/DoAn/agent-tools-skills-lab/.venv/Scripts/python.exe' -m unittest discover -s BE/EduMate/EduMate/src/test/e30 -v`: 10/10 PASS, g?m ki?m tra thi?u m?t case ho?c c? ph?n v? d? v?n gi? T02 m?. `git diff --check` PASS. Kh?ng ch?y l?i to?n b? corpus ho?c to?n b? backend gate.
-
+- **PASS hai fixture bắt buộc. E30 tổng thể NOT VERIFIED ở lượt này.** Từ gốc repo chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/w10-e30-native-final-run.ps1`. Script khởi tạo MySQL 8.4 cô lập `127.0.0.1:15532/app_test`, UTC, chạy `evaluate.py init` trước capture. Từ `BE/EduMate/EduMate` chạy `./gradlew.bat --no-daemon --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=256m' --project-cache-dir D:/CodeLearning/NoteRepo/.tmp/w10-e30-native-final-20261226/cache --init-script D:/CodeLearning/NoteRepo/.tmp/w10-e30-native-final-20261226/build.init.gradle test --tests '*E30StrategyMatrixIntegrationTest.nativeFailureFallbackAndRescue' checkstyleTest --console=plain`. **2 test PASS, 0 lỗi, 0 bỏ qua. Checkstyle PASS.** Log, XML, manifest, capture và kết quả ở `.tmp/w10-e30-native-final-20261226/`. Server đã tắt.
+- SINGLE_AGENT thật gọi provider HTTP loopback. Lỗi ngay dẫn đến FALLBACK/RULE_BASED. Ở lượt kia, strategy gọi `validate_plan`, nhận `VALIDATED` và candidateRef, sau đó provider lỗi. Worker xuất candidate với PARTIAL/AI. Cả hai qua worker, persistence và GET giải thích. Test đối chiếu receipt, strategy, outcome, termination, provenance, ReasonFacts, ID, thời điểm, deadline, factor, text và summary với fixture hoặc allocation vật lý. Hai allocation đáp ứng đủ 120 phút. PARTIAL ở đây là worker rescue sau lỗi provider. Không dùng strategy double hay đổi orchestration policy.
+- Capture có 4 lượt đọc chuẩn, `invalid=[]`, M01–M04 mỗi metric 4/4, M06 16/16, M05 N/A (0/0 cặp). Còn 27 case khác chưa chạy trong lượt này. Hai case native được đăng ký trước capture. Evaluator chỉ bỏ gap T02 khi cả hai artifact đầy đủ và các quan sát liên quan đạt. Lượt đầu `.tmp/w10-e30-native-20261226/` có 2 test PASS nhưng **Checkstyle FAIL** một dòng quá dài. Đã sửa và chạy lại như trên.
+- **PASS** 10/10 test Python với `& 'D:/DoAn/agent-tools-skills-lab/.venv/Scripts/python.exe' -m unittest discover -s BE/EduMate/EduMate/src/test/e30 -v`, gồm kiểm tra thiếu một case hoặc có phản ví dụ vẫn giữ T02 mở. `git diff --check` PASS. Toàn bộ corpus và backend gate **NOT RUN** trong lượt này.
 
 ### T10 · E30 replay và bộ chấm · 26/12/2026
 
@@ -274,9 +372,9 @@ foreach ($col in 3,4) {
 | T06 side effects và scope | PASS từng phần | Test `W10ReadSideEffectIntegrationTest` chạy với MySQL 8.4 riêng `127.0.0.1:13348/app_test`, UTC, worker/trace tắt. Lệnh và số đếm tại đoạn bên dưới. Tập đo gồm GET revision 10 và GET explanation 11; 8 request âm bảo mật đúng status và `data:null`, không chứa marker dữ kiện; quan sát 0 SQL ghi và 0 tương tác provider cùng ba strategy spy trên 21 request. Đối chứng ghi JDBC bên ngoài tập đo được phát hiện. Đây không chứng minh mọi ca T06 hoặc toàn bộ M07–M09. |
 | T09 số truy vấn | PASS từng phần | Cùng test và general log: GET cùng revision với 2 rồi 10 phiên đều quan sát 7 SELECT, gồm filter. Tám dòng thêm vào là legacy đủ căn cứ, được seed ngoài request. Không kết luận cho mọi loại facts, số phiên hoặc nội dung summary; kiểm tra T09 còn lại chưa đủ. |
 | Backend T01–T05, phần còn lại T09, T12 tại thời điểm cũ | NOT RUN khi đó | Gate cuối đã chạy như trên; không suy đủ từng kịch bản từ browser hoặc từ số test tổng. |
-| T10 E30 | NOT VERIFIED | Replay trước gate UTC trên 20 tổ hợp strategy/mode/outcome có 50 lượt đọc allocation (30 mới, 20 bản sao); oracle đối chiếu 50/50, thêm một mẫu manual và kiểm copy history. Lệnh và giới hạn bên dưới. Chưa đủ toàn bộ corpus/chỉ số, không kết luận đạt E30. |
+| T10 E30 trước gate UTC | NOT VERIFIED khi đó | Replay trước gate UTC trên 20 tổ hợp strategy/mode/outcome có 50 lượt đọc allocation (30 mới, 20 bản sao); oracle đối chiếu 50/50, thêm một mẫu manual và kiểm copy history. Lệnh và giới hạn bên dưới. Chưa đủ toàn bộ corpus/chỉ số, không kết luận đạt E30. |
 | T11 người đọc, M11 | COMPLETED_WITH_LIMITATIONS (27/12/2026) | [Kết quả và giới hạn](t11/ket-qua.md). Chỉ một người độc lập. Không suy PASS cho AC04 hoặc AC08. |
-| M01–M10 | NOT VERIFIED toàn bộ | Các lát cắt từng phần trong report không thay thế corpus, mẫu và gate bắt buộc của từng chỉ số. |
+| M01–M10 trước gate UTC | NOT VERIFIED khi đó | Các lát cắt từng phần trong report không thay thế corpus, mẫu và gate bắt buộc của từng chỉ số. |
 
 **Gate backend UTC lịch sử: FAIL**, theo handoff điều phối: 665 test, 9 failure, 14 skipped. Gate cuối đã chạy lại như trên. Không coi gate lịch sử hoặc kết quả browser trước gate là xác nhận toàn bộ backend.
 

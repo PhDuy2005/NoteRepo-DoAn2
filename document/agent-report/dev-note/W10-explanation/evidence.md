@@ -2,16 +2,28 @@
 
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
-- **E30 tổng hợp · 27/12/2026.** [Kết quả và lệnh](test-plan-report.md#e30-t09) dùng một lock mới tại `D:/e30t09/capture/corpus-lock.json`. [Oracle D6](../../../../BE/EduMate/EduMate/src/test/e30/summary_evidence.py) so từng giá trị, khóa revision và số truy vấn. [Replay](../../../../BE/EduMate/EduMate/src/test/e30/check_history.py) xóa hoặc sửa từng quan sát trên bản sao tạm. [Phiếu đọc bộ B](t11/phieu-doc-mu-b.md) và [mapping riêng cho owner](t11/mapping-rieng-b.md) tách khỏi [điểm bộ cũ](t11/ket-qua.md).
+<a id="t10-final"></a>
+## T10 · Capture cuối ngày 27/12/2026
+
+**PASS M01–M09.** [Báo cáo và lệnh](test-plan-report.md#t10-final) · [Lock 48 mục](e30/corpus-lock.json) · [JSON evaluator](e30/report.json). Bản JSON trong repo giữ nguyên dữ liệu, dùng UTF-8 không BOM và LF. Nhãn M10 do evaluator gán cố định. Số liệu 85 lượt legacy đã được đối chiếu với manifest và kết quả từng slot.
+
+- Mã nguồn nền `086c6b0` cùng [thay đổi đo GET T04/F07](detail-design.md) trong commit kết quả. Thư mục cục bộ `D:/e30t10-086c6b0/`. Hai server MySQL 8.4.9 độc lập đã dừng. Lượt đầu dùng cổng 57941, các file `capture/`, `baseline.json`, `baseline-xml/`, `run.log` chỉ để đối chiếu.
+- Lượt tính điểm dùng `127.0.0.1:50780/app_test`, UUID `4497dee8-0182-11f2-b0f6-5af9243492c6`. General log tắt và trống trước đo. Xem `final.log`, `build/test-results/test/`, `final/`, `report.json` và `verify.log`. SHA-256 của lock cục bộ (CRLF) tạo trước capture là `F1ABEBD7463C18D3191158EDE8726FD36922C44C175B065EDE4ED516A3E6492B`. Git chuẩn hóa sang LF, SHA-256 của bản trong commit là `DA931ED23FB24266B09143E6AA800EC658E9CBF3710FCD344DB0128769807353`. Đã so khớp từng byte sau chuẩn hóa.
+- [Bộ chấm](../../../../BE/EduMate/EduMate/src/test/e30/evaluate.py) kiểm manifest, khóa đọc, cặp và bằng chứng theo case. [Phép đo GET](../../../../BE/EduMate/EduMate/src/test/e30/side_effects.py) đọc `final/side-effects.jsonl`, SHA-256 `40CFA3770F38A17D247BB8836D99442CA2FD638C28210366D6F17A6519599AF1`. Danh sách hash của 182 file trong `before.sha256` và `after.sha256` giống nhau.
+- Log test và đối chứng gồm `python.log`, `history.log`, `summaries.log`, `controls.log`. Kiểm tra tĩnh **FAIL**, xem `static.log`. Full regression gate **NOT RUN**. Runner, log, XML và capture thô nằm cục bộ.
+
+## Bằng chứng các lượt trước
+
+- **Capture T09 trước T10 · 27/12/2026.** [Kết quả và lệnh](test-plan-report.md#e30-t09) dùng một lock mới tại `D:/e30t09/capture/corpus-lock.json`. [Oracle D6](../../../../BE/EduMate/EduMate/src/test/e30/summary_evidence.py) so từng giá trị, khóa revision và số truy vấn. [Replay](../../../../BE/EduMate/EduMate/src/test/e30/check_history.py) xóa hoặc sửa từng quan sát trên bản sao tạm. [Phiếu đọc bộ B](t11/phieu-doc-mu-b.md) và [mapping riêng cho owner](t11/mapping-rieng-b.md) tách khỏi [điểm bộ cũ](t11/ket-qua.md).
 - **E30 lịch sử · 26/12/2026.** [Báo cáo F08, T03, T04](test-plan-report.md#e30-history) ghi các lượt tập trung trên MySQL cô lập. [Manifest Java](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/E30CorpusManifest.java) và [bộ chấm](../../../../BE/EduMate/EduMate/src/test/e30/evaluate.py) khóa case và slot trước khi đọc. Ba gap chỉ được bỏ khỏi báo cáo của capture có đủ bằng chứng tương ứng. [Đối chứng](../../../../BE/EduMate/EduMate/src/test/e30/check_history.py) dùng bản sao tạm để kiểm trường hợp thiếu và sai dữ liệu.
 - **Đã quan sát:** Chrome headless với dữ liệu sinh viên và công việc mô phỏng trên API thật. Backend snapshot W10 tại loopback `18281`, Vite tại `15181`, MySQL container `edumate-w10-browser-db` tại `13341/edumate_w10_browser`; không dùng container W9.
 - **Artifact cục bộ:** `%TEMP%/w10-browser.cjs`, `%TEMP%/w10-browser-evidence/result.json` và ảnh cùng thư mục. Không lưu token hoặc mật khẩu trong artifact kết quả. Đây là file tạm cục bộ, không phải artifact đã phát hành.
 - **Giới hạn:** Browser Network ghi nhận request từ trang; phép đo này không chứng minh không ghi DB hay không gọi provider. Hai tuần trong fixture có hai plan/revision; không suy ra đã kiểm mọi dạng lịch sử hoặc cả hai đầu tuần.
-- **Bằng chứng kiểm thử:** Gate backend cuối PASS trên MySQL portable cô lập sau lượt Docker bị chặn; T06/T09, T08 và migration có lệnh, trạng thái và giới hạn tại [Test Report](test-plan-report.md). Kết quả portable không xác nhận Docker đã hồi phục. Artifact browser cuối `%TEMP%/w10-browser-extra-evidence/result.json`, Vite `15182`.
+- **Bằng chứng kiểm thử:** Gate backend ngày 25/12 PASS trên MySQL portable cô lập sau lượt Docker bị chặn; T06/T09, T08 và migration có lệnh, trạng thái và giới hạn tại [Test Report](test-plan-report.md). Kết quả portable không xác nhận Docker đã hồi phục. Artifact browser cuối `%TEMP%/w10-browser-extra-evidence/result.json`, Vite `15182`.
 - **Review độc lập, phạm vi hẹp:** Không phát hiện blocker cụ thể trong phần code được rà về D2.1 manual/archive, zone gốc, DST, legacy và điều kiện bằng chứng. Các truy vấn trong planning được rà đi qua repository interface. Đây là review tĩnh, không chạy Gradle hoặc browser và không xác nhận toàn bộ E30 hay AC.
-- **Chờ:** E30 toàn corpus, các phần ngoài review độc lập phạm vi hẹp; chưa đánh dấu toàn bộ acceptance đạt.
+- **Còn mở ngoài T10** gồm các phần chưa review độc lập và hồi quy toàn bộ. Xem [trạng thái AC](acceptance-criteria.md).
 
-## Manifest phạm vi bằng chứng E30 · 25/12/2026
+## Lịch sử các mẫu E30 · 25/12/2026
 
 Đây là chỉ mục các lát cắt đã chạy, **không phải** danh sách corpus thống nhất được khóa trước khi chạy. Đơn vị và kết quả chi tiết theo [Test Report](test-plan-report.md) và [định nghĩa T10/T11](../../dev-plan/W10-explanation/test-plan-report.md); không cộng các mẫu ở các hàng thành một mẫu chung. Các ID owner/plan/revision/logical được test tạo động theo từng lần chạy; chưa có bảng khóa D1 và manifest ID cố định cho toàn corpus, nên **UNKNOWN** khi cần ghép liên lượt hoặc đếm quyết định gốc duy nhất toàn cục.
 
@@ -26,9 +38,8 @@
 | Đối chứng âm: [test đối chứng](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/E30CopyHistoryIntegrationTest.java), [rubric](../../dev-plan/W10-explanation/test-plan-report.md) | M02 0/1, M05 0/1 và M10 thiếu 1/1 là ba fixture cố ý làm hỏng, báo riêng, **không** tính vào corpus chính; N được xác định từ đường GENERATE độc lập với facts. |
 | T11 · [Phiếu đọc mù](t11/phieu-doc-mu.md) và [mapping riêng cho owner](t11/mapping-rieng.md) | **COMPLETED_WITH_LIMITATIONS** · [Bản chép, SHA-256 nguồn và M11](t11/ket-qua.md). Hai phiếu, một người độc lập. Chưa đủ bằng chứng về native fallback/rescue và các dạng tóm tắt trong bộ đọc. |
 
-Các invocation kế thừa, retry và chạy lại không tạo fixture độc lập mới; không cộng số test của các gate thành mẫu E30. T10 còn thiếu manifest khóa trước có đầy đủ S/N/L, đối chiếu toàn bộ writer/strategy/outcome và chuỗi lịch sử, cùng scorer/bằng chứng đầy đủ cho M01–M10, gồm mệnh đề top/tie, manual và legacy. Các phạm vi **UNKNOWN** hoặc chưa chạy giữ E30 tổng thể **NOT VERIFIED**, không suy PASS từ các hàng trên.
+Các lượt kế thừa, retry và chạy lại không tạo fixture độc lập mới. Ngày 25/12 chưa có manifest đầy đủ để gộp các hàng trên. [Capture cuối T10](test-plan-report.md#t10-final) dùng lock riêng.
 
+### T02 · Native fallback và worker rescue · 26/12/2026
 
-### T02 native worker evidence ? 26/12/2026
-
-Hai fixture native fallback v? worker PARTIAL rescue ?? ???c ki?m tra qua persistence v? explanation GET; k?t qu?, l?nh, gi?i h?n corpus v? ???ng d?n capture ? [Test Report T02](test-plan-report.md#t02--native-fallback-v?-worker-rescue--26122026). C?c metric E30 t?ng th? v?n NOT VERIFIED.
+Hai fixture native fallback và PARTIAL rescue đi qua persistence và GET giải thích. Xem [báo cáo T02](test-plan-report.md#t02-native) để tra lệnh, phạm vi và đường dẫn capture.

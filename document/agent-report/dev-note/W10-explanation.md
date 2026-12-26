@@ -1,6 +1,10 @@
 # W10 · Ghi nhận triển khai giải thích xếp lịch
 
-**IN PROGRESS · 27/12/2026.** Owner đã cho phép triển khai W10 trong phiên làm việc ngày 25/12/2026. Thiết kế và phạm vi nằm tại [plan W10](../dev-plan/W10-explanation.md); việc cho phép triển khai không sửa yêu cầu đã duyệt. Gate backend cuối PASS 692 test trên MySQL portable cô lập sau khi lượt Docker bị chặn. Đã chạy [E30 tổng hợp](W10-explanation/test-plan-report.md#e30-t09) với 219 lượt đọc chuẩn. T09 đạt trong phạm vi fixture, [M05 và M06 PASS trên evidence ghép](W10-explanation/test-plan-report.md#m05-m06). [M07–M09 PASS trong capture T06 focused](W10-explanation/test-plan-report.md#t06-m07-m09). M10 giữ trạng thái cũ. [Phiếu T11 bộ B](W10-explanation/t11/phieu-doc-mu-b.md) chưa chấm. [T11 · Đánh giá người đọc](W10-explanation/t11/ket-qua.md) đã đóng ngày 27/12/2026 với trạng thái **COMPLETED_WITH_LIMITATIONS** (một người nội bộ, một người độc lập). Các kết quả khác được ghi theo phạm vi đã kiểm chứng.
+**W10 IN PROGRESS · 27/12/2026.** Owner cho phép triển khai ngày 25/12/2026. Phạm vi và thiết kế theo [plan W10](../dev-plan/W10-explanation.md). Các yêu cầu đã duyệt giữ nguyên.
+
+- **[T10 PASS](W10-explanation/test-plan-report.md#t10-final)** trên một capture mới. M01–M09 PASS với 219 lượt đọc chuẩn, 130 cặp lịch sử, 499 mệnh đề và 413 GET chính. M10 chỉ báo cáo, 62/85 legacy thiếu bằng chứng, 23/85 có căn cứ và 0 lỗi khác. [Kết quả evaluator](W10-explanation/e30/report.json) giữ nhãn cố định NOT VERIFIED cho M10.
+- **[T11 COMPLETED_WITH_LIMITATIONS](W10-explanation/t11/ket-qua.md)** theo quyết định owner. Một người nội bộ và một người độc lập. Giữ điểm M11 đã chốt. Bộ B không chạy.
+- **Kiểm tra tĩnh FAIL** với 4 lỗi Checkstyle và 6 lỗi PMD có sẵn. Full regression gate **NOT RUN** trong lượt T10. Kết quả 692 test backend ngày 25/12 chỉ áp dụng cho bản đã kiểm khi đó. W10 chưa nghiệm thu toàn bộ.
 
 | Tài liệu | Nội dung |
 | --- | --- |

@@ -21,13 +21,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
@@ -113,7 +117,14 @@ class PlanningWorkerRaceIntegrationTest {
     @Autowired PlanningRunRepository repository;
     @Autowired com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository plans;
     @Autowired StudentProfileRepository profiles;
-    @Autowired PlanningProvider provider;
+    @MockitoSpyBean PlanningProvider provider;
+    @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.WorkflowPlanningStrategy workflowSpy;
+    @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.SingleAgentPlanningStrategy singleSpy;
+    @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategy multiSpy;
+    @Autowired org.springframework.core.env.Environment environment;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
+    @Autowired E30ReadSideProbe.Witness witness;
+    private E30ReadSideProbe readProbe;
     @Autowired TransactionTemplate tx;
     @Autowired com.uit.se.doan2.edumate.availability.service.AvailabilityService availability;
     @Autowired com.uit.se.doan2.edumate.planning.service.ManualSessionService manualSessions;
@@ -129,6 +140,26 @@ class PlanningWorkerRaceIntegrationTest {
         registry.add("app.jwt.secret-base64", () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("BOOTSTRAP_ADMIN_USERNAME", () -> "planning_test_admin_disabled");
         registry.add("BOOTSTRAP_ADMIN_PASSWORD", () -> "planning-test-password-123");
+    }
+
+    // Inherited tests can reuse the Spring context after this class has finished.
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ReadAuditConfiguration {
+        @Bean(destroyMethod = "stop")
+        E30ReadSideProbe.Witness readWitness() {
+            return new E30ReadSideProbe.Witness();
+        }
+
+        @Bean
+        DynamicPropertyRegistrar readEndpoint(E30ReadSideProbe.Witness witness) {
+            return witness::register;
+        }
+    }
+
+    @BeforeEach
+    void setupReadProbe() {
+        readProbe = new E30ReadSideProbe(e30Mvc, jdbc, environment, entityManagerFactory,
+                "true".equals(System.getenv("W10_READ_AUDIT")), witness, provider, workflowSpy, singleSpy, multiSpy);
     }
 
     @BeforeEach
@@ -1060,11 +1091,9 @@ class PlanningWorkerRaceIntegrationTest {
                         new com.uit.se.doan2.edumate.security.CurrentUser(owner, "simulated", 0), null,
                         java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
                                 "ROLE_USER"))));
-        var response = e30Mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+        var response = readProbe.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
                 "/api/v1/plans/{plan}/revisions/{revision}/sessions/{logical}/explanation",
-                plan, revision, logical).with(auth))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(status))
-                .andReturn();
+                plan, revision, logical).with(auth), status, E30ReadSideProbe.Endpoint.EXPLANATION);
         return e30Mapper.readTree(response.getResponse().getContentAsString()).path("data");
     }
 
