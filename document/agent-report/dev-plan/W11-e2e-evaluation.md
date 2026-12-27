@@ -1,6 +1,6 @@
 # W11 · Hành trình người dùng và đánh giá so sánh
 
-**APPROVED · Owner duyệt kế hoạch W11 ngày 27/12/2026.** [W11-PLAN và W11-01–03 đã duyệt](W11-e2e-evaluation/minor-adr.md). Model cụ thể, cap tài nguyên và trần chi phí còn mở. Triển khai và chạy live chờ chỉ đạo riêng. Kiểm thử W11 **NOT RUN**, Gate D **NOT VERIFIED**.
+**APPROVED · Owner duyệt kế hoạch W11 ngày 27/12/2026.** [W11-PLAN và W11-01–03 đã duyệt](W11-e2e-evaluation/minor-adr.md). Model cụ thể, cap tài nguyên và trần chi phí còn mở. Owner cho phép T00–T01 offline và [R01](W11-e2e-evaluation/minor-adr.md). Xem [trạng thái kiểm thử và giới hạn](../dev-note/W11-e2e-evaluation.md). Các bước tiếp theo chờ chỉ đạo riêng.
 
 Theo [roadmap W11](../../approved-application-docs/system-design/06-implementation-roadmap.md), cần trả lời hai câu hỏi riêng. Người dùng có hoàn tất một tuần học đúng quy tắc và đạt các NFR không? Với cùng đầu vào và ngân sách, mỗi cách lập lịch cho kết quả gì, mất bao lâu và có thực sự chạy đúng kiến trúc đã yêu cầu không?
 

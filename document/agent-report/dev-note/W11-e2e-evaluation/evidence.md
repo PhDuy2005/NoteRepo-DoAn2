@@ -1,0 +1,13 @@
+# Evidence · Kiểm kê tại 19377bd
+
+[Chỉ mục](../W11-e2e-evaluation.md) · [Roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md) · [Artifact của Phase 1](test-plan-report.md)
+
+Các SHA ghi rõ mốc tài liệu khi thiếu SHA chạy. Kiểm kê từ note trong Git, chưa chứng minh tương đương dữ liệu, môi trường và source ở W11. Không tìm thấy xác nhận owner cho toàn bộ từng gate trong các nguồn này.
+
+| Gate | Bằng chứng lịch sử | Khoảng trống và kết luận |
+|---|---|---|
+| A | Auth sửa tại `5e73232`. Mốc index [W1](../W1-student-profile.md) `b288763`, [W2](../W2-availability.md) `2f76fef`, [W3](../W3-courses.md) `6f74a36`, [W4](../W4-tasks/test-plan-report.md) `74be5b2`. W4 từng kiểm task, browser f1c8e9a3 và MySQL 8.0.45, 142 backend gồm một upgrade skip đã chạy riêng. | W0 thiếu đối chiếu runtime hiện hành. W1/W2 chờ acceptance trong note, W4 có thay đổi sau gate và lượt thiếu MySQL. Chưa tái kiểm owner scoping xuyên W0–4. **NOT VERIFIED**. |
+| B v2 | [W6](../W6-generation/acceptance-criteria.md) và [W6.5](../W6.5-initial-evaluation.md), preflight `5b9d8b4`, index `56e968f`. OpenAI-compatible trên một fixture, Single Agent 3/3, pilot Planner cap 6 và các cohort 10 lượt. | [F01](../W6.5-initial-evaluation/test-plan-report.md#f01) thiếu live matrix, topology Critic và browser. Chưa có tương đương policy, cả hai họ provider, full E2E và acceptance. **NOT VERIFIED**. |
+| C | Mốc index [W7](../W7-manual-edit.md) và [W8](../W8-progress.md) `539bf8c` về sửa phiên, pin và actual. [W9](../W9-replan/test-plan-report.md) `dc684b1` có V14→15 trên MySQL 8.4.13, dữ liệu hai run cùng lane. [W10](../W10-explanation.md) `393a65a` có 781/794 backend, 219 lượt đọc chuẩn và 130 cặp lịch sử. | W9 chưa quan sát EMPTY_DRAFT qua luồng thường. E12 là Generate. W10 chờ review cuối, M10 NOT VERIFIED, T11 COMPLETED_WITH_LIMITATIONS với một người nội bộ, một độc lập, chưa chạy bộ B. **NOT VERIFIED**. |
+
+[13 skip ở W10](../W10-explanation/test-plan-report.md) gồm 6 ca provider (MultiAgentNativeCanary 1, PlanningNativeToolCanary 3, PlanningProviderCorpus 1, PlanningProvider 1), 6 upgrade W4–9 cần schema trống và W9LegacyReplay cần opt-in riêng. Chúng nằm ngoài lượt chạy Phase 1, không cộng vào kết quả XML hiện tại.

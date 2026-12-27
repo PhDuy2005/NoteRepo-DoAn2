@@ -55,8 +55,9 @@ class MultiAgentExecutorRejectionTest {
         }
     }
 
-    @Test
-    void rejectedChildBeforeStartRollsBackBudgetAndAppSlot(@TempDir Path directory) throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void rejectedChildBeforeStartRollsBackBudgetAndAppSlot(boolean serial, @TempDir Path directory) throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var turns = new AtomicInteger();
         var busyReplies = new AtomicInteger();
@@ -80,6 +81,7 @@ class MultiAgentExecutorRejectionTest {
                 + server.getAddress().getPort() + "/v1", MODEL, "fixture-secret");
         var strategy = new MultiAgentPlanningStrategy(provider,
                 new TraceRecorder(false, directory.toString(), Duration.ofDays(1)));
+        W11Executor.configure(strategy, serial);
         try (var executor = (ExecutorService) ReflectionTestUtils.getField(strategy, "children")) {
             assertThat(executor).isNotNull();
             executor.shutdown();

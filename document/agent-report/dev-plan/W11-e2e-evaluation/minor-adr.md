@@ -21,4 +21,8 @@ Nguồn chung cho ba quyết định dưới đây là chỉ đạo của owner 
 | W11-02 · APPROVED · A | Match cả tài nguyên và thời gian hay chỉ thời gian? | Dùng chung trần model calls, tổng token và deadline cho E1–E4. T00 kiểm khả năng cưỡng chế và đối soát. Thiếu bằng chứng thì matched budget vẫn NOT VERIFIED. |
 | W11-03 · APPROVED · A | Chạy benchmark đầy đủ theo từng nhóm hay cùng lúc cả hai họ provider? | Canary cả OpenAI-compatible và Ollama. Chạy đủ ma trận trước cho một nhóm đạt capability. Báo riêng trạng thái từng họ, không ngoại suy kết quả hoặc tự mở rộng sang nhóm thứ hai. |
 
+## R01 · APPROVED
+
+Owner, yêu cầu W11 Phase 1 ngày 27/12/2026. Phạm vi PERF-01 là cả 30 click hay chỉ bốn strategy product? Chọn 12 click product E0/E1/E2/E4. Giữ 3 E3 product và 15 matched trong nhóm experimental riêng. Cả 30 vẫn bắt buộc cho so sánh. Xem [AC07](acceptance-criteria.md) và [T05/T07](test-plan-report.md).
+
 **Còn mở trước khi chạy live, kể cả canary T06.** Owner cần chốt model cụ thể, cap tài nguyên (gồm số lần gọi và tổng token) và trần chi phí. Phê duyệt thiết kế không cấp quyền thực thi hay chi tiêu.

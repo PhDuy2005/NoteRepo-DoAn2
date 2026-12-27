@@ -1,6 +1,6 @@
 # Evidence · Mốc đối chiếu trước W11
 
-[Chỉ mục W11](../W11-e2e-evaluation.md)
+[Chỉ mục W11](../W11-e2e-evaluation.md) · [Kết quả đối chiếu T00–T01](../../dev-note/W11-e2e-evaluation/test-plan-report.md)
 
 Kiểm tra tĩnh trên main tại `a6098ee` ngày 27/12/2026. Các liên kết sau dùng để thiết kế phép đo. Khi bắt đầu triển khai phải khóa lại SHA và xác nhận trạng thái từng gate.
 

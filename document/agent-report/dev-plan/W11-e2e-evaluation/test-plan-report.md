@@ -17,7 +17,7 @@ Theo [chiến lược đánh giá](../../../approved-application-docs/system-des
 | T04 | Trình duyệt với backend và MySQL thật. Tạo hồ sơ, lịch lớp và việc làm, môn, task → Generate → xem draft, cảnh báo, lý do → Apply → chỉnh và pin → check-in → Replan → xem diff → Apply → reload. | Chụp UI, API và trạng thái persisted trước/sau. E30 đọc lý do cũ và mới sau sửa tay hoặc đổi sở thích, so từng claim với facts đúng revision. Thêm nhánh pin xung đột và bỏ draft, Active giữ nguyên. |
 | T05 | Đo theo bảng NFR bên dưới, tách tải lạnh, warm-up và mẫu chính. | Ghi thiết bị, browser, mạng, cấu hình, cỡ mẫu thực và từng lần lỗi. Không dùng thời gian automation làm thời gian sinh viên. |
 | T06 | Offline trước, sau opt-in chạy canary riêng OpenAI-compatible và Ollama cho tool round trip, malformed arguments, concurrency, timeout/cancel. | Kiểm từng capability qua request/response đã lọc. Skip hoặc chưa quan sát được là NOT VERIFIED. Lỗi quan sát được ghi FAIL. Chạy đủ T07 live cho một nhóm đạt capability trước, giữ báo cáo riêng cho cả hai họ. |
-| T07 | Chạy [ma trận E0–E4](detail-design.md) offline rồi live khi được phép. Khóa 3 lượt mỗi ô, gồm 30 click C12 normal trên browser thật mỗi nhóm. | Đối soát timeline, publication, trần chung model calls, tổng token và deadline của matched, tách riêng product. Tính lại metric từ artifact đã lọc. Báo cặp thiếu, lỗi, overlap, quota, chi phí và giới hạn. |
+| T07 | Chạy [ma trận E0–E4](detail-design.md) offline rồi live khi được phép. Khóa 3 lượt mỗi ô, gồm 30 click C12 normal trên browser thật mỗi nhóm. Theo [R01](minor-adr.md), tách 12 product NFR (3 × E0/E1/E2/E4 product) và 18 experimental (3 E3 product + 15 matched). | Đối soát timeline, publication, trần chung model calls, tổng token và deadline của matched, tách riêng product. Tính lại metric từ artifact đã lọc. Báo cặp thiếu, lỗi, overlap, quota, chi phí và giới hạn. |
 | T08 | Demo local giữ FE/BE/DB chạy, ngắt provider bằng cấu hình test trước khi có candidate, Generate với fixture đủ slot. | UI thông báo nguồn dự phòng, oracle xác nhận draft W5, Active chỉ đổi sau Apply, reload giữ kết quả. Thử thêm fallback không hợp lệ phải dừng an toàn. Khôi phục cấu hình sau demo. |
 | T09 | Chạy tích hợp bổ sung và hồi quy trên SHA cuối. Đối chiếu [AC01–08](acceptance-criteria.md), lập ma trận bằng chứng và khuyến nghị về WORKFLOW. | Ghi gate riêng, lý do từng thiếu sót, ảnh hưởng sửa lỗi đến kết quả cũ. Không tự đổi cấu hình mặc định. |
 
@@ -29,7 +29,7 @@ Theo [chiến lược đánh giá](../../../approved-application-docs/system-des
 |---|---|---|
 | USAB-01 | Giữ mục tiêu dưới 5 phút từ khi sinh viên có sẵn đầu vào yêu cầu lập lịch đến khi Apply được xác nhận. Theo [quyết định của owner](minor-adr.md), W11 không tổ chức đo với sinh viên. Nếu thiếu bằng chứng trực tiếp, ghi NOT VERIFIED. | T04–05 |
 | USAB-02 | Quan sát weekly time-grid phân biệt màu lớp, việc làm, session, trạng thái xử lý và kết quả. | T04–05 |
-| PERF-01 | [C12 normal](detail-design.md) Generate 10 môn/25 task. Đo click→render đúng run/revision và acceptedAt→terminal riêng, kiểm queue, SSE/polling và giới hạn 55/60s. Áp dụng [AC07](acceptance-criteria.md) cho mọi lượt bắt buộc. | T02/05/07 |
+| PERF-01 | [C12 normal](detail-design.md) Generate 10 môn/25 task. Đo click→render đúng run/revision và acceptedAt→terminal riêng, kiểm queue, SSE/polling và giới hạn 55/60s. Áp dụng [AC07](acceptance-criteria.md) cho 12 lượt product NFR. Báo 18 lượt experimental riêng, không thay thế hoặc làm thay đổi kết luận PERF-01. | T02/05/07 |
 | PERF-02 | Từng click check-in hoàn thành hoặc cập nhật tiến độ đến xác nhận hiển thị dưới 500ms, không dừng ở optimistic update. | T04–05 |
 | REL-01 | Đóng/mở lại, reload, race và restart giữ đúng plan, progress, không nhân đôi. | T02–04/09 |
 | AI-01 | 100% draft đúng hard rules, 0 publish sai, ngoại lệ manual có audit. | T01–03/07 |
@@ -74,4 +74,4 @@ Các lệnh trên chỉ là hồi quy nền. T00 phải ghi riêng lệnh runner
 
 ## Test Report
 
-**NOT RUN · Kế hoạch đã duyệt, chưa triển khai.** Chưa có dev-note W11. Khi có kết quả, ghi tại dev-note theo từng check PASS, FAIL hoặc NOT RUN với lý do, lệnh thực tế, SHA, run ID, expected/actual, mẫu số, đường dẫn artifact và giới hạn. Kết luận gate theo [AC](acceptance-criteria.md).
+[Báo cáo W11 và lệnh thực tế](../../dev-note/W11-e2e-evaluation/test-plan-report.md). Kết luận gate theo [AC](acceptance-criteria.md).

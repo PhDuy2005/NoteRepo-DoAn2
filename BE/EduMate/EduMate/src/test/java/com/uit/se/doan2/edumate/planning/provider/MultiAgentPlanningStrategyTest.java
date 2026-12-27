@@ -215,8 +215,10 @@ class MultiAgentPlanningStrategyTest {
         }
     }
 
-    @Test
-    void shutdownDuringChildRequestCannotRegisterLateCandidate(@TempDir Path directory) throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void shutdownDuringChildRequestCannotRegisterLateCandidate(boolean serial, @TempDir Path directory)
+            throws Exception {
         try (var serverThreads = java.util.concurrent.Executors.newCachedThreadPool();
                 var runner = java.util.concurrent.Executors.newSingleThreadExecutor()) {
         var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
@@ -256,6 +258,7 @@ class MultiAgentPlanningStrategyTest {
             var policy = provider.currentPolicy(
                     PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(10), now.plusSeconds(15));
             var context = new PlanningExecutionContext(policy, null, Clock.systemUTC());
+            W11Executor.configure(strategy, serial);
             var result = runner.submit(() -> strategy.execute(snapshot(1, 91237, 540), context));
             assertThat(childStarted.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             strategy.shutdown();
@@ -265,6 +268,7 @@ class MultiAgentPlanningStrategyTest {
             var candidates = org.springframework.test.util.ReflectionTestUtils
                     .invokeMethod(context, "candidates");
             assertThat((List<?>) candidates).isEmpty();
+            W11Executor.checkReleased(strategy, policy.multiAgentPolicy().appSlots());
         } finally {
             release.countDown();
             strategy.shutdown();
@@ -273,8 +277,9 @@ class MultiAgentPlanningStrategyTest {
         }
     }
 
-    @Test
-    void plannerRepairAndCriticOverlapAtTransport(@TempDir Path directory) throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void plannerRepairAndCriticOverlapAtTransport(boolean serial, @TempDir Path directory) throws Exception {
         try (var executor = java.util.concurrent.Executors.newCachedThreadPool()) {
         var server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
         server.setExecutor(executor);
@@ -308,7 +313,7 @@ class MultiAgentPlanningStrategyTest {
                     }
                 } else if (system.startsWith("Use snapshot")) {
                     int turn = plannerTurns.getAndIncrement();
-                    if (turn == 1) {
+                    if (turn == 1 && !serial) {
                         awaitOverlap(gate);
                         try {
                             if (!criticFinished.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
@@ -322,7 +327,9 @@ class MultiAgentPlanningStrategyTest {
                     name = VALIDATE;
                     args = allocation(turn == 0 ? 540 : 600, turn == 0 ? 600 : 660);
                 } else {
-                    awaitOverlap(gate);
+                    if (!serial) {
+                        awaitOverlap(gate);
+                    }
                     name = REPORT_CRITIQUE;
                     args = SingleAgentTools.JSON.writeValueAsString(
                             Map.of(REF, candidate.get(), "observation", "BALANCE"));
@@ -348,21 +355,42 @@ class MultiAgentPlanningStrategyTest {
             var policy = provider.currentPolicy(
                     PlanningStrategyType.MULTI_AGENT, now, now.plusSeconds(15), now.plusSeconds(20));
             var context = new PlanningExecutionContext(policy, traceContext, Clock.systemUTC());
+            W11Executor.configure(strategy, serial);
             var result = strategy.execute(snapshot(1, 91237, 540), context);
             assertThat(result).isNotNull();
-            assertThat(gate.getCount()).isZero();
+            assertThat(result.valid()).isTrue();
+            assertThat(result.allocations()).singleElement().satisfies(a -> {
+                assertThat(a.start().toLocalTime()).isEqualTo(java.time.LocalTime.of(9, 0));
+                assertThat(a.end().toLocalTime()).isEqualTo(java.time.LocalTime.of(10, 0));
+            });
+            W11Executor.checkReleased(strategy, policy.multiAgentPolicy().appSlots());
+            assertThat(gate.getCount()).isEqualTo(serial ? 2 : 0);
+            assertThat((Integer) org.springframework.test.util.ReflectionTestUtils
+                    .invokeMethod(context, "delegations")).isEqualTo(3);
+            assertThat((Integer) org.springframework.test.util.ReflectionTestUtils
+                    .invokeMethod(context, "modelCalls")).isEqualTo(6);
             var events = java.nio.file.Files.readAllLines(directory.resolve(traceContext.id() + ".jsonl"))
                     .stream().map(SingleAgentTools.JSON::readTree)
                     .filter(e -> e.path("type").asString().equals("transport_span")).toList();
             var spans = events.stream().map(e -> Map.of(ROLE, e.path(ROLE).asString(),
                     START_NS, e.path(START_NS).asLong(), END_NS, e.path(END_NS).asLong())).toList();
-            java.nio.file.Files.writeString(java.nio.file.Path.of("build", "w64-overlap-spans.json"),
+            var output = System.getenv("W11_DIR");
+            var file = output == null ? Path.of("build", serial ? "w11-e3.json" : "w64-overlap-spans.json")
+                    : Path.of(output, serial ? "e3.json" : "e4.json");
+            java.nio.file.Files.writeString(file,
                     SingleAgentTools.JSON.writeValueAsString(spans));
             var critic = events.stream().filter(e -> e.path(ROLE).asString().equals("critic"))
                     .findFirst().orElseThrow();
             var overlaps = events.stream().filter(e -> e.path(ROLE).asString().equals("planner"))
                     .anyMatch(e -> e.path(START_NS).asLong() < critic.path(END_NS).asLong()
                             && critic.path(START_NS).asLong() < e.path(END_NS).asLong());
+            assertThat(events.stream().filter(e -> e.path(ROLE).asString().equals("planner")).count()).isEqualTo(2);
+            if (serial) {
+                assertThat(overlaps).isFalse();
+                assertThat(events.stream().filter(e -> e.path(ROLE).asString().equals("planner"))
+                        .allMatch(e -> e.path(END_NS).asLong() <= critic.path(START_NS).asLong())).isTrue();
+                return;
+            }
             assertThat(overlaps).withFailMessage("transport spans role/start_ns/end_ns: %s", events.stream()
                     .map(e -> Map.of(ROLE, e.path(ROLE).asString(),
                             START_NS, e.path(START_NS).asLong(), END_NS, e.path(END_NS).asLong()))
