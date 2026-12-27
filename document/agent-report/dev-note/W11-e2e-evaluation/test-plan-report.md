@@ -160,7 +160,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-upgra
 |---|---|---|
 | E13 | PASS | HttpTimeoutException và HTTP 429 riêng. Mỗi ca 4 calls, 3 repair, 0 verified AI, FALLBACK RULE_BASED 60 phút, không tự Apply. |
 | E14 | PASS | JSON cụt và t99 không tồn tại. Mỗi ca SUCCESS sau 1 repair, 2 calls, 1 verified. |
-| E15 | PASS veto | 08:00–08:30 chồng 08:15–08:45 bị oracle 007 và trace BREAK_OR_OVERLAP từ chối. Lần 2 hợp lệ. Ép kết quả sai đến writer cho STALE/PLAN_INVALID, 0 revision. Review thật NOT RUN, xem ADR. |
+| E15 | WORKFLOW candidate validation **PASS**. Final publication veto **PASS**. Integrated Review ACCEPT → invalid candidate → validator veto **PARTIALLY VERIFIED**. | Oracle 007 và trace `BREAK_OR_OVERLAP` xác nhận lỗi chồng phiên 08:00–08:30 và 08:15–08:45. Lần repair hợp lệ. Candidate lỗi được đưa trực tiếp tới writer cho `STALE` / `PLAN_INVALID`, 0 revision. Xem [W11-F04](#w11-f04). |
 | E16 | PASS | Cả 4 đề xuất chồng giờ đều thất bại, fallback 60 phút. Nhánh PARTIAL kiểm riêng cùng E29. |
 | E17–18 | PASS | Active chặn Generate 409 REPLAN_REQUIRED. Đổi effort sau capture khiến run STALE, 0 revision. Publish và fail trễ không đổi terminal. |
 | E19 | PASS | Tăng effort, tạo proposal, sửa deadline hoặc effort rồi Apply phiên bản cũ. Cả hai trả 409, giữ Active và các phiên gốc. |
@@ -338,3 +338,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 f03-01 .
 - **PASS publish**. Candidate đăng ký tại 54 999 ms tạo một revision khi publish ngay hoặc tại 59 999 ms. Tại 60 000 và 60 001 ms, run FAILED, cả hai trường mã lỗi đều bằng `DEADLINE_EXCEEDED`, số revision bằng 0.
 - **PASS publish lại**. Tại 62 000 ms, cả sáu ca giữ nguyên status trên API và DB, errorCode, revisionId, terminal JSON và số revision.
 - **NOT RUN** live và các suite ngoài Phase 2.
+
+## W11-F04
+
+### Test Plan
+
+Theo [W11-P2-01 · APPROVED A](minor-adr.md), đối chiếu riêng hai test offline đã chạy và ghi mức kiểm chứng của chuỗi Review ACCEPT tích hợp. N/A cho lượt chạy mới vì owner chấp nhận phạm vi bằng chứng hiện có.
+
+### Test Report
+
+Đối chiếu [artifact đã lưu](evidence.md#w11-f04) của `p2-final` và `f03-01`. Lệnh gốc nằm ở [lượt xác nhận Phase 2](#lượt-xác-nhận-cuối) và [W11-F03](#w11-f03).
+
+| Phạm vi | Kết quả | Kết quả quan sát |
+|---|---|---|
+| WORKFLOW candidate validation | **PASS** | `workflow("E15")` ghi veto ở lần đầu, 1 repair và 1 candidate hợp lệ sau 2 calls. |
+| Final publication veto | **PASS** | `e15PublicationVeto()` kiểm writer trả run `STALE` với `PLAN_INVALID` và 0 revision khi nhận trực tiếp candidate lỗi. |
+| Integrated Review ACCEPT → invalid candidate → validator veto | **PARTIALLY VERIFIED** | Hai phép thử đạt ở các điểm veto riêng. Bước Review ACCEPT thực tế trong cùng luồng là **NOT RUN**. Giới hạn được chấp nhận theo phương án A. |
+
+**NOT RUN** test mới và live cho W11-F04.

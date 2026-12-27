@@ -20,3 +20,15 @@ Các SHA ghi rõ mốc tài liệu khi thiếu SHA chạy. Kiểm kê từ note 
 - `edge-*-terminal.json` ghi run, ms đăng ký, ms thử kết thúc, kết quả đăng ký, terminal. `E15-veto.json` giữ mutation overlap. `E13-*/`, `E14-*/`, `E15/`, `E16/`, `E29*/` có trace JSONL. `*-export.json` chỉ lưu kết quả đã lọc. Payload và tool history được kiểm trong bộ nhớ, không lưu prompt thô.
 - `E23-progress.json`, `E24-progress.json` lần lượt có actual, số check-in, remaining. `E25-replan-*`, `E26-replan-*` đối chiếu phiên bắt buộc giữ, `D06-next-*` và `D06-current-*` đối chiếu hai tuần. Các assertion âm như E28 nằm trong mã test, kết quả trong XML và CSV.
 - `p2-replay` là reproducer độc lập E11. `p2-upgrade/app_test/xml/` ghi migration riêng. Không dùng XML hồi quy cũ để tăng số draft đã đối chiếu bằng oracle W11.
+
+## W11-F04
+
+Đối chiếu bằng chứng offline đã lưu tại `.tmp/evidence/w11/p2-final/app_test/` và `.tmp/evidence/w11/f03-01/app_test/` với [W11Phase2FaultTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2FaultTest.java). Trong cả hai lượt, `results.csv` và `xml/TEST-com.uit.se.doan2.edumate.W11Phase2FaultTest.xml` ghi kết quả của hai test riêng.
+
+| Phạm vi | Kết quả | Bằng chứng |
+|---|---|---|
+| WORKFLOW candidate validation | **PASS** | Invocation `workflow("E15")` đưa hai phiên chồng giờ vào transport có kịch bản. Oracle độc lập phát hiện rule 007. Trace `E15/*.jsonl` ghi `BREAK_OR_OVERLAP` và `rejected_by_validator`. `E15-export.json` ghi `SUCCESS`, 2 calls, 1 repair, 1 verified candidate. |
+| Final publication veto | **PASS** | `e15PublicationVeto()` đưa candidate lỗi trực tiếp vào `worker.publish`. `E15-veto.json` ghi mutation, rule 007 và `PLAN_INVALID`. Test kiểm thêm run `STALE` và 0 revision. |
+| Integrated Review ACCEPT → invalid candidate → validator veto | **PARTIALLY VERIFIED** | Hai test xác nhận từng điểm veto. Đầu ra Review ACCEPT được mô phỏng bằng candidate lỗi đưa thẳng vào writer. Bước Review ACCEPT thực tế là **NOT RUN**. |
+
+[Quyết định chấp nhận giới hạn](minor-adr.md) · [Test Report](test-plan-report.md#w11-f04)
