@@ -12,3 +12,16 @@
 | AC08 | NOT RUN. Kiểm kê Gate A–C chưa thay thế hồi quy cuối. |
 
 **Blocker** E11 có run được tiếp nhận trước khi worker chạy. Test đọc số run trong transaction và rollback. Không kết luận run đã commit hay draft sai đã xuất hiện.
+
+## Phase 2 · [Test Report](test-plan-report.md#phase-2)
+
+| AC | Kết luận theo phạm vi |
+|---|---|
+| AC01 | PASS tái tạo Phase 1 trên hai schema, 35 cặp SHA. Chưa kiểm replay mọi workload. |
+| AC02 | T02–03 không phát hiện draft sai trong 29 lần đối chiếu. E11 **FAIL** cả hai schema. Chưa đủ E30 và mẫu mọi strategy. |
+| AC03 | PASS phần backend Apply, replay, stale, progress, protected và D-06 đã đo. Hành trình trình duyệt NOT RUN. |
+| AC04 | PASS các đường owner và marker privacy trong report. [W11-P2-02](minor-adr.md) còn mở về thứ tự 409/404. Chưa xác nhận mọi kênh live hay audit kiến trúc T09. |
+| AC05 | PASS fault offline trong report. Review ACCEPT mô phỏng ở writer. Demo UI và canary NOT RUN. |
+| AC06–08 | NOT RUN ngoài các ca tích hợp liên quan, không xác nhận gate hay so sánh chất lượng. |
+
+Phase 2 dừng để review. Không đề nghị đóng E11 hoặc chấp nhận Gate D.

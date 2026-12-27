@@ -11,3 +11,12 @@ Các SHA ghi rõ mốc tài liệu khi thiếu SHA chạy. Kiểm kê từ note 
 | C | Mốc index [W7](../W7-manual-edit.md) và [W8](../W8-progress.md) `539bf8c` về sửa phiên, pin và actual. [W9](../W9-replan/test-plan-report.md) `dc684b1` có V14→15 trên MySQL 8.4.13, dữ liệu hai run cùng lane. [W10](../W10-explanation.md) `393a65a` có 781/794 backend, 219 lượt đọc chuẩn và 130 cặp lịch sử. | W9 chưa quan sát EMPTY_DRAFT qua luồng thường. E12 là Generate. W10 chờ review cuối, M10 NOT VERIFIED, T11 COMPLETED_WITH_LIMITATIONS với một người nội bộ, một độc lập, chưa chạy bộ B. **NOT VERIFIED**. |
 
 [13 skip ở W10](../W10-explanation/test-plan-report.md) gồm 6 ca provider (MultiAgentNativeCanary 1, PlanningNativeToolCanary 3, PlanningProviderCorpus 1, PlanningProvider 1), 6 upgrade W4–9 cần schema trống và W9LegacyReplay cần opt-in riêng. Chúng nằm ngoài lượt chạy Phase 1, không cộng vào kết quả XML hiện tại.
+
+## Phase 2
+
+[Report và lệnh tái hiện](test-plan-report.md#phase-2). Trong `.tmp/evidence/w11/<run>/`, `environment.json` và `environment.sha256` khóa tree, hash nguồn, suite và môi trường. Mỗi schema có XML JUnit, CSV theo test và log Gradle. Dữ liệu cục bộ không đưa lên Git.
+
+- `p2-run/app_test/*-candidate.json` ghi run, các phiên và verdict độc lập. `*-draft.json` thêm revision. Row dùng phút tính từ 00:00 thứ Hai của tuần được chọn và alias task 1. Oracle tính lại vector từ đầu vào, không dùng lịch production làm đáp án.
+- `edge-*-terminal.json` ghi run, ms đăng ký, ms thử kết thúc, kết quả đăng ký, terminal. `E15-veto.json` giữ mutation overlap. `E13-*/`, `E14-*/`, `E15/`, `E16/`, `E29*/` có trace JSONL. `*-export.json` chỉ lưu kết quả đã lọc. Payload và tool history được kiểm trong bộ nhớ, không lưu prompt thô.
+- `E23-progress.json`, `E24-progress.json` lần lượt có actual, số check-in, remaining. `E25-replan-*`, `E26-replan-*` đối chiếu phiên bắt buộc giữ, `D06-next-*` và `D06-current-*` đối chiếu hai tuần. Các assertion âm như E28 nằm trong mã test, kết quả trong XML và CSV.
+- `p2-replay` là reproducer độc lập E11. `p2-upgrade/app_test/xml/` ghi migration riêng. Không dùng XML hồi quy cũ để tăng số draft đã đối chiếu bằng oracle W11.

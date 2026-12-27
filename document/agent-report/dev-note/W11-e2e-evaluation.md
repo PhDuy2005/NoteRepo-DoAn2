@@ -1,6 +1,6 @@
-# W11 · Phase 1 · T00–T01 offline
+# W11 · Phase 1–2 · T00–T03 offline
 
-Base `main@19377bd`, owner giao ngày 27/12/2026. [Kế hoạch đã duyệt](../dev-plan/W11-e2e-evaluation.md) · **Chờ review, E11 FAIL**. Giữ nguyên business rules. Không chạy T02–T09. Gate A, B v2, C và D **NOT VERIFIED**.
+[Kế hoạch đã duyệt](../dev-plan/W11-e2e-evaluation.md) · **Phase 2 chờ review**. Owner duyệt HEAD Phase 1 `ce97f8a` làm nền cho T02–T03 ngày 28/12/2026. [Kết quả và reproducer](W11-e2e-evaluation/test-plan-report.md#phase-2). Giữ E11 FAIL, không thay business rules. Chưa kết luận Gate D. Browser, live và benchmark NOT RUN.
 
 1. [Root Requirements](W11-e2e-evaluation/requirements.md)
 2. [Detail Design](W11-e2e-evaluation/detail-design.md)

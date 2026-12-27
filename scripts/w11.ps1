@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,
-      [Parameter(Mandatory)][string]$Bin, [int]$Port = 13411)
+      [Parameter(Mandatory)][string]$Bin, [int]$Port = 13411,
+      [ValidateSet("Phase1","Phase2","Regression","Upgrade")][string]$Suite = "Phase1")
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $Bin = (Resolve-Path $Bin).Path
@@ -9,8 +10,14 @@ $env:JAVA_TOOL_OPTIONS = "-Duser.timezone=UTC -XX:TieredStopAtLevel=1"
 $env:DB_USERNAME = 'fixture'
 $env:DB_PASSWORD = [guid]::NewGuid().ToString('N')
 $env:JWT_SECRET_BASE64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes([guid]::NewGuid().ToString('N')))
-$env:PLANNING_STRATEGY = 'DETERMINISTIC'
+$env:PLANNING_STRATEGY = if ($Suite -eq 'Regression') { 'WORKFLOW' } else { 'DETERMINISTIC' }
 $env:PLANNING_TRACE_ENABLED = 'false'
+$env:PLANNING_PROVIDER = 'disabled'
+$env:W6_SPIKE_URL = $null
+$env:W10_READ_AUDIT = $null
+$env:E30_CAPTURE = $null
+$env:BOOTSTRAP_ADMIN_USERNAME = 'w11_admin_disabled'
+$env:BOOTSTRAP_ADMIN_PASSWORD = $env:DB_PASSWORD
 $env:W11_ROOT = $out
 $backend = 'BE/EduMate/EduMate'
 $source = "$backend/src/main"
@@ -22,7 +29,7 @@ Get-ChildItem $source,"$backend/src/test/java","$backend/build.gradle.kts",$PSCo
     }
 @{base=(git rev-parse HEAD); changes=@($tree); sources=$hashes; cpu=$env:PROCESSOR_IDENTIFIER
   os=[Environment]::OSVersion.VersionString; mysql=(& "$Bin/mysqld.exe" --no-defaults --version)
-  network='loopback only'; browser='NOT RUN'; model='none / scripted parity only'
+  network='loopback only'; browser='NOT RUN'; suite=$Suite; strategy=$env:PLANNING_STRATEGY; model='none / scripted offline'
   policy=(git rev-parse "HEAD:$source/java/com/uit/se/doan2/edumate/planning")
   computeSeconds=55; totalSeconds=60; matched='NOT VERIFIED'; live='NOT RUN'
 } | ConvertTo-Json -Depth 4 | Set-Content "$out/environment.json" -Encoding UTF8
@@ -38,6 +45,8 @@ CREATE DATABASE app_test;
 CREATE DATABASE edumate_test;
 CREATE USER 'fixture'@'127.0.0.1' IDENTIFIED BY '$env:DB_PASSWORD';
 GRANT ALL ON app_test.* TO 'fixture'@'127.0.0.1';
+GRANT SELECT ON performance_schema.data_locks TO 'fixture'@'127.0.0.1';
+GRANT SELECT ON performance_schema.data_lock_waits TO 'fixture'@'127.0.0.1';
 GRANT ALL ON edumate_test.* TO 'fixture'@'127.0.0.1';
 "@ | Set-Content "$tmp/init.sql" -Encoding ASCII
 $server = Start-Process "$Bin/mysqld.exe" -WindowStyle Hidden -PassThru -ArgumentList ($base + @(
@@ -62,19 +71,43 @@ allprojects {
     layout.buildDirectory.set(file(System.getenv("W11_ROOT") + "/build"))
     tasks.withType(Test).configureEach {
         outputs.upToDateWhen { false }
+        doFirst {
+            def argsFile = file(System.getenv("W11_DIR") + "/worker.args")
+            argsFile.text = '-cp "' + classpath.asPath.replace('\\','/') + '"'
+        }
         systemProperty 'java.io.tmpdir', System.getenv("W11_DIR")
         reports.junitXml.outputLocation.set(file(System.getenv("W11_DIR") + "/xml"))
     }
 }
 "@ | Set-Content "$tmp/w11.gradle" -Encoding ASCII
     $failed = @()
-    foreach ($schema in 'app_test','edumate_test') {
+    $schemas = @('app_test')
+    if ($Suite -eq 'Phase1') { $schemas += 'edumate_test' }
+    foreach ($schema in $schemas) {
         $env:DB_URL = "jdbc:mysql://127.0.0.1:$Port/$schema"+'?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&useSSL=false'
         $env:W11_DIR = (New-Item -ItemType Directory "$out/$schema").FullName
         Push-Location $backend
         try {
-            $filters = @('--tests','*W11*')
-            if ($schema -eq 'app_test') {
+            $filters = @('--tests','*W11IntegrationTest','--tests','*W11OracleTest')
+            if ($Suite -eq 'Upgrade') {
+                $env:W8_UPGRADE_DB_URL = $env:DB_URL
+                $filters = @('--tests','*ProgressMigrationIntegrationTest')
+            } elseif ($Suite -eq 'Phase2') {
+                $filters = @('--tests','*W11Phase2*')
+            } elseif ($Suite -eq 'Regression') {
+                $filters = @()
+                foreach ($name in @('PlanningApplyConcurrencyIntegrationTest','PlanningWorkerIntegrationTest',
+                    'PlanningWorkerRaceIntegrationTest','PlanningQueueConsistencyIntegrationTest',
+                    'ReplanApplyIntegrationTest','ProgressCommandIntegrationTest','ManualIdempotencyIntegrationTest',
+                    'ArchivePreparationIntegrationTest','ArchiveReceiptFaultIntegrationTest','TaskAccessIntegrationTest',
+                    'TaskApiIntegrationTest','ReplanRunApiIntegrationTest','IsolatedTestDatasourceTest',
+                    'PlanningWorkerDeadlineTest','MultiAgentCriticFailureTest','MultiAgentTransportCancellationTest',
+                    'MultiAgentPlanningStrategyTest','MultiAgentToolIsolationTest','SingleAgent*Test',
+                    'PlanningProviderTraceTest','PlanningProviderTransportDeadlineTest','TraceRecorderTests',
+                    'PlanningTraceCorrelationIntegrationTest','PlanningEngineTest','W11OracleTest')) {
+                    $filters += @('--tests',"*$name")
+                }
+            } elseif ($schema -eq 'app_test') {
                 $filters += @('--tests','*MultiAgentPlanningStrategyTest.*OverlapAtTransport*',
                     '--tests','*MultiAgentPlanningStrategyTest.shutdownDuringChildRequestCannotRegisterLateCandidate*','--tests','*MultiAgentExecutorRejectionTest',
                     '--tests','*PlanningBudgetPlannerTest','--tests','*PlanningEngineTest')
@@ -84,15 +117,19 @@ allprojects {
             if ($LASTEXITCODE) { $failed += $schema }
             if (!(Test-Path "$env:W11_DIR/xml/*.xml")) { throw "Missing XML $schema" }
             $checks = foreach ($file in Get-ChildItem "$env:W11_DIR/xml/*.xml") {
-                $suite = ([xml](Get-Content $file.FullName -Raw -Encoding UTF8)).testsuite
-                foreach ($case in $suite.testcase) {
+                $xmlSuite = ([xml](Get-Content $file.FullName -Raw -Encoding UTF8)).testsuite
+                foreach ($case in $xmlSuite.testcase) {
                     $status = if ($case.failure -or $case.error) { 'FAIL' }
                               elseif ($null -ne $case.skipped) { 'NOT RUN' } else { 'PASS' }
-                    [pscustomobject]@{suite=$suite.name; check=$case.name; status=$status}
+                    [pscustomobject]@{suite=$xmlSuite.name; check=$case.name; status=$status}
                 }
             }
             $checks | Export-Csv "$env:W11_DIR/results.csv" -NoTypeInformation -Encoding UTF8
-            if (@($checks | Where-Object suite -like '*W11IntegrationTest').Count -ne 12) {
+            if (@($checks | Where-Object status -eq 'NOT RUN').Count) { $failed += "skipped-$schema" }
+            if ($Suite -eq 'Phase2' -and @($checks | Where-Object suite -like '*W11Phase2*Test').Count -ne 31) {
+                throw "Incomplete Phase 2 $schema"
+            }
+            if ($Suite -eq 'Phase1' -and @($checks | Where-Object suite -like '*W11IntegrationTest').Count -ne 12) {
                 throw "Missing W11 cases $schema"
             }
         } finally { Pop-Location }

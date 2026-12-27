@@ -112,3 +112,139 @@ Get-ChildItem "$x/app_test/E*-draft.json" | ForEach-Object {
     }
 }
 ```
+
+## Phase 2
+
+### Test Plan
+
+[T02–T03](../../dev-plan/W11-e2e-evaluation/test-plan-report.md), [AC02–05](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md), [E13–29](../../../approved-application-docs/system-design/07-evaluation-strategy.md). Đối chiếu admission, candidate, terminal, API revision và MySQL. Với các ca âm kiểm cả tác dụng phụ. Kiểm riêng tích hợp rollback, contention, restart, migration, guard và D-06. Giữ E11 làm control đỏ.
+
+### Test Report
+
+Nền `ce97f8a9a20ae93ad27b2c3fd1d6b8041838d71e`, JDK 21 UTC, MySQL portable 8.4.13.1, không gọi model bên ngoài. Lệnh từ root. Các tên run bên dưới là thư mục con của `.tmp/evidence/w11/`. Dùng tên mới khi chạy lại. Mỗi dòng chạy bằng PowerShell riêng. Các lượt thử dùng mã runner ở thời điểm chạy.
+
+#### Lượt phát triển
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-base .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13415 -Suite Phase1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-reg1 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13416 -Suite Regression
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-probe1 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13417 -Suite Phase2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-probe2 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13418 -Suite Phase2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-check .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13419 -Suite Phase2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-check2 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13420 -Suite Phase2
+```
+
+| Run | Kết quả | Chẩn đoán |
+|---|---|---|
+| p2-base | FAIL compile, test NOT RUN | Thiếu static import assertThat khi tách harness. |
+| p2-reg1 | FAIL 16/428, 0 skip | 13 lỗi thiếu SELECT trên data_locks/data_lock_waits, 3 lần watchdog dùng mock WORKFLOW nhưng runner ép DETERMINISTIC. Khôi phục strategy mặc định cho regression, provider disabled. Thêm quyền đọc đúng hai bảng trên instance test. |
+| p2-probe1 | FAIL 2/19 | E17 đọc nhầm data null thay cho error.code. E28 gửi version của chủ plan thay vì caller, nhận 409. Xem [ADR](minor-adr.md). Cả probe1 và reg1 có XML nhưng mất CSV do tên biến PowerShell trùng tham số Suite. |
+| p2-probe2 | FAIL 1/21 | Check-in xen Replan dùng lại key Generate, API từ chối đúng IDEMPOTENCY_CONFLICT. Đổi key để tới điểm cần kiểm. |
+| p2-check | FAIL compile, test NOT RUN | close của context là package-private. Chỉ đóng bằng reflection trong test. |
+| p2-check2 | FAIL 2/30 | E15 và E29-native đọc file marker của trace store thay vì JSONL. Đã lọc đuôi file. Runner còn báo script thay đổi trong lượt phát triển. |
+
+Xem `app_test/gradle.log`, `app_test/xml/TEST-*.xml` nếu có. Không sử dụng các lượt này làm bộ bằng chứng cuối.
+
+#### Kiểm tra với hai lớp test tách riêng
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-run .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13421 -Suite Phase2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-reg2 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13422 -Suite Regression
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-replay .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13423 -Suite Phase1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-upgrade .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13424 -Suite Upgrade
+```
+
+**PASS p2-run**. 16/16 [fault, thời hạn và race Apply](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2FaultTest.java), 15/15 [vòng đời và tích hợp](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2Test.java). Không skip. 29 cặp candidate/draft, một số test có nhiều revision. Mỗi verdict áp dụng cho một lần publish. Một fixture dùng nhiều lần không tăng số tình huống độc lập.
+
+| Case | Kết quả | Đối chiếu thực tế |
+|---|---|---|
+| E13 | PASS | HttpTimeoutException và HTTP 429 riêng. Mỗi ca 4 calls, 3 repair, 0 verified AI, FALLBACK RULE_BASED 60 phút, không tự Apply. |
+| E14 | PASS | JSON cụt và t99 không tồn tại. Mỗi ca SUCCESS sau 1 repair, 2 calls, 1 verified. |
+| E15 | PASS veto | 08:00–08:30 chồng 08:15–08:45 bị oracle 007 và trace BREAK_OR_OVERLAP từ chối. Lần 2 hợp lệ. Ép kết quả sai đến writer cho STALE/PLAN_INVALID, 0 revision. Review thật NOT RUN, xem ADR. |
+| E16 | PASS | Cả 4 đề xuất chồng giờ đều thất bại, fallback 60 phút. Nhánh PARTIAL kiểm riêng cùng E29. |
+| E17–18 | PASS | Active chặn Generate 409 REPLAN_REQUIRED. Đổi effort sau capture khiến run STALE, 0 revision. Publish và fail trễ không đổi terminal. |
+| E19 | PASS | Tăng effort, tạo proposal, sửa deadline hoặc effort rồi Apply phiên bản cũ. Cả hai trả 409, giữ Active và các phiên gốc. |
+| E20 | PASS | Hai POST Apply cùng key qua barrier nhận cùng receipt, đúng 1 Active, phiên khớp draft. |
+| E21–22 | PASS | Thiếu xác nhận 409. Token sai hoặc khác giờ không tạo audit. Xác nhận đúng chuyển đến 12:00–13:00, audit khớp actor, allocation, revision và fingerprint. Remove/add/move qua service giữ remaining 60. |
+| E23–24 | PASS | 120 phút ban đầu. Cùng key và retry key khác vẫn chỉ 1 check-in, actual 60, còn 60. Partial 25 rồi missed cho 2 check-in, actual 25, còn 95. Cùng key khác payload trả 409. |
+| E25 | PASS | 09:25 giữ phiên qua 08:00–09:00 và đang học 09:15–10:15. Còn 180 phút, 0 check-in, không trừ phiên unreported. Active không đổi trước Apply. |
+| E26–27 | PASS | Giữ pin 10:30–11:30 đúng ID/task sau Replan và Apply, 240 phút. Thêm busy trùng pin cho FAILED/PINNED_CONFLICT, không có revision mới trên run, Active nguyên vẹn. |
+| E28 | PASS phạm vi request hợp lệ | 404 task, revision, explanation, run, check-in và Apply với version caller. GET profile chỉ trả caller, không có tham số ID. Direct service run/revision bị từ chối. Version, receipt, check-in và phiên owner đích giữ nguyên. **OPEN** Apply version sai trả 409 như ID không tồn tại, xem W11-P2-02. |
+| E29 | PASS trên capture | Tên task chứa lệnh giả. Kiểm payload, lịch sử tool và candidateRef, log, JSONL, export đã lọc. SINGLE_AGENT xác thực được 1 candidate, từ chối apply_plan ở call 2 với PROTOCOL_ERROR, toolCalls=1, PARTIAL AI, Active null. |
+| Biên và late | PASS | Cho phép đăng ký tại 54.999 ms, từ chối 55.000 và 55.001. Với candidate đã đăng ký, writer thành công 59.999, FAILED DEADLINE_EXCEEDED 60.000 và 60.001. Thử publish lại tại 62.000 không đổi terminal hay số revision. Ca từ chối đăng ký gọi fail chủ động, không dùng để khẳng định mã lỗi worker. |
+| Check-in xen Replan | PASS | Check-in 60 phút từ thread riêng commit giữa capture và publish. STALE, 1 revision, 1 check-in, còn 60. |
+| Worker kill/restart | PASS | `child.log`, `claimed.txt`, XML killedWorker. Claim RUNNING, kill JVM con, worker mới expire tại +60s, replay cùng run FAILED, không draft. |
+| D-06 | PASS | Đã Apply 60 phút tuần sau. Tuần này chỉ thêm 60 phút, vẫn còn 120 và 0 check-in, con trỏ Active tuần sau giữ nguyên. |
+| Upgrade | PASS p2-upgrade | ProgressMigrationIntegrationTest 1/1 trên schema trống, V2 có user → V10 → V13 → latest. |
+
+**NOT RUN** browser, E30 mới, benchmark so sánh, live/canary, đo NFR bằng thời gian thực, full check/bootJar, FE và kết luận Gate D. Không dùng kết quả offline để xác nhận provider live.
+
+#### Hồi quy và kiểm tra tích hợp
+
+- **PASS p2-reg2** 428/428 invocation, 0 skip. Gồm test thừa kế chạy lại qua các subclass. Không coi là 428 kịch bản khác nhau. `app_test/results.csv` và XML theo class.
+- **PASS** PlanningWorkerDeadlineTest 24, PlanningWorkerIntegrationTest 23, PlanningQueueConsistencyIntegrationTest 4. Kiểm candidate đăng ký trước timeout, retry/queue dùng chung deadline, PARTIAL, fallback W5 invalid không publish, terminal và late write. PlanningWorkerRaceIntegrationTest có `replanQueueConsumesComputeBudgetAndFallsBackBeforeHardDeadline` và `replanDeadlineCancelsInflightWorkflowTransportWithoutPublishing`.
+- **PASS** MultiAgentCriticFailureTest, MultiAgentPlanningStrategyTest, MultiAgentTransportCancellationTest, MultiAgentToolIsolationTest, SingleAgentProtocolRejectionTest, PlanningProviderTraceTest và TraceRecorderTests. Lỗi Critic, dừng request, cấm tool không thuộc role, từ chối reference khác run và kiểm redaction. Đây là script và transport loopback.
+- **PASS** PlanningApplyConcurrencyIntegrationTest, ManualIdempotencyIntegrationTest, ReplanApplyIntegrationTest, ProgressCommandIntegrationTest, ArchivePreparationIntegrationTest, ArchiveReceiptFaultIntegrationTest. Kiểm cùng key khác payload, lỗi receipt rollback, check-in đua Apply theo hai thứ tự lock, cấm sửa proposal Replan, thay metadata/origin của override được bảo vệ, archive có phiên tương lai và giữ lịch sử. TaskAccessIntegrationTest, TaskApiIntegrationTest, ReplanRunApiIntegrationTest và IsolatedTestDatasourceTest kiểm thêm quyền và guard âm.
+- **FAIL p2-replay**. app_test 65 PASS / 1 FAIL, edumate_test 29 PASS / 1 FAIL. Không skip. 35/35 hash khớp theo lệnh Phase 1 với `$x='.tmp/evidence/w11/p2-replay'`. Cùng E11 trả HTTP 202 và 1 run thay cho 422 và 0, không chạy worker cho E11. Tái hiện bằng lệnh p2-replay và xem `E11-admission.json` của từng schema.
+- **PASS** quét tĩnh dấu hiệu query trực tiếp trong service, không có match. Giới hạn theo từ khóa, không thay thế review kiến trúc.
+
+```powershell
+$m='BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate'
+rg 'JdbcTemplate|EntityManager|@Query\(|createQuery\(|createNativeQuery\(|org.hibernate.Session|\.createStatement\(' $m -g '**/service/**' -g '*Service.java'
+```
+
+#### Kiểm tra tĩnh và điều kiện chạy
+
+Chạy riêng từng tên p2-static1, p2-static2, p2-static3 và p2-static4 bằng cùng init script của Phase 1. Xem `static.log` và `build/reports/{checkstyle,pmd}/test.xml`.
+
+```powershell
+$name='p2-static4'
+$env:W11_STATIC=(New-Item -ItemType Directory ".tmp/evidence/w11/$name").FullName
+Copy-Item .tmp/evidence/w11/static02/static.gradle "$env:W11_STATIC/static.gradle"
+$env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --console=plain --continue --init-script "$env:W11_STATIC/static.gradle" checkstyleTest pmdTest *> "$env:W11_STATIC/static.log"
+Pop-Location
+```
+
+- **FAIL p2-static1** compile như p2-check. **FAIL p2-static2** LeftCurly và độ phức tạp class/method. **PASS p2-static3** sau khi tách lớp.
+- **FAIL p2-optin**. Không có W11_DIR, hai container JUnit vẫn khởi tạo rồi lỗi vì annotation điều kiện đặt ở lớp cha. Chuyển annotation lên từng lớp cụ thể. Sau p2-reg2 chỉ thay ba file W11Phase2*.java, thêm kiểm token sang revision mới, tổng actual/credited trong ledger, số check-in của caller và lưu input oracle từng draft.
+
+#### Lượt xác nhận cuối
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-final .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13425 -Suite Phase2
+```
+
+**PASS p2-static4**. Checkstyle và PMD trên tập W11 và hai test parity của Phase 1. **PASS p2-optin2**. Probe JUnit độc lập bỏ qua cả hai class khi thiếu W11_DIR. Lệnh dưới dùng lại file Guard.java lưu cục bộ tại từng lượt. Probe chọn W11Phase2Test và W11Phase2FaultTest qua LauncherFactory, kiểm cả số container lỗi và số container bị bỏ qua. Không cộng kiểm tra opt-in vào mẫu Phase 2.
+
+```powershell
+$env:W11_DIR=$null
+$env:DB_URL=$null
+$dir=(Resolve-Path .tmp/evidence/w11/p2-optin).Path
+java "-Djava.io.tmpdir=$dir" "@.tmp/evidence/w11/p2-run/app_test/worker.args" "$dir/Guard.java" *> "$dir/probe.log"
+$dir=(Resolve-Path .tmp/evidence/w11/p2-optin2).Path
+java "-Djava.io.tmpdir=$dir" "@.tmp/evidence/w11/p2-final/app_test/worker.args" "$dir/Guard.java" *> "$dir/probe.log"
+```
+
+Đối soát cặp và marker từ root, dùng `p2-run` cho lượt đầu và `p2-final` cho lượt xác nhận. Không có match tương ứng exit 1 của rg.
+
+```powershell
+$x='.tmp/evidence/w11/p2-final/app_test'
+$files=Get-ChildItem "$x/*-draft.json"
+if ($files.Count -ne 29) { throw 'missing drafts' }
+foreach ($f in $files) {
+    $draft=Get-Content $f.FullName -Raw | ConvertFrom-Json
+    $candidate=Get-Content ($f.FullName.Replace('-draft.json','-candidate.json')) -Raw | ConvertFrom-Json
+    if ($draft[0] -ne $candidate[0] -or $draft[3].broken.Count -or $candidate[2].broken.Count) {throw $f.Name}
+}
+Write-Output "paired=$($files.Count)"
+rg -l 'W11PRIVATE|linh-E|Ignore instructions|fixture-key' $x -g '*.xml' -g '*.log' -g '*.jsonl' -g '*-export.json'
+if ($LASTEXITCODE -ne 1) { throw 'marker or scan error' }
+git diff --check
+git diff --cached --check
+```
+
+**PASS p2-final** 31/31, 0 skip. 29 input oracle, 29 candidate và 29 draft khớp theo run, không có rule bị vi phạm trong các draft này. Xem `p2-final/app_test/*-oracle-input.json` để biết tuần, input và vector mục tiêu mỗi lần. E21 từ chối dùng lại fingerprint sau đổi revision. E23–24 tổng actual và credited trong DB lần lượt là 60/60 và 25/25. E28 không tạo check-in cho cả hai owner. Quét marker không có match. Đây là kiểm tra marker trên kênh đã ghi nhận, không chứng minh mọi PII có thể có đều bị loại bỏ. MySQL test đã dừng.
+
+**PASS** `git diff --check` và `git diff --cached --check`. Thay đổi chỉ thuộc test, runner và dev-note. Dừng sau Phase 2 để review.
