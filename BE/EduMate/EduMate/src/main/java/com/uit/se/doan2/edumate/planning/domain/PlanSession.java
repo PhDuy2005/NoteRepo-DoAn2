@@ -56,6 +56,16 @@ public class PlanSession {
   @Column(name = "override_origin_allocation_id")
   private Long overrideOriginAllocationId;
 
+  @Column(name = "explanation_origin_revision_id")
+  private Long explanationOriginRevisionId;
+
+  public void inheritExplanationOrigin(Long revisionId) {
+    if (revisionId != null && revisionId <= 0) {
+        throw new IllegalArgumentException("Invalid explanation origin");
+    }
+    this.explanationOriginRevisionId = revisionId;
+  }
+
   @JdbcTypeCode(SqlTypes.TIMESTAMP)
   @Column(name = "created_at")
   private Instant createdAt;

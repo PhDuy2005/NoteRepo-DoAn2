@@ -4,6 +4,7 @@ import { isMockMode } from '@/config/runtimeMode';
 import { planningApi } from '@/services/planningApi';
 import type { PlanningRevision } from '@/services/planningApi';
 import { newSessionForm } from '@/services/manualSessionApi';
+import SavedSessionExplanation from '@/components/domain/SavedSessionExplanation.vue';
 import ManualSessionEditor from '@/components/domain/ManualSessionEditor.vue';
 import PlanRevisionHistory from '@/components/domain/PlanRevisionHistory.vue';
 import WeeklyProgressSummary from '@/components/domain/WeeklyProgressSummary.vue';
@@ -27,7 +28,7 @@ import AppIcon from '@/components/icons/AppIcon.vue';
 import { BaseButton, FeedbackBanner, StatusBadge, TabBar } from '@/components/ui';
 import { useDialogFocus } from '@/composables/useDialogFocus';
 import { usePlanStore } from '@/stores/planStore';
-import type { AiExplanation, ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
+import type { ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
 import { validateSession, suggestAlternatives, type SessionCandidate } from '@/utils/scheduleValidation';
 
 const planStore = usePlanStore();
@@ -56,22 +57,6 @@ async function loadProgress(week: string, epoch: number) {
   } catch {
     if (epoch === calendarEpoch) progressError.value = 'Không thể tải tổng kết tuần. Hãy thử lại.';
   }
-}
-
-function allocationExplanation(value: unknown, timezone: string): AiExplanation | undefined {
-  if (!value || typeof value !== 'object') return;
-  const facts = value as Record<string, unknown>;
-  const text = (key: string) => typeof facts[key] === 'string' ? facts[key].trim() : '';
-  const deadlineAt = text('deadlineAt');
-  const deadline = Number.isFinite(Date.parse(deadlineAt)) ? formatPlanningInstant(deadlineAt, timezone) : null;
-  const explanation = {
-    summary: text('text') || text('rationale'),
-    deadlineFactor: deadline ? `${deadline.time} · ${formatLocalDate(deadline.date)}` : text('deadline'),
-    priorityFactor: text('priority'),
-    availabilityFactor: text('availability'),
-    preferenceFactor: text('preference'),
-  };
-  if (Object.values(explanation).some(Boolean)) return explanation;
 }
 
 async function loadActiveWeek() {
@@ -131,7 +116,6 @@ async function loadActiveWeek() {
           : allocation.checkIn?.outcome === 'MISSED' ? 'missed' : 'planned',
         actualMinutes: allocation.checkIn?.actualMinutes,
         locked: allocation.pinned,
-        explanation: allocationExplanation(allocation.reasonFacts, profile.timezone),
       };
     });
   } catch { if (epoch === calendarEpoch) calendarError.value = 'Không thể tải lịch tuần. Dữ liệu đang hiển thị vẫn được giữ lại; hãy thử tải lại.'; }
@@ -370,6 +354,8 @@ function handleCheckInSubmit(payload: {
 
 <template>
   <div class="sf-calendar-page">
+      <p v-if="!isMockMode && editableRevision?.weeklyStrategySummary" class="sf-card sf-card-body">{{ editableRevision.weeklyStrategySummary }}</p>
+
     <FeedbackBanner v-if="calendarError" variant="danger" title="Không tải được lịch tuần" :description="calendarError">
       <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử tải lại</BaseButton></template>
     </FeedbackBanner>
@@ -458,7 +444,8 @@ function handleCheckInSubmit(payload: {
             <span v-if="selectedSession.locked">Đã khóa</span>
             <span v-if="selectedSession.hasConflict">{{ selectedSession.conflictReason || 'Xung đột lịch bận' }}</span>
           </div>
-          <AiExplanationPanel :session="selectedSession" hide-session-label />
+          <AiExplanationPanel v-if="isMockMode" :session="selectedSession" hide-session-label />
+          <SavedSessionExplanation v-else-if="editableRevision" :revision="editableRevision" :session-id="Number(selectedSession.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${calendarLoading}`" />
           <FeedbackBanner v-if="checkInError && !checkInTarget" variant="danger" title="Không thể lưu tiến độ"
             :description="checkInError" />
           <div v-if="canCheckIn(selectedSession)" class="sf-session-details__status">
@@ -494,7 +481,7 @@ function handleCheckInSubmit(payload: {
       @delete="handleDeleteSession"
     >
       <template #explanation>
-        <AiExplanationPanel :session="editTarget" />
+        <AiExplanationPanel v-if="isMockMode" :session="editTarget" />
       </template>
     </SessionEditDialog>
 

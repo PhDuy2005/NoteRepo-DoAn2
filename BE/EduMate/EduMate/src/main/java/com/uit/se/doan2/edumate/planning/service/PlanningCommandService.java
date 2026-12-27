@@ -3,12 +3,9 @@ package com.uit.se.doan2.edumate.planning.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,7 +15,6 @@ import tools.jackson.databind.ObjectMapper;
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
-import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.repository.PlanRevisionRepository;
 import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
 import com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository;
@@ -44,6 +40,7 @@ public class PlanningCommandService {
     private final com.uit.se.doan2.edumate.planning.repository.PlanningRunRepository runs;
     private final ReplanSignals replanSignals;
     private final ReplanApplyValidation replanValidation;
+    private ExplanationOrigin explanationOrigin;
 
     public PlanningCommandService(
             WeeklyStudyPlanRepository plans,
@@ -68,7 +65,13 @@ public class PlanningCommandService {
         this.manualValidation = manualValidation;
         this.runs = runs;
         this.replanSignals = replanSignals;
-        this.replanValidation = new ReplanApplyValidation(sessions, clock);
+        this.replanValidation = new ReplanApplyValidation(sessions, clock, manualValidation);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExplanationOrigin(ExplanationOrigin value) {
+        explanationOrigin = value;
+        replanValidation.setExplanationOrigin(value);
     }
 
     public record Receipt(
@@ -111,6 +114,10 @@ public class PlanningCommandService {
                     .atStartOfDay(java.time.ZoneId.of(profile.getTimezone())).toInstant();
             guardReplanCommit(clock, weekEnd);
         }
+        if ("MANUAL_DRAFT".equals(rev.getSource())) {
+            new ManualOriginApplyValidation(sessions, revisions, manualValidation, explanationOrigin)
+                    .validateManualOrigins(owner, planId, rev, rows);
+        }
         validateAllocations(owner, profile, live, rows, "MANUAL_DRAFT".equals(rev.getSource()));
         var now = clock.instant();
         if (plan.getActiveRevisionId() != null) {
@@ -147,17 +154,11 @@ public class PlanningCommandService {
             throw conflict("EMPTY_DRAFT");
         }
         var snapshot = live.snapshot();
-        Set<Long> checkedIn = snapshot.protectedAllocations().stream()
-                .filter(Allocation::checkedIn).map(Allocation::id).collect(Collectors.toSet());
         var validation = manual
                 ? manualValidation.validate(owner, profile, snapshot,
                         rows.stream().map(ManualSessionValidation.Candidate::copy).toList(),
                         manualValidation.busyBlocks(owner), null).validation()
-                : PlanningEngine.validate(snapshot, rows.stream().map(s -> new Allocation(
-                        s.getLogicalSessionId(), s.getTaskId(),
-                        LocalDateTime.ofInstant(s.getStartAt(), snapshot.zone()),
-                        LocalDateTime.ofInstant(s.getEndAt(), snapshot.zone()), s.isPinned(),
-                        checkedIn.contains(s.getLogicalSessionId()))).toList());
+                : PlanningEngine.validatePersisted(snapshot, ReplanIdentity.persistedAllocations(snapshot, rows));
         if (!validation.valid()) {
             throw conflict("PLAN_INVALID");
         }

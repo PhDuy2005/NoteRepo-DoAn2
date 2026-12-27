@@ -69,6 +69,30 @@ class ManualIdempotencyIntegrationTest extends PlanningCommandIntegrationTest {
     }
 
     @Test
+    void successiveManualDraftsKeepDecisionAndUseActualParentAtApply() {
+        var s = setup();
+        long id = logical(s.revision());
+        var original = jdbc.queryForMap("select source, reason_facts from plan_session "
+                + "where revision_id=? and logical_session_id=?", s.revision(), id);
+        var pinned = manual.edit(s.owner(), s.plan(), s.revision(), id, match(s.revision()),
+                "chain-pin", Action.EDIT, new Input(null, null, null, true, null, null));
+        var unpinned = manual.edit(s.owner(), s.plan(), pinned.revisionId(), id, match(pinned.revisionId()),
+                "chain-unpin", Action.EDIT, new Input(null, null, null, false, null, null));
+        em.flush();
+        em.clear();
+        assertThat(jdbc.queryForObject("select manual_parent_revision_id from plan_revision where id=?",
+                Long.class, pinned.revisionId())).isEqualTo(s.revision());
+        assertThat(jdbc.queryForObject("select manual_parent_revision_id from plan_revision where id=?",
+                Long.class, unpinned.revisionId())).isEqualTo(pinned.revisionId());
+        assertThat(jdbc.queryForMap("select source, reason_facts from plan_session "
+                + "where revision_id=? and logical_session_id=?", unpinned.revisionId(), id)).isEqualTo(original);
+        commands.apply(s.owner(), s.plan(), unpinned.revisionId(), "\"input-0\"", "chain-apply");
+        em.flush();
+        assertThat(jdbc.queryForObject("select active_revision_id from weekly_study_plan where id=?",
+                Long.class, s.plan())).isEqualTo(unpinned.revisionId());
+    }
+
+    @Test
     void deleteAndPostReplayAfterLostResponse() {
         var s = setup();
         long logical = logical(s.revision());

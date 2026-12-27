@@ -58,6 +58,7 @@ class ArchivePreparationIntegrationTest {
     @Autowired ArchivePreparationService service;
     @Autowired com.uit.se.doan2.edumate.planning.service.ReplanSignals replanSignals;
     @Autowired PlanningCommandService commands;
+    @Autowired com.uit.se.doan2.edumate.planning.service.PlanningQueryService summaryQueries;
     @Autowired CourseService courses;
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
@@ -119,18 +120,18 @@ class ArchivePreparationIntegrationTest {
     }
 
     @Test
-    void preparesAllWeeksAndAppliesAtomicallyWithReplay() {
+    void preparesAllWeeksAndAppliesAtomicallyWithReplay() throws Exception {
         Instant now = Instant.parse("2026-12-16T10:00:00Z");
         when(clock.instant()).thenReturn(now);
         var ts = timestamp(now);
-        jdbc.update(
-                INSERT_INTO
-                    + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
-                    + " values(?,?,true,0,?,?)",
-                "archive-test-" + UUID.randomUUID(),
-                "test",
-                ts,
-                ts);
+    jdbc.update(
+        INSERT_INTO
+            + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
+            + " values(?,?,true,0,?,?)",
+        "archive-test-" + UUID.randomUUID(),
+        "test",
+        ts,
+        ts);
         long owner = insertId();
         jdbc.update(
                 INSERT_INTO
@@ -158,14 +159,14 @@ class ArchivePreparationIntegrationTest {
         var bases = new ArrayList<Long>();
         var plans = new ArrayList<Long>();
         for (int i = 0; i < 2; i++) {
-            jdbc.update(
-                    INSERT_INTO
-                        + " weekly_study_plan(owner_id,week_start,next_revision_no,created_at,updated_at)"
-                        + " values(?,?,2,?,?)",
-                    owner,
-                    java.sql.Date.valueOf(LocalDate.of(2026, 12, 14).plusWeeks(i * 3L)),
-                    ts,
-                    ts);
+      jdbc.update(
+          INSERT_INTO
+              + " weekly_study_plan(owner_id,week_start,next_revision_no,created_at,updated_at)"
+              + " values(?,?,2,?,?)",
+          owner,
+          java.sql.Date.valueOf(LocalDate.of(2026, 12, 14).plusWeeks(i * 3L)),
+          ts,
+          ts);
             long plan = insertId();
             plans.add(plan);
             jdbc.update(
@@ -191,14 +192,50 @@ class ArchivePreparationIntegrationTest {
                     true,
                     now);
         }
-        jdbc.update("insert into busy_block(owner_id,title,kind,local_date,start_minute,end_minute,"
-                + "created_at,updated_at,replan_one_off_create_version) "
-                + "values(?,'Simulated signal','ONE_OFF','2026-12-20',1380,1410,?,?,1)", owner, ts, ts);
+    jdbc.update(
+        "insert into busy_block(owner_id,title,kind,local_date,start_minute,end_minute,"
+            + "created_at,updated_at,replan_one_off_create_version) "
+            + "values(?,'Simulated signal','ONE_OFF','2026-12-20',1380,1410,?,?,1)",
+        owner,
+        ts,
+        ts);
         var signalsBefore = replanSignals.capture(owner, LocalDate.of(2026, 12, 14), plans.get(0),
                 java.time.ZoneOffset.UTC, now);
         assertThat(signalsBefore).hasSize(1);
         long history =
                 session(owner, plans.get(0), bases.get(0), task, now.minusSeconds(7200), true, now);
+        long historyAllocation = jdbc.queryForObject(
+                "select id from plan_session where revision_id=? and logical_session_id=?",
+                Long.class, bases.get(0), history);
+    jdbc.update(
+        "update plan_session set source='AI', reason_facts=? where id=?", "{}", historyAllocation);
+    String auditDetails =
+        mapper.writeValueAsString(
+            Map.of(
+                "operation",
+                "EDIT",
+                "revisionId",
+                bases.get(0),
+                "confirmationFingerprint",
+                "a".repeat(64),
+                "conflicts",
+                List.of(
+                    Map.of(
+                        "blockId",
+                        42,
+                        "startAt",
+                        now.minusSeconds(7200).toString(),
+                        "endAt",
+                        now.minusSeconds(3600).toString()))));
+    jdbc.update(
+        "insert into"
+            + " manual_override_audit(owner_id,actor_id,allocation_id,action,details_json,created_at)"
+            + " values(?,?,?,'SESSION_BUSY_OVERRIDE',?,?)",
+        owner,
+        owner,
+        historyAllocation,
+        auditDetails,
+        ts);
         em.clear();
         assertThat(
                         impactSessions.activeForCourse(owner, course).stream()
@@ -265,6 +302,23 @@ class ArchivePreparationIntegrationTest {
                                 prep.revisions().get(1).revisionId()))
                 .isZero();
         var first = prep.revisions().get(0);
+    var copiedHistory =
+        jdbc.queryForMap(
+            "select override_origin_allocation_id, explanation_origin_revision_id, source,"
+                + " reason_facts from plan_session where revision_id=? and logical_session_id=?",
+            first.revisionId(),
+            history);
+    assertThat(((Number) copiedHistory.get("override_origin_allocation_id")).longValue())
+        .isEqualTo(historyAllocation);
+    assertThat(((Number) copiedHistory.get("explanation_origin_revision_id")).longValue())
+        .isEqualTo(bases.get(0));
+    assertThat(copiedHistory.get("source")).isEqualTo("AI");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from manual_override_audit where owner_id=?",
+                Integer.class,
+                owner))
+        .isEqualTo(1);
         assertThatThrownBy(
                         () ->
                                 commands.apply(
@@ -298,11 +352,23 @@ class ArchivePreparationIntegrationTest {
         var receipt = service.archiveAndApply(owner, course, INPUT_VERSION, "archive-key", command);
         em.flush();
         em.clear();
+        var empty = prep.revisions().get(1);
+        var view = (com.uit.se.doan2.edumate.planning.service.PlanningQueryService.Revision)
+                summaryQueries.revision(owner, empty.planId(), empty.revisionId()).body();
+        E30SummaryEvidence.record("archive", java.util.Arrays.asList(owner, empty.planId(), empty.revisionId(),
+                view.revisionId(), view.state(), view.sessions().size(), view.weeklyStrategySummary()));
+        assertThat(view.revisionId()).isEqualTo(empty.revisionId());
+        assertThat(view.sessions()).isEmpty();
+        assertThat(view.weeklyStrategySummary()).isNull();
         assertThat(receipt.inputVersion()).isEqualTo(1);
         assertThat(replanSignals.capture(owner, LocalDate.of(2026, 12, 14), plans.get(0),
                 java.time.ZoneOffset.UTC, now)).isEqualTo(signalsBefore);
-        assertThat(jdbc.queryForObject("select count(*) from weekly_replan_signal_ack where owner_id=?",
-                Integer.class, owner)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from weekly_replan_signal_ack where owner_id=?",
+                Integer.class,
+                owner))
+        .isZero();
         assertThat(
                         jdbc.queryForObject(
                                 "select archived_at from course where id=?",
@@ -329,14 +395,14 @@ class ArchivePreparationIntegrationTest {
         Instant now = Instant.parse("2026-12-16T10:00:00Z");
         when(clock.instant()).thenReturn(now);
         var ts = timestamp(now);
-        jdbc.update(
-                INSERT_INTO
-                    + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
-                    + " values(?,?,true,0,?,?)",
-                "arb-" + UUID.randomUUID(),
-                "test",
-                ts,
-                ts);
+    jdbc.update(
+        INSERT_INTO
+            + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
+            + " values(?,?,true,0,?,?)",
+        "arb-" + UUID.randomUUID(),
+        "test",
+        ts,
+        ts);
         long owner = insertId();
         try {
             jdbc.update(
@@ -367,14 +433,14 @@ class ArchivePreparationIntegrationTest {
             var bases = new ArrayList<Long>();
             var plans = new ArrayList<Long>();
             for (int i = 0; i < 2; i++) {
-                jdbc.update(
-                        INSERT_INTO
-                            + " weekly_study_plan(owner_id,week_start,next_revision_no,created_at,updated_at)"
-                            + " values(?,?,2,?,?)",
-                        owner,
-                        java.sql.Date.valueOf(LocalDate.of(2026, 12, 14).plusWeeks(i * 3L)),
-                        ts,
-                        ts);
+        jdbc.update(
+            INSERT_INTO
+                + " weekly_study_plan(owner_id,week_start,next_revision_no,created_at,updated_at)"
+                + " values(?,?,2,?,?)",
+            owner,
+            java.sql.Date.valueOf(LocalDate.of(2026, 12, 14).plusWeeks(i * 3L)),
+            ts,
+            ts);
                 long plan = insertId();
                 plans.add(plan);
                 jdbc.update(
@@ -779,14 +845,14 @@ class ArchivePreparationIntegrationTest {
         Instant now = Instant.parse("2026-12-16T10:00:00Z");
         when(clock.instant()).thenReturn(now);
         var ts = timestamp(now);
-        jdbc.update(
-                INSERT_INTO
-                    + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
-                    + " values(?,?,true,0,?,?)",
-                "race-" + UUID.randomUUID(),
-                "test",
-                ts,
-                ts);
+    jdbc.update(
+        INSERT_INTO
+            + " app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
+            + " values(?,?,true,0,?,?)",
+        "race-" + UUID.randomUUID(),
+        "test",
+        ts,
+        ts);
         long owner = insertId();
         try {
             jdbc.update(
@@ -816,14 +882,14 @@ class ArchivePreparationIntegrationTest {
             long task = insertId();
             var bases = new ArrayList<Long>();
             for (int i = 0; i < 2; i++) {
-                jdbc.update(
-                        INSERT_INTO
-                            + " weekly_study_plan(owner_id,week_start,next_revision_no,created_at,updated_at)"
-                            + " values(?,?,2,?,?)",
-                        owner,
-                        java.sql.Date.valueOf(LocalDate.of(2026, 12, 14).plusWeeks(i * 3L)),
-                        ts,
-                        ts);
+        jdbc.update(
+            INSERT_INTO
+                + " weekly_study_plan(owner_id,week_start,next_revision_no,created_at,updated_at)"
+                + " values(?,?,2,?,?)",
+            owner,
+            java.sql.Date.valueOf(LocalDate.of(2026, 12, 14).plusWeeks(i * 3L)),
+            ts,
+            ts);
                 long plan = insertId();
                 jdbc.update(
                         INSERT_INTO
@@ -931,8 +997,9 @@ class ArchivePreparationIntegrationTest {
             try (var connection = jdbc.getDataSource().getConnection()) {
                 connection.setAutoCommit(false);
                 if (!archiveFirst) {
-                    try (var statement = connection.prepareStatement(
-                            "update student_profile set input_version=input_version+1 where user_id=?")) {
+          try (var statement =
+              connection.prepareStatement(
+                  "update student_profile set input_version=input_version+1 where user_id=?")) {
                         statement.setLong(1, owner);
                         statement.executeUpdate();
                     }
@@ -958,12 +1025,13 @@ class ArchivePreparationIntegrationTest {
                 boolean waited = false;
                 long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
                 while (System.nanoTime() < deadline) {
-                    Integer count = jdbc.queryForObject(
-                            "select count(*) from performance_schema.data_lock_waits w join"
-                                    + " performance_schema.data_locks l on"
-                                    + " l.engine_lock_id=w.requesting_engine_lock_id where"
-                                    + " l.object_schema=database() and l.object_name='student_profile'",
-                            Integer.class);
+          Integer count =
+              jdbc.queryForObject(
+                  "select count(*) from performance_schema.data_lock_waits w join"
+                      + " performance_schema.data_locks l on"
+                      + " l.engine_lock_id=w.requesting_engine_lock_id where"
+                      + " l.object_schema=database() and l.object_name='student_profile'",
+                  Integer.class);
                     if (count != null && count > 0) {
                         waited = true;
                         break;

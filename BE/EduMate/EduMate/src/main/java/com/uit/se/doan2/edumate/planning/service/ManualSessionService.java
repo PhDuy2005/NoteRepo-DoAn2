@@ -76,7 +76,7 @@ public class ManualSessionService {
 
     record Prepared(List<Candidate> candidates, Candidate changed, Instant now,
             ManualSessionValidation.Result validation, List<ManualSessionValidation.Conflict> conflicts,
-            String fingerprint) {}
+            String fingerprint, PlanSession original, Instant decisionDeadline) {}
 
     @Transactional
     public Result edit(long owner, long planId, long revisionId, Long logicalId, String match,
@@ -143,7 +143,7 @@ public class ManualSessionService {
         Instant now = snapshot.cutoff().atZone(snapshot.zone()).toInstant();
         boolean historical = checkEditable(owner, base, current, now);
         Candidate changed = command.action() == Action.REMOVE ? null
-                : candidate(owner, current, command.input(), command.action());
+                : new ManualSessionCandidate(tasks).candidate(owner, current, command.input(), command.action());
         checkPinned(current, changed);
         checkTime(changed, historical, now);
         changed = replacementIfRescheduled(changed, historical, now);
@@ -163,7 +163,9 @@ public class ManualSessionService {
         var conflicts = changed == null ? List.<ManualSessionValidation.Conflict>of()
                 : validator.conflicts(busy, changed, snapshot.zone());
         String fingerprint = checkConfirmation(owner, profile.getInputVersion(), command, changed, conflicts);
-        return new Prepared(candidates, changed, now, validation, conflicts, fingerprint);
+        Instant decisionDeadline = changed == null ? null : tasks.findByOwnerIdAndId(owner, changed.taskId())
+                .orElseThrow(ManualSessionService::missing).getDeadlineAt();
+        return new Prepared(candidates, changed, now, validation, conflicts, fingerprint, current, decisionDeadline);
     }
 
     private static Candidate replacementIfRescheduled(Candidate changed, boolean historical, Instant now) {
@@ -213,38 +215,6 @@ public class ManualSessionService {
                 || !previous.getEndAt().equals(changed.end());
     }
 
-    private Candidate candidate(long owner, PlanSession current, Input input, Action action) {
-        if (input == null || empty(input)) {
-            throw invalid();
-        }
-        var defaults = current == null ? new Input(null, null, null, false, null, null)
-                : new Input(current.getTaskId(), current.getStartAt(), current.getEndAt(), current.isPinned(),
-                        null, null);
-        Long task = choose(input.taskId(), defaults.taskId());
-        Instant start = choose(input.startAt(), defaults.startAt());
-        Instant end = choose(input.endAt(), defaults.endAt());
-        boolean pinned = choose(input.pinned(), defaults.pinned());
-        if (!validSlot(task, start, end)) {
-            throw invalid();
-        }
-        boolean newSession = action == Action.ADD || !task.equals(current.getTaskId());
-        tasks.findByOwnerIdAndId(owner, task).orElseThrow(ManualSessionService::missing);
-        return new Candidate(newSession ? NEW_LOGICAL_ID : current.getLogicalSessionId(),
-                task, start, end, pinned, null);
-    }
-
-    private static <T> T choose(T proposed, T existing) {
-        return proposed == null ? existing : proposed;
-    }
-
-    private static boolean empty(Input input) {
-        return input.taskId() == null && input.startAt() == null && input.endAt() == null && input.pinned() == null;
-    }
-
-    private static boolean validSlot(Long task, Instant start, Instant end) {
-        return task != null && task > 0 && start != null && end != null && start.isBefore(end);
-    }
-
     private String checkConfirmation(long owner, long version, Command command, Candidate changed,
             List<ManualSessionValidation.Conflict> conflicts) {
         var input = command.input();
@@ -271,10 +241,6 @@ public class ManualSessionService {
 
     private static AppException missing() {
         return new AppException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Không tìm thấy dữ liệu.");
-    }
-
-    private static AppException invalid() {
-        return new AppException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Thông tin phiên chưa hợp lệ.");
     }
 
     private static AppException conflict(String code, String message) {

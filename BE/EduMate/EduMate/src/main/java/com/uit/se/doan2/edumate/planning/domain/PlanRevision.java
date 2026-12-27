@@ -37,6 +37,26 @@ public class PlanRevision {
     @Column(name = "base_active_revision_id", updatable = false)
     private Long baseActiveRevisionId;
 
+    @Column(name = "manual_parent_revision_id", updatable = false)
+    private Long manualParentRevisionId;
+
+    public void setManualParentRevisionId(long revisionId) {
+        if (revisionId <= 0 || !"MANUAL_DRAFT".equals(source)) {
+            throw new IllegalArgumentException("Invalid manual parent");
+        }
+        manualParentRevisionId = revisionId;
+    }
+
+    @Column(name = "manual_changed_logical_session_id")
+    private Long manualChangedLogicalSessionId;
+
+    public void recordManualChangedLogicalSessionId(Long sessionId) {
+        if (!"MANUAL_DRAFT".equals(source) || (sessionId != null && sessionId <= 0)) {
+            throw new IllegalArgumentException("Invalid manual change");
+        }
+        manualChangedLogicalSessionId = sessionId;
+    }
+
     @Column(name = "input_version", updatable = false)
     private long inputVersion;
 

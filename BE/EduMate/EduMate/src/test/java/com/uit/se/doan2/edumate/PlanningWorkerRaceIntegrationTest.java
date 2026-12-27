@@ -21,13 +21,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
@@ -43,10 +47,42 @@ import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.profile.repository.StudentProfileRepository;
 
-@SpringBootTest(properties = "edumate.planning.worker-enabled=false")
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+@SpringBootTest(properties = {"edumate.planning.worker-enabled=false",
+        "edumate.planning.archive-apply-enabled=true", "edumate.course.archive-impact.task=INTEGRATED",
+        "edumate.course.archive-impact.session=INTEGRATED"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = CourseTestDatasourceInitializer.class)
 class PlanningWorkerRaceIntegrationTest {
+    private static final String TASK_60_VALUES = " values(?,?,?,'OTHER',?,60,60,30)";
+    private static final String START_AT_FIELD = "start_at";
+    private static final String POST_METHOD = "POST";
+    private static final String SIMULATED_BUSY = "Simulated busy";
+    private static final String AUDIT_COUNT = "select count(*) from manual_override_audit where owner_id=?";
+    private static final String TASK_ID_FIELD = "task_id";
+    private static final String TITLE_FIELD = "title";
+    private static final String KIND_FIELD = "kind";
+    private static final String ONE_OFF_KIND = "ONE_OFF";
+    private static final String LOCAL_DATE_FIELD = "localDate";
+    private static final String START_MINUTE_FIELD = "startMinute";
+    private static final String END_MINUTE_FIELD = "endMinute";
+    private static final String END_AT_FIELD = "end_at";
+    private static final String SOURCE_FIELD = "source";
+    private static final String CODE_FIELD = "code";
+    private static final String DEADLINE_FIELD = "deadlineAt";
+    private static final String MINUTES_FIELD = "minutesBeforeDeadline";
+    private static final String REVISION_LOGICAL_WHERE = "where revision_id=? and logical_session_id=?";
+    private static final String REASON_FACTS = "reason_facts";
+    private static final String TEXT_FIELD = "text";
+    private static final String COURSE_BY_OWNER = "select id from course where owner_id=?";
+    private static final String STATUS_FIELD = "status";
+    private static final String FACTORS_FIELD = "factors";
+    private static final String INSERT_COURSE = "insert into course(owner_id,name,color) values(?,?,'#4765BC')";
+    private static final String SIMULATED_COURSE = "Simulated course";
+    private static final String PLAN_BY_OWNER = "select id from weekly_study_plan where owner_id=?";
+    private static final String ACTUAL_STRATEGY_SQL =
+            "select json_unquote(json_extract(terminal_json,'$.actualStrategy')) ";
+    private static final String OUTCOME_SQL = "select json_unquote(json_extract(terminal_json,'$.outcome')) ";
     private static final String TASK_MINUTES_COLUMNS = "estimated_minutes,remaining_minutes,importance_tenths)";
     private static final String INPUT_VERSION_QUERY = "select input_version from student_profile where user_id=?";
     private static final String LAST_INSERT_ID = "select last_insert_id()";
@@ -62,7 +98,7 @@ class PlanningWorkerRaceIntegrationTest {
     private static final String FROM_RUN = "from planning_run where id=?";
     private static final String BUMP_INPUT =
             "update student_profile set input_version=input_version+1 where user_id=?";
-    private static final String RULE_BASED = "RULE_BASED";
+    static final String RULE_BASED = "RULE_BASED";
     private static final String REVISION_COUNT = "select count(*) from plan_revision where owner_id=?";
     private static final String DRAFT_BY_PLAN = "select draft_revision_id from weekly_study_plan where id=?";
     private static final String ACTIVE_BY_PLAN = "select active_revision_id from weekly_study_plan where id=?";
@@ -71,6 +107,8 @@ class PlanningWorkerRaceIntegrationTest {
     static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
     static final LocalDate WEEK = LocalDate.of(2026, 12, 14);
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.test.web.servlet.MockMvc e30Mvc;
+    @Autowired tools.jackson.databind.ObjectMapper e30Mapper;
     @Autowired PlanningRunService service;
     @Autowired PlanningCommandService commands;
     @Autowired com.uit.se.doan2.edumate.planning.service.PlanningQueryService queries;
@@ -79,10 +117,23 @@ class PlanningWorkerRaceIntegrationTest {
     @Autowired PlanningRunRepository repository;
     @Autowired com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository plans;
     @Autowired StudentProfileRepository profiles;
-    @Autowired PlanningProvider provider;
+    @MockitoSpyBean PlanningProvider provider;
+    @MockitoSpyBean
+    com.uit.se.doan2.edumate.availability.repository.ManualOverrideAuditRepository auditReads;
+    @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.WorkflowPlanningStrategy workflowSpy;
+    @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.SingleAgentPlanningStrategy singleSpy;
+    @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategy multiSpy;
+    @Autowired org.springframework.core.env.Environment environment;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
+    @Autowired E30ReadSideProbe.Witness witness;
+    private E30ReadSideProbe readProbe;
     @Autowired TransactionTemplate tx;
     @Autowired com.uit.se.doan2.edumate.availability.service.AvailabilityService availability;
+    @Autowired com.uit.se.doan2.edumate.planning.service.ManualSessionService manualSessions;
+    @Autowired com.uit.se.doan2.edumate.planning.service.ArchivePreparationService archives;
+    @Autowired com.uit.se.doan2.edumate.course.service.CourseService courseService;
     @MockitoBean Clock clock;
+    private volatile Instant currentInstant;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -94,18 +145,40 @@ class PlanningWorkerRaceIntegrationTest {
         registry.add("BOOTSTRAP_ADMIN_PASSWORD", () -> "planning-test-password-123");
     }
 
+    // Inherited tests can reuse the Spring context after this class has finished.
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ReadAuditConfiguration {
+        @Bean(destroyMethod = "stop")
+        E30ReadSideProbe.Witness readWitness() {
+            return new E30ReadSideProbe.Witness();
+        }
+
+        @Bean
+        DynamicPropertyRegistrar readEndpoint(E30ReadSideProbe.Witness witness) {
+            return witness::register;
+        }
+    }
+
     @BeforeEach
-    void isolateWorkerQueue() {
+    void setupReadProbe() {
+        readProbe = new E30ReadSideProbe(e30Mvc, jdbc, environment, entityManagerFactory,
+                "true".equals(System.getenv("W10_READ_AUDIT")), witness, provider, workflowSpy, singleSpy, multiSpy);
+    }
+
+    @BeforeEach
+    void resetWorkerFixture() {
         // The datasource initializer only allows an isolated local test schema.
         // Each test owns its queue state; earlier cases may intentionally leave runs pending.
         jdbc.update("update planning_run set status='STALE',error_code='TEST_FIXTURE_RESET',"
                 + "claim_token=null,lease_until=null where status in ('QUEUED','RUNNING')");
+
+        // Progress writes can read the clock even while the strategy is blocked.
+        currentInstant = NOW;
+        when(clock.instant()).thenAnswer(call -> currentInstant);
+        when(clock.withZone(any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     long owner() {
-        when(clock.instant()).thenReturn(NOW);
-        when(clock.withZone(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
         var stamp = Timestamp.from(NOW);
         jdbc.update("insert into app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
                 + " values(?,?,true,0,?,?)", "race-" + UUID.randomUUID(), "test", stamp, stamp);
@@ -235,7 +308,7 @@ class PlanningWorkerRaceIntegrationTest {
             assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
             long secondOwner = owner();
             long queued = service.create(secondOwner, WEEK, "watchdog-queued").runId();
-            when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+            currentInstant = NOW.plusSeconds(60);
             watchdog.schedule(() -> {
                 try {
                     execution.expireDueRuns();
@@ -267,7 +340,7 @@ class PlanningWorkerRaceIntegrationTest {
 
     private void assertLockPastDeadlineRollsBack(boolean lockRun) throws Exception {
         long owner = owner();
-        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Simulated course");
+        jdbc.update(INSERT_COURSE, owner, SIMULATED_COURSE);
         long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
         jdbc.update(INSERT_TASK
                         + TASK_MINUTES_COLUMNS
@@ -331,7 +404,7 @@ class PlanningWorkerRaceIntegrationTest {
                     }
                 }
                 assertThat(waiting).isTrue();
-                when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+                currentInstant = NOW.plusSeconds(61);
             } finally {
                 release.countDown();
             }
@@ -362,7 +435,7 @@ class PlanningWorkerRaceIntegrationTest {
         var result = PlanningEngine.generate(captured.inputs().snapshot());
         long secondOwner = owner();
         long queued = service.create(secondOwner, WEEK, "queued-expiry").runId();
-        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        currentInstant = NOW.plusSeconds(60);
         worker.expireDueRuns();
         worker.publish(claim, captured, new PlanningProvider.Result(result.allocations(), RULE_BASED));
         worker.fail(claim, "GENERATION_FAILED", null, null);
@@ -406,7 +479,7 @@ class PlanningWorkerRaceIntegrationTest {
         }
         assertThat(service.get(owner, run).status()).isEqualTo(SUCCEEDED);
         var revision = service.get(owner, run).revisionId();
-        when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+        currentInstant = NOW.plusSeconds(61);
         worker.expireDueRuns();
         worker.fail(winner.get(), "GENERATION_FAILED", null, null);
         assertThat(service.get(owner, run).status()).isEqualTo(SUCCEEDED);
@@ -433,7 +506,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(late.id()).isEqualTo(lateRun);
         var lateCapture = worker.capture(late);
         var lateResult = PlanningEngine.generate(lateCapture.inputs().snapshot());
-        when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+        currentInstant = NOW.plusSeconds(61);
         worker.publish(late, lateCapture, new PlanningProvider.Result(lateResult.allocations(), RULE_BASED));
         assertThat(service.get(owner, lateRun).status()).isEqualTo(FAILED);
         assertThat(jdbc.queryForObject(REVISION_COUNT, Long.class, owner))
@@ -441,7 +514,11 @@ class PlanningWorkerRaceIntegrationTest {
     }
 
     long setupActiveForReplan(long owner) {
-        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Simulated course");
+        return setupActiveForReplan(owner, RULE_BASED);
+    }
+
+    long setupActiveForReplan(long owner, String source) {
+        jdbc.update(INSERT_COURSE, owner, SIMULATED_COURSE);
         long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
         jdbc.update(INSERT_TASK
                         + TASK_MINUTES_COLUMNS
@@ -451,8 +528,8 @@ class PlanningWorkerRaceIntegrationTest {
         var claim = worker.claim();
         var capture = worker.capture(claim);
         var candidate = PlanningEngine.generate(capture.inputs().snapshot());
-        worker.publish(claim, capture, new PlanningProvider.Result(candidate.allocations(), RULE_BASED));
-        Long plan = jdbc.queryForObject("select id from weekly_study_plan where owner_id=?", Long.class, owner);
+        worker.publish(claim, capture, new PlanningProvider.Result(candidate.allocations(), source));
+        Long plan = jdbc.queryForObject(PLAN_BY_OWNER, Long.class, owner);
         Long revision = jdbc.queryForObject("select draft_revision_id from weekly_study_plan where owner_id=?",
                 Long.class, owner);
         commands.apply(owner, plan, revision, "\"input-0\"", "initial-apply");
@@ -462,7 +539,7 @@ class PlanningWorkerRaceIntegrationTest {
     @Test
     void queuedGenerateBecomesStaleWhenDraftIsAppliedBeforeCapture() {
         long owner = owner();
-        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Simulated course");
+        jdbc.update(INSERT_COURSE, owner, SIMULATED_COURSE);
         long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
         jdbc.update(INSERT_TASK
                         + TASK_MINUTES_COLUMNS
@@ -473,7 +550,7 @@ class PlanningWorkerRaceIntegrationTest {
         var captured = worker.capture(first);
         var candidate = PlanningEngine.generate(captured.inputs().snapshot());
         worker.publish(first, captured, new PlanningProvider.Result(candidate.allocations(), RULE_BASED));
-        long plan = jdbc.queryForObject("select id from weekly_study_plan where owner_id=?", Long.class, owner);
+        long plan = jdbc.queryForObject(PLAN_BY_OWNER, Long.class, owner);
         long draft = jdbc.queryForObject(DRAFT_BY_PLAN,
                 Long.class, plan);
         long queued = service.create(owner, WEEK, "queued-before-apply").runId();
@@ -493,7 +570,7 @@ class PlanningWorkerRaceIntegrationTest {
     @Test
     void activeAfterCaptureBlocksGeneratePublishAndCrossModeLane() throws Exception {
         long owner = owner();
-        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')", owner, "Simulated course");
+        jdbc.update(INSERT_COURSE, owner, SIMULATED_COURSE);
         long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
         jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS
                 + " values(?,?,?,'OTHER',?,120,120,30)", owner, course, "Simulated task",
@@ -503,7 +580,7 @@ class PlanningWorkerRaceIntegrationTest {
         var firstCapture = worker.capture(first);
         var firstCandidate = PlanningEngine.generate(firstCapture.inputs().snapshot());
         worker.publish(first, firstCapture, new PlanningProvider.Result(firstCandidate.allocations(), RULE_BASED));
-        long plan = jdbc.queryForObject("select id from weekly_study_plan where owner_id=?", Long.class, owner);
+        long plan = jdbc.queryForObject(PLAN_BY_OWNER, Long.class, owner);
         long draft = jdbc.queryForObject(DRAFT_BY_PLAN, Long.class, plan);
         long running = service.create(owner, WEEK, "running-generate").runId();
         var claim = worker.claim();
@@ -570,7 +647,7 @@ class PlanningWorkerRaceIntegrationTest {
         long course = jdbc.queryForObject("select course_id from academic_task where id=?", Long.class, task);
         jdbc.update("update academic_task set remaining_minutes=240,estimated_minutes=240 where id=?", task);
         for (String kind : java.util.List.of("archived", "completed", "overdue")) {
-            jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + " values(?,?,?,'OTHER',?,60,60,30)",
+            jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + TASK_60_VALUES,
                     owner, course, kind, Timestamp.from(NOW.plusSeconds(86400 * 10)));
             long excluded = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
             if ("archived".equals(kind)) {
@@ -652,7 +729,7 @@ class PlanningWorkerRaceIntegrationTest {
         var base = jdbc.queryForMap("select logical_session_id,task_id,start_at,end_at from plan_session "
                 + "where revision_id=? order by start_at desc limit 1", active);
         long original = ((Number) base.get(LOGICAL_SESSION_ID)).longValue();
-        long task = ((Number) base.get("task_id")).longValue();
+        long task = ((Number) base.get(TASK_ID_FIELD)).longValue();
         var start = jdbc.queryForObject("select start_at from plan_session where revision_id=? "
                 + "order by start_at desc limit 1", java.time.LocalDateTime.class, active);
         var end = jdbc.queryForObject("select end_at from plan_session where revision_id=? "
@@ -665,13 +742,13 @@ class PlanningWorkerRaceIntegrationTest {
             jdbc.update("insert into plan_session(owner_id,plan_id,revision_id,logical_session_id,task_id,"
                     + "start_at,end_at,pinned,source,created_at) select owner_id,plan_id,revision_id,?,task_id,"
                     + "start_at,end_at,pinned,source,created_at from plan_session "
-                    + "where revision_id=? and logical_session_id=?", duplicateId, active, original);
+                    + REVISION_LOGICAL_WHERE, duplicateId, active, original);
         }
         long replacementTask = task;
         if ("RETASK".equals(scenario)) {
             long course = jdbc.queryForObject("select course_id from academic_task where id=?", Long.class, task);
             jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS
-                    + " values(?,?,?,'OTHER',?,60,60,30)", owner, course, "Replacement task",
+                    + TASK_60_VALUES, owner, course, "Replacement task",
                     Timestamp.from(NOW.plusSeconds(86400 * 10)));
             replacementTask = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
         } else {
@@ -710,6 +787,389 @@ class PlanningWorkerRaceIntegrationTest {
             }
         }
         assertThat(revision.diff().moved()).isEmpty();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"MIXED", "V1", "LEGACY"})
+    void exactEditableAuditOriginSurvivesTwoReplansAndApplies(String kind) throws Exception {
+        var mixedHistory = new MixedHistory();
+        var corpus = E30Corpus.open("T04-" + kind + "-HISTORY");
+        long owner = owner();
+        long plan = setupActiveForReplan(owner);
+        long active = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
+        var row = jdbc.queryForMap("select id,logical_session_id,task_id,start_at,end_at,source,reason_facts "
+                + "from plan_session where revision_id=? order by start_at desc limit 1", active);
+        long originalId = ((Number) row.get("id")).longValue();
+        long logical = ((Number) row.get(LOGICAL_SESSION_ID)).longValue();
+        long task = ((Number) row.get(TASK_ID_FIELD)).longValue();
+        var start = (java.time.LocalDateTime) row.get(START_AT_FIELD);
+        var end = (java.time.LocalDateTime) row.get(END_AT_FIELD);
+        long version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
+        availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + version + "\"", "e30-exact-busy",
+                java.util.Map.of(TITLE_FIELD, SIMULATED_BUSY, KIND_FIELD, ONE_OFF_KIND,
+                        LOCAL_DATE_FIELD, start.toLocalDate().toString(),
+                        START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute(),
+                        END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
+        long busy = jdbc.queryForObject("select max(id) from busy_block where owner_id=?", Long.class, owner);
+        jdbc.update("insert into manual_override_audit(owner_id,actor_id,allocation_id,action,details_json,"
+                + "created_at) values(?,?,?,'SESSION_BUSY_OVERRIDE',JSON_OBJECT('operation','EDIT',"
+                + "'revisionId',?,'confirmationFingerprint',?,'conflicts',JSON_ARRAY("
+                + "JSON_OBJECT('blockId',?,'startAt',?,'endAt',?))),?)", owner, owner, originalId,
+                active, "a".repeat(64), busy, start.toInstant(ZoneOffset.UTC).toString(),
+                end.toInstant(ZoneOffset.UTC).toString(), Timestamp.from(NOW));
+        var decisions = mixedHistory.seed(owner, plan, active, logical, kind);
+        row.put(REASON_FACTS, decisions.get(logical).tuple().get(REASON_FACTS));
+        jdbc.update("update academic_task set deadline_at='2026-12-25 12:00:00' where owner_id=?", owner);
+        jdbc.update("update student_profile set preferred_period='EVENING',zone_id='Europe/London' "
+                + "where user_id=?", owner);
+        var history = new java.util.ArrayList<Long>();
+        history.add(active);
+        for (int round = 1; round <= 2; round++) {
+            int demand = 120 + round * 60;
+            jdbc.update("update academic_task set estimated_minutes=?,remaining_minutes=? where id=?",
+                    demand, demand, task);
+            jdbc.update(BUMP_INPUT, owner);
+            long run = service.create(owner, WEEK, "e30-exact-" + round, REPLAN).runId();
+            var claim = worker.claim();
+            assertThat(claim.id()).isEqualTo(run);
+            var captured = worker.capture(claim);
+            var snapshot = captured.inputs().snapshot();
+            assertThat(snapshot.zone().getId()).isEqualTo("Europe/London");
+            assertThat(snapshot.exactBusyOverrides()).anySatisfy(a -> assertThat(a.id()).isEqualTo(logical));
+            var protectedIds = new java.util.HashSet<>(decisions.keySet());
+            protectedIds.remove(logical);
+            assertThat(snapshot.protectedAllocations()).extracting(a -> a.id())
+                    .containsExactlyInAnyOrderElementsOf(protectedIds);
+            var candidate = new java.util.ArrayList<>(snapshot.protectedAllocations());
+            candidate.add(new com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation(
+                    logical, task, start, end, false, false));
+            for (int day = 1; day <= round; day++) {
+                candidate.add(new com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation(
+                        9000 + day, task, start.plusDays(day), end.plusDays(day), false, false));
+            }
+            assertThat(PlanningEngine.validate(snapshot, candidate).valid()).isTrue();
+            worker.publish(claim, captured, new PlanningProvider.Result(candidate, RULE_BASED));
+            var receipt = service.get(owner, run);
+            assertThat(receipt.status()).isEqualTo(SUCCEEDED);
+            assertThat(receipt.revisionId()).isNotNull();
+            history.add(receipt.revisionId());
+            var copied = jdbc.queryForMap("select source,reason_facts,override_origin_allocation_id "
+                    + "from plan_session where revision_id=? and logical_session_id=?", receipt.revisionId(), logical);
+            assertThat(((Number) copied.get("override_origin_allocation_id")).longValue()).isEqualTo(originalId);
+            assertThat(copied.get(SOURCE_FIELD)).isEqualTo(row.get(SOURCE_FIELD));
+            assertThat(copied.get(REASON_FACTS)).isEqualTo(row.get(REASON_FACTS));
+            version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
+            commands.apply(owner, plan, receipt.revisionId(), INPUT_PREFIX + version + "\"",
+                    "e30-exact-apply-" + round);
+            assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(receipt.revisionId());
+            assertThat(jdbc.queryForObject(AUDIT_COUNT,
+                    Long.class, owner)).isEqualTo(1L);
+        }
+        var removed = new java.util.ArrayList<Long>();
+        for (int pass = 0; pass < 2; pass++) {
+            W10ArchiveContinuityAssertions.verify(jdbc, manualSessions, archives, courseService, queries,
+                    owner, plan, originalId, logical, start, row, history);
+            removed.add(mixedHistory.verifyRemoval(owner, plan, history.get(history.size() - 2), history.getLast()));
+        }
+        assertThat(removed).doesNotHaveDuplicates();
+        mixedHistory.assertMixedHistory(corpus, owner, plan, decisions, history, removed);
+    }
+
+    private record Seed(String decision, java.util.Map<String, Object> tuple) { }
+
+    private class MixedHistory {
+    private static final String TUPLE = "select logical_session_id,task_id,start_at,end_at,source,reason_facts,"
+            + "pinned from plan_session " + REVISION_LOGICAL_WHERE;
+
+    private java.util.Map<Long, Seed> seed(long owner, long plan, long revision, long editable, String kind) {
+        var labels = new java.util.LinkedHashMap<Long, String>();
+        long pin = jdbc.queryForObject("select logical_session_id from plan_session "
+                + "where revision_id=? and logical_session_id<>?", Long.class, revision, editable);
+        jdbc.update("update plan_session set pinned=true " + REVISION_LOGICAL_WHERE, revision, pin);
+        labels.put(editable, "v1");
+        labels.put(pin, "v1-pin");
+        if (!"V1".equals(kind)) {
+            validLegacy(revision, pin);
+            labels.put(pin, "legacy-valid");
+            if ("LEGACY".equals(kind)) {
+                validLegacy(revision, editable);
+                labels.put(editable, "legacy-editable");
+            }
+            long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
+            int hour = 9;
+            for (String label : java.util.List.of("legacy-null", "legacy-malformed", "legacy-manual", "legacy-pin")) {
+                long id = seedInsufficient(owner, plan, revision, course, label, hour);
+                labels.put(id, label);
+                hour += 2;
+            }
+        }
+        var result = new java.util.LinkedHashMap<Long, Seed>();
+        labels.forEach((id, label) -> result.put(id, new Seed(label, jdbc.queryForMap(TUPLE, revision, id))));
+        return result;
+    }
+
+    private void validLegacy(long revision, long logical) {
+        var base = jdbc.queryForMap(TUPLE, revision, logical);
+        var start = (java.time.LocalDateTime) base.get(START_AT_FIELD);
+        var end = (java.time.LocalDateTime) base.get(END_AT_FIELD);
+        String facts = e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "AVAILABLE_BEFORE_DEADLINE",
+                "durationMinutes", java.time.Duration.between(start, end).toMinutes(), DEADLINE_FIELD,
+                end.plusHours(2).toInstant(ZoneOffset.UTC), MINUTES_FIELD, 120,
+                "preferredPeriodMatched", false, TEXT_FIELD, "untrusted"));
+        jdbc.update("update plan_session set reason_facts=? " + REVISION_LOGICAL_WHERE, facts, revision, logical);
+    }
+
+    private long seedInsufficient(long owner, long plan, long revision, long course, String label, int hour) {
+        jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + TASK_60_VALUES,
+                owner, course, label, Timestamp.from(NOW.plusSeconds(864000)));
+        long task = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
+        jdbc.update("insert into study_session(owner_id,plan_id,created_at) values(?,?,?)", owner, plan,
+                Timestamp.from(NOW));
+        long id = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
+        var start = java.time.LocalDateTime.of(2026, 12, 20, hour, 0);
+        String facts = switch (label) {
+            case "legacy-null" -> null;
+            case "legacy-malformed" -> e30Mapper.writeValueAsString("{broken");
+            case "legacy-manual" -> e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "MANUAL_EDIT"));
+            case "legacy-pin" -> e30Mapper.writeValueAsString(java.util.Map.of(CODE_FIELD, "PRESERVED_PIN"));
+            default -> throw new IllegalArgumentException(label);
+        };
+        jdbc.update("insert into plan_session(owner_id,plan_id,revision_id,logical_session_id,task_id,"
+                + "start_at,end_at,pinned,source,reason_facts,created_at) values(?,?,?,?,?,?,?,true,?,?,?)",
+                owner, plan, revision, id, task, start, start.plusHours(1),
+                "legacy-manual".equals(label) ? "MANUAL" : RULE_BASED, facts, Timestamp.from(NOW));
+        return id;
+    }
+
+    private void assertMixedHistory(E30Corpus corpus, long owner, long plan, java.util.Map<Long, Seed> seeds,
+            java.util.List<Long> history, java.util.List<Long> removed) throws Exception {
+        var evidence = new java.util.LinkedHashMap<String, Object>();
+        for (var entry : seeds.entrySet()) {
+            long logical = entry.getKey();
+            var seed = entry.getValue();
+            String decision = seed.decision();
+            boolean v1 = decision.startsWith("v1");
+            boolean valid = v1 || validLegacyDecision(decision);
+            var first = mixedExplanation(owner, plan, history.getFirst(), logical, 200);
+            assertThat(first.path(STATUS_FIELD).asString()).isEqualTo(valid ? "GROUNDED" : "INSUFFICIENT_EVIDENCE");
+            for (long revision : history) {
+                var saved = jdbc.queryForMap(TUPLE, revision, logical);
+                assertThat(saved).isEqualTo(seed.tuple());
+                var origin = jdbc.queryForList("select explanation_origin_revision_id from plan_session "
+                        + REVISION_LOGICAL_WHERE, Long.class, revision, logical);
+                boolean explicit = !v1 && !"legacy-null".equals(decision) && revision != history.getFirst();
+                assertThat(origin).containsExactly(explicit ? history.getFirst() : null);
+                var actual = mixedExplanation(owner, plan, revision, logical, 200);
+                for (String field : java.util.List.of(STATUS_FIELD, TEXT_FIELD, FACTORS_FIELD)) {
+                    assertThat(actual.path(field)).isEqualTo(first.path(field));
+                }
+                evidence.put(decision + "-" + mixedStage(revision, history),
+                        observation(saved, revision, logical));
+                if (v1) {
+                    recordMixedV1(corpus, owner, plan, revision, logical, seed.tuple(), actual, history,
+                            saved.equals(seed.tuple()), decision);
+                } else {
+                    recordMixedLegacy(corpus, owner, plan, revision, logical, seed.tuple(), actual, history,
+                            saved.equals(seed.tuple()), decision);
+                }
+            }
+        }
+        evidence.put("removed", removed);
+        evidence.put("audit", jdbc.queryForObject("select allocation_id from manual_override_audit where owner_id=?",
+                Long.class, owner));
+        corpus.observeSummary(queries, seeds.values().iterator().next().decision() + "-origin");
+        corpus.save(e30Mapper, evidence);
+    }
+
+    private java.util.Map<String, Object> observation(java.util.Map<String, Object> tuple, long revision, long id) {
+        var observation = jdbc.queryForMap("select p.id,p.override_origin_allocation_id,"
+                + "p.explanation_origin_revision_id,r.zone_id from plan_session p "
+                + "join plan_revision r on r.id=p.revision_id where p.revision_id=? and p.logical_session_id=?",
+                revision, id);
+        observation.put("tuple", tuple);
+        return observation;
+    }
+
+    private boolean validLegacyDecision(String decision) {
+        return "legacy-valid".equals(decision) || "legacy-editable".equals(decision);
+    }
+
+    private long verifyRemoval(long owner, long plan, long beforeArchive, long archived) throws Exception {
+        long removed = jdbc.queryForObject("select logical_session_id from plan_session where revision_id=? "
+                + "and logical_session_id not in (select logical_session_id from plan_session where revision_id=?)",
+                Long.class, beforeArchive, archived);
+        mixedExplanation(owner, plan, beforeArchive, removed, 200);
+        mixedExplanation(owner, plan, archived, removed, 404);
+        return removed;
+    }
+
+    private String mixedStage(long revision, java.util.List<Long> history) {
+        int index = history.indexOf(revision);
+        return java.util.List.of("origin", "replan-1", "replan-2", "manual-copy", "archive",
+                "manual-again", "archive-again").get(index);
+    }
+
+    private void recordMixedLegacy(E30Corpus corpus, long owner, long plan, long revision, long logical,
+            java.util.Map<String, Object> base, tools.jackson.databind.JsonNode actual,
+            java.util.List<Long> history, boolean factsEqual, String decision) throws Exception {
+        boolean valid = validLegacyDecision(decision);
+        String slot = decision + "-" + mixedStage(revision, history);
+        String expected = valid ? "D\u1ef1a tr\u00ean th\u1eddi \u0111i\u1ec3m \u0111\u01b0\u1ee3c ghi l\u1ea1i trong "
+                + "d\u1eef li\u1ec7u \u0111\u00e3 l\u01b0u khi x\u1ebfp l\u1ecbch, "
+                + "phi\u00ean h\u1ecdc n\u00e0y k\u1ebft th\u00fac tr\u01b0\u1edbc h\u1ea1n n\u1ed9p "
+                + "120 ph\u00fat." : null;
+        var end = ((java.time.LocalDateTime) base.get(END_AT_FIELD)).toInstant(ZoneOffset.UTC);
+        var factors = actual.path(FACTORS_FIELD);
+        boolean contract = mixedLegacyContract(valid, end, actual);
+        assertThat(contract).isTrue();
+        assertThat(actual.path(TEXT_FIELD).isNull() ? null : actual.path(TEXT_FIELD).asString()).isEqualTo(expected);
+        var clauses = valid ? java.util.List.of(new E30Corpus.Clause("deadline-distance",
+                "fixture end plus 120 minutes", contract)) : java.util.List.<E30Corpus.Clause>of();
+        corpus.read(slot, new E30Corpus.Binding(owner, plan, revision, logical),
+                actual.path(STATUS_FIELD).asString(), actual.path(TEXT_FIELD).isNull()
+                        ? null : actual.path(TEXT_FIELD).asString(),
+                e30Mapper.writeValueAsString(factors), expected, contract, clauses);
+        if (revision != history.getFirst()) {
+            corpus.pair(decision + "-origin", slot, factsEqual);
+        }
+    }
+
+    private boolean mixedLegacyContract(boolean valid, Instant end, tools.jackson.databind.JsonNode actual) {
+        var factors = actual.path(FACTORS_FIELD);
+        return valid ? factors.size() == 1
+                && "DEADLINE_DISTANCE".equals(factors.get(0).path(CODE_FIELD).asString())
+                && end.toString().equals(factors.get(0).path("endAt").asString())
+                && end.plusSeconds(7200).toString().equals(factors.get(0).path(DEADLINE_FIELD).asString())
+                && factors.get(0).path(MINUTES_FIELD).asLong() == 120
+                : factors.isEmpty() && actual.path(TEXT_FIELD).isNull();
+    }
+
+    private void recordMixedV1(E30Corpus corpus, long owner, long plan, long revision, long logical,
+            java.util.Map<String, Object> base, tools.jackson.databind.JsonNode actual,
+            java.util.List<Long> history, boolean factsEqual, String decision) throws Exception {
+        var start = ((java.time.LocalDateTime) base.get(START_AT_FIELD)).toInstant(ZoneOffset.UTC);
+        var end = ((java.time.LocalDateTime) base.get(END_AT_FIELD)).toInstant(ZoneOffset.UTC);
+        var deadline = Instant.parse("2026-12-26T10:00:00Z");
+        long minutes = java.time.Duration.between(end, deadline).toMinutes();
+        long duration = java.time.Duration.between(start, end).toMinutes();
+        boolean morning = start.atZone(ZoneOffset.UTC).getHour() >= 5
+                && start.atZone(ZoneOffset.UTC).getHour() < 12;
+        String expected = "Theo d\u1eef li\u1ec7u \u0111\u00e3 \u0111\u01b0\u1ee3c ghi l\u1ea1i "
+                + "khi x\u1ebfp l\u1ecbch, "
+                + "phi\u00ean h\u1ecdc n\u00e0y k\u00e9o d\u00e0i " + duration
+                + " ph\u00fat v\u00e0 k\u1ebft th\u00fac tr\u01b0\u1edbc h\u1ea1n n\u1ed9p "
+                + minutes + " ph\u00fat."
+                + (morning ? " Gi\u1edd b\u1eaft \u0111\u1ea7u n\u1eb1m trong bu\u1ed5i s\u00e1ng "
+                        + "b\u1ea1n \u01b0u ti\u00ean." : "");
+        var factors = actual.path(FACTORS_FIELD);
+        boolean contract = mixedV1Contract(factors, morning, end, deadline, minutes);
+        assertThat(actual.path(TEXT_FIELD).asString()).isEqualTo(expected);
+        assertThat(contract).isTrue();
+        String slot = decision + "-" + mixedStage(revision, history);
+        var clauses = new java.util.ArrayList<E30Corpus.Clause>();
+        clauses.add(new E30Corpus.Clause("duration", "session start and end",
+                expected.equals(actual.path(TEXT_FIELD).asString())));
+        clauses.add(new E30Corpus.Clause("deadline", "session end and task deadline", contract));
+        if (morning) {
+            clauses.add(new E30Corpus.Clause("preference", "session start and fixture preference", contract));
+        }
+        corpus.read(slot, new E30Corpus.Binding(owner, plan, revision, logical),
+                actual.path(STATUS_FIELD).asString(), actual.path(TEXT_FIELD).asString(),
+                e30Mapper.writeValueAsString(factors), expected, contract, clauses);
+        if (revision != history.getFirst()) {
+            corpus.pair(decision + "-origin", slot, factsEqual);
+        }
+    }
+
+    private boolean mixedV1Contract(tools.jackson.databind.JsonNode factors, boolean morning, Instant end,
+            Instant deadline, long minutes) {
+        return factors.size() == (morning ? 2 : 1)
+                && "DEADLINE_DISTANCE".equals(factors.get(0).path(CODE_FIELD).asString())
+                && end.toString().equals(factors.get(0).path("endAt").asString())
+                && deadline.toString().equals(factors.get(0).path(DEADLINE_FIELD).asString())
+                && factors.get(0).path(MINUTES_FIELD).asLong() == minutes
+                && (!morning || ("PREFERRED_START".equals(factors.get(1).path(CODE_FIELD).asString())
+                    && "MORNING".equals(factors.get(1).path("preferredPeriod").asString())
+                    && factors.get(1).path("preferredPeriodMatched").asBoolean()));
+    }
+
+    private tools.jackson.databind.JsonNode mixedExplanation(long owner, long plan, long revision, long logical,
+            int status) throws Exception {
+        var auth = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .authentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        new com.uit.se.doan2.edumate.security.CurrentUser(owner, "simulated", 0), null,
+                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                                "ROLE_USER"))));
+        var response = readProbe.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                "/api/v1/plans/{plan}/revisions/{revision}/sessions/{logical}/explanation",
+                plan, revision, logical).with(auth), status, E30ReadSideProbe.Endpoint.EXPLANATION);
+        return e30Mapper.readTree(response.getResponse().getContentAsString()).path("data");
+    }
+
+    }
+
+    @org.junit.jupiter.api.Nested
+    class F07NormalConfirmation {
+        @Test
+        void busyPinAndUnpinCreateSeparateConfirmedOrigins() throws Exception {
+            var history = new W10OverrideHistory(PlanningWorkerRaceIntegrationTest.this, RULE_BASED);
+            history.verify(false, W10OverrideHistory.FirstCopy.REPLAN);
+        }
+
+        @Test
+        void confirmedPinnedOriginSurvivesProtectedReplan() throws Exception {
+            var history = new W10OverrideHistory(PlanningWorkerRaceIntegrationTest.this, RULE_BASED);
+            history.verify(true, W10OverrideHistory.FirstCopy.REPLAN);
+        }
+
+        void checkExplanations(long owner, long plan, long logical, long initial, long pinned, long unpinned)
+                throws Exception {
+            var original = new MixedHistory().mixedExplanation(owner, plan, initial, logical, 200);
+            for (long revision : java.util.List.of(pinned, unpinned)) {
+                var copy = new MixedHistory().mixedExplanation(owner, plan, revision, logical, 200);
+                assertThat(copy.path(STATUS_FIELD)).isEqualTo(original.path(STATUS_FIELD));
+                assertThat(copy.path(TEXT_FIELD)).isEqualTo(original.path(TEXT_FIELD));
+                assertThat(copy.path(FACTORS_FIELD)).isEqualTo(original.path(FACTORS_FIELD));
+            }
+        }
+
+        void addBusy(long owner, java.time.LocalDateTime start, java.time.LocalDateTime end) {
+            long version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
+            availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + version + "\"", "f07-busy",
+                    java.util.Map.of(TITLE_FIELD, SIMULATED_BUSY, KIND_FIELD, ONE_OFF_KIND,
+                            LOCAL_DATE_FIELD, start.toLocalDate().toString(),
+                            START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute(),
+                            END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
+        }
+
+        long confirmEdit(long owner, long plan, long revision, long logical, boolean pinned, String key)
+                throws Exception {
+            String input = "{\"pinned\":" + pinned + "}";
+            var warning = request(owner, plan, revision, logical, key + "-warning", input, 409);
+            String fingerprint = e30Mapper.readTree(warning.getResponse().getContentAsString())
+                    .path("error").path("details").path("confirmationFingerprint").asString();
+            assertThat(fingerprint).hasSize(64);
+            String confirmed = "{\"pinned\":" + pinned + ",\"confirmBusyOverlap\":true,"
+                    + "\"confirmationFingerprint\":\"" + fingerprint + "\"}";
+            var result = request(owner, plan, revision, logical, key, confirmed, 200);
+            return e30Mapper.readTree(result.getResponse().getContentAsString()).path("data")
+                    .path("revisionId").asLong();
+        }
+
+        private org.springframework.test.web.servlet.MvcResult request(long owner, long plan, long revision,
+                long logical, String key, String input, int expected) throws Exception {
+            var auth = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                    .authentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                            new com.uit.se.doan2.edumate.security.CurrentUser(owner, "simulated", 0), null,
+                            java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                                    "ROLE_USER"))));
+            return e30Mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    "/api/v1/plans/{plan}/revisions/{revision}/sessions/{logical}", plan, revision, logical)
+                    .with(auth).header("If-Match", "\"" + revision + "\"").header("Idempotency-Key", key)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(input))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(expected))
+                    .andReturn();
+        }
     }
 
     @Test
@@ -815,14 +1275,14 @@ class PlanningWorkerRaceIntegrationTest {
     }
 
     @Test
-    void replanWorkflowPollPreservesProtectedSource() {
+    void replanWorkflowPollPreservesProtectedSource() throws Exception {
         long owner = owner();
         long plan = setupActiveForReplan(owner);
         long base = jdbc.queryForObject(ACTIVE_BY_PLAN,
                 Long.class, plan);
         var protectedRow = jdbc.queryForMap("select logical_session_id,source from plan_session where revision_id=? "
                 + "order by start_at limit 1", base);
-        long course = jdbc.queryForObject("select id from course where owner_id=?", Long.class, owner);
+        long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
         jdbc.update(INSERT_TASK
                         + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,60,60,30)",
                 owner, course, "New simulated task", Timestamp.from(NOW.plusSeconds(86400)));
@@ -847,27 +1307,28 @@ class PlanningWorkerRaceIntegrationTest {
             poller.shutdown();
         }
         var result = service.get(owner, run);
-        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.actualStrategy')) "
+        assertThat(jdbc.queryForObject(ACTUAL_STRATEGY_SQL
                 + FROM_RUN, String.class, run)).isEqualTo("WORKFLOW");
         assertThat(result.status()).isEqualTo(SUCCEEDED);
         assertThat(result.replanOutcome()).isEqualTo(CHANGED);
         assertThat(result.revisionId()).isNotNull();
         assertThat(jdbc.queryForMap("select logical_session_id,source from plan_session "
-                + "where revision_id=? and logical_session_id=?", result.revisionId(),
+                + REVISION_LOGICAL_WHERE, result.revisionId(),
                 protectedRow.get(LOGICAL_SESSION_ID))).isEqualTo(protectedRow);
         assertThat(jdbc.queryForObject("select count(*) from plan_session where revision_id=? and source='AI'",
                 Long.class, result.revisionId())).isPositive();
+        assertNativeExplanations(owner, plan, result.revisionId());
     }
 
     @Test
-    void replanWorkflowFailureFallsBackThroughProductionPublish() {
+    void replanWorkflowFailureFallsBackThroughProductionPublish() throws Exception {
         long owner = owner();
         long plan = setupActiveForReplan(owner);
         long base = jdbc.queryForObject(ACTIVE_BY_PLAN,
                 Long.class, plan);
         var protectedRow = jdbc.queryForMap("select logical_session_id,source from plan_session where revision_id=? "
                 + "order by start_at limit 1", base);
-        long course = jdbc.queryForObject("select id from course where owner_id=?", Long.class, owner);
+        long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
         jdbc.update(INSERT_TASK
                         + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,60,60,30)",
                 owner, course, "New simulated task", Timestamp.from(NOW.plusSeconds(86400)));
@@ -890,16 +1351,17 @@ class PlanningWorkerRaceIntegrationTest {
             poller.shutdown();
         }
         var result = service.get(owner, run);
-        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.actualStrategy')) "
+        assertThat(jdbc.queryForObject(ACTUAL_STRATEGY_SQL
                 + FROM_RUN, String.class, run)).isEqualTo("DETERMINISTIC");
         assertThat(result.status()).isEqualTo(SUCCEEDED);
         assertThat(result.replanOutcome()).isEqualTo(CHANGED);
         assertThat(result.revisionId()).isNotNull();
         assertThat(jdbc.queryForMap("select logical_session_id,source from plan_session "
-                + "where revision_id=? and logical_session_id=?", result.revisionId(),
+                + REVISION_LOGICAL_WHERE, result.revisionId(),
                 protectedRow.get(LOGICAL_SESSION_ID))).isEqualTo(protectedRow);
-        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.outcome')) "
+        assertThat(jdbc.queryForObject(OUTCOME_SQL
                 + FROM_RUN, String.class, run)).isEqualTo("FALLBACK");
+        assertNativeExplanations(owner, plan, result.revisionId());
     }
 
     @Test
@@ -931,7 +1393,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(result.status()).isEqualTo(SUCCEEDED);
         assertThat(result.replanOutcome()).isEqualTo(CHANGED);
         assertThat(result.revisionId()).isNotNull();
-        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.outcome')) "
+        assertThat(jdbc.queryForObject(OUTCOME_SQL
                 + FROM_RUN, String.class, run)).isEqualTo("FALLBACK");
         assertThat(jdbc.queryForObject("select count(*) from plan_session where revision_id=? and source='AI'",
                 Long.class, result.revisionId())).isZero();
@@ -1058,7 +1520,7 @@ class PlanningWorkerRaceIntegrationTest {
         worker.publish(claim, captured, new PlanningProvider.Result(candidate.allocations(), RULE_BASED));
         var result = service.get(owner, run);
         assertThat(result.status()).isEqualTo(SUCCEEDED);
-        long plan = jdbc.queryForObject("select id from weekly_study_plan where owner_id=?", Long.class, owner);
+        long plan = jdbc.queryForObject(PLAN_BY_OWNER, Long.class, owner);
         long draft = result.revisionId();
         assertThatThrownBy(() -> commands.apply(owner, plan, draft, "\"input-0\"", "apply-empty"))
                 .hasMessageContaining("EMPTY_DRAFT");
@@ -1074,7 +1536,7 @@ class PlanningWorkerRaceIntegrationTest {
         long active = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
         var pin = jdbc.queryForMap("select id,logical_session_id,task_id,start_at,end_at from plan_session "
                 + "where revision_id=? order by start_at desc limit 1", active);
-        jdbc.update("update plan_session set pinned=true,source='MANUAL',override_origin_allocation_id=id "
+        jdbc.update("update plan_session set pinned=true,source='MANUAL',override_origin_allocation_id=null "
                 + "where id=?", pin.get("id"));
         var start = jdbc.queryForObject("select start_at from plan_session where id=?",
                 java.time.LocalDateTime.class, pin.get("id"));
@@ -1082,14 +1544,17 @@ class PlanningWorkerRaceIntegrationTest {
                 java.time.LocalDateTime.class, pin.get("id"));
         long inputVersion = jdbc.queryForObject(INPUT_VERSION_QUERY,
                 Long.class, owner);
-        availability.mutate(owner, "POST", null, INPUT_PREFIX + inputVersion + "\"", "old-busy", java.util.Map.of(
-                "title", "Simulated old busy", "kind", "ONE_OFF", "localDate", start.toLocalDate().toString(),
-                "startMinute", start.getHour() * 60 + start.getMinute(),
-                "endMinute", end.getHour() * 60 + end.getMinute()));
+        availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + inputVersion + "\"", "old-busy", java.util.Map.of(
+                TITLE_FIELD, "Simulated old busy", KIND_FIELD, ONE_OFF_KIND,
+                LOCAL_DATE_FIELD, start.toLocalDate().toString(),
+                START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute(),
+                END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
         long oldBusy = jdbc.queryForObject("select max(id) from busy_block where owner_id=?", Long.class, owner);
         jdbc.update("insert into manual_override_audit(owner_id,actor_id,allocation_id,action,details_json,"
-                + "created_at) values(?,?,?,'SESSION_BUSY_OVERRIDE',JSON_OBJECT('conflicts',JSON_ARRAY("
-                + "JSON_OBJECT('blockId',?,'startAt',?,'endAt',?))),?)", owner, owner, pin.get("id"), oldBusy,
+                + "created_at) values(?,?,?,'SESSION_BUSY_OVERRIDE',JSON_OBJECT('operation','EDIT',"
+                + "'revisionId',?,'confirmationFingerprint',?,'conflicts',JSON_ARRAY("
+                + "JSON_OBJECT('blockId',?,'startAt',?,'endAt',?))),?)", owner, owner, pin.get("id"),
+                active, "a".repeat(64), oldBusy,
                 start.toInstant(ZoneOffset.UTC).toString(), end.toInstant(ZoneOffset.UTC).toString(),
                 Timestamp.from(NOW));
         long baseline = service.create(owner, WEEK, "audit-baseline", REPLAN).runId();
@@ -1106,9 +1571,10 @@ class PlanningWorkerRaceIntegrationTest {
         inputVersion = jdbc.queryForObject(INPUT_VERSION_QUERY,
                 Long.class, owner);
         availability.mutate(owner, "PATCH", oldBusy, INPUT_PREFIX + inputVersion + "\"", "new-busy", java.util.Map.of(
-                "title", "Simulated busy", "kind", "ONE_OFF", "localDate", start.toLocalDate().toString(),
-                "startMinute", start.getHour() * 60 + start.getMinute() + 1,
-                "endMinute", end.getHour() * 60 + end.getMinute()));
+                TITLE_FIELD, SIMULATED_BUSY, KIND_FIELD, ONE_OFF_KIND,
+                LOCAL_DATE_FIELD, start.toLocalDate().toString(),
+                START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute() + 1,
+                END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
         var runs = new PlanningRunService(repository, profiles, clock, provider, PlanningStrategyType.DETERMINISTIC);
         runs.setPlans(plans);
@@ -1130,7 +1596,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(result.replanWarnings()).anySatisfy(w -> {
             assertThat(w.code()).isEqualTo("UNAVAILABLE");
             assertThat(w.logicalSessionId()).isEqualTo(((Number) pin.get(LOGICAL_SESSION_ID)).longValue());
-            assertThat(w.taskId()).isEqualTo(((Number) pin.get("task_id")).longValue());
+            assertThat(w.taskId()).isEqualTo(((Number) pin.get(TASK_ID_FIELD)).longValue());
             assertThat(w.startAt()).isEqualTo(start.toInstant(ZoneOffset.UTC));
             assertThat(w.endAt()).isEqualTo(end.toInstant(ZoneOffset.UTC));
         });
@@ -1163,11 +1629,11 @@ class PlanningWorkerRaceIntegrationTest {
                 java.time.LocalDateTime.class, pin);
         var end = jdbc.queryForObject("select end_at from plan_session where id=?",
                 java.time.LocalDateTime.class, pin);
-        var busy = availability.mutate(owner, "POST", null, INPUT_PREFIX + version + "\"", "pin-new-busy",
-                java.util.Map.of("title", "Simulated busy", "kind", "ONE_OFF",
-                        "localDate", start.toLocalDate().toString(),
-                        "startMinute", start.getHour() * 60 + start.getMinute(),
-                        "endMinute", end.getHour() * 60 + end.getMinute()));
+        var busy = availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + version + "\"", "pin-new-busy",
+                java.util.Map.of(TITLE_FIELD, SIMULATED_BUSY, KIND_FIELD, ONE_OFF_KIND,
+                        LOCAL_DATE_FIELD, start.toLocalDate().toString(),
+                        START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute(),
+                        END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
         var live = snapshots.assemble(owner, WEEK).snapshot();
         assertThat(PlanningEngine.validate(live, live.protectedAllocations()).violations())
                 .anySatisfy(finding -> assertThat(finding.code()).isEqualTo("UNAVAILABLE"));
@@ -1182,6 +1648,62 @@ class PlanningWorkerRaceIntegrationTest {
                 Integer.class, owner, "pin-apply")).isZero();
         assertThat(jdbc.queryForObject("select count(*) from weekly_replan_signal_ack where owner_id=?",
                 Integer.class, owner)).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = PlanningStrategyType.class,
+            names = {"WORKFLOW", "SINGLE_AGENT", "MULTI_AGENT"})
+    void generateNativeStrategyProvidesGroundedExplanations(PlanningStrategyType type) throws Exception {
+        long owner = owner();
+        jdbc.update(INSERT_COURSE, owner, SIMULATED_COURSE);
+        long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
+        for (String name : java.util.List.of("Simulated task one", "Simulated task two")) {
+            jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + TASK_60_VALUES,
+                    owner, course, name, Timestamp.from(NOW.plusSeconds(864000)));
+        }
+        try (var fixture = new com.uit.se.doan2.edumate.planning.provider.NativeReplanFixture(
+                type == PlanningStrategyType.MULTI_AGENT)) {
+            var scripted = type == PlanningStrategyType.WORKFLOW
+                    ? new PlanningProvider((role, input, deadline) ->
+                            "{\"allocations\":[{\"task\":\"t2\",\"start\":3660,\"end\":3720},"
+                            + "{\"task\":\"t1\",\"start\":3735,\"end\":3795}]}")
+                    : fixture.provider();
+            var acceptClock = mock(Clock.class);
+            when(acceptClock.instant()).thenAnswer(call -> Instant.now());
+            when(acceptClock.withZone(any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
+            var runs = new PlanningRunService(repository, profiles, acceptClock, scripted, type);
+            runs.setPlans(plans);
+            long run = tx.execute(status -> runs.create(owner, WEEK, "generate-native-poll").runId());
+            var multi = new com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategy(
+                    scripted, mock(TraceRecorder.class));
+            var poller = new PlanningWorker(worker, scripted, clock, java.util.List.of(
+                    new com.uit.se.doan2.edumate.planning.provider.WorkflowPlanningStrategy(scripted),
+                    new com.uit.se.doan2.edumate.planning.provider.SingleAgentPlanningStrategy(
+                            scripted, mock(TraceRecorder.class)), multi,
+                    new com.uit.se.doan2.edumate.planning.provider.DeterministicPlanningStrategy()),
+                    mock(TraceRecorder.class));
+            try {
+                poller.poll();
+            } finally {
+                poller.shutdown();
+                multi.shutdown();
+            }
+            var result = service.get(owner, run);
+            assertThat(result.status()).isEqualTo(SUCCEEDED);
+            assertThat(result.revisionId()).isNotNull();
+            assertThat(jdbc.queryForObject(ACTUAL_STRATEGY_SQL
+                    + FROM_RUN, String.class, run)).isEqualTo(type.name());
+            assertThat(jdbc.queryForObject(OUTCOME_SQL
+                    + FROM_RUN, String.class, run)).isEqualTo("SUCCESS");
+            assertThat(jdbc.queryForObject("select count(*) from plan_session where revision_id=? and source='AI'",
+                    Long.class, result.revisionId())).isEqualTo(2L);
+            assertThat(jdbc.queryForObject("select count(distinct task_id) from plan_session where revision_id=?",
+                    Long.class, result.revisionId())).isEqualTo(2L);
+            assertThat(jdbc.queryForObject("select count(*) from academic_task where owner_id=? and deadline_at=?",
+                    Long.class, owner, Timestamp.from(NOW.plusSeconds(864000)))).isEqualTo(2L);
+            long plan = jdbc.queryForObject(PLAN_BY_OWNER, Long.class, owner);
+            assertNativeExplanations(owner, plan, result.revisionId());
+        }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1203,7 +1725,7 @@ class PlanningWorkerRaceIntegrationTest {
                 Long.class, plan);
         var protectedRow = jdbc.queryForMap("select logical_session_id,source from plan_session where revision_id=? "
                 + "order by start_at limit 1", base);
-        long course = jdbc.queryForObject("select id from course where owner_id=?", Long.class, owner);
+        long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
         jdbc.update(INSERT_TASK
                         + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,60,60,30)",
                 owner, course, "New simulated task", Timestamp.from(NOW.plusSeconds(86400)));
@@ -1231,22 +1753,74 @@ class PlanningWorkerRaceIntegrationTest {
                 multi.shutdown();
             }
             var result = service.get(owner, run);
-            assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.actualStrategy')) "
+            assertThat(jdbc.queryForObject(ACTUAL_STRATEGY_SQL
                     + FROM_RUN, String.class, run)).isEqualTo(type.name());
             if (failAfterValidation) {
-                assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.outcome')) "
+                assertThat(jdbc.queryForObject(OUTCOME_SQL
                         + FROM_RUN, String.class, run)).isEqualTo("PARTIAL");
             }
             assertThat(result.status()).isEqualTo(SUCCEEDED);
             assertThat(result.replanOutcome()).isEqualTo(CHANGED);
             assertThat(result.revisionId()).isNotNull();
             assertThat(jdbc.queryForMap("select logical_session_id,source from plan_session "
-                    + "where revision_id=? and logical_session_id=?", result.revisionId(),
+                    + REVISION_LOGICAL_WHERE, result.revisionId(),
                     protectedRow.get(LOGICAL_SESSION_ID))).isEqualTo(protectedRow);
             assertThat(jdbc.queryForObject("select count(*) from plan_session where revision_id=? and source='AI'",
                     Long.class, result.revisionId())).isPositive();
+            assertNativeExplanations(owner, plan, result.revisionId());
         }
     }
+
+    private void assertNativeExplanations(long owner, long plan, long revision) throws Exception {
+        var auth = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .authentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        new com.uit.se.doan2.edumate.security.CurrentUser(owner, "simulated", 0), null,
+                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                                "ROLE_USER"))));
+        var rows = jdbc.query("select s.logical_session_id,s.start_at,s.end_at,t.deadline_at from plan_session s "
+                + "join academic_task t on t.id=s.task_id where s.revision_id=? order by s.id", (rs, index) ->
+                new NativeOracleRow(rs.getLong(1),
+                        rs.getObject(2, java.time.LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        rs.getObject(3, java.time.LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        rs.getObject(4, java.time.LocalDateTime.class).toInstant(ZoneOffset.UTC)), revision);
+        assertThat(rows).isNotEmpty();
+        for (var row : rows) {
+            long minutes = java.time.Duration.between(row.end(), row.deadline()).toMinutes();
+            long duration = java.time.Duration.between(row.start(), row.end()).toMinutes();
+            assertThat(minutes).isPositive();
+            boolean morning = row.start().atZone(ZoneOffset.UTC).getHour() >= 5
+                    && row.start().atZone(ZoneOffset.UTC).getHour() < 12;
+            String expected = "Theo dữ liệu đã được ghi lại khi xếp lịch, phiên học này kéo dài " + duration
+                    + " phút và kết thúc trước hạn nộp " + minutes + " phút.";
+            if (morning) {
+                expected += " Giờ bắt đầu nằm trong buổi sáng bạn ưu tiên.";
+            }
+            var response = e30Mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                    "/api/v1/plans/{plan}/revisions/{revision}/sessions/{logical}/explanation",
+                    plan, revision, row.logical()).with(auth))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                    .andReturn();
+            var data = e30Mapper.readTree(response.getResponse().getContentAsString()).path("data");
+            assertThat(data.path("planId").asLong()).isEqualTo(plan);
+            assertThat(data.path("revisionId").asLong()).isEqualTo(revision);
+            assertThat(data.path("logicalSessionId").asLong()).isEqualTo(row.logical());
+            assertThat(data.path(STATUS_FIELD).asString()).isEqualTo("GROUNDED");
+            assertThat(data.path(TEXT_FIELD).asString()).isEqualTo(expected);
+            var factors = data.path(FACTORS_FIELD);
+            assertThat(factors.size()).isEqualTo(morning ? 2 : 1);
+            assertThat(factors.get(0).path(CODE_FIELD).asString()).isEqualTo("DEADLINE_DISTANCE");
+            assertThat(factors.get(0).path("endAt").asString()).isEqualTo(row.end().toString());
+            assertThat(factors.get(0).path(DEADLINE_FIELD).asString()).isEqualTo(row.deadline().toString());
+            assertThat(factors.get(0).path(MINUTES_FIELD).asLong()).isEqualTo(minutes);
+            if (morning) {
+                assertThat(factors.get(1).path(CODE_FIELD).asString()).isEqualTo("PREFERRED_START");
+                assertThat(factors.get(1).path("preferredPeriod").asString()).isEqualTo("MORNING");
+                assertThat(factors.get(1).path("preferredPeriodMatched").asBoolean()).isTrue();
+            }
+        }
+    }
+
+    private record NativeOracleRow(long logical, Instant start, Instant end, Instant deadline) {}
 
     @Test
     void replanQueueConsumesComputeBudgetAndFallsBackBeforeHardDeadline() {
@@ -1260,7 +1834,7 @@ class PlanningWorkerRaceIntegrationTest {
         var requested = mock(PlanningStrategy.class);
         when(requested.type()).thenReturn(PlanningStrategyType.WORKFLOW);
         when(requested.fallbackOnFailure()).thenReturn(true);
-        when(clock.instant()).thenReturn(NOW.plusSeconds(55));
+        currentInstant = NOW.plusSeconds(55);
         var poller = new PlanningWorker(worker, provider, clock,
                 java.util.List.of(requested,
                         new com.uit.se.doan2.edumate.planning.provider.DeterministicPlanningStrategy()),
@@ -1274,9 +1848,9 @@ class PlanningWorkerRaceIntegrationTest {
         var result = service.get(owner, run);
         assertThat(result.status()).isEqualTo(SUCCEEDED);
         assertThat(result.revisionId()).isNotNull();
-        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.outcome')) "
+        assertThat(jdbc.queryForObject(OUTCOME_SQL
                 + FROM_RUN, String.class, run)).isEqualTo("FALLBACK");
-        assertThat(jdbc.queryForObject("select json_unquote(json_extract(terminal_json,'$.actualStrategy')) "
+        assertThat(jdbc.queryForObject(ACTUAL_STRATEGY_SQL
                 + FROM_RUN, String.class, run)).isEqualTo("DETERMINISTIC");
     }
 
@@ -1296,7 +1870,7 @@ class PlanningWorkerRaceIntegrationTest {
         when(requested.type()).thenReturn(PlanningStrategyType.WORKFLOW);
         when(requested.execute(any(), any())).thenAnswer(invocation -> {
             var candidate = PlanningEngine.generate(invocation.getArgument(0));
-            when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+            currentInstant = NOW.plusSeconds(61);
             return candidate;
         });
         var poller = new PlanningWorker(worker, provider, clock, java.util.List.of(requested),
@@ -1332,7 +1906,7 @@ class PlanningWorkerRaceIntegrationTest {
         long version = jdbc.queryForObject(INPUT_VERSION_QUERY,
                 Long.class, owner);
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
-        when(clock.instant()).thenReturn(NOW.plusSeconds(30));
+        currentInstant = NOW.plusSeconds(30);
         var runs = new PlanningRunService(repository, profiles, clock, provider, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-start-race", REPLAN).runId());
@@ -1345,7 +1919,7 @@ class PlanningWorkerRaceIntegrationTest {
             assertThat(candidate.valid()).isTrue();
             assertThat(candidate.allocations()).anyMatch(row ->
                     row.start().toInstant(ZoneOffset.UTC).equals(NOW.plusSeconds(60)));
-            when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+            currentInstant = NOW.plusSeconds(61);
             return candidate;
         });
         var poller = new PlanningWorker(worker, provider, clock, java.util.List.of(requested),
@@ -1409,12 +1983,14 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(jdbc.queryForObject(DRAFT_BY_PLAN, Long.class, plan)).isNull();
     }
 
+    @org.junit.jupiter.api.Nested
+    class PreflightScenarios {
     @Test
     void unrelatedTaskIdMatchingPinnedSessionIdDoesNotBlockProductionReplan() {
         long owner = owner();
         long plan = setupActiveForReplan(owner);
         long base = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
-        long course = jdbc.queryForObject("select id from course where owner_id=?", Long.class, owner);
+        long course = jdbc.queryForObject(COURSE_BY_OWNER, Long.class, owner);
         long sharedId = jdbc.queryForObject("select greatest((select max(id) from academic_task),"
                 + "(select max(id) from study_session))+1", Long.class);
         jdbc.update("insert into study_session(id,owner_id,plan_id,created_at) values(?,?,?,?)",
@@ -1477,7 +2053,7 @@ class PlanningWorkerRaceIntegrationTest {
         var current = Clock.fixed(NOW, ZoneOffset.UTC);
         when(clock.withZone(any())).thenReturn(current, current).thenAnswer(call -> {
             if (expires) {
-                when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+                currentInstant = NOW.plusSeconds(60);
                 return current;
             }
             return Clock.fixed(WEEK.plusWeeks(1).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
@@ -1506,11 +2082,11 @@ class PlanningWorkerRaceIntegrationTest {
         jdbc.update("update academic_task set remaining_minutes=20 where owner_id=?", owner);
         jdbc.update(BUMP_INPUT, owner);
         var accepted = futureStart.minusSeconds(30);
-        when(clock.instant()).thenReturn(accepted);
+        currentInstant = accepted;
         long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
         var localClock = Clock.fixed(accepted, ZoneOffset.UTC);
         when(clock.withZone(any())).thenReturn(localClock, localClock).thenAnswer(call -> {
-            when(clock.instant()).thenReturn(futureStart);
+            currentInstant = futureStart;
             return localClock;
         });
         var strategy = mock(PlanningStrategy.class);
@@ -1534,7 +2110,7 @@ class PlanningWorkerRaceIntegrationTest {
                 Timestamp.from(end.toInstant().plusSeconds(44 * 60)), owner);
         jdbc.update(BUMP_INPUT, owner);
         long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
-        when(clock.instant()).thenReturn(NOW.plusSeconds(54));
+        currentInstant = NOW.plusSeconds(54);
         var computeClock = mock(Clock.class);
         var samples = new java.util.concurrent.atomic.AtomicInteger();
         when(computeClock.instant()).thenAnswer(call -> {
@@ -1623,4 +2199,6 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(base);
         assertThat(jdbc.queryForObject(DRAFT_BY_PLAN, Long.class, plan)).isNull();
     }
+    }
+
 }

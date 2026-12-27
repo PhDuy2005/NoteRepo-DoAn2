@@ -40,6 +40,14 @@ public class PlanningQueryController {
     return response(service.revision(user.id(), planId, revisionId));
   }
 
+  @GetMapping("/plans/{planId}/revisions/{revisionId}/sessions/{logicalSessionId}/explanation")
+  public ResponseEntity<Object> explanation(@AuthenticationPrincipal CurrentUser user,
+      @PathVariable(name = "planId") long planId,
+      @PathVariable(name = "revisionId") long revisionId,
+      @PathVariable(name = "logicalSessionId") long logicalSessionId) {
+    return response(service.explanation(user.id(), planId, revisionId, logicalSessionId));
+  }
+
   @GetMapping("/plans/{planId}/revisions")
   public ResponseEntity<Object> history(@AuthenticationPrincipal CurrentUser user,
       @PathVariable(name = "planId") long planId, @RequestParam(name = "page", defaultValue = "0") int page,

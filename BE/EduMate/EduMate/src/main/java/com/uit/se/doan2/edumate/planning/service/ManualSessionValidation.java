@@ -147,31 +147,84 @@ class ManualSessionValidation {
         if (row.previous() == null) {
             return false;
         }
-        long originId = origin(row.previous());
-        var source = sessions.findByOwnerIdAndId(owner, originId).orElse(null);
-        if (source == null || source.getLogicalSessionId() != row.logicalId()
-                || source.getTaskId() != row.taskId() || source.isPinned() != row.pinned()
-                || !source.getStartAt().equals(row.start()) || !source.getEndAt().equals(row.end())) {
+        Long originId = copyOrigin(owner, row.previous());
+        if (originId == null) {
             return false;
         }
-        return audits.findByOwnerIdAndAllocationId(owner, originId)
-                .map(audit -> {
-                    var saved = mapper.treeToValue(mapper.readTree(audit.detailsJson()).path("conflicts"),
-                            Conflict[].class);
-                    return List.of(saved).equals(conflicts);
-                })
-                .orElse(false);
-    }
-
-    static long origin(PlanSession row) {
-        return row.getOverrideOriginAllocationId() == null ? row.getId() : row.getOverrideOriginAllocationId();
+        var audit = audits.findByOwnerIdAndAllocationId(owner, originId).orElseThrow();
+        var saved = mapper.treeToValue(mapper.readTree(audit.detailsJson()).path("conflicts"), Conflict[].class);
+        return List.of(saved).equals(conflicts);
     }
 
     Long copyOrigin(long owner, PlanSession row) {
-        if (row.getOverrideOriginAllocationId() == null && !"MANUAL".equals(row.getSource())) {
+        if (row.getOwnerId() == null || row.getOwnerId() != owner) {
+            throw new IllegalStateException("Invalid override owner");
+        }
+        Long raw = row.getOverrideOriginAllocationId();
+        long originId = raw == null ? row.getId() : raw;
+        var audit = originAudit(owner, row, raw, originId);
+        if (audit.isEmpty()) {
             return null;
         }
-        long originId = origin(row);
-        return audits.findByOwnerIdAndAllocationId(owner, originId).isPresent() ? originId : null;
+        var origin = raw == null ? row : sessions.findByOwnerIdAndId(owner, originId)
+                .orElseThrow(() -> new IllegalStateException("Missing override origin"));
+        validateOriginTuple(origin, row);
+        validateOriginAudit(audit.orElseThrow(), origin);
+        return originId;
     }
+    private java.util.Optional<com.uit.se.doan2.edumate.availability.domain.entity.ManualOverrideAudit> originAudit(
+            long owner, PlanSession row, Long raw, long originId) {
+        var directAudit = audits.findByOwnerIdAndAllocationId(owner, row.getId());
+        if (raw != null && directAudit.isPresent()) {
+            throw new IllegalStateException("Copy has direct audit");
+        }
+        var audit = raw == null ? directAudit : audits.findByOwnerIdAndAllocationId(owner, originId);
+        if (audit.isEmpty() && raw != null) {
+            throw new IllegalStateException("Missing override origin audit");
+        }
+        return audit;
+    }
+
+    private void validateOriginTuple(PlanSession origin, PlanSession row) {
+        if (origin.getOverrideOriginAllocationId() != null || !origin.getOwnerId().equals(row.getOwnerId())
+                || !origin.getPlanId().equals(row.getPlanId())
+                || !origin.getLogicalSessionId().equals(row.getLogicalSessionId())
+                || !sameSlot(origin, row)) {
+            throw new IllegalStateException("Invalid override origin tuple");
+        }
+    }
+
+    private static boolean sameSlot(PlanSession origin, PlanSession row) {
+        return origin.getTaskId().equals(row.getTaskId()) && origin.isPinned() == row.isPinned()
+                && origin.getStartAt().equals(row.getStartAt()) && origin.getEndAt().equals(row.getEndAt());
+    }
+
+    private void validateOriginAudit(com.uit.se.doan2.edumate.availability.domain.entity.ManualOverrideAudit entry,
+            PlanSession origin) {
+        var details = mapper.readTree(entry.detailsJson());
+        var operation = details.path("operation").asString("");
+        var fingerprint = details.path("confirmationFingerprint").asString("");
+        var conflicts = mapper.treeToValue(details.path("conflicts"), Conflict[].class);
+        if (!"SESSION_BUSY_OVERRIDE".equals(entry.action())
+                || !("ADD".equals(operation) || "EDIT".equals(operation))
+                || details.path("revisionId").asLong(-1) != origin.getRevisionId()
+                || !fingerprint.matches("[0-9a-f]{64}") || conflicts.length == 0) {
+            throw new IllegalStateException("Invalid override audit");
+        }
+        validateConflicts(conflicts, origin);
+    }
+
+    private void validateConflicts(Conflict[] conflicts, PlanSession origin) {
+        long previousBlockId = 0;
+        for (var conflict : conflicts) {
+            if (conflict.blockId() <= previousBlockId || conflict.startAt() == null || conflict.endAt() == null
+                    || !conflict.startAt().isBefore(conflict.endAt())
+                    || !origin.getStartAt().isBefore(conflict.endAt())
+                    || !conflict.startAt().isBefore(origin.getEndAt())) {
+                throw new IllegalStateException("Invalid override conflict");
+            }
+            previousBlockId = conflict.blockId();
+        }
+    }
+
 }

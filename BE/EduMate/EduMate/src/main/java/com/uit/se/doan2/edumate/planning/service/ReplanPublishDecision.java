@@ -1,7 +1,6 @@
 package com.uit.se.doan2.edumate.planning.service;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.function.Function;
@@ -16,12 +15,17 @@ import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 
 /** Pure classification; the caller owns freshness checks and transactional publication. */
 final class ReplanPublishDecision {
-    private record Slot(long taskId, Instant start, Instant end, boolean pinned) { }
     record Decision(String outcome, List<ReplanWarning> warnings) { }
     private ReplanPublishDecision() { }
 
+    /** For canonical inputs whose override fields already represent effective origins. */
     static Decision evaluate(List<PlanSession> base, PlanningSnapshot snapshot,
             PlanningProvider.Result result, PlanningEngine.Result validation) {
+        return evaluate(base, snapshot, result, validation, PlanSession::getOverrideOriginAllocationId);
+    }
+
+    static Decision evaluate(List<PlanSession> base, PlanningSnapshot snapshot,
+            PlanningProvider.Result result, PlanningEngine.Result validation, Function<PlanSession, Long> origin) {
         var protectedIds = snapshot.protectedAllocations().stream().map(PlanningSnapshot.Allocation::id)
                 .collect(Collectors.toSet());
         boolean beforeEditable = base.stream().anyMatch(a -> !protectedIds.contains(a.getLogicalSessionId()));
@@ -30,11 +34,12 @@ final class ReplanPublishDecision {
             return new Decision("DESTRUCTIVE_ZERO_ALLOCATION", List.of());
         }
         var warnings = warnings(snapshot, result, validation);
-        var before = base.stream().map(a -> new Slot(a.getTaskId(), a.getStartAt(), a.getEndAt(), a.isPinned()))
-                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
-        var after = result.allocations().stream().map(a -> new Slot(a.taskId(),
-                a.start().atZone(snapshot.zone()).toInstant(), a.end().atZone(snapshot.zone()).toInstant(), a.pinned()))
-                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        var before = ReplanSemanticSlot.counts(base.stream()
+                .map(row -> ReplanSemanticSlot.of(row, origin.apply(row))));
+        var matches = ReplanIdentity.match(snapshot, result.allocations(), base);
+        var after = ReplanSemanticSlot.counts(matches.stream().map(m -> new ReplanSemanticSlot(
+                m.allocation().taskId(), m.start(), m.end(), m.allocation().pinned(),
+                m.original() == null ? null : origin.apply(m.original()))));
         if (before.equals(after)) {
             return new Decision("NO_CHANGE", warnings);
         }

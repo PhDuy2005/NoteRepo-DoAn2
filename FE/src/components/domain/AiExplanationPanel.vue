@@ -7,6 +7,8 @@ const props = defineProps<{
   weeklyStrategySummary?: string;
   explanation?: AiExplanation | null;
   hideSessionLabel?: boolean;
+  savedText?: string;
+  hideHeading?: boolean;
 }>();
 
 const reason = computed(() => props.session?.explanation ?? props.explanation);
@@ -21,7 +23,9 @@ const factors = computed(() => [
 
 <template>
   <aside class="sf-explain sf-card" aria-label="Lý do xếp lịch">
-    <h3>{{ session ? 'Vì sao phiên này được xếp vào giờ này?' : 'Lý do xếp lịch' }}</h3>
+    <h3 v-if="!hideHeading">{{ session ? 'Vì sao phiên này được xếp vào giờ này?' : 'Lý do xếp lịch' }}</h3>
+
+    <p v-if="savedText !== undefined" class="sf-explain__text">{{ savedText }}</p>
 
     <div v-if="weeklyStrategySummary" class="sf-explain__strategy">
       <p class="sf-explain__label">Chiến lược tuần</p>
@@ -43,7 +47,7 @@ const factors = computed(() => [
       <p v-if="!summary && !factors.length" class="sf-explain__empty">Chưa có lý do xếp lịch cho phiên này.</p>
     </div>
 
-    <p v-else class="sf-explain__empty">
+    <p v-else-if="savedText === undefined" class="sf-explain__empty">
       Chọn một phiên học trên lịch hoặc danh sách đề xuất để xem căn cứ phân bổ chi tiết.
     </p>
   </aside>

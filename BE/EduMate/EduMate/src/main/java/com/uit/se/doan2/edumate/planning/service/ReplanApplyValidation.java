@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
-import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
 import com.uit.se.doan2.edumate.profile.domain.entity.StudentProfile;
 
@@ -16,9 +15,15 @@ final class ReplanApplyValidation {
     private static final String STALE_PLAN = "STALE_PLAN";
     private final PlanSessionRepository sessions;
     private final Clock clock;
-    ReplanApplyValidation(PlanSessionRepository sessions, Clock clock) {
+    private final ManualSessionValidation validator;
+    private ExplanationOrigin explanationOrigin;
+    void setExplanationOrigin(ExplanationOrigin value) {
+        this.explanationOrigin = value;
+    }
+    ReplanApplyValidation(PlanSessionRepository sessions, Clock clock, ManualSessionValidation validator) {
         this.sessions = sessions;
         this.clock = clock;
+        this.validator = validator;
     }
     static void checkManualDraft(com.uit.se.doan2.edumate.planning.domain.PlanRevision base) {
         if ("REPLAN".equals(base.getSource())) {
@@ -51,41 +56,40 @@ final class ReplanApplyValidation {
         }
         var base = sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                 owner, plan.getId(), rev.getBaseActiveRevisionId());
-        var draftById = rows.stream().collect(Collectors.toMap(PlanSession::getLogicalSessionId, s -> s));
-        var protectedIds = live.snapshot().protectedAllocations().stream()
-                .map(Allocation::id).collect(Collectors.toSet());
-        validateProtected(base, draftById, protectedIds, now);
+        if (!ReplanIdentity.matchesPersisted(live.snapshot(), base, rows, now)) {
+            throw conflict(STALE_PLAN);
+        }
+        validateCopies(base, rows);
         validateChange(base, rows, now);
     }
 
-    private void validateProtected(List<PlanSession> base, java.util.Map<Long, PlanSession> draftById,
-            java.util.Set<Long> protectedIds, java.time.Instant now) {
+    private void validateCopies(List<PlanSession> base, List<PlanSession> rows) {
+        var draftById = rows.stream().collect(Collectors.toMap(PlanSession::getLogicalSessionId, s -> s));
         for (var old : base) {
-            validateProtectedRow(old, draftById.get(old.getLogicalSessionId()), protectedIds, now);
-        }
-    }
-
-    private void validateProtectedRow(PlanSession old, PlanSession copy,
-            java.util.Set<Long> protectedIds, java.time.Instant now) {
-        if (copy != null && !sameProvenance(old, copy)) {
-            throw conflict(STALE_PLAN);
-        }
-        boolean protectedRow = old.isPinned() || !old.getStartAt().isAfter(now)
-                || protectedIds.contains(old.getLogicalSessionId());
-        if (protectedRow && (copy == null || !sameProvenance(old, copy) || old.isPinned() != copy.isPinned())) {
-            throw conflict(STALE_PLAN);
+            var copy = draftById.get(old.getLogicalSessionId());
+            if (copy != null && !sameProvenance(old, copy)) {
+                throw conflict(STALE_PLAN);
+            }
         }
     }
 
     private boolean sameProvenance(PlanSession old, PlanSession copy) {
-        return old.sameExecution(copy) && java.util.Objects.equals(old.getSource(), copy.getSource())
+        return old.sameExecution(copy) && old.isPinned() == copy.isPinned()
+                && java.util.Objects.equals(old.getSource(), copy.getSource())
                 && java.util.Objects.equals(old.getReasonFacts(), copy.getReasonFacts())
-                && java.util.Objects.equals(old.getOverrideOriginAllocationId(), copy.getOverrideOriginAllocationId());
+                && java.util.Objects.equals(explanationOrigin.copy(old), copy.getExplanationOriginRevisionId())
+                && java.util.Objects.equals(explanationOrigin.copy(copy), copy.getExplanationOriginRevisionId())
+                && java.util.Objects.equals(validator.copyOrigin(old.getOwnerId(), old),
+                        copy.getOverrideOriginAllocationId())
+                && java.util.Objects.equals(validator.copyOrigin(copy.getOwnerId(), copy),
+                        copy.getOverrideOriginAllocationId());
     }
 
     private void validateChange(List<PlanSession> base, List<PlanSession> rows, java.time.Instant now) {
-        var before = base.stream().map(ReplanApplyValidation::semantic).sorted().toList();
-        var after = rows.stream().map(ReplanApplyValidation::semantic).sorted().toList();
+        var baseIds = base.stream().map(PlanSession::getLogicalSessionId).collect(Collectors.toSet());
+        var before = ReplanSemanticSlot.counts(base.stream().map(row -> semantic(row, false)));
+        var after = ReplanSemanticSlot.counts(rows.stream()
+                .map(row -> semantic(row, !baseIds.contains(row.getLogicalSessionId()))));
         boolean oldEditable = base.stream().anyMatch(s -> !s.isPinned() && s.getStartAt().isAfter(now));
         boolean newEditable = rows.stream().anyMatch(s -> !s.isPinned() && s.getStartAt().isAfter(now));
         if (oldEditable && !newEditable) {
@@ -99,9 +103,15 @@ final class ReplanApplyValidation {
         }
     }
 
-    private static String semantic(PlanSession row) {
-        return row.getTaskId() + "|" + row.getStartAt() + "|" + row.getEndAt() + "|"
-                + row.isPinned() + "|" + row.getOverrideOriginAllocationId();
+    private ReplanSemanticSlot semantic(PlanSession row, boolean added) {
+        if (added && row.getOverrideOriginAllocationId() != null) {
+            throw conflict(STALE_PLAN);
+        }
+        Long effective = validator.copyOrigin(row.getOwnerId(), row);
+        if (added && effective != null) {
+            throw conflict(STALE_PLAN);
+        }
+        return ReplanSemanticSlot.of(row, effective);
     }
 
     private static AppException conflict(String code) {

@@ -71,6 +71,10 @@ public class ManualOverrideAudit {
         return audit;
     }
 
+    public String action() {
+        return action;
+    }
+
     public String detailsJson() {
         return detailsJson;
     }

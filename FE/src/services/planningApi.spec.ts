@@ -225,4 +225,13 @@ describe('planningApi', () => {
       expect(result.value.summary.executionOutcome).toBe(executionOutcome);
     }
   });
+  it.each([
+    [undefined, null], [null, null], [42, null], ['', null], ['word '.repeat(101), null],
+    ['word '.repeat(100).trim(), 'word '.repeat(100).trim()],
+  ])('safely reads the optional weekly summary', async (weeklyStrategySummary, expected) => {
+    const data = { planId: 2, revisionId: 7, revisionNo: 1, state: 'DRAFT', source: 'GENERATE', baseActiveRevisionId: null, inputVersion: 12, stale: false, weekStart: '2026-12-14', summary: {}, sessions: [], warnings: [], diff: { added: [], removed: [], moved: [], unchanged: [] }, weeklyStrategySummary };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, error: null, message: 'ok', data }), { headers: { 'content-type': 'application/json', 'X-Input-Version': '12' } })));
+    expect((await planningApi.revision(2, 7)).value.weeklyStrategySummary).toBe(expected);
+  });
+
 });

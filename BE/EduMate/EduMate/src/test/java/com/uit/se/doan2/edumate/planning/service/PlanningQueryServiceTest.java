@@ -57,9 +57,17 @@ class PlanningQueryServiceTest {
     when(checkIns.allocationSummaries(1L, 4L))
         .thenReturn(Map.of(110L, new CheckedInSessions.Summary("COMPLETED", 30)));
     var clock = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), ZoneOffset.UTC);
-    var service = new PlanningQueryService(
-        plans, revisions, sessions, warnings, profiles, checkIns, new ObjectMapper(), clock,
-        mock(ReplanSignals.class));
+    var service =
+        new PlanningQueryService(
+            plans,
+            revisions,
+            sessions,
+            warnings,
+            profiles,
+            checkIns,
+            new ObjectMapper(),
+            clock,
+            mock(ReplanSignals.class));
     var result = (PlanningQueryService.Revision) service.revision(1, 2, 4).body();
     assertThat(result.stale()).isFalse();
     assertThat(result.sessions().getFirst().checkIn().outcome()).isEqualTo("COMPLETED");
@@ -67,6 +75,64 @@ class PlanningQueryServiceTest {
     assertThat(result.diff().added()).containsExactly(11L);
     assertThat(result.diff().removed()).containsExactly(11L);
     assertThat(result.diff().unchanged()).isEmpty();
+  }
+
+  @Test
+  void explanationUsesOwnerScopedOriginAndFailsClosedForMissingFacts() {
+    var plans = mock(WeeklyStudyPlanRepository.class);
+    var revisions = mock(PlanRevisionRepository.class);
+    var sessions = mock(PlanSessionRepository.class);
+    var profiles = mock(StudentProfileRepository.class);
+    var profile = mock(StudentProfile.class);
+    var revision = mock(PlanRevision.class);
+    var row = mock(PlanSession.class);
+    when(profile.getInputVersion()).thenReturn(7L);
+    when(profiles.findById(1L)).thenReturn(Optional.of(profile));
+    when(plans.findByOwnerIdAndId(1L, 2L)).thenReturn(Optional.of(mock(WeeklyStudyPlan.class)));
+    when(revisions.findByOwnerIdAndPlanIdAndId(1L, 2L, 3L)).thenReturn(Optional.of(revision));
+    when(revision.getSource()).thenReturn("MANUAL_DRAFT");
+    when(sessions.findByOwnerIdAndPlanIdAndRevisionIdAndLogicalSessionId(1L, 2L, 3L, 4L))
+        .thenReturn(Optional.of(row));
+    var service =
+        new PlanningQueryService(
+            plans,
+            revisions,
+            sessions,
+            mock(PlanWarningRepository.class),
+            profiles,
+            mock(CheckedInSessions.class),
+            new ObjectMapper(),
+            Clock.systemUTC(),
+            mock(ReplanSignals.class));
+    var result = service.explanation(1, 2, 3, 4);
+    assertThat(result.version()).isEqualTo(7);
+    var data = (PlanningQueryService.Explanation) result.body();
+    assertThat(data.status()).isEqualTo("INSUFFICIENT_EVIDENCE");
+    assertThat(data.text()).isNull();
+    assertThat(data.factors()).isEmpty();
+    org.mockito.Mockito.verify(sessions)
+        .findByOwnerIdAndPlanIdAndRevisionIdAndLogicalSessionId(1L, 2L, 3L, 4L);
+  }
+
+  @Test
+  void explanationRequiresProfileBeforeLookingUpResources() {
+    var plans = mock(WeeklyStudyPlanRepository.class);
+    var profiles = mock(StudentProfileRepository.class);
+    var service =
+        new PlanningQueryService(
+            plans,
+            mock(PlanRevisionRepository.class),
+            mock(PlanSessionRepository.class),
+            mock(PlanWarningRepository.class),
+            profiles,
+            mock(CheckedInSessions.class),
+            new ObjectMapper(),
+            Clock.systemUTC(),
+            mock(ReplanSignals.class));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.explanation(1, 2, 3, 4))
+        .isInstanceOf(com.uit.se.doan2.edumate.common.error.AppException.class)
+        .hasMessage("Profile required");
+    org.mockito.Mockito.verifyNoInteractions(plans);
   }
 
   private PlanSession allocation(long id, long task, String start) {

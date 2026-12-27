@@ -2,6 +2,8 @@
 
 [Chỉ mục](../W9-replan.md)
 
+**Bổ sung thiết kế ngày 25/12/2026.** [B7 tại W10](../W10-explanation/evidence.md) đối chiếu writer và comparator tại `df8d886`. [W9 T03 trước đây](../../dev-note/W9-replan/test-plan-report.md) có fixture origin tường minh. Với null và audit trực tiếp, sao nguyên null làm đổi ID tra cứu. [W10-04 A](../W10-explanation/minor-adr.md) sửa [§4](detail-design.md) cho trường hợp này. Truy vết W10 F07 → W9 AC03/04/06/07 → T03/04/07/08. Kiểm thử bổ sung **NOT RUN**.
+
 Reviewed W9 commit `b35df02281bc3952ba21318e21bd3bb1ab225fd9` có parent `main@359671a`. Khi bắt đầu Phase A, HEAD của `w9` trùng commit review, working tree sạch và không có diff kể từ commit đó. Nguồn quyết định: tài liệu owner *W9 — Resolve Review Findings & Finalize Design*, 2026-12-24.
 
 | Baseline source đã kiểm | Khoảng trống liên quan |

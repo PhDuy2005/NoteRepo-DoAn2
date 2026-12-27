@@ -51,6 +51,17 @@ public class ArchivePreparationService {
     private final CommandReceiptRepository receipts;
     private final PlanningSnapshotService snapshots;
     private final boolean enabled;
+    private ManualSessionValidation manualValidation;
+    private ExplanationOrigin explanationOrigin;
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExplanationOrigin(ExplanationOrigin value) {
+        this.explanationOrigin = value;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setManualValidation(ManualSessionValidation manualValidation) {
+        this.manualValidation = manualValidation;
+    }
 
     public ArchivePreparationService(
             CourseService courses,
@@ -196,7 +207,7 @@ public class ArchivePreparationService {
                 var expectedRows =
                         rows.stream()
                                 .filter(row -> !remove.contains(row.getId()))
-                                .map(ArchivePreparationService::rowKey)
+                                .map(row -> expectedRowKey(owner, row))
                                 .toList();
                 var savedRows =
                         sessions
@@ -214,8 +225,7 @@ public class ArchivePreparationService {
             java.time.Instant now, Set<Long> remove, List<PlanSession> rows) {
             for (var row : rows) {
                 if (!remove.contains(row.getId())) {
-                    sessions.save(
-                            new PlanSession(
+                    var copy = new PlanSession(
                                     owner,
                                     planId,
                                     revisionId,
@@ -226,8 +236,10 @@ public class ArchivePreparationService {
                                     row.isPinned(),
                                     row.getSource(),
                                     row.getReasonFacts(),
-                                    row.getOverrideOriginAllocationId(),
-                                    now));
+                                    manualValidation.copyOrigin(owner, row),
+                                    now);
+                    copy.inheritExplanationOrigin(explanationOrigin.copy(row));
+                    sessions.save(copy);
                 }
             }
     }
@@ -372,12 +384,17 @@ public class ArchivePreparationService {
                                     owner, item.planId(), item.baseActiveRevisionId())
                             .stream()
                             .filter(row -> !removed.contains(row.getId()))
-                            .map(ArchivePreparationService::rowKey)
+                            .map(row -> expectedRowKey(owner, row))
                             .toList();
             var draftRows =
                     sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                             owner, item.planId(), item.revisionId());
-            var draft = draftRows.stream().map(ArchivePreparationService::rowKey).toList();
+            var draft = draftRows.stream().peek(row -> {
+                if (!java.util.Objects.equals(manualValidation.copyOrigin(owner, row),
+                        row.getOverrideOriginAllocationId())) {
+                    throw error(HttpStatus.CONFLICT, ARCHIVE_IMPACT_STALE);
+                }
+            }).map(ArchivePreparationService::rowKey).toList();
             if (!original.equals(draft)) {
                 throw error(HttpStatus.CONFLICT, ARCHIVE_IMPACT_STALE);
             }
@@ -430,6 +447,13 @@ public class ArchivePreparationService {
         return result;
     }
 
+    private List<Object> expectedRowKey(long owner, PlanSession row) {
+        var key = new java.util.ArrayList<>(rowKey(row));
+        key.set(key.size() - 2, manualValidation.copyOrigin(owner, row));
+        key.set(key.size() - 1, explanationOrigin.copy(row));
+        return key;
+    }
+
     private static List<Object> rowKey(PlanSession row) {
         return java.util.Arrays.asList(
                 row.getLogicalSessionId(),
@@ -439,7 +463,8 @@ public class ArchivePreparationService {
                 row.isPinned(),
                 row.getSource(),
                 row.getReasonFacts(),
-                row.getOverrideOriginAllocationId());
+                row.getOverrideOriginAllocationId(),
+                row.getExplanationOriginRevisionId());
     }
 
     private static String digest(String value) {

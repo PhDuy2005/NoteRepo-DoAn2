@@ -1,0 +1,537 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "W10",
+    "version": "1"
+  },
+  "paths": {
+    "/api/v1/plans/{planId}/revisions/{revisionId}/sessions/{logicalSessionId}/explanation": {
+      "get": {
+        "operationId": "getSessionExplanation",
+        "description": "Read the exact saved allocation without mutation or LLM calls. Validate duration and deadline arithmetic using stored instants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "logicalSessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10SuccessEnvelope"
+                },
+                "examples": {
+                  "grounded": {
+                    "value": {
+                      "statusCode": 200,
+                      "message": "Thành công",
+                      "error": null,
+                      "data": {
+                        "planId": 3,
+                        "revisionId": 9,
+                        "logicalSessionId": 15,
+                        "status": "GROUNDED",
+                        "text": "Phiên học này kéo dài 60 phút và kết thúc trước hạn nộp 120 phút. Giờ bắt đầu nằm trong buổi tối bạn ưu tiên.",
+                        "factors": [
+                          {
+                            "code": "DEADLINE_DISTANCE",
+                            "endAt": "2026-12-24T13:00:00Z",
+                            "deadlineAt": "2026-12-24T15:00:00Z",
+                            "minutesBeforeDeadline": 120
+                          },
+                          {
+                            "code": "PREFERRED_START",
+                            "preferredPeriod": "EVENING",
+                            "preferredPeriodMatched": true
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "insufficient": {
+                    "value": {
+                      "statusCode": 200,
+                      "message": "Thành công",
+                      "error": null,
+                      "data": {
+                        "planId": 3,
+                        "revisionId": 9,
+                        "logicalSessionId": 16,
+                        "status": "INSUFFICIENT_EVIDENCE",
+                        "text": null,
+                        "factors": []
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Input-Version": {
+                "required": true,
+                "description": "Current owner profile input version, a nonnegative decimal string.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCESS_DENIED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROFILE_REQUIRED or RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{planId}/revisions/{revisionId}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Saved revision",
+            "headers": {
+              "X-Input-Version": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/W10RevisionEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "W10DeadlineFactor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "endAt",
+          "deadlineAt",
+          "minutesBeforeDeadline"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "DEADLINE_DISTANCE"
+            ]
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+          },
+          "minutesBeforeDeadline": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "W10PreferredFactor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "preferredPeriod",
+          "preferredPeriodMatched"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PREFERRED_START"
+            ]
+          },
+          "preferredPeriod": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING"
+            ]
+          },
+          "preferredPeriodMatched": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "W10Grounded": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "revisionId",
+          "logicalSessionId",
+          "status",
+          "text",
+          "factors"
+        ],
+        "properties": {
+          "planId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "revisionId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "logicalSessionId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "GROUNDED"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "20?60 Vietnamese words, 1?2 complete sentences; all claims grounded in validated stored facts."
+          },
+          "factors": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true,
+            "description": "Deadline factor first; preferred factor optional second. Every displayed R1 fact has exactly one factor and every factor appears in text; duration and manual operation are supplemental descriptions.",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/W10DeadlineFactor"
+                },
+                {
+                  "$ref": "#/components/schemas/W10PreferredFactor"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "W10Insufficient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "revisionId",
+          "logicalSessionId",
+          "status",
+          "text",
+          "factors"
+        ],
+        "properties": {
+          "planId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "revisionId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "logicalSessionId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "INSUFFICIENT_EVIDENCE"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          },
+          "factors": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "items": {}
+          }
+        }
+      },
+      "W10Explanation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/W10Grounded"
+          },
+          {
+            "$ref": "#/components/schemas/W10Insufficient"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "status",
+          "mapping": {
+            "GROUNDED": "#/components/schemas/W10Grounded",
+            "INSUFFICIENT_EVIDENCE": "#/components/schemas/W10Insufficient"
+          }
+        }
+      },
+      "W10SuccessEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statusCode",
+          "message",
+          "error",
+          "data"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/W10Explanation"
+          }
+        }
+      },
+      "W10Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "requestId",
+          "fieldErrors",
+          "details"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          }
+        }
+      },
+      "W10ErrorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statusCode",
+          "message",
+          "error",
+          "data"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "$ref": "#/components/schemas/W10Error"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          }
+        }
+      },
+      "W10Revision": {
+        "type": "object",
+        "properties": {
+          "weeklyStrategySummary": {
+            "type": "string",
+            "nullable": true,
+            "description": "Deterministic summary of this saved revision, at most 100 words; may be absent in older servers."
+          }
+        },
+        "additionalProperties": true
+      },
+      "W10RevisionEnvelope": {
+        "type": "object",
+        "required": [
+          "statusCode",
+          "message",
+          "error",
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/W10Revision"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2369 @@
+{
+  "summaryChecks": {
+    "d6-archive": "PASS",
+    "d6-bounds": "PASS",
+    "d6-budget": "PASS",
+    "d6-distribution": "PASS",
+    "d6-lifecycle": "PASS",
+    "d6-selects": "PASS",
+    "d6-tie": "PASS"
+  },
+  "missing": [],
+  "invalid": [],
+  "canonicalReads": 219,
+  "groups": {
+    "RULE_BASED/GENERATE/SUCCESS": {
+      "reads": 24,
+      "originals": 24,
+      "copies": 0
+    },
+    "RULE_BASED/REPLAN/SUCCESS": {
+      "reads": 11,
+      "originals": 3,
+      "copies": 8
+    },
+    "RULE_BASED/PATCH/SUCCESS": {
+      "reads": 4,
+      "originals": 0,
+      "copies": 4
+    },
+    "MANUAL/MANUAL/SUCCESS": {
+      "reads": 2,
+      "originals": 2,
+      "copies": 0
+    },
+    "MANUAL/PATCH/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    },
+    "LEGACY/GENERATE/SUCCESS": {
+      "reads": 4,
+      "originals": 4,
+      "copies": 0
+    },
+    "LEGACY/MANUAL/SUCCESS": {
+      "reads": 4,
+      "originals": 0,
+      "copies": 4
+    },
+    "MANUAL/ADD/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/REPLACE/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "RULE_BASED/GENERATE/FALLBACK": {
+      "reads": 8,
+      "originals": 8,
+      "copies": 0
+    },
+    "AI/GENERATE/PARTIAL": {
+      "reads": 8,
+      "originals": 8,
+      "copies": 0
+    },
+    "AI/GENERATE/SUCCESS": {
+      "reads": 6,
+      "originals": 6,
+      "copies": 0
+    },
+    "RULE_BASED/REPLAN/FALLBACK": {
+      "reads": 9,
+      "originals": 3,
+      "copies": 6
+    },
+    "RULE_BASED/REPLAN/PARTIAL": {
+      "reads": 6,
+      "originals": 0,
+      "copies": 6
+    },
+    "AI/REPLAN/PARTIAL": {
+      "reads": 3,
+      "originals": 3,
+      "copies": 0
+    },
+    "AI/REPLAN/SUCCESS": {
+      "reads": 3,
+      "originals": 3,
+      "copies": 0
+    },
+    "AI/origin/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "AI/pin/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "AI/other/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "AI/unpin/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "AI/same/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "AI/apply/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "MANUAL/DRAFT_ADD/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/DRAFT_REPLACE/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/shorten/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/move/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/past/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/future/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/origin/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "MANUAL/pin/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "MANUAL/other/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "MANUAL/unpin/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "MANUAL/same/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "MANUAL/apply/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "RULE_BASED/origin/SUCCESS": {
+      "reads": 1,
+      "originals": 1,
+      "copies": 0
+    },
+    "RULE_BASED/pin/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "RULE_BASED/other/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "RULE_BASED/unpin/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "RULE_BASED/same/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "RULE_BASED/apply/SUCCESS": {
+      "reads": 1,
+      "originals": 0,
+      "copies": 1
+    },
+    "LEGACY/HISTORY/SUCCESS": {
+      "reads": 11,
+      "originals": 11,
+      "copies": 0
+    },
+    "LEGACY/replan-1/SUCCESS": {
+      "reads": 11,
+      "originals": 0,
+      "copies": 11
+    },
+    "LEGACY/replan-2/SUCCESS": {
+      "reads": 11,
+      "originals": 0,
+      "copies": 11
+    },
+    "LEGACY/manual-copy/SUCCESS": {
+      "reads": 11,
+      "originals": 0,
+      "copies": 11
+    },
+    "LEGACY/archive/SUCCESS": {
+      "reads": 11,
+      "originals": 0,
+      "copies": 11
+    },
+    "LEGACY/manual-again/SUCCESS": {
+      "reads": 11,
+      "originals": 0,
+      "copies": 11
+    },
+    "LEGACY/archive-again/SUCCESS": {
+      "reads": 11,
+      "originals": 0,
+      "copies": 11
+    },
+    "RULE_BASED/HISTORY/SUCCESS": {
+      "reads": 3,
+      "originals": 3,
+      "copies": 0
+    },
+    "RULE_BASED/replan-1/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    },
+    "RULE_BASED/replan-2/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    },
+    "RULE_BASED/manual-copy/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    },
+    "RULE_BASED/archive/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    },
+    "RULE_BASED/manual-again/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    },
+    "RULE_BASED/archive-again/SUCCESS": {
+      "reads": 3,
+      "originals": 0,
+      "copies": 3
+    }
+  },
+  "legacy": {
+    "total": 85,
+    "insufficient": 62,
+    "grounded": 23,
+    "other": 0
+  },
+  "metrics": {
+    "M01": {
+      "supported": 157,
+      "observed": 157,
+      "status": "PASS",
+      "coverageGaps": []
+    },
+    "M02": {
+      "supported": 134,
+      "observed": 134,
+      "status": "PASS",
+      "coverageGaps": []
+    },
+    "M03": {
+      "supported": 157,
+      "observed": 157,
+      "status": "PASS",
+      "coverageGaps": []
+    },
+    "M04": {
+      "supported": 157,
+      "observed": 157,
+      "status": "PASS",
+      "coverageGaps": []
+    },
+    "M05": {
+      "supported": 130,
+      "observed": 130,
+      "status": "PASS",
+      "coverageGaps": []
+    },
+    "M06": {
+      "supported": 499,
+      "observed": 499,
+      "status": "PASS",
+      "coverageGaps": []
+    },
+    "M07": {
+      "status": "PASS",
+      "observed": 46,
+      "violations": 0,
+      "byEndpoint": {
+        "EXPLANATION": {
+          "observed": 27,
+          "violations": 0,
+          "channels": {
+            "leak": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "statusMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "httpMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "codeMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "bodyMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            }
+          },
+          "comparisons": 13,
+          "disclosures": 0
+        },
+        "REVISION": {
+          "observed": 19,
+          "violations": 0,
+          "channels": {
+            "leak": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "statusMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "httpMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "codeMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "bodyMismatch": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            }
+          },
+          "comparisons": 9,
+          "disclosures": 0
+        }
+      },
+      "coverageGaps": [],
+      "comparisons": 22,
+      "disclosures": 0,
+      "missingComparisons": [],
+      "missingRequests": [],
+      "unknownChannels": []
+    },
+    "M08": {
+      "status": "PASS",
+      "observed": 413,
+      "violations": 0,
+      "byEndpoint": {
+        "REVISION": {
+          "observed": 73,
+          "violations": 0,
+          "channels": {
+            "providerInteractions": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "strategyInteractions": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "outboundRequests": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            }
+          }
+        },
+        "EXPLANATION": {
+          "observed": 340,
+          "violations": 0,
+          "channels": {
+            "providerInteractions": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "strategyInteractions": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "outboundRequests": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            }
+          }
+        }
+      },
+      "coverageGaps": [],
+      "missingComparisons": [],
+      "missingRequests": [],
+      "unknownChannels": []
+    },
+    "M09": {
+      "status": "PASS",
+      "observed": 413,
+      "violations": 0,
+      "byEndpoint": {
+        "REVISION": {
+          "observed": 73,
+          "violations": 0,
+          "channels": {
+            "sqlWrites": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "entityWrites": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "dbChanged": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            }
+          }
+        },
+        "EXPLANATION": {
+          "observed": 340,
+          "violations": 0,
+          "channels": {
+            "sqlWrites": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "entityWrites": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            },
+            "dbChanged": {
+              "total": 0,
+              "max": 0,
+              "unknown": 0
+            }
+          }
+        }
+      },
+      "coverageGaps": [],
+      "missingComparisons": [],
+      "missingRequests": [],
+      "unknownChannels": []
+    },
+    "M10": {
+      "status": "NOT VERIFIED",
+      "total": 85,
+      "insufficient": 62,
+      "grounded": 23,
+      "other": 0
+    }
+  },
+  "sideEffectEvidenceGaps": [],
+  "summaryEvidenceMissing": [],
+  "coverageGaps": {},
+  "cases": {
+    "DETERMINISTIC-GENERATE-SUCCESS": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "DETERMINISTIC-REPLAN-SUCCESS": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "F08-GENERATE-EARLY": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "F08-GENERATE-LATE": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "F08-MANUAL-EARLY": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "F08-MANUAL-LATE": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "F08-REPLAN-EARLY": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "F08-REPLAN-LATE": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "LEGACY-INCOMPLETE": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M02": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M03": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M04": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 2,
+        "insufficient": 2,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "LEGACY-MISMATCH": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M02": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M03": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M04": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 2,
+        "insufficient": 2,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "LEGACY-NULL": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M02": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M03": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M04": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 2,
+        "insufficient": 2,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "LEGACY-VALID": {
+      "reads": 2,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 7,
+          "denominator": 7,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 2,
+        "total": 2,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "MANUAL-ADD-PATCH-REPLACE": {
+      "reads": 3,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 3,
+          "denominator": 3,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 3,
+          "denominator": 3,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 3,
+          "denominator": 3,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 3,
+          "denominator": 3,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 1,
+          "denominator": 1,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 17,
+          "denominator": 17,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 1
+    },
+    "MULTI_AGENT-GENERATE-FALLBACK": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "MULTI_AGENT-GENERATE-PARTIAL": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "MULTI_AGENT-GENERATE-SUCCESS": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "MULTI_AGENT-REPLAN-FALLBACK": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "MULTI_AGENT-REPLAN-PARTIAL": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "MULTI_AGENT-REPLAN-SUCCESS": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "NATIVE-FALLBACK": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "NATIVE-RESCUE": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "SINGLE_AGENT-GENERATE-FALLBACK": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "SINGLE_AGENT-GENERATE-PARTIAL": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "SINGLE_AGENT-GENERATE-SUCCESS": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "SINGLE_AGENT-REPLAN-FALLBACK": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "SINGLE_AGENT-REPLAN-PARTIAL": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "SINGLE_AGENT-REPLAN-SUCCESS": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "SUMMARY-TIED": {
+      "reads": 0,
+      "originals": 0,
+      "metrics": {
+        "M01": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M02": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M03": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M04": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "T03-AI": {
+      "reads": 6,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 15,
+          "denominator": 15,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 5
+    },
+    "T03-DRAFT": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 10,
+          "denominator": 10,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "T03-EDITS": {
+      "reads": 4,
+      "originals": 4,
+      "metrics": {
+        "M01": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 4,
+          "denominator": 4,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 11,
+          "denominator": 11,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "T03-MANUAL": {
+      "reads": 6,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 15,
+          "denominator": 15,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 5
+    },
+    "T03-RULE_BASED": {
+      "reads": 6,
+      "originals": 1,
+      "metrics": {
+        "M01": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 6,
+          "denominator": 6,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 15,
+          "denominator": 15,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 5
+    },
+    "T04-LEGACY-HISTORY": {
+      "reads": 42,
+      "originals": 6,
+      "metrics": {
+        "M01": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M03": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 36,
+          "denominator": 36,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 24,
+          "denominator": 24,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 14,
+        "total": 42,
+        "insufficient": 28,
+        "other": 0
+      },
+      "pairs": 36
+    },
+    "T04-MIXED-HISTORY": {
+      "reads": 42,
+      "originals": 6,
+      "metrics": {
+        "M01": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 7,
+          "denominator": 7,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 36,
+          "denominator": 36,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 38,
+          "denominator": 38,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 7,
+        "total": 35,
+        "insufficient": 28,
+        "other": 0
+      },
+      "pairs": 36
+    },
+    "T04-V1-HISTORY": {
+      "reads": 14,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 12,
+          "denominator": 12,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 46,
+          "denominator": 46,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 12
+    },
+    "WORKFLOW-GENERATE-FALLBACK": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "WORKFLOW-GENERATE-PARTIAL": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "WORKFLOW-GENERATE-SUCCESS": {
+      "reads": 2,
+      "originals": 2,
+      "metrics": {
+        "M01": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 0,
+          "denominator": 0,
+          "status": "NOT VERIFIED"
+        },
+        "M06": {
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 0
+    },
+    "WORKFLOW-REPLAN-FALLBACK": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "WORKFLOW-REPLAN-PARTIAL": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    },
+    "WORKFLOW-REPLAN-SUCCESS": {
+      "reads": 5,
+      "originals": 3,
+      "metrics": {
+        "M01": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M02": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M03": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M04": {
+          "numerator": 5,
+          "denominator": 5,
+          "status": "PASS"
+        },
+        "M05": {
+          "numerator": 2,
+          "denominator": 2,
+          "status": "PASS"
+        },
+        "M06": {
+          "numerator": 14,
+          "denominator": 14,
+          "status": "PASS"
+        }
+      },
+      "legacy": {
+        "grounded": 0,
+        "total": 0,
+        "insufficient": 0,
+        "other": 0
+      },
+      "pairs": 2
+    }
+  },
+  "newOriginals": 74,
+  "incompleteCases": {
+    "M01": [],
+    "M02": [],
+    "M03": [],
+    "M04": [],
+    "M05": [],
+    "M06": []
+  },
+  "verifiedFixtures": {
+    "T02": [
+      "NATIVE-FALLBACK",
+      "NATIVE-RESCUE"
+    ],
+    "F08": [
+      "F08-GENERATE-EARLY",
+      "F08-GENERATE-LATE",
+      "F08-MANUAL-EARLY",
+      "F08-MANUAL-LATE",
+      "F08-REPLAN-EARLY",
+      "F08-REPLAN-LATE"
+    ],
+    "T03": [
+      "MANUAL-ADD-PATCH-REPLACE",
+      "T03-AI",
+      "T03-DRAFT",
+      "T03-EDITS",
+      "T03-MANUAL",
+      "T03-RULE_BASED"
+    ],
+    "T04": [
+      "T04-LEGACY-HISTORY",
+      "T04-MIXED-HISTORY",
+      "T04-V1-HISTORY"
+    ]
+  }
+}

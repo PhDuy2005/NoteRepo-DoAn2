@@ -18,8 +18,16 @@
 
 Chạy backend theo [CI](../../../../.github/workflows/backend-ci.yml) với MySQL test cô lập, từ `BE/EduMate/EduMate`. Chạy `npm.cmd test` và `npm.cmd run build` tại `FE`, rồi browser với API thật và fixture owner riêng. Khi triển khai báo cáo lệnh, commit, run/revision/request ID, kết quả từng ca và báo cáo CI.
 
+### Bổ sung theo W10-04 A · 25/12/2026
+
+- T03/T04 kiểm cả protected và exact match theo [§4](detail-design.md). Tách null có audit trực tiếp, explicit hợp lệ và null không audit. Đối chiếu ID vật lý qua hai vòng REPLAN/Apply, giữ facts và lịch sử. Đổi conflict phải xét lại W7.
+- T07 kiểm NO_CHANGE khi chỉ đổi biểu diễn. Trên nháp có thay đổi khác, xóa origin, tráo ID cùng tuple hoặc thêm audit trên bản sao. Apply phải từ chối nguyên tử, giữ Active, receipt và watermark.
+- T08 kiểm cả sao tay và Archive trước/sau REPLAN, đối chiếu allocation đã thực hiện và ledger. [Fixture và ca âm W10](../W10-explanation/test-plan-report.md) dùng chung cho hồi quy này.
+
 ## Test Report
 
-**NOT RUN** cho T01–T09 tại cổng sửa tài liệu. [Bằng chứng review thiết kế](evidence.md#phase-a-review).
+**NOT RUN** cho phần bổ sung W10-04. Áp dụng [cổng W10](../W10-explanation.md).
+
+**NOT RUN** cho T01–T09 ban đầu tại cổng sửa tài liệu. [Bằng chứng review thiết kế](evidence.md#phase-a-review).
 
 Kết quả thực tế và trạng thái hiện hành: [dev-note W9](../../dev-note/W9-replan/test-plan-report.md).

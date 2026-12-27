@@ -43,7 +43,16 @@ public record PlanningSnapshot(long ownerId, LocalDate weekStart, LocalDateTime 
     }
 
     boolean allowsOriginalBusyOverride(Allocation allocation) {
-        return (preservedOverrideOrigins.containsKey(allocation.id()) && protectedAllocations.contains(allocation))
+        return allowsProtectedBusyOverride(allocation) || exactBusyOverrides.contains(allocation);
+    }
+
+    private boolean allowsProtectedBusyOverride(Allocation allocation) {
+        return preservedOverrideOrigins.containsKey(allocation.id()) && protectedAllocations.contains(allocation);
+    }
+
+    /** Editable provider IDs are temporary until the server matches the candidate to the base. */
+    boolean allowsCandidateBusyOverride(Allocation allocation) {
+        return allowsProtectedBusyOverride(allocation)
                 || exactBusyOverrides.stream().anyMatch(original -> original.taskId() == allocation.taskId()
                 && original.start().equals(allocation.start()) && original.end().equals(allocation.end())
                 && original.pinned() == allocation.pinned() && !allocation.checkedIn());
