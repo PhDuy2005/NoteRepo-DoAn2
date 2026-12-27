@@ -2,6 +2,36 @@
 
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
+<a id="final-393a65a"></a>
+## Nghiệm thu sau R03 và R04 · 27/12/2026
+
+[Gate và lệnh đã chạy](test-plan-report.md#final-393a65a) · [AC01–AC08](acceptance-criteria.md). SHA kiểm thử `393a65a4ca8b12c751cd22920b52a11c6b935be1`. Bản production cuối là `0aa86f21d6a537753731a8afa1eddf82b7b03418`. Cả hai có cùng cây `src/main` (`e6f3c6df3f966f41f1c16fa5f482a77fec8f3b10`). R04 chỉ sửa test. Các mục [R03](#f07-r03) và [T12](#phase3-gates) tại `bba7c1c` bên dưới là lịch sử trước sửa.
+
+### F07 và watchdog
+
+| Finding | Hồi quy tại `393a65a` | Bằng chứng |
+| --- | --- | --- |
+| R01 · `bba7c1c` | CLOSED · PASS | NEW_RAW, NEW_DIRECT, NEW_INVALID_AUDIT và NEW_SELF đều bị bác. [Kiểm tra rollback](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W10OverrideRejection.java) so trạng thái DB và planning_run trước và sau lệnh. |
+| R02 · `bba7c1c` | CLOSED · PASS | [Ca mất origin](#f07-phase2) trả CHANGED. Chỉ đổi cách biểu diễn origin vẫn là NO_CHANGE khi publish và Apply. |
+| R03 · `0aa86f2` | CLOSED · PASS | [ReplanIdentity.matchesPersisted](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/ReplanIdentity.java) đối chiếu ghép một lần trên Instant đã lưu. Hai ca thay ID và xóa origin, có và không còn BUSY, đều trả 409 STALE_PLAN tại service. ID tạm của provider vẫn hợp lệ sau ghép đúng. |
+| R04 · `393a65a` | CLOSED · PASS | [PlanningWorkerRaceIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java) thiết lập mock trước test và đọc Instant qua biến volatile. `watchdogExpiresAnotherRunWhileWorkerIsBlocked` đạt 3/3 ở lớp gốc, ReplanRunApiIntegrationTest và ReplanApplyIntegrationTest. |
+
+**Đối chiếu NEW_ID với [lần FAIL](#f07-r03).** Cùng hai probe ngoài repo. SHA-256 của F07ClosureProbe giữ nguyên. Tra `F07_RESULT NEW_ID` trong `f07/check.log` và owner 12 trong `f07/db.tsv`. Cùng task 11, 10:01–11:01 UTC ngày 16/12/2026. Allocation 70 ở Active có logical ID 30 và audit 15. Allocation 71 ở Draft bị đổi sang ID 33 và xóa origin. Apply trả STALE_PLAN. Trước và sau đều có Active 43, Draft 44, version 5, 0 receipt closure, 0 ack và 2 audit. Cả sáu ca bị bác đều giữ nguyên trạng thái theo dõi. VALID đổi Active từ 19 sang 20, xóa Draft và ghi một receipt cùng một ack.
+
+### Dữ liệu kiểm thử
+
+Thư mục cục bộ `D:/w10-final-393a65a/`. Mỗi lượt dùng một MySQL 8.4.13 riêng trên loopback, UTC, schema `app_test`, performance_schema bật, general log tắt và trống khi bắt đầu. Xem `run.log` và `server.log` trong từng thư mục.
+
+| Lượt | Cổng | UUID |
+| --- | ---: | --- |
+| f07 | 62459 | `2329436c-01df-11f2-a325-00155d22f7a7` |
+| t10 | 63392 | `71f322af-01df-11f2-8ce6-00155d22f7a7` |
+| final | 51716 | `d8bb82cc-01df-11f2-a9e4-00155d22f7a7` |
+
+- **T10.** Lock tạo trước Gradle có SHA-256 `F1ABEBD7463C18D3191158EDE8726FD36922C44C175B065EDE4ED516A3E6492B`, khớp byte với capture cũ và khớp [lock repo](e30/corpus-lock.json) sau chuẩn hóa xuống dòng. Cây `src/test/e30` giữ SHA `56bcc977a5d6e4e4d5fc9dd7ead176c6fa338894`. `t10/report.json` khớp [report trong repo](e30/report.json) sau parse, gồm từng case và nhóm.
+- **T10.** `t10/verify.log` đối chiếu 416 GET trong XML theo endpoint, mẫu và HTTP với `t10/final/side-effects.jsonl` (SHA-256 `78ED507900B7CA7ABADC8026DFF3BB40FAD46E6D225875B9541DF91FFC2DE003`). File có 413 GET chính, 3 GET đối chứng và 22 bản ghi cặp so sánh. Hai manifest trước và sau chấm khớp 182/182 file.
+- **T12.** `final/verification.log` đối chiếu XML với bộ 790 lượt tại `bba7c1c`, gồm cả các ca SKIPPED. JAR trong `final/build/libs/` có SHA-256 `7F77361200052EBB65C8A547A632B029A8F8323E9F6F70AFB13BB85B9CB1E08A`. Báo cáo XML và HTML tại `final/build/reports/{tests,checkstyle,pmd,jacoco}/`.
+
 <a id="f07-r03"></a>
 ## Phase 3/3 · R03 · FAIL tại Apply REPLAN · 27/12/2026
 

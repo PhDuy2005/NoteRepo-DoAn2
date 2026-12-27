@@ -8,8 +8,72 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="final-393a65a"></a>
+### Nghiệm thu W10 · 393a65a · 27/12/2026
+
+**READY FOR FINAL REVIEW.** [SHA, R01–R04 và artifact](evidence.md#final-393a65a) · [AC01–AC08](acceptance-criteria.md). Mỗi dòng dùng mẫu số của chính lượt chạy. F07, T10 và T12 có test trùng nhau.
+
+| Gate | Kết quả | Bằng chứng tại `D:/w10-final-393a65a/` |
+| --- | --- | --- |
+| F07 Phase 1–3 và rollback | PASS | 102 PASS, 0 FAIL, 0 SKIPPED trong 14 XML. `f07/run.log`, `f07/check.log`, `f07/db.tsv`. |
+| T10 Java | PASS | 98 PASS, 0 FAIL, 0 SKIPPED trong 17 XML. `t10/run.log`, capture mới ở `t10/final/`. |
+| T10 evaluator và đối chứng | PASS | Trong `t10/` có `eval.log`, `verify.log`, `history.log`, `summaries.log`, `controls.log`. 14 nhóm thiếu/hỏng, 7 ca M05–M06 và 11 ca M07–M09 đều cho kết quả dự kiến. |
+| T11 | COMPLETED_WITH_LIMITATIONS | [Kết quả owner giữ nguyên](t11/ket-qua.md). Một người nội bộ và một người độc lập. Có 11/20 cặp điểm, độ rõ 39/11 và hữu ích 37/11, không điền ô trống. Chấm lại, bộ B và browser T08 mới đều NOT RUN theo phạm vi. |
+| T12 backend | PASS | Exit 0 sau 6m03s. 111 XML, 794 lượt, 781 PASS, 0 FAIL, 13 SKIPPED. `final/run.log`, `final/verification.log`. |
+| T12 Checkstyle, PMD, bootJar | PASS | 0 lỗi Checkstyle trên 181 file main và 120 file test. PMD main/test không có vi phạm. Đã tạo `EduMate-0.0.1-SNAPSHOT.jar`. |
+| T12 JaCoCo | PASS | `jacocoTestReport` xuất XML và HTML. Dòng 6.885/7.462 (92,27%), nhánh 3.613/4.740 (76,22%), lệnh 38.787/41.594 (93,25%). |
+| T12 frontend | PASS | `fe.log` có 333 PASS, 0 FAIL, 0 SKIPPED trong 37 file. Có cảnh báo Vue. `build.log` xác nhận vue-tsc và Vite thành công. |
+| T12 Python | PASS | `python.log` có 18 PASS, 0 FAIL, 0 SKIPPED. |
+
+**F07.** Đối chiếu XML theo lớp, tên và số lần thực thi. Đủ 75 lượt [Phase 2](#f07-negative), gồm 22 lượt [Phase 1](#f07-positive), 18 ca rollback qua publish, Apply và Archive and Apply, bốn ca ID mới và NO_CHANGE. Đủ 21 probe [Phase 3](#phase3) gồm 14 ca resolver và 7 ca Apply. Bốn lượt mới trong suite kiểm R03. Hai lượt còn lại là F07NormalConfirmation kế thừa thêm khi đưa lớp probe vào test source set. Tổng 102 lượt gồm cả hai lượt lặp đó.
+
+**T10.** 42 case và 6 nhóm D6 bổ sung, D6 đạt 7/7. Không thiếu artifact, case, kênh đo hoặc cặp đối chiếu. 219 lượt đọc chuẩn gồm 89 gốc và 130 bản sao. M01/M03/M04 đạt 157/157, M02 đạt 134/134, M05 đạt 130/130 và M06 có 0/499 mệnh đề thiếu căn cứ. M07 có 0/46 vi phạm và 0/22 cặp khác biệt. M08 và M09 đều 0/340 GET giải thích và 0/73 GET revision. M10 chỉ báo cáo, 62/85 thiếu, 23/85 có căn cứ, 0/85 khác. Giữ nhãn NOT VERIFIED cố định. [Bảng phân nhóm](#t10-final) khớp toàn bộ [kết quả mới](e30/report.json).
+
+**Lỗi gọi script cục bộ đã xử lý.** Lần đầu `eval.ps1` FAIL (exit 1) vì biểu thức PowerShell sai làm đường dẫn thành `D:/t10/final`. Xem `t10/launcher-error.log`. Chưa đọc capture thật. Đổi biến thư mục thành `$PSScriptRoot` và gọi lại trên chính capture đã tạo. Không sửa evaluator, lock hoặc tiêu chí M01–M10.
+
+**T12 · SKIPPED.** So với 790 lượt tại `bba7c1c`, giữ đủ các ca cũ và thêm bốn lượt R03. Danh sách 13 ca SKIPPED không đổi. Sáu ca thiếu cấu hình provider thật (MultiAgentNativeCanary 1, PlanningNativeToolCanary 3, PlanningProviderCorpus 1, PlanningProvider 1). Sáu ca upgrade W4–W9 cần schema trống riêng, chưa đặt các biến `W4_UPGRADE_DB_URL` đến `W9_UPGRADE_DB_URL`. W9LegacyReplay cần DB trống riêng tại cổng 13337 và `W9_LEGACY_REPLAY=true`. Không tính các ca này là PASS.
+
+**T12 · W6–W9.** PASS trong các ca đã chạy. W6 có PlanningEngineTest 12, PlanningFallbackRegressionTest 4, PlanningWorkerRaceIntegrationTest 45. W7 có ManualIdempotencyIntegrationTest 20. W8 có ProgressCommandIntegrationTest 5. W9 có ReplanApplyIntegrationTest 97, ReplanRunApiIntegrationTest 48 và ArchivePreparationIntegrationTest 5. `contracts.log` xác nhận parser W9 tại `f87c773` đọc DTO có summary, parser hiện tại đọc hai ví dụ 200. Vitest có PlannerFallback 34, WeeklyCalendarPagination 9 và planningApi 37. Rà 22 file service thay đổi từ `f87c773`, gồm diff R03 ở năm file service. Không thấy truy vấn trực tiếp. Hai phương thức đọc theo tập ID thuộc PlanRevisionRepository và PlanSessionRepository.
+
+#### Lệnh nghiệm thu
+
+Các lệnh đã chạy từ gốc repo với JDK 21, nhóm theo công cụ. Đường dẫn ngoài repo dưới đây chỉ ghi nhận vị trí runner, probe và log của lượt này. Khi chạy lại, đặt toàn bộ file mới trong dự án và dùng thư mục capture trống. Các lệnh gate cuối trả exit 0. Lệnh tìm mẫu truy vấn bằng rg trả 1 vì không có kết quả khớp.
+
+```powershell
+$w='D:/w10-final-393a65a'
+$env:PYTHONUTF8='1'
+Push-Location BE/EduMate/EduMate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/portable.ps1" f07
+Pop-Location
+python "$w/check_f07.py"
+Push-Location BE/EduMate/EduMate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/portable.ps1" t10
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/eval.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/portable.ps1" final
+python "$w/check_full.py"
+Pop-Location
+node "$w/contracts.cjs"
+python -m unittest discover -v -s BE/EduMate/EduMate/src/test/e30
+npm.cmd --prefix FE test -- --maxWorkers=2
+npm.cmd --prefix FE run build
+git diff --exit-code 0aa86f2 HEAD -- BE/EduMate/EduMate/src/main
+git diff --exit-code bba7c1c HEAD -- BE/EduMate/EduMate/build.gradle.kts BE/EduMate/EduMate/config BE/EduMate/EduMate/src/test/e30 document/agent-report/dev-note/W10-explanation/e30 FE
+git diff f87c773...HEAD -- '*src/main/*/repository/*'
+$s=git diff --name-only f87c773...HEAD -- '*src/main/*/service/*'
+rg -n -i 'JdbcTemplate|entityManager|JdbcClient|org.hibernate.Session|DataSource|\b(createQuery|createNativeQuery|prepareStatement|@Query)\b|\b(select|insert into|delete from|update [a-z_]+ set)\b' $s
+```
+
+Runner dùng cùng cấu hình [Phase 3](#phase3) cho MySQL, JWT tạm, UTC, audit độc quyền ở t10 và final. Init script chỉ đổi buildDir, riêng f07 thêm hai probe gốc. T10 giữ nguyên lệnh init trước Gradle, bộ lọc, evaluator và các đối chứng của Phase 3 với `$e="$w/t10"`. Ba lệnh Gradle tương ứng với f07, t10 và final. Trong runner, `$w` là thư mục con của từng lượt.
+
+```powershell
+$gradle=@('--max-workers=2','--project-cache-dir',"$w/cache",'--init-script',"$w/init.gradle",'--console=plain','--no-daemon')
+./gradlew.bat @gradle test --tests '*F07ClosureProbe.live*' --tests '*ReplanApplyIntegrationTest.f07Negative*' --tests '*ReplanPublishDecisionTest' --tests '*ReplanApplyIntegrationTest.f07*' --tests '*ReplanApplyIntegrationTest.commitAfterWeekEnd*' --tests '*ReplanApplyIntegrationTest.changedProtected*' --tests '*ReplanApplyIntegrationTest.applyAcknowledges*' --tests '*ReplanApplyIntegrationTest.missedLedger*' --tests '*PlanningWorkerRaceIntegrationTest.replanNoChange*' --tests '*PlanningWorkerRaceIntegrationTest.persistedReplanDiff*' --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOrigin*' --tests '*PlanningWorkerRaceIntegrationTest.replanRejectsDestructive*' --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ReplanIdentityTest' --tests '*ReplanApplyOriginNoChangeTest' --tests '*OverrideOriginTest' --tests '*ReplanBusyOverrideTest' --tests '*ArchivePreparationIntegrationTest'
+./gradlew.bat @gradle test --tests '*E30*Test' --tests '*WeeklyStrategyRendererTest' --tests '*ReasonFactsReaderTest' --tests '*ReasonFactsWriterTest' --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' --tests '*W10ReadSideEffectIntegrationTest'
+./gradlew.bat @gradle clean check bootJar --continue
+```
+
 <a id="phase3"></a>
-### Phase 3/3 · Nghiệm thu tại bba7c1c · 27/12/2026
+### Lịch sử Phase 3/3 · Trước khi sửa R03 và R04 tại bba7c1c · 27/12/2026
 
 **W10 BLOCKED.** [F07 R03](evidence.md#f07-r03) làm [AC02 và AC03](acceptance-criteria.md#f07) FAIL. [Gate T12](evidence.md#phase3-gates) cũng FAIL. Các lượt dưới đây dùng bộ test và số đếm riêng, không cộng dồn. Thư mục cục bộ `D:/w10-p3-bba7c1c/`.
 
