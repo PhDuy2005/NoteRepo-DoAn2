@@ -8,6 +8,22 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="archive-w10"></a>
+### Kiểm tra sau khi chuyển evidence vào project · 27/12/2026
+
+Từ gốc repo, chạy lệnh sau trên [bản lưu cục bộ](evidence.md#final-393a65a). Script và dữ liệu trong `.tmp/` chỉ có trên máy đã lưu evidence.
+
+```powershell
+& 'C:\Users\Admin\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -B -X utf8 .tmp\evidence\W10\verify_archive.py
+```
+
+| Kiểm tra | Kết quả | Đối chiếu |
+| --- | --- | --- |
+| T10 | PASS | 182/182 file khớp cả hai manifest trước và sau kiểm tra. SHA-256 của side-effects và JAR nghiệm thu khớp. Evaluator cho cùng JSON với bản trong Git. Hai chế độ check_history, verify.py và controls.py đều trả exit 0. |
+| F07 và T12 | PASS | check_f07.py đối chiếu 102 lượt với XML ba giai đoạn. check_full.py đối chiếu 794 lượt với 790 lượt trước sửa, giữ nguyên 13 SKIPPED. |
+| Hợp đồng API | PASS | contracts.cjs kiểm tra parser W9 và ví dụ OpenAPI W10. |
+| Chạy lại toàn bộ ứng dụng, Gradle, Vitest và browser | NOT RUN | Phạm vi chỉ gồm di chuyển, dọn và kiểm tra lại evidence đã lưu. |
+
 <a id="final-393a65a"></a>
 ### Nghiệm thu W10 · 393a65a · 27/12/2026
 

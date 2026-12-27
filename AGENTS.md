@@ -18,5 +18,6 @@ This repository contains approved application requirements, implementation plans
 ## Agent workflow and operational improvements
 
 - Before editing, inspect applicable guidance, current status, and the specific source requirements/code. Limit changes to the requested scope and avoid overwriting unrelated work.
+- Keep local test artifacts inside this checkout. Use `.tmp/evidence/<phase>/<run>/` for captures, logs, probes, and reports, and separate scratch directories under `.tmp/` for disposable test databases and build caches. Use a fresh directory for reruns so earlier evidence stays intact.
 - Agents may propose creating or updating a reusable skill when they find recurring operational work that could be made cheaper or more reliable. The proposal should identify the repeated task, expected time/error reduction, maintenance cost, example trigger, and a small draft scope. Proposals are welcome in plans or handoffs; do not claim a skill exists until it is actually created and reviewed.
 - Report changed files, rationale, checks actually run, outcomes, and outstanding decisions or blockers. Do not commit unless requested.

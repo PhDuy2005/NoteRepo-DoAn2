@@ -3,6 +3,8 @@
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
 <a id="final-393a65a"></a>
+> **Vị trí evidence sau khi chuyển ngày 27/12/2026.** Các lệnh bên dưới giữ đường dẫn tại thời điểm chạy. Tra bản cục bộ theo đường dẫn gốc trong `.tmp/evidence/W10/inventory.json` ở gốc repo. Ví dụ, `D:/w10-final-393a65a/` chuyển thành `.tmp/evidence/W10/w10-final-393a65a/`. Ảnh và log từ `%TEMP%` nằm trong thư mục con `temp/`. Các script đã đổi đường dẫn có bản gốc trong `_originals/`. Git bỏ qua thư mục này. Khi dọn `.tmp/`, cần giữ hoặc sao lưu riêng `evidence/`. [Kiểm tra sau khi chuyển](test-plan-report.md#archive-w10).
+
 ## Nghiệm thu sau R03 và R04 · 27/12/2026
 
 [Gate và lệnh đã chạy](test-plan-report.md#final-393a65a) · [AC01–AC08](acceptance-criteria.md). SHA kiểm thử `393a65a4ca8b12c751cd22920b52a11c6b935be1`. Bản production cuối là `0aa86f21d6a537753731a8afa1eddf82b7b03418`. Cả hai có cùng cây `src/main` (`e6f3c6df3f966f41f1c16fa5f482a77fec8f3b10`). R04 chỉ sửa test. Các mục [R03](#f07-r03) và [T12](#phase3-gates) tại `bba7c1c` bên dưới là lịch sử trước sửa.
