@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Interval;
@@ -62,8 +63,18 @@ public final class PlanningEngine {
 
     /** Validate an exact candidate, including the fallback priority vector. */
     public static Result validate(PlanningSnapshot snapshot, List<Allocation> candidate) {
+        return validate(snapshot, candidate, snapshot::allowsCandidateBusyOverride);
+    }
+
+    /** Once IDs are assigned, only the original allocation can use its BUSY waiver. */
+    public static Result validatePersisted(PlanningSnapshot snapshot, List<Allocation> allocations) {
+        return validate(snapshot, allocations, snapshot::allowsOriginalBusyOverride);
+    }
+
+    private static Result validate(PlanningSnapshot snapshot, List<Allocation> candidate,
+            Predicate<Allocation> busyOverride) {
         List<Allocation> copy = List.copyOf(candidate);
-        List<Finding> errors = structural(snapshot, copy);
+        List<Finding> errors = structural(snapshot, copy, false, busyOverride, Set.of());
         if (errors.isEmpty()) {
             checkPriority(snapshot, copy, PlanningFallback.baseline(snapshot), errors);
         }
@@ -71,7 +82,7 @@ public final class PlanningEngine {
     }
 
     static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate) {
-        return structural(s, candidate, false, Set.of());
+        return structural(s, candidate, false, s::allowsCandidateBusyOverride, Set.of());
     }
 
     /** Apply strict hard constraints to an isolated candidate without ranking it against fallback. */
@@ -89,16 +100,12 @@ public final class PlanningEngine {
         var warnings = new ArrayList<>(warnings(snapshot, candidate));
         SessionSpacing.check(candidate, a -> historical(snapshot, a), SessionSpacing.Mode.MANUAL_WARNING, warnings);
         return new Result(snapshot.rulesVersion(), candidate, warnings,
-                structural(snapshot, candidate, true, authorizedBusyOverrides, historicalEdits));
+                structural(snapshot, candidate, true, a -> authorizedBusyOverrides.contains(a.id())
+                        || snapshot.allowsOriginalBusyOverride(a), historicalEdits));
     }
 
     private static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate,
-            boolean manual, Set<Long> authorizedBusyOverrides) {
-        return structural(s, candidate, manual, authorizedBusyOverrides, Set.of());
-    }
-
-    private static List<Finding> structural(PlanningSnapshot s, List<Allocation> candidate,
-            boolean manual, Set<Long> authorizedBusyOverrides, Set<Long> historicalEdits) {
+            boolean manual, Predicate<Allocation> busyOverride, Set<Long> historicalEdits) {
         List<Finding> errors = new ArrayList<>();
         Map<Long, TaskDemand> tasks = new HashMap<>();
         for (TaskDemand task : s.tasks()) {
@@ -112,7 +119,7 @@ public final class PlanningEngine {
                 add(errors, "SNAPSHOT", "DUPLICATE_SESSION", allocation.id());
             }
             checkCandidate(s, allocation, tasks.get(allocation.taskId()), errors,
-                    manual, authorizedBusyOverrides, historicalEdits);
+                    manual, busyOverride, historicalEdits);
         }
         for (Allocation allocation : s.protectedAllocations()) {
             if (!candidate.contains(allocation)) {
@@ -127,14 +134,12 @@ public final class PlanningEngine {
     }
 
     private static void checkCandidate(PlanningSnapshot s, Allocation allocation, TaskDemand task,
-            List<Finding> errors, boolean manual, Set<Long> authorizedBusyOverrides, Set<Long> historicalEdits) {
+            List<Finding> errors, boolean manual, Predicate<Allocation> busyOverride, Set<Long> historicalEdits) {
         if (!manual) {
             checkTrustedFlags(s, allocation, errors);
         }
         if (!historical(s, allocation)) {
-            boolean authorizedBusyOverride = authorizedBusyOverrides.contains(allocation.id())
-                    || s.allowsOriginalBusyOverride(allocation);
-            checkAllocation(s, allocation, task, errors, authorizedBusyOverride,
+            checkAllocation(s, allocation, task, errors, busyOverride.test(allocation),
                     historicalEdits.contains(allocation.id()));
         }
     }

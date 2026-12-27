@@ -31,6 +31,17 @@ class ReplanApplyIntegrationTest extends PlanningWorkerRaceIntegrationTest {
     @Autowired WeeklyProgressSnapshotRepository progressSnapshots;
     @Autowired WeeklyProgressService progress;
 
+    @org.junit.jupiter.params.ParameterizedTest(name = "R03 live BUSY={0}")
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void f07RejectsReplacedExactIdentityWithClearedOrigin(boolean liveBusy) throws Exception {
+        new W10OverrideRejection(this, liveBusy).replaceExactIdentity();
+    }
+
+    @Test
+    void f07AppliesExactBusyIdentityAfterTemporaryProviderIds() throws Exception {
+        new W10OverrideRejection(this, true).applyExactIdentity();
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.EnumSource(W10OverrideRejection.Fault.class)
     void f07NegativeApply(W10OverrideRejection.Fault fault) {

@@ -323,7 +323,7 @@ public class PlanningWorkerTransactions {
                 now, mapper.writeValueAsString(summary), snapshot.rulesVersion(), snapshot.zone().getId())).getId();
         var draft = replanIdentity.normalize(c.owner(), plan.getId(), revision, snapshot,
                 result.allocations(), result.provenance(), base, now, live.originalDeadlines());
-        ReplanBaseValidation.verifyDraftOrigins(origins, draft);
+        ReplanBaseValidation.verifyDraft(live, base, origins, draft);
         sessions.saveAll(draft);
         storeWarnings(c, plan, revision, validation.warnings(), now);
         replanSignals.persist(c.id(), captured.signals());

@@ -26,5 +26,8 @@ class ReplanBusyOverrideTest {
                 .noneMatch(v -> v.code().equals("UNAVAILABLE"));
         assertThat(PlanningEngine.validate(snapshot, List.of(changed)).violations())
                 .anyMatch(v -> v.code().equals("UNAVAILABLE"));
+        assertThat(PlanningEngine.validatePersisted(snapshot, List.of(original)).valid()).isTrue();
+        assertThat(PlanningEngine.validatePersisted(snapshot, List.of(exact)).violations())
+                .extracting(PlanningEngine.Finding::code).contains("UNAVAILABLE");
     }
 }

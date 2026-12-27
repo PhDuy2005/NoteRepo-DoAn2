@@ -37,9 +37,15 @@ final class W10OverrideRejection {
     private final long first;
     private final long task;
     private final LocalDateTime start;
+    private final boolean liveBusy;
 
     W10OverrideRejection(ReplanApplyIntegrationTest app) {
+        this(app, false);
+    }
+
+    W10OverrideRejection(ReplanApplyIntegrationTest app, boolean liveBusy) {
         this.app = app;
+        this.liveBusy = liveBusy;
         jdbc = app.jdbc;
         owner = app.owner();
         when(app.clock.instant()).thenReturn(PlanningWorkerRaceIntegrationTest.NOW.plusSeconds(1));
@@ -48,9 +54,54 @@ final class W10OverrideRejection {
         first = target(initial);
         task = jdbc.queryForObject("select task_id from plan_session where id=?", Long.class, first);
         start = jdbc.queryForObject("select start_at from plan_session where id=?", LocalDateTime.class, first);
-        // Simulated historical confirmation. The live one-off is unrelated and must remain unacknowledged.
-        audit(first, true);
-        app.new F07NormalConfirmation().addBusy(owner, start.plusDays(4), start.plusDays(4).plusMinutes(30));
+        if (!liveBusy) {
+            // Simulated historical confirmation. The live one-off is unrelated and must remain unacknowledged.
+            audit(first, true);
+            app.new F07NormalConfirmation().addBusy(owner, start.plusDays(4), start.plusDays(4).plusMinutes(30));
+        }
+    }
+
+    void replaceExactIdentity() throws Exception {
+        long draft = exactDraft();
+        long copy = target(draft);
+        assertThat(jdbc.update("insert into study_session(owner_id,plan_id,created_at) values(?,?,?)",
+                owner, plan, java.sql.Timestamp.from(PlanningWorkerRaceIntegrationTest.NOW))).isOne();
+        long replacement = jdbc.queryForObject("select max(id) from study_session where owner_id=?", Long.class, owner);
+        assertThat(replacement).isNotEqualTo(logical(copy));
+        assertThat(jdbc.update("update plan_session set logical_session_id=?,override_origin_allocation_id=null "
+                + "where id=?", replacement, copy)).isOne();
+        conflict(rejected(() -> applyDraft(draft)), STALE);
+    }
+
+    void applyExactIdentity() throws Exception {
+        long draft = exactDraft();
+        applyDraft(draft);
+        assertThat(active()).isEqualTo(draft);
+    }
+
+    private long exactDraft() throws Exception {
+        long logical = logical(first);
+        var end = jdbc.queryForObject("select end_at from plan_session where id=?", LocalDateTime.class, first);
+        if (liveBusy) {
+            var confirmation = app.new F07NormalConfirmation();
+            confirmation.addBusy(owner, start, end);
+            long pin = confirmation.confirmEdit(owner, plan, initial, logical, true, "pin");
+            confirmation.confirmEdit(owner, plan, pin, logical, false, "unpin");
+        }
+        var snapshot = app.snapshots.assemble(owner, PlanningWorkerRaceIntegrationTest.WEEK).snapshot();
+        assertThat(snapshot.unavailable().stream().anyMatch(i -> i.start().isBefore(end) && i.end().isAfter(start)))
+                .isEqualTo(liveBusy);
+        assertThat(snapshot.exactBusyOverrides()).extracting(Allocation::id).containsExactly(logical);
+        long base = target(active());
+        long draft = changedDraft();
+        long copy = target(draft);
+        assertThat(logical(copy)).isEqualTo(logical);
+        assertThat(origin(copy)).isEqualTo(base);
+        return draft;
+    }
+
+    private long logical(long id) {
+        return jdbc.queryForObject("select logical_session_id from plan_session where id=?", Long.class, id);
     }
 
     void apply(Fault fault) {

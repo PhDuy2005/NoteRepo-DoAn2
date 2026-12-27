@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 
 import com.uit.se.doan2.edumate.common.error.AppException;
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
-import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.repository.PlanSessionRepository;
 import com.uit.se.doan2.edumate.profile.domain.entity.StudentProfile;
 
@@ -57,29 +56,20 @@ final class ReplanApplyValidation {
         }
         var base = sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                 owner, plan.getId(), rev.getBaseActiveRevisionId());
-        var draftById = rows.stream().collect(Collectors.toMap(PlanSession::getLogicalSessionId, s -> s));
-        var protectedIds = live.snapshot().protectedAllocations().stream()
-                .map(Allocation::id).collect(Collectors.toSet());
-        validateProtected(base, draftById, protectedIds, now);
+        if (!ReplanIdentity.matchesPersisted(live.snapshot(), base, rows, now)) {
+            throw conflict(STALE_PLAN);
+        }
+        validateCopies(base, rows);
         validateChange(base, rows, now);
     }
 
-    private void validateProtected(List<PlanSession> base, java.util.Map<Long, PlanSession> draftById,
-            java.util.Set<Long> protectedIds, java.time.Instant now) {
+    private void validateCopies(List<PlanSession> base, List<PlanSession> rows) {
+        var draftById = rows.stream().collect(Collectors.toMap(PlanSession::getLogicalSessionId, s -> s));
         for (var old : base) {
-            validateProtectedRow(old, draftById.get(old.getLogicalSessionId()), protectedIds, now);
-        }
-    }
-
-    private void validateProtectedRow(PlanSession old, PlanSession copy,
-            java.util.Set<Long> protectedIds, java.time.Instant now) {
-        if (copy != null && !sameProvenance(old, copy)) {
-            throw conflict(STALE_PLAN);
-        }
-        boolean protectedRow = old.isPinned() || !old.getStartAt().isAfter(now)
-                || protectedIds.contains(old.getLogicalSessionId());
-        if (protectedRow && copy == null) {
-            throw conflict(STALE_PLAN);
+            var copy = draftById.get(old.getLogicalSessionId());
+            if (copy != null && !sameProvenance(old, copy)) {
+                throw conflict(STALE_PLAN);
+            }
         }
     }
 

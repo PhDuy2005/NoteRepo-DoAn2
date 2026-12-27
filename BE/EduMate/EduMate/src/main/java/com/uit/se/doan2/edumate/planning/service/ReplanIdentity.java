@@ -1,6 +1,7 @@
 package com.uit.se.doan2.edumate.planning.service;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -8,12 +9,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
 import com.uit.se.doan2.edumate.planning.domain.StudySession;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
+import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation;
 import com.uit.se.doan2.edumate.planning.repository.StudySessionRepository;
 
 /** Normalizes provider IDs against persisted base rows after candidate verification. */
@@ -50,22 +54,68 @@ public class ReplanIdentity {
     }
     record Match(PlanningSnapshot.Allocation allocation, Instant start, Instant end, PlanSession original) { }
 
-    /** Preview identity without reserving logical IDs or writing a draft. */
-    static List<Match> match(PlanningSnapshot snapshot, List<PlanningSnapshot.Allocation> allocations,
-            List<PlanSession> base) {
-        var cutoff = snapshot.cutoff().atZone(snapshot.zone()).toInstant();
-        var protectedIds = new HashSet<Long>();
-        snapshot.protectedAllocations().forEach(a -> protectedIds.add(a.id()));
-        Map<Long, PlanSession> byId = new HashMap<>();
+    private static Map<Slot, PriorityQueue<PlanSession>> editableSlots(List<PlanSession> base,
+            Set<Long> protectedIds, Instant cutoff) {
         Map<Slot, PriorityQueue<PlanSession>> editable = new HashMap<>();
         for (var row : base) {
-            byId.put(row.getLogicalSessionId(), row);
             if (!protectedIds.contains(row.getLogicalSessionId()) && !row.isPinned()
                     && row.getStartAt().isAfter(cutoff)) {
                 editable.computeIfAbsent(slot(row), k -> new PriorityQueue<>(
                         Comparator.comparingLong(PlanSession::getLogicalSessionId))).add(row);
             }
         }
+        return editable;
+    }
+
+    private static PlanSession take(Map<Slot, PriorityQueue<PlanSession>> editable, Slot key) {
+        var pool = editable.get(key);
+        return pool == null ? null : pool.poll();
+    }
+
+    /** Replay W9-03 on stored instants, without converting a DST overlap back through local time. */
+    static boolean matchesPersisted(PlanningSnapshot snapshot, List<PlanSession> base,
+            List<PlanSession> draft, Instant cutoff) {
+        var required = snapshot.protectedAllocations().stream().map(Allocation::id)
+                .collect(Collectors.toCollection(HashSet::new));
+        var byId = new HashMap<Long, PlanSession>();
+        for (var row : base) {
+            byId.put(row.getLogicalSessionId(), row);
+            if (row.isPinned() || !row.getStartAt().isAfter(cutoff)) {
+                required.add(row.getLogicalSessionId());
+            }
+        }
+        var editable = editableSlots(base, required, cutoff);
+        var seen = new HashSet<Long>();
+        for (var copy : draft.stream().sorted(Comparator.comparingLong(PlanSession::getLogicalSessionId)).toList()) {
+            var id = copy.getLogicalSessionId();
+            var expected = required.contains(id) ? byId.get(id) : take(editable, slot(copy));
+            if (!seen.add(id) || !matchesCopy(expected, copy, byId.containsKey(id))) {
+                return false;
+            }
+        }
+        return byId.keySet().containsAll(required) && seen.containsAll(required);
+    }
+
+    private static boolean matchesCopy(PlanSession expected, PlanSession copy, boolean reusedId) {
+        return expected == null ? !reusedId : expected.sameExecution(copy) && expected.isPinned() == copy.isPinned();
+    }
+
+    static List<Allocation> persistedAllocations(PlanningSnapshot snapshot, List<PlanSession> rows) {
+        var checkedIn = snapshot.protectedAllocations().stream()
+                .filter(Allocation::checkedIn).map(Allocation::id).collect(Collectors.toSet());
+        return rows.stream().map(s -> new Allocation(s.getLogicalSessionId(), s.getTaskId(),
+                LocalDateTime.ofInstant(s.getStartAt(), snapshot.zone()),
+                LocalDateTime.ofInstant(s.getEndAt(), snapshot.zone()), s.isPinned(),
+                checkedIn.contains(s.getLogicalSessionId()))).toList();
+    }
+
+    /** Preview identity without reserving logical IDs or writing a draft. */
+    static List<Match> match(PlanningSnapshot snapshot, List<PlanningSnapshot.Allocation> allocations,
+            List<PlanSession> base) {
+        var cutoff = snapshot.cutoff().atZone(snapshot.zone()).toInstant();
+        var protectedIds = snapshot.protectedAllocations().stream().map(Allocation::id).collect(Collectors.toSet());
+        var byId = base.stream().collect(Collectors.toMap(PlanSession::getLogicalSessionId, row -> row));
+        var editable = editableSlots(base, protectedIds, cutoff);
         var ordered = allocations.stream().sorted(Comparator.comparing(PlanningSnapshot.Allocation::start)
                 .thenComparing(PlanningSnapshot.Allocation::end).thenComparingLong(PlanningSnapshot.Allocation::taskId)
                 .thenComparingLong(PlanningSnapshot.Allocation::id)).toList();
@@ -115,8 +165,7 @@ public class ReplanIdentity {
             validateProtected(row, a, snapshot);
             return row;
         }
-        var pool = editable.get(key);
-        return pool == null || pool.isEmpty() ? null : pool.remove();
+        return take(editable, key);
     }
     private static void validateProtected(PlanSession row, PlanningSnapshot.Allocation a, PlanningSnapshot snapshot) {
         if (row == null || row.getTaskId() != a.taskId() || row.isPinned() != a.pinned()

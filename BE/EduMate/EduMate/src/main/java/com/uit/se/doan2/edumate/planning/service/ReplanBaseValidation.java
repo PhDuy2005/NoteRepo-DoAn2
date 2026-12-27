@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanSession;
+import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 
 final class ReplanBaseValidation {
     private final ReplanIdentity replanIdentity;
@@ -33,11 +34,20 @@ final class ReplanBaseValidation {
         return Map.copyOf(origins);
     }
 
-    static void verifyDraftOrigins(Map<Long, Long> origins, List<PlanSession> draft) {
+    static void verifyDraft(PlanningSnapshotService.Result live, List<PlanSession> base,
+            Map<Long, Long> origins, List<PlanSession> draft) {
+        var snapshot = live.snapshot();
+        if (!ReplanIdentity.matchesPersisted(snapshot, base, draft, live.capturedAt())) {
+            throw new IllegalStateException("Replan identity changed");
+        }
         for (var row : draft) {
             if (!Objects.equals(origins.get(row.getLogicalSessionId()), row.getOverrideOriginAllocationId())) {
                 throw new IllegalStateException("Replan override origin changed");
             }
+        }
+        var allocations = ReplanIdentity.persistedAllocations(snapshot, draft);
+        if (!PlanningEngine.validatePersisted(snapshot, allocations).valid()) {
+            throw new IllegalStateException("Invalid normalized replan draft");
         }
     }
 
