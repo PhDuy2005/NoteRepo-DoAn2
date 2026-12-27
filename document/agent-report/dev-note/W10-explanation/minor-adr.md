@@ -2,4 +2,13 @@
 
 [Index](../W10-explanation.md) · [Plan ADR](../../dev-plan/W10-explanation/minor-adr.md)
 
-Không có quyết định sản phẩm mới trong đợt ghi nhận frontend này. Các quyết định W10-01–04, nguồn và trạng thái được quản lý tại plan. Thay đổi focus khi retry và dùng BaseButton là sửa giao diện theo hành vi kiểm chứng, không thay đổi yêu cầu.
+Các quyết định W10-01–04, nguồn và trạng thái được quản lý tại plan. Thay đổi focus khi retry và dùng BaseButton là sửa giao diện theo hành vi kiểm chứng, không thay đổi yêu cầu.
+
+## W10-C01 · OPEN · 27/12/2026
+
+**Câu hỏi cho owner** — Có chấp nhận giới hạn bằng chứng [F07 tại AC02–AC03](acceptance-criteria.md#f07) khi đóng W10 không?
+
+- **A · Khuyến nghị** — Giữ trạng thái chờ nghiệm thu, bổ sung riêng các ca bắt buộc còn thiếu về nguồn audit và rollback. Không cần mở lại T11 hay chấm lại toàn bộ E30.
+- **B** — Owner ghi nhận rõ ngoại lệ về phạm vi kiểm chứng. Các ca chưa chạy vẫn là NOT RUN và rủi ro cấp nhầm quyền miễn xung đột khi liên kết audit bị sửa vẫn chưa được loại trừ bằng kiểm thử tích hợp.
+
+Nguồn câu hỏi là yêu cầu final closure ngày 27/12/2026 và [hồi quy bắt buộc T03–T04](../../dev-plan/W10-explanation/test-plan-report.md). Chưa có quyết định miễn trừ. W10-04 APPROVED A vẫn giữ nguyên.

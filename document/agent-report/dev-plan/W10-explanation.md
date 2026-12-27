@@ -1,6 +1,6 @@
 # W10 · Giải thích quyết định xếp lịch
 
-**IN PROGRESS · triển khai W10** · 25/12/2026
+**Thiết kế đã duyệt · chờ nghiệm thu W10** · 27/12/2026 · [Trạng thái và kiểm chứng cuối](../dev-note/W10-explanation.md)
 
 Chủ dự án duyệt [W10-04 · APPROVED A](W10-explanation/minor-adr.md) tại `df8d886`. [W9 §4](W9-replan/detail-design.md) chỉ sửa cách ghi và kiểm tra nguồn audit trên bản sao. W10-01–03 giữ APPROVED A. Review tại `497d182` chấp nhận F01–F06 và yêu cầu sửa F07–F10.
 

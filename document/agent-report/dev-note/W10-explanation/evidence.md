@@ -2,6 +2,19 @@
 
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
+## T12 · Đối chiếu cuối ngày 27/12/2026
+
+[Gate cuối](test-plan-report.md#t12-final) thay thế trạng thái kiểm tra tĩnh và hồi quy tại các mốc cũ. [AC02–AC03](acceptance-criteria.md#f07) phân biệt kiểm chứng ở từng lớp với kết quả tích hợp. Các điểm đối chiếu nằm dưới [thư mục test Java](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/).
+
+| Bằng chứng | Phạm vi |
+| --- | --- |
+| E30ManualHistoryIntegrationTest.sourceAndOverride, PlanningWorkerRaceIntegrationTest.F07NormalConfirmation | Ba nguồn qua sửa tay, ghim, bỏ ghim, xác nhận lại và Apply. Nhánh bỏ ghim ở F07 đi qua hai vòng REPLAN/Apply và Archive. Nhánh protected kiểm ghim sau khi đồng hồ qua giờ bắt đầu. |
+| planning/service/OverrideOriginTest, E30OverrideNegativeTest, ReplanApplyOriginNoChangeTest | Kiểm resolver, audit thiếu hoặc thừa, tuple sai, fingerprint, liên kết tự trỏ và validateChange. Dùng mock. |
+| ReplanApplyIntegrationTest.changedProtectedMetadataRejectsApplyWithoutSideEffects, ArchivePreparationIntegrationTest.failureDuringTaskArchiveRollsBackBothWeeksAndReceipt | Thay reason_facts và lỗi khi archive task. Không thay riêng override_origin_allocation_id trên nháp hợp lệ. |
+| PlanningQueryIntegrationTest, W10ReadSideEffectIntegrationTest, [OpenAPI](../../../../BE/EduMate/EduMate/src/main/resources/openapi/w10.json), [client](../../../../FE/src/services/planningApi.ts) | Kiểm API sinh thực tế, truy cập hai GET và đọc hai ví dụ hợp đồng qua parser. |
+
+**Tái sử dụng.** Không đổi mã ứng dụng kể từ `086c6b0`. FE không đổi từ `b1ae7e0`. So với `3f0802f`, thay đổi backend runtime duy nhất là từ chối ID plan/revision không dương, đã kiểm tại T06. Dùng T08 cho thao tác trên ID hợp lệ và đối chiếu view với DTO, T09/T10 cho nội dung summary hiện tại. Không coi JAR T08 là JAR gate cuối. Giữ nguyên lock, evaluator, fixture, các số đo T10 và quyết định T11.
+
 <a id="t10-final"></a>
 ## T10 · Capture cuối ngày 27/12/2026
 
@@ -21,7 +34,7 @@
 - **Giới hạn:** Browser Network ghi nhận request từ trang; phép đo này không chứng minh không ghi DB hay không gọi provider. Hai tuần trong fixture có hai plan/revision; không suy ra đã kiểm mọi dạng lịch sử hoặc cả hai đầu tuần.
 - **Bằng chứng kiểm thử:** Gate backend ngày 25/12 PASS trên MySQL portable cô lập sau lượt Docker bị chặn; T06/T09, T08 và migration có lệnh, trạng thái và giới hạn tại [Test Report](test-plan-report.md). Kết quả portable không xác nhận Docker đã hồi phục. Artifact browser cuối `%TEMP%/w10-browser-extra-evidence/result.json`, Vite `15182`.
 - **Review độc lập, phạm vi hẹp:** Không phát hiện blocker cụ thể trong phần code được rà về D2.1 manual/archive, zone gốc, DST, legacy và điều kiện bằng chứng. Các truy vấn trong planning được rà đi qua repository interface. Đây là review tĩnh, không chạy Gradle hoặc browser và không xác nhận toàn bộ E30 hay AC.
-- **Còn mở ngoài T10** gồm các phần chưa review độc lập và hồi quy toàn bộ. Xem [trạng thái AC](acceptance-criteria.md).
+- **Kết luận sau T12** tại [trạng thái AC](acceptance-criteria.md).
 
 ## Lịch sử các mẫu E30 · 25/12/2026
 

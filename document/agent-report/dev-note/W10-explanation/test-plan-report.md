@@ -8,6 +8,58 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="t12-final"></a>
+### T12 · Gate cuối và hồi quy W6–W9 · 27/12/2026
+
+Mốc đầu `5a5c761`, mã đã kiểm tại `b94c32b`. Chỉ sửa import, độ dài dòng, hằng lặp và tách nhánh trong 5 file test để gỡ lỗi Checkstyle và PMD. Giữ nguyên oracle, assertion, endpoint, cấu hình chất lượng và mã ứng dụng. Artifact cục bộ tại `D:/w10-closure-5a5c761/`.
+
+| Kiểm tra | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| Backend clean check bootJar | PASS | Exit 0 sau 7m29s. 111 XML, 750 lượt gồm 737 đạt, 13 bỏ qua, 0 lỗi. Checkstyle và PMD main/test đều 0 vi phạm. JaCoCo report và JAR tạo thành công. Xem `final/gate.log`, `final/count.log`, `final/build/reports/` và `final/build/libs/`. |
+| Python evaluator | PASS | 18/18, `python.log` |
+| Frontend test | PASS | 333/333 trong 37 file, `fe.log`. Có cảnh báo Vue trong test. |
+| Frontend build | PASS | vue-tsc và Vite, `build.log` |
+| Hợp đồng W9/W10 | PASS | `contracts.log`. Dùng TypeScript của FE nạp planningApi tại `f87c773` và `5a5c761` với HTTP giả lập. Parser W9 đọc revision có weeklyStrategySummary. Parser hiện tại nhận đúng status và text từ hai ví dụ 200 của openapi/w10.json. |
+| Kiến trúc | PASS | Rà diff từ main `f87c773`. Hai phương thức đọc theo tập ID khai báo ở PlanRevisionRepository và PlanSessionRepository. Không thấy truy vấn trực tiếp trong 21 file service thay đổi. |
+| Capture T10 mới, browser T08 mới, T11 | NOT RUN | Dùng lại [bằng chứng còn áp dụng](evidence.md). Không cộng số liệu giữa các lượt. |
+
+**Lệnh từ gốc repo.** Các lệnh Python, frontend và probe hợp đồng trả exit 0. Runner dựa trên T10, không đặt E30_CAPTURE. JDK 21 UTC, MySQL 8.4.9 riêng tại `127.0.0.1:58042/app_test`, performance_schema bật. W10_READ_AUDIT và W10_READ_AUDIT_EXCLUSIVE bật với URL và UUID của server riêng, general log ban đầu tắt và trống. Init script chỉ đổi buildDir. Script, log và XML nằm cục bộ.
+
+```powershell
+$root='D:/w10-closure-5a5c761'
+$env:PYTHONUTF8=1
+python -m unittest discover -v -s BE/EduMate/EduMate/src/test/e30
+npm.cmd --prefix FE test -- --maxWorkers=2
+npm.cmd --prefix FE run build
+node "$root/contracts.cjs"
+git diff --exit-code 086c6b0 HEAD -- BE/EduMate/EduMate/src/main FE
+git diff --exit-code b1ae7e0 HEAD -- FE
+git diff origin/main...HEAD -- '*src/main/*/service/*' '*src/main/*/repository/*'
+Push-Location BE/EduMate/EduMate
+$w="$root/final"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$w/gate.ps1"
+# Lệnh bên trong runner, sau khi thiết lập MySQL và JWT thử nghiệm
+# ./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain --no-daemon clean check bootJar --continue
+Pop-Location
+python "$root/count.py" "$w/build/test-results/test"
+Get-ChildItem "$w/build/libs" | Get-FileHash
+```
+
+**Hồi quy W6–W9 PASS trong các ca chạy.** Không phát hiện regression. JAR SHA-256 `3F74CF688C1957761F384496FF41466239BBE106CD2C70F47ED3199309151891`. Runner đã dừng MySQL riêng. Các số sau là lượt test, kể cả kế thừa.
+
+| Phạm vi | Đối chiếu trong XML và Vitest |
+| --- | --- |
+| W6 | PlanningEngineTest 12, PlanningEngineTrustedFlagsTest 4, PlanningFallbackRegressionTest 4. Có fallback và rescue trong 22 lượt E30StrategyMatrixIntegrationTest. |
+| W7 | ManualIdempotencyIntegrationTest 20, OverrideOriginTest 3, F07NormalConfirmation 6 lượt cho 2 test. [Giới hạn AC02–AC03](acceptance-criteria.md#f07) vẫn chặn nghiệm thu. |
+| W8 | ProgressCommandIntegrationTest 5, WeeklyProgressFactsTest 2, check-in và ledger trong ReplanApplyIntegrationTest. |
+| W9 | ReplanApplyIntegrationTest 55, ReplanRunApiIntegrationTest 48, ArchivePreparationIntegrationTest 5 và ArchiveReceiptFaultIntegrationTest 1. Frontend có router, PlannerFallback 34, WeeklyCalendarPagination 9 và parser cũ. |
+
+**Đối chiếu discovery.** Dùng 106 XML còn đủ của mốc 691 tại `D:/w10-m06-build/test-results/test`. Mốc 692 không còn đủ XML để so từng tên. Thêm 66 tên, 7 tên cũ đổi do tham số hóa reader và writer DST, PARTIAL/FALLBACK theo hai offset và ba lượt kế thừa T04 nay chạy từng loại MIXED/V1/LEGACY. Không phát hiện mất kịch bản hoặc skip mới. W10ReadSideEffectIntegrationTest trước skip nay PASS.
+
+**NOT RUN · 13 lượt skip.** Sáu lượt cần provider thật chưa cấu hình (1 MultiAgentNativeCanary, 3 PlanningNativeToolCanary, 1 PlanningProviderCorpus và 1 spike). Sáu lượt cần schema nâng cấp trống riêng (Task, Planning, PlanningRun, ManualSession, Progress và W9FlywayUpgrade). Một W9LegacyReplay yêu cầu bật riêng trên cổng cố định 13337 đã có server khác. Giữ bằng chứng migration ngày 25/12, không tính lại các lượt skip là PASS.
+
+**Lượt đầu FAIL.** Cùng lệnh với `$w=$root`, MySQL cổng 52998. Runner kế thừa performance_schema=OFF từ T10 khiến ba test Archive không quan sát được data_lock_waits. Dừng worker sau 5 lượt, 3 lỗi. PMD còn báo độ phức tạp 10 ở editHistory. Đã chuyển nhóm T04 về cùng nhánh lịch sử trước khi biên dịch test cuối. Xem `gate.log`, `build/reports/pmd/test.xml`. Probe hợp đồng đầu cũng FAIL do kỳ vọng client trả nguyên DTO. Đã đối chiếu parseExplanation và sửa kỳ vọng về đúng hai trường client trả sau xác thực, xem `contracts-first.log`. Không đổi API.
+
 <a id="t10-final"></a>
 ### T10 · Capture cuối E30 · 27/12/2026
 
