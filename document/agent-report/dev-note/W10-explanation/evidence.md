@@ -2,7 +2,13 @@
 
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
-## T12 · Đối chiếu cuối ngày 27/12/2026
+## F07 · Phase 1/3 · 27/12/2026
+
+Từ baseline `a7f705b`, [F07NormalConfirmation](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java) giữ hai ca RULE_BASED đi thẳng vào REPLAN. [ReplanApplyIntegrationTest.f07OverrideHistory](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ReplanApplyIntegrationTest.java) chỉ thêm 16 tổ hợp còn thiếu. Xem [lệnh, kết quả và giới hạn](test-plan-report.md#f07-positive).
+
+[W10OverrideHistory](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W10OverrideHistory.java) đối chiếu từng revision với phiên ban đầu và audit của lần xác nhận B hoặc C. Truy vấn test ghép theo owner và allocation được tham chiếu trực tiếp. Khi raw null, chỉ audit trên chính allocation mới cho origin hiệu lực. Kiểm riêng khóa chính audit, toàn bộ hàng audit theo owner, source, JSON, logical ID, task, thời gian, pinned và lịch sử giải thích. [Helper Archive](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W10ArchiveContinuityAssertions.java) dùng chung bước tạo môn và thêm phiên bằng thao tác tay.
+
+## T12 · Đối chiếu tại b94c32b ngày 27/12/2026
 
 [Gate cuối](test-plan-report.md#t12-final) thay thế trạng thái kiểm tra tĩnh và hồi quy tại các mốc cũ. [AC02–AC03](acceptance-criteria.md#f07) phân biệt kiểm chứng ở từng lớp với kết quả tích hợp. Các điểm đối chiếu nằm dưới [thư mục test Java](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/).
 

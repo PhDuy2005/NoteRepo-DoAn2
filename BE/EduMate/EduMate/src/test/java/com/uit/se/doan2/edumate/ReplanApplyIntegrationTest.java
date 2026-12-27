@@ -31,6 +31,26 @@ class ReplanApplyIntegrationTest extends PlanningWorkerRaceIntegrationTest {
     @Autowired WeeklyProgressSnapshotRepository progressSnapshots;
     @Autowired WeeklyProgressService progress;
 
+    // The two direct RULE_BASED paths already run in F07NormalConfirmation.
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}, first copy {1}, protected={2}")
+    @org.junit.jupiter.params.provider.MethodSource("overrideCases")
+    void f07OverrideHistory(String source, W10OverrideHistory.FirstCopy first, boolean pinned) throws Exception {
+        new W10OverrideHistory(this, source).verify(pinned, first);
+    }
+
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> overrideCases() {
+        var cases = new java.util.ArrayList<org.junit.jupiter.params.provider.Arguments>();
+        for (String source : java.util.List.of("AI", RULE_BASED, "MANUAL")) {
+            for (var first : W10OverrideHistory.FirstCopy.values()) {
+                if (first != W10OverrideHistory.FirstCopy.REPLAN || !RULE_BASED.equals(source)) {
+                    cases.add(org.junit.jupiter.params.provider.Arguments.of(source, first, true));
+                    cases.add(org.junit.jupiter.params.provider.Arguments.of(source, first, false));
+                }
+            }
+        }
+        return cases.stream();
+    }
+
     private AvailabilityService.Result oneOff(long owner, String key, int start) {
         return availability.mutate(owner, "POST", null, null, key,
                 Map.of("title", "Simulated event", "kind", "ONE_OFF", "localDate", "2026-12-20",

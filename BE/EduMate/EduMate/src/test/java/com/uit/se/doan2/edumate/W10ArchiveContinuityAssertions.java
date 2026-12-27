@@ -21,20 +21,10 @@ final class W10ArchiveContinuityAssertions {
     static void verify(JdbcTemplate jdbc, ManualSessionService manual, ArchivePreparationService archive,
             CourseService courses, PlanningQueryService queries, long owner, long plan, long origin,
             long logical, LocalDateTime start, Map<String, Object> original, List<Long> history) {
-        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')",
-                owner, "Simulated archive course " + history.size());
-        long course = jdbc.queryForObject("select last_insert_id()", Long.class);
-        jdbc.update("insert into academic_task(owner_id,course_id,title,type,deadline_at,"
-                + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,60,60,30)",
-                owner, course, "Simulated archive task", Timestamp.from(PlanningWorkerRaceIntegrationTest.NOW
-                        .plusSeconds(86400L * 10)));
-        long task = jdbc.queryForObject("select last_insert_id()", Long.class);
-        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
-        long active = history.getLast();
-        var addStart = start.plusDays(3).toInstant(ZoneOffset.UTC);
-        var add = manual.edit(owner, plan, active, null, "\"" + active + "\"", "e30-chain-add-" + course,
-                ManualSessionService.Action.ADD, new ManualSessionService.Input(task, addStart,
-                        addStart.plusSeconds(3600), false, null, null));
+        var added = addOtherCourse(jdbc, manual, owner, plan, history.getLast(), start, history.size());
+        long course = added.course();
+        long task = added.task();
+        var add = added.result();
         history.add(add.revisionId());
         var impact = (CourseService.ArchiveImpact) courses.archiveImpact(owner, course).body();
         String match = "\"input-" + add.inputVersion() + "\"";
@@ -57,6 +47,26 @@ final class W10ArchiveContinuityAssertions {
                 .isEqualTo(revisions);
         history.add(draft);
         assertHistory(jdbc, queries, owner, plan, origin, logical, original, history);
+    }
+
+    record AddedCourse(long course, long task, ManualSessionService.Result result) {}
+
+    static AddedCourse addOtherCourse(JdbcTemplate jdbc, ManualSessionService manual, long owner, long plan,
+            long active, LocalDateTime start, int historySize) {
+        jdbc.update("insert into course(owner_id,name,color) values(?,?,'#4765BC')",
+                owner, "Simulated archive course " + historySize);
+        long course = jdbc.queryForObject("select last_insert_id()", Long.class);
+        jdbc.update("insert into academic_task(owner_id,course_id,title,type,deadline_at,"
+                + "estimated_minutes,remaining_minutes,importance_tenths) values(?,?,?,'OTHER',?,60,60,30)",
+                owner, course, "Simulated archive task", Timestamp.from(PlanningWorkerRaceIntegrationTest.NOW
+                        .plusSeconds(86400L * 10)));
+        long task = jdbc.queryForObject("select last_insert_id()", Long.class);
+        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
+        var addStart = start.plusDays(3).toInstant(ZoneOffset.UTC);
+        var add = manual.edit(owner, plan, active, null, "\"" + active + "\"", "e30-chain-add-" + course,
+                ManualSessionService.Action.ADD, new ManualSessionService.Input(task, addStart,
+                        addStart.plusSeconds(3600), false, null, null));
+        return new AddedCourse(course, task, add);
     }
 
     private static void assertHistory(JdbcTemplate jdbc, PlanningQueryService queries, long owner, long plan,

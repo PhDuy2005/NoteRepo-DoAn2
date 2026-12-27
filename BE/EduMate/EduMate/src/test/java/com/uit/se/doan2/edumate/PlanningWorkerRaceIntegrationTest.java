@@ -98,7 +98,7 @@ class PlanningWorkerRaceIntegrationTest {
     private static final String FROM_RUN = "from planning_run where id=?";
     private static final String BUMP_INPUT =
             "update student_profile set input_version=input_version+1 where user_id=?";
-    private static final String RULE_BASED = "RULE_BASED";
+    static final String RULE_BASED = "RULE_BASED";
     private static final String REVISION_COUNT = "select count(*) from plan_revision where owner_id=?";
     private static final String DRAFT_BY_PLAN = "select draft_revision_id from weekly_study_plan where id=?";
     private static final String ACTIVE_BY_PLAN = "select active_revision_id from weekly_study_plan where id=?";
@@ -509,6 +509,10 @@ class PlanningWorkerRaceIntegrationTest {
     }
 
     long setupActiveForReplan(long owner) {
+        return setupActiveForReplan(owner, RULE_BASED);
+    }
+
+    long setupActiveForReplan(long owner, String source) {
         jdbc.update(INSERT_COURSE, owner, SIMULATED_COURSE);
         long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
         jdbc.update(INSERT_TASK
@@ -519,7 +523,7 @@ class PlanningWorkerRaceIntegrationTest {
         var claim = worker.claim();
         var capture = worker.capture(claim);
         var candidate = PlanningEngine.generate(capture.inputs().snapshot());
-        worker.publish(claim, capture, new PlanningProvider.Result(candidate.allocations(), RULE_BASED));
+        worker.publish(claim, capture, new PlanningProvider.Result(candidate.allocations(), source));
         Long plan = jdbc.queryForObject(PLAN_BY_OWNER, Long.class, owner);
         Long revision = jdbc.queryForObject("select draft_revision_id from weekly_study_plan where owner_id=?",
                 Long.class, owner);
@@ -1103,27 +1107,18 @@ class PlanningWorkerRaceIntegrationTest {
     class F07NormalConfirmation {
         @Test
         void busyPinAndUnpinCreateSeparateConfirmedOrigins() throws Exception {
-            long owner = owner();
-            long plan = setupActiveForReplan(owner);
-            long initial = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
-            var row = jdbc.queryForMap("select id,logical_session_id,task_id,start_at,end_at,source,reason_facts "
-                    + "from plan_session where revision_id=? order by start_at desc limit 1", initial);
-            long logical = ((Number) row.get(LOGICAL_SESSION_ID)).longValue();
-            var start = (java.time.LocalDateTime) row.get(START_AT_FIELD);
-            var end = (java.time.LocalDateTime) row.get(END_AT_FIELD);
-            long version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
-            availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + version + "\"", "f07-busy",
-                    java.util.Map.of(TITLE_FIELD, SIMULATED_BUSY, KIND_FIELD, ONE_OFF_KIND,
-                            LOCAL_DATE_FIELD, start.toLocalDate().toString(),
-                            START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute(),
-                            END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
-            long pinned = confirmEdit(owner, plan, initial, logical, true, "f07-pin");
-            long pinAllocation = assertConfirmed(owner, pinned, logical, row, true);
-            long unpinned = confirmEdit(owner, plan, pinned, logical, false, "f07-unpin");
-            long unpinAllocation = assertConfirmed(owner, unpinned, logical, row, false);
-            assertThat(unpinAllocation).isNotEqualTo(pinAllocation);
-            assertThat(jdbc.queryForObject(AUDIT_COUNT,
-                    Long.class, owner)).isEqualTo(2L);
+            var history = new W10OverrideHistory(PlanningWorkerRaceIntegrationTest.this, RULE_BASED);
+            history.verify(false, W10OverrideHistory.FirstCopy.REPLAN);
+        }
+
+        @Test
+        void confirmedPinnedOriginSurvivesProtectedReplan() throws Exception {
+            var history = new W10OverrideHistory(PlanningWorkerRaceIntegrationTest.this, RULE_BASED);
+            history.verify(true, W10OverrideHistory.FirstCopy.REPLAN);
+        }
+
+        void checkExplanations(long owner, long plan, long logical, long initial, long pinned, long unpinned)
+                throws Exception {
             var original = new MixedHistory().mixedExplanation(owner, plan, initial, logical, 200);
             for (long revision : java.util.List.of(pinned, unpinned)) {
                 var copy = new MixedHistory().mixedExplanation(owner, plan, revision, logical, 200);
@@ -1131,130 +1126,18 @@ class PlanningWorkerRaceIntegrationTest {
                 assertThat(copy.path(TEXT_FIELD)).isEqualTo(original.path(TEXT_FIELD));
                 assertThat(copy.path(FACTORS_FIELD)).isEqualTo(original.path(FACTORS_FIELD));
             }
-            replanUnpinned(owner, plan, logical, unpinAllocation, row, start, end);
-            archiveOtherCourse(owner, plan, logical, unpinAllocation, row, start);
         }
 
-        @Test
-        void confirmedPinnedOriginSurvivesProtectedReplan() throws Exception {
-            long owner = owner();
-            long plan = setupActiveForReplan(owner);
-            long initial = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
-            var row = jdbc.queryForMap("select id,logical_session_id,task_id,start_at,end_at,source,reason_facts "
-                    + "from plan_session where revision_id=? order by start_at desc limit 1", initial);
-            long logical = ((Number) row.get(LOGICAL_SESSION_ID)).longValue();
-            var start = (java.time.LocalDateTime) row.get(START_AT_FIELD);
-            var end = (java.time.LocalDateTime) row.get(END_AT_FIELD);
+        void addBusy(long owner, java.time.LocalDateTime start, java.time.LocalDateTime end) {
             long version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
-            availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + version + "\"", "f07-protected-busy",
+            availability.mutate(owner, POST_METHOD, null, INPUT_PREFIX + version + "\"", "f07-busy",
                     java.util.Map.of(TITLE_FIELD, SIMULATED_BUSY, KIND_FIELD, ONE_OFF_KIND,
                             LOCAL_DATE_FIELD, start.toLocalDate().toString(),
                             START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute(),
                             END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
-            long pinned = confirmEdit(owner, plan, initial, logical, true, "f07-protected-pin");
-            long confirmed = assertConfirmed(owner, pinned, logical, row, true);
-            Instant advanced = start.toInstant(ZoneOffset.UTC).plusSeconds(1);
-            when(clock.instant()).thenReturn(advanced);
-            when(clock.withZone(any())).thenReturn(Clock.fixed(advanced, ZoneOffset.UTC));
-            jdbc.update(EXPAND_DEMAND, owner);
-            jdbc.update(BUMP_INPUT, owner);
-            long run = service.create(owner, WEEK, "f07-protected-replan", REPLAN).runId();
-            var claim = worker.claim();
-            assertThat(claim.id()).isEqualTo(run);
-            var capture = worker.capture(claim);
-            var snapshot = capture.inputs().snapshot();
-            assertThat(snapshot.protectedAllocations()).anySatisfy(a -> assertThat(a.id()).isEqualTo(logical));
-            var candidate = PlanningEngine.generate(snapshot);
-            assertThat(candidate.valid()).isTrue();
-            worker.publish(claim, capture, new PlanningProvider.Result(candidate.allocations(), RULE_BASED));
-            var receipt = service.get(owner, run);
-            assertThat(receipt.status()).isEqualTo(SUCCEEDED);
-            assertThat(receipt.revisionId()).isNotNull();
-            assertOrigin(receipt.revisionId(), logical, confirmed, row);
-            version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
-            commands.apply(owner, plan, receipt.revisionId(), INPUT_PREFIX + version + "\"", "f07-protected-apply");
-            assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(receipt.revisionId());
-            assertThat(jdbc.queryForObject(AUDIT_COUNT,
-                    Long.class, owner)).isEqualTo(1L);
         }
 
-        private void archiveOtherCourse(long owner, long plan, long logical, long confirmed,
-                java.util.Map<String, Object> original, java.time.LocalDateTime start) {
-            jdbc.update(INSERT_COURSE, owner, "F07 simulated archive course");
-            long course = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
-            jdbc.update(INSERT_TASK + TASK_MINUTES_COLUMNS + TASK_60_VALUES, owner, course,
-                    "F07 simulated archive task", Timestamp.from(NOW.plusSeconds(864000)));
-            long task = jdbc.queryForObject(LAST_INSERT_ID, Long.class);
-            jdbc.update(BUMP_INPUT, owner);
-            long active = jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan);
-            var begin = start.plusDays(3).toInstant(ZoneOffset.UTC);
-            var added = manualSessions.edit(owner, plan, active, null, "\"" + active + "\"", "f07-archive-add",
-                    com.uit.se.doan2.edumate.planning.service.ManualSessionService.Action.ADD,
-                    new com.uit.se.doan2.edumate.planning.service.ManualSessionService.Input(
-                            task, begin, begin.plusSeconds(3600), false, null, null));
-            assertOrigin(added.revisionId(), logical, confirmed, original);
-            var impact = (com.uit.se.doan2.edumate.course.service.CourseService.ArchiveImpact)
-                    courseService.archiveImpact(owner, course).body();
-            String match = INPUT_PREFIX + added.inputVersion() + "\"";
-            var prepared = archives.prepare(owner, course, match,
-                    java.util.Map.of("confirmationFingerprint", impact.confirmationFingerprint()));
-            assertThat(prepared.revisions()).hasSize(1);
-            long draft = prepared.revisions().getFirst().revisionId();
-            assertOrigin(draft, logical, confirmed, original);
-            var confirmation = new com.uit.se.doan2.edumate.planning.service.ArchivePreparationService.Confirmation(
-                    true, impact.confirmationFingerprint(), prepared.revisions());
-            archives.archiveAndApply(owner, course, match, "f07-archive", confirmation);
-            assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(draft);
-            assertOrigin(draft, logical, confirmed, original);
-            assertThat(jdbc.queryForObject(AUDIT_COUNT,
-                    Long.class, owner)).isEqualTo(2L);
-        }
-
-        private void replanUnpinned(long owner, long plan, long logical, long confirmed,
-                java.util.Map<String, Object> original, java.time.LocalDateTime start, java.time.LocalDateTime end) {
-            long task = ((Number) original.get(TASK_ID_FIELD)).longValue();
-            for (int round = 1; round <= 2; round++) {
-                int demand = 120 + round * 60;
-                jdbc.update("update academic_task set estimated_minutes=?,remaining_minutes=? where id=?",
-                        demand, demand, task);
-                jdbc.update(BUMP_INPUT, owner);
-                long run = service.create(owner, WEEK, "f07-unpinned-replan-" + round, REPLAN).runId();
-                var claim = worker.claim();
-                assertThat(claim.id()).isEqualTo(run);
-                var capture = worker.capture(claim);
-                var snapshot = capture.inputs().snapshot();
-                assertThat(snapshot.exactBusyOverrides()).anySatisfy(a -> assertThat(a.id()).isEqualTo(logical));
-                var candidate = new java.util.ArrayList<>(snapshot.protectedAllocations());
-                candidate.add(new com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation(
-                        logical, task, start, end, false, false));
-                for (int day = 1; day <= round; day++) {
-                    candidate.add(new com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot.Allocation(
-                            19000 + day, task, start.plusDays(day), end.plusDays(day), false, false));
-                }
-                assertThat(PlanningEngine.validate(snapshot, candidate).valid()).isTrue();
-                worker.publish(claim, capture, new PlanningProvider.Result(candidate, RULE_BASED));
-                var receipt = service.get(owner, run);
-                assertThat(receipt.status()).isEqualTo(SUCCEEDED);
-                assertThat(receipt.revisionId()).isNotNull();
-                assertOrigin(receipt.revisionId(), logical, confirmed, original);
-                long version = jdbc.queryForObject(INPUT_VERSION_QUERY, Long.class, owner);
-                commands.apply(owner, plan, receipt.revisionId(), INPUT_PREFIX + version + "\"",
-                        "f07-unpinned-apply-" + round);
-                assertThat(jdbc.queryForObject(ACTIVE_BY_PLAN, Long.class, plan)).isEqualTo(receipt.revisionId());
-            }
-            assertThat(jdbc.queryForObject(AUDIT_COUNT,
-                    Long.class, owner)).isEqualTo(2L);
-        }
-
-        private void assertOrigin(long revision, long logical, long confirmed, java.util.Map<String, Object> original) {
-            var saved = jdbc.queryForMap("select source,reason_facts,override_origin_allocation_id "
-                    + "from plan_session where revision_id=? and logical_session_id=?", revision, logical);
-            assertThat(saved.get(SOURCE_FIELD)).isEqualTo(original.get(SOURCE_FIELD));
-            assertThat(saved.get(REASON_FACTS)).isEqualTo(original.get(REASON_FACTS));
-            assertThat(((Number) saved.get("override_origin_allocation_id")).longValue()).isEqualTo(confirmed);
-        }
-
-        private long confirmEdit(long owner, long plan, long revision, long logical, boolean pinned, String key)
+        long confirmEdit(long owner, long plan, long revision, long logical, boolean pinned, String key)
                 throws Exception {
             String input = "{\"pinned\":" + pinned + "}";
             var warning = request(owner, plan, revision, logical, key + "-warning", input, 409);
@@ -1281,21 +1164,6 @@ class PlanningWorkerRaceIntegrationTest {
                     .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(input))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(expected))
                     .andReturn();
-        }
-
-        private long assertConfirmed(long owner, long revision, long logical, java.util.Map<String, Object> original,
-                boolean pinned) {
-            var saved = jdbc.queryForMap("select id,source,reason_facts,pinned,override_origin_allocation_id "
-                    + "from plan_session where revision_id=? and logical_session_id=?", revision, logical);
-            assertThat(saved.get(SOURCE_FIELD)).isEqualTo(original.get(SOURCE_FIELD));
-            assertThat(saved.get(REASON_FACTS)).isEqualTo(original.get(REASON_FACTS));
-            assertThat(saved.get("pinned")).isEqualTo(pinned);
-            assertThat(saved.get("override_origin_allocation_id")).isNull();
-            long allocation = ((Number) saved.get("id")).longValue();
-            assertThat(jdbc.queryForObject("select count(*) from manual_override_audit "
-                    + "where owner_id=? and allocation_id=? and action='SESSION_BUSY_OVERRIDE'", Long.class,
-                    owner, allocation)).isEqualTo(1L);
-            return allocation;
         }
     }
 

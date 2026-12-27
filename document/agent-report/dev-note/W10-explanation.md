@@ -1,6 +1,6 @@
 # W10 · Ghi nhận triển khai giải thích xếp lịch
 
-**W10 BLOCKED · chờ quyết định owner · 27/12/2026.** [AC02–AC03](W10-explanation/acceptance-criteria.md#f07) còn thiếu bằng chứng bắt buộc về nguồn audit F07, đặc biệt khi liên kết bị sửa nhưng thông tin phiên vẫn khớp. [W10-C01](W10-explanation/minor-adr.md) đang mở. Chưa đủ điều kiện đánh dấu COMPLETED hoặc đề xuất merge vào main. Giữ nguyên [plan W10](../dev-plan/W10-explanation.md) và yêu cầu đã duyệt.
+**W10 BLOCKED · Phase 1/3 · 27/12/2026.** Owner đã duyệt [W10-C01 phương án A](W10-explanation/minor-adr.md). [AC02–AC03](W10-explanation/acceptance-criteria.md#f07) vẫn chờ bằng chứng về từ chối liên kết audit sai và rollback. [Phase 1](W10-explanation/test-plan-report.md#f07-positive) chỉ kiểm đường đi hợp lệ của F07 theo [plan W10](../dev-plan/W10-explanation.md).
 
 - **[Gate cuối PASS](W10-explanation/test-plan-report.md#t12-final)** tại `b94c32b`. Backend 737 đạt, 13 bỏ qua, 0 lỗi. Checkstyle, PMD, JaCoCo và bootJar đạt. Python 18/18, frontend 333/333 và build đạt. Không phát hiện regression W6–W9 trong phạm vi đã chạy.
 - **[T10 PASS](W10-explanation/test-plan-report.md#t10-final)** dùng lại capture tại `5a5c761`. M01–M09 PASS với 219 lượt đọc chuẩn, 130 cặp lịch sử, 499 mệnh đề và 413 GET chính. M10 chỉ báo cáo, 62/85 legacy thiếu bằng chứng, 23/85 có căn cứ và 0 lỗi khác. [Kết quả evaluator](W10-explanation/e30/report.json) giữ nhãn cố định NOT VERIFIED cho M10.

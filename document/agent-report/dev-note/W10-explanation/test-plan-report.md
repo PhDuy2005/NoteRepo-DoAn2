@@ -8,6 +8,44 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="f07-positive"></a>
+### T03–T04 · F07 · Phase 1/3 · 27/12/2026
+
+Baseline `a7f705b`, [W10-C01 APPROVED A](minor-adr.md). [Ma trận và mã test](evidence.md) theo [D2.1](../../dev-plan/W10-explanation/detail-design.md). Chỉ thay test và dev-note.
+
+| Kiểm tra | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| B ghim, protected | PASS | 3 nguồn × 3 cách sao đầu tiên. Sau xác nhận B, đưa đồng hồ đến startAt + 1 giây trước capture. Kiểm protected, preservedOverrideOrigins, candidate từ PlanningEngine.generate và verifier. Một audit trực tiếp tại B. |
+| C bỏ ghim, exact editable | PASS | Cùng 9 tổ hợp. PATCH ghim và bỏ ghim đều qua 409 → xác nhận → 200. Hai allocation và hai audit riêng. Candidate khớp exact qua fixture provider và verifier thật. Bản sao giữ audit C. |
+| Publish NO_CHANGE | PASS | 6 tổ hợp có lần sao đầu qua REPLAN. Trước vòng thay đổi, gửi nguyên các slot của base có audit trực tiếp, raw null. Không tạo revision hay draft, không đổi active hoặc audit. |
+| Checkstyle và PMD | PASS | Chỉ bốn file Java thay đổi. Xem `build/reports/{checkstyle,pmd}/test.xml`. |
+| Ca âm và rollback bổ sung, full gate, E30, T11 | NOT RUN | Ngoài Phase 1. AC02–AC03 vẫn PENDING. |
+
+**Chuỗi kiểm chứng.** AI và RULE_BASED là provenance do fixture truyền vào worker khi GENERATE → Apply. MANUAL mô phỏng lịch cũ bằng `MANUAL_EDIT` trên phiên đích và JSON null trên phiên đối chứng sau Apply. Không gieo audit. Tại B hoặc C, raw null và effective bằng ID allocation vừa xác nhận. Lần sao đầu qua REPLAN, thêm tay phiên khác hoặc Archive trực tiếp môn khác đã có trong lịch. Nhánh thêm tay cũng Archive môn vừa thêm trước REPLAN. Mỗi vòng tăng nhu cầu 60 phút để thay đổi phần editable. Cả hai vòng kiểm capture, verifier, publish và Apply. Sau đó thêm tay phiên của môn khác, chuẩn bị nháp, Archive and Apply rồi sửa một phiên khác để kiểm lại audit. Mọi bản sao giữ raw = effective = B.id hoặc C.id, đúng audit ID, source, reasonFacts và tuple. Phiên đối chứng giữ raw và effective null. Đọc lại các revision và so status, text, factors với bản gốc.
+
+**Lệnh chạy từ gốc repo.** JDK 21 UTC, MySQL 8.4.9 riêng, schema `app_test`. Runner tạo và dừng container sau mỗi lượt. `init.gradle` tách buildDir, `focus.gradle` giới hạn kiểm tra tĩnh. Không đặt E30_CAPTURE hay W10_READ_AUDIT.
+
+```powershell
+$w='D:/w10-f07-p1-a7f705b'
+Push-Location BE/EduMate/EduMate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/focused.ps1" *> "$w/first.log"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/verify.ps1" *> "$w/second.log"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/final.ps1" *> "$w/final.log"
+python "$w/review.py"
+Pop-Location
+```
+
+Hai runner `verify.ps1` và `final.ps1` chạy cùng lệnh Gradle trong `BE/EduMate/EduMate`.
+
+```powershell
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain --no-daemon --init-script $w/focus.gradle checkstyleTest pmdTest --continue test --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ReplanApplyIntegrationTest.f07OverrideHistory'
+```
+
+- **Lượt 1 FAIL** · Chỉ chạy test với hai bộ lọc trên, 11/22 lỗi. Ghim phiên cuối khiến phiên trước kết thúc, không còn được tính vào nhu cầu 120 phút. Verifier báo PRIORITY_BELOW_FALLBACK, Archive báo PLAN_INVALID. Chuyển sang ghim phiên đầu khi cả hai còn ở tương lai. Xem `first-xml/`.
+- **Lượt 2 FAIL** · Integration PASS 22/22, Checkstyle PASS, PMD FAIL một AvoidDuplicateLiterals. Xem `second-xml/` và `second-pmd.xml`. Dùng lại hằng RULE_BASED. Lượt cuối giữ generator thật cho protected và fixture exact cho editable.
+- **Lượt cuối PASS** · Exit 0 tại cổng 55892. Bốn XML trong `build/test-results/test` ghi 22/22 đạt, 0 bỏ qua. Có 16 ca mới và 2 ca cũ chạy ở ba lớp, tổng cộng 18 tổ hợp riêng. Không cộng lượt kế thừa vào độ phủ.
+- **Đối chiếu DB PASS** · `review.py` đọc XML, `history.tsv` (189 dòng phiên đích) và `runs.tsv` xuất trước khi dừng MySQL. Tính cả lượt kế thừa có 22 GENERATE, 44 REPLAN CHANGED và 10 NO_CHANGE, tất cả SUCCEEDED. Ví dụ MANUAL legacy, owner giả lập 18, B allocation 494 có audit 26, C allocation 497 có audit 27. Từ C raw null → effective 497, các allocation 498 (Archive), 500 và 503 (REPLAN), 507 (thêm tay), 512 (Archive), 516 (sửa phiên khác) đều giữ raw = effective = 497, audit 27, `MANUAL_EDIT` và tổng 2 audit.
+
 <a id="t12-final"></a>
 ### T12 · Gate cuối và hồi quy W6–W9 · 27/12/2026
 
