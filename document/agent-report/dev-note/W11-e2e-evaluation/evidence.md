@@ -47,3 +47,20 @@ Các SHA ghi rõ mốc tài liệu khi thiếu SHA chạy. Kiểm kê từ note 
 | `-static/` | `static.log`, `build/reports/{checkstyle,pmd}/{main,test}.xml`, log và exit code của hai lệnh diff. |
 
 Ba file `environment.json` đều khớp sidecar SHA-256 và cùng 334 hash source trên đĩa. `-static/reconcile.ps1` đối chiếu XML/CSV, hash nguồn và artifact. Kết quả lưu ở `-static/reconcile.log`. Manifest `-static/artifact-hashes.sha256` có 439 file, kiểm lại toàn bộ digest **PASS**, SHA-256 `48c6f8d4ec2928a84908bce17183f7d0585258b6a4f9c2cb9a78ed1cfeef3928`. Ba log MySQL trong `.tmp/w11-<run>/server.log` đều ghi `Shutdown complete`. Artifact thô nằm trong thư mục evidence cục bộ.
+
+## Phase 2 · Re-review R01–R04
+
+Base `43f1be8`. [Lệnh và kết quả](test-plan-report.md#phase-2--re-review-r01r04) · [AC](acceptance-criteria.md#phase-2--re-review-r01r04). Các mục ở trên lưu bằng chứng trước sửa.
+
+| Finding | Thay đổi |
+|---|---|
+| R01 | [ArchivePreparationIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ArchivePreparationIntegrationTest.java#L723) kiểm HTTP 404 `RESOURCE_NOT_FOUND` cho Apply khi caller không sở hữu cặp plan/revision, theo [W11-P2-02 B](minor-adr.md). Các assertion tiếp theo vẫn kiểm archive-impact, chuẩn bị draft, lỗi precondition và archive-and-apply thành công với `archivedAt`. |
+| R02 | [PlanningWorkerRaceIntegrationTest](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java) xuống dòng tại cả 10 lời gọi constructor trong report cũ, giữ nguyên đối số. |
+| R03 | [Ca đối chiếu định danh sau Replan](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java#L785) dùng cùng một phép kiểm thành viên cho `SHIFT` và `RETASK`. Giữ nguyên bốn giá trị tham số và mọi assertion. |
+| R04 | [W11Phase2Test](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2Test.java#L33) dùng `ESTIMATED_MINUTES` cho cả bốn payload và tham số test E19. |
+
+Đối chiếu diff với `43f1be8` xác nhận mã production, cấu hình static, build và runner không đổi. Số lời gọi assertion trong ba lớp tương ứng giữ nguyên 69, 286 và 77. Checkstyle và PMD trên main/test đạt với 0 vi phạm trong bốn XML ở `.tmp/evidence/w11/p2rrb-static/build/reports/`.
+
+- `.tmp/evidence/w11/p2rrb-phase2/app_test/` lưu XML, CSV, log và 30 bộ candidate/draft/oracle input. XML ghi E28, sáu invocation deadline và hai phép thử veto E15 đều PASS.
+- `.tmp/evidence/w11/p2rrb-reg/app_test/xml/TEST-com.uit.se.doan2.edumate.ArchivePreparationIntegrationTest.xml` ghi 5 test, 0 failure, 0 error và 0 skip, gồm `httpArchiveWorkflowRequiresAuthenticationAndUsesWireContract()`. Có 429 lượt trong `results.csv`, tất cả PASS.
+- `.tmp/evidence/w11/p2rrb-static/reconcile.log` ghi kết quả đối soát 334 hash nguồn mỗi suite, toàn bộ invocation trong XML/CSV, hash ba lớp test của lượt static và bốn XML static. Hai file `environment.json` khớp sidecar SHA-256. Cả hai MySQL test có `Shutdown complete` trong log riêng dưới `.tmp/w11-p2rrb-{phase2,reg}/`.

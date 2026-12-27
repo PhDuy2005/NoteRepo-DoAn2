@@ -412,3 +412,41 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:W11_STATIC/reconci
 - **Regression** · [`ArchivePreparationIntegrationTest.httpArchiveWorkflowRequiresAuthenticationAndUsesWireContract`](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ArchivePreparationIntegrationTest.java#L726) vẫn kỳ vọng 409 `STALE_PLAN` khi Apply vào `/api/v1/plans/1/revisions/1/apply` sau khi mới tạo profile. XML ghi 404 `RESOURCE_NOT_FOUND`, đúng ADR B khi caller không sở hữu cặp plan/revision. Assertion cũ dừng invocation trước phần kiểm tra course archive qua HTTP. Cần cập nhật kỳ vọng và chạy lại test đó cùng Regression.
 
 **Đề xuất Phase 3.** **Chưa đề nghị bắt đầu**. Xử lý assertion Archive và các lỗi kiểm tra tĩnh, sau đó xác minh lại trên một revision. Gate D vẫn **NOT VERIFIED**. Browser, E30 mới, live/canary, benchmark, đo NFR, Upgrade và full Gradle check **NOT RUN** trong lượt này. Dừng để review.
+
+## Phase 2 · Re-review R01–R04
+
+### Test Plan
+
+Trên base `43f1be8`, chạy lại Phase2 và Regression bằng runner offline. Đối chiếu XML với CSV và danh sách invocation của lượt trước, kiểm riêng toàn bộ `ArchivePreparationIntegrationTest`. Chạy Checkstyle và PMD cho cả main và test. [Phạm vi sửa](evidence.md#phase-2--re-review-r01r04).
+
+### Test Report
+
+Lệnh chạy từ root checkout. Gradle offline, JDK 21 UTC, MySQL portable 8.4.13 trên loopback. Runner dùng DETERMINISTIC cho Phase2 và WORKFLOW cho Regression, với provider ngoài bị tắt.
+
+```powershell
+$bin = '.tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p2rrb-phase2 -Bin $bin -Port 13452 -Suite Phase2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p2rrb-reg -Bin $bin -Port 13453 -Suite Regression
+
+$env:W11_STATIC = (Resolve-Path '.tmp/evidence/w11/p2rrb-static').Path
+$env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --console=plain --continue --init-script "$env:W11_STATIC/static.gradle" checkstyleMain checkstyleTest pmdMain pmdTest
+Pop-Location
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:W11_STATIC/reconcile.ps1" -Prefix p2rrb
+```
+
+Lượt thử `p2rr-static` **FAIL** ở PMD với tổng CyclomaticComplexity 83 khi trích helper từ lambda. Đã bỏ helper và đơn giản hóa điều kiện phân nhóm kịch bản. Regression cùng lượt thử bị runner từ chối ở bước kiểm hash vì test source đã đổi trong lúc chạy. Kết quả nghiệm thu dùng bộ run `p2rrb-*` trên mã đã sửa.
+
+| Kiểm tra | Kết quả | Bằng chứng |
+|---|---|---|
+| Phase2 | **PASS**, exit 0 | 31/31, gồm 16 fault và 15 lifecycle/tích hợp, 0 skip. E28, sáu ca deadline và hai phép thử veto E15 đều đạt. |
+| Regression | **PASS**, exit 0 | 429/429 qua 34 XML, 0 skip. Archive 5/5, Oracle 18/18. |
+| Checkstyle | **PASS** | `checkstyleMain` và `checkstyleTest`, 0 vi phạm. |
+| PMD | **PASS** | `pmdMain` và `pmdTest`, 0 vi phạm. Gradle static exit 0. |
+
+**Archive · PASS.** `httpArchiveWorkflowRequiresAuthenticationAndUsesWireContract()` qua cả kỳ vọng 404 `RESOURCE_NOT_FOUND` và phần archive phía sau, tới assertion cuối xác nhận HTTP 200 và `$.data.course.archivedAt` có giá trị. XML ghi invocation này thực thi, không có `failure`, `error` hay `skipped`.
+
+**Đối soát · PASS.** XML và CSV khớp từng lượt. Danh sách invocation Phase2 và Regression giữ nguyên so với lượt trước tại `597fd22`. Hai runner và kiểm tra tĩnh khớp hash của ba lớp đã sửa. `git diff --check` đạt. [Artifact](evidence.md#phase-2--re-review-r01r04).
+
+**NOT RUN** live/canary, browser, benchmark, E30 mới, đo NFR và Upgrade. Gate D **NOT VERIFIED**. Phase 2 chờ final review. Phase 3 chưa bắt đầu.

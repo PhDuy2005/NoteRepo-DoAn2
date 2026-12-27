@@ -723,9 +723,9 @@ class ArchivePreparationIntegrationTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(commandPath)
                         .header(AUTHORIZATION, auth).header(IDEMPOTENCY_KEY, "headers")
                         .header(IF_MATCH, "\"input-9223372036854775807\""))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(ERROR_CODE)
-                        .value("STALE_PLAN"));
+                        .value("RESOURCE_NOT_FOUND"));
         var created =
                 mvc.perform(
                                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders

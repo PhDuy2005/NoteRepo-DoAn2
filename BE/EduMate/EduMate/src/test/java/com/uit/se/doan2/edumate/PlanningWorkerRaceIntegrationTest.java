@@ -782,7 +782,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(result.status()).isEqualTo(SUCCEEDED);
         var revision = (com.uit.se.doan2.edumate.planning.service.PlanningQueryService.Revision)
                 queries.revision(owner, plan, result.revisionId()).body();
-        if ("SHIFT".equals(scenario) || "RETASK".equals(scenario)) {
+        if (java.util.List.of("SHIFT", "RETASK").contains(scenario)) {
             assertThat(revision.diff().removed()).contains(original);
             assertThat(revision.diff().added()).hasSize(2).doesNotContain(original);
         } else {
@@ -1260,7 +1260,8 @@ class PlanningWorkerRaceIntegrationTest {
         long plan = setupActiveForReplan(owner);
         jdbc.update(EXPAND_DEMAND, owner);
         jdbc.update(BUMP_INPUT, owner);
-        var runs = new PlanningRunService(repository, profiles, snapshots, clock, provider, PlanningStrategyType.DETERMINISTIC);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                clock, provider, PlanningStrategyType.DETERMINISTIC);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-production-poll", REPLAN).runId());
         var poller = new PlanningWorker(worker, provider, clock,
@@ -1301,7 +1302,8 @@ class PlanningWorkerRaceIntegrationTest {
         when(acceptClock.instant()).thenAnswer(call -> Instant.now());
         when(acceptClock.withZone(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
-        var runs = new PlanningRunService(repository, profiles, snapshots, acceptClock, scripted, PlanningStrategyType.WORKFLOW);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                acceptClock, scripted, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-workflow-poll", REPLAN).runId());
         var poller = new PlanningWorker(worker, scripted, clock,
@@ -1345,7 +1347,8 @@ class PlanningWorkerRaceIntegrationTest {
         when(acceptClock.instant()).thenAnswer(call -> Instant.now());
         when(acceptClock.withZone(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
-        var runs = new PlanningRunService(repository, profiles, snapshots, acceptClock, scripted, PlanningStrategyType.WORKFLOW);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                acceptClock, scripted, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-workflow-fallback", REPLAN).runId());
         var poller = new PlanningWorker(worker, scripted, clock,
@@ -1384,7 +1387,8 @@ class PlanningWorkerRaceIntegrationTest {
         var acceptClock = mock(Clock.class);
         when(acceptClock.instant()).thenAnswer(call -> Instant.now());
         when(acceptClock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
-        var runs = new PlanningRunService(repository, profiles, snapshots, acceptClock, empty, PlanningStrategyType.WORKFLOW);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                acceptClock, empty, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "empty-workflow", REPLAN).runId());
         var poller = new PlanningWorker(worker, empty, clock,
@@ -1478,7 +1482,8 @@ class PlanningWorkerRaceIntegrationTest {
             when(acceptClock.instant()).thenReturn(accepted);
             when(acceptClock.withZone(org.mockito.ArgumentMatchers.any()))
                     .thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
-            var runs = new PlanningRunService(repository, profiles, snapshots, acceptClock, http, PlanningStrategyType.WORKFLOW);
+            var runs = new PlanningRunService(repository, profiles, snapshots,
+                    acceptClock, http, PlanningStrategyType.WORKFLOW);
             runs.setPlans(plans);
             long run = tx.execute(status -> runs.create(owner, WEEK, "replan-http-deadline", REPLAN).runId());
             var advanced = new java.util.concurrent.atomic.AtomicBoolean();
@@ -1584,7 +1589,8 @@ class PlanningWorkerRaceIntegrationTest {
                 START_MINUTE_FIELD, start.getHour() * 60 + start.getMinute() + 1,
                 END_MINUTE_FIELD, end.getHour() * 60 + end.getMinute()));
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
-        var runs = new PlanningRunService(repository, profiles, snapshots, clock, provider, PlanningStrategyType.DETERMINISTIC);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                clock, provider, PlanningStrategyType.DETERMINISTIC);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "pin-conflict", REPLAN).runId());
         var strategy = mock(PlanningStrategy.class);
@@ -1836,7 +1842,8 @@ class PlanningWorkerRaceIntegrationTest {
         setupActiveForReplan(owner);
         jdbc.update(EXPAND_DEMAND, owner);
         jdbc.update(BUMP_INPUT, owner);
-        var runs = new PlanningRunService(repository, profiles, snapshots, clock, provider, PlanningStrategyType.WORKFLOW);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                clock, provider, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-queue-budget", REPLAN).runId());
         var requested = mock(PlanningStrategy.class);
@@ -1871,7 +1878,8 @@ class PlanningWorkerRaceIntegrationTest {
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
         Long activeBefore = jdbc.queryForObject(ACTIVE_BY_PLAN,
                 Long.class, plan);
-        var runs = new PlanningRunService(repository, profiles, snapshots, clock, provider, PlanningStrategyType.WORKFLOW);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                clock, provider, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-hard-deadline", REPLAN).runId());
         var requested = mock(PlanningStrategy.class);
@@ -1915,7 +1923,8 @@ class PlanningWorkerRaceIntegrationTest {
                 Long.class, owner);
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
         currentInstant = NOW.plusSeconds(30);
-        var runs = new PlanningRunService(repository, profiles, snapshots, clock, provider, PlanningStrategyType.WORKFLOW);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                clock, provider, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-start-race", REPLAN).runId());
         var requested = mock(PlanningStrategy.class);
@@ -1965,7 +1974,8 @@ class PlanningWorkerRaceIntegrationTest {
         }
         jdbc.update(BUMP_INPUT, owner);
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
-        var runs = new PlanningRunService(repository, profiles, snapshots, clock, provider, PlanningStrategyType.DETERMINISTIC);
+        var runs = new PlanningRunService(repository, profiles, snapshots,
+                clock, provider, PlanningStrategyType.DETERMINISTIC);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-preflight", REPLAN).runId());
         var strategy = mock(PlanningStrategy.class);

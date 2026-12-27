@@ -53,3 +53,14 @@ Kết luận cho source `597fd22` trong [lượt xác minh cuối](test-plan-rep
 | AC05 | **PASS** các fault đã kiểm, gồm hard deadline và publish lại muộn. E15 giữ nguyên giới hạn W11-P2-01 A. Integrated Review ACCEPT → invalid candidate → validator veto **PARTIALLY VERIFIED**. Demo UI và canary **NOT RUN**. |
 | AC06–07 | E3/E4 parity trong script **PASS**. Matched **NOT VERIFIED**. Benchmark, mẫu NFR và live **NOT RUN**. |
 | AC08 | **FAIL** trong phạm vi final verification. Regression có 1 assertion Archive còn theo hành vi cũ. Checkstyle và PMD trên test vẫn FAIL. Ma trận cuối và Gate D vẫn **NOT VERIFIED**. |
+
+## Phase 2 · Re-review R01–R04
+
+Kết quả mới trên base `43f1be8`. Bảng trên giữ kết quả lịch sử tại `597fd22`. [Test Report](test-plan-report.md#phase-2--re-review-r01r04) · [Evidence](evidence.md#phase-2--re-review-r01r04).
+
+| AC | Kết quả trong phạm vi re-review |
+|---|---|
+| AC03 | **PASS** phần backend đã chạy trong Phase2 và Regression, gồm chuỗi HTTP Archive tới assertion cuối. Hành trình trình duyệt **NOT RUN**. |
+| AC04 | **PASS** E28 và assertion 404 `RESOURCE_NOT_FOUND` của Archive theo [W11-P2-02 B](minor-adr.md). Phạm vi rộng hơn vẫn **NOT VERIFIED**. |
+| AC05 | **PASS** các ca fault đã chạy lại. Phạm vi E15 tích hợp vẫn **PARTIALLY VERIFIED** theo [W11-P2-01 A](minor-adr.md). |
+| AC08 | **PASS** các gate offline của re-review. Phase2 31/31, Regression 429/429 gồm Archive 5/5, 0 skip ở cả hai suite, Checkstyle và PMD 0 vi phạm. Ma trận cuối và Gate D vẫn **NOT VERIFIED**. |

@@ -30,6 +30,8 @@ import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 
 @EnabledIfEnvironmentVariable(named = "W11_DIR", matches = ".+")
 class W11Phase2Test extends W11Phase2Harness {
+    private static final String ESTIMATED_MINUTES = "estimatedMinutes";
+
     @Test
     void reservationAcrossWeeks() throws Exception {
         setup("D06", 120);
@@ -68,7 +70,7 @@ class W11Phase2Test extends W11Phase2Harness {
         assertThat(claim.id()).isEqualTo(run);
         var capture = worker.capture(claim);
         var result = PlanningEngine.generate(capture.inputs().snapshot());
-        tasks.patch(user, task, version(), "edit", Map.of("estimatedMinutes", 120));
+        tasks.patch(user, task, version(), "edit", Map.of(ESTIMATED_MINUTES, 120));
         var proposal = new PlanningProvider.Result(result.allocations(), strategy.provenance());
         worker.publish(claim, capture, proposal);
         read(run, "STALE");
@@ -81,12 +83,12 @@ class W11Phase2Test extends W11Phase2Harness {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"deadlineAt", "estimatedMinutes"})
+    @ValueSource(strings = {"deadlineAt", ESTIMATED_MINUTES})
     void e19(String field) throws Exception {
         String name = "E19-" + field;
         var original = initial(name, 60);
         long before = revision;
-        tasks.patch(user, task, version(), "more", Map.of("estimatedMinutes", 120));
+        tasks.patch(user, task, version(), "more", Map.of(ESTIMATED_MINUTES, 120));
         var changed = new Input(480, 420, List.of(), List.of(new Demand(1, 1320, 30, 120, 0, 0)), original);
         draft(name + "-replan", generate(REPLAN, "more"), changed, 120);
         String old = version();
@@ -204,7 +206,7 @@ class W11Phase2Test extends W11Phase2Harness {
             base = rows(revision);
             assertThat(base.getLast().pin()).isTrue();
             assertThat(base.getLast().id()).isEqualTo(last.id());
-            tasks.patch(user, task, version(), "effort", Map.of("estimatedMinutes", 240));
+            tasks.patch(user, task, version(), "effort", Map.of(ESTIMATED_MINUTES, 240));
         }
         long before = revision;
         if (name.equals("E27")) {
@@ -320,7 +322,7 @@ class W11Phase2Test extends W11Phase2Harness {
         setup("E28-caller", 60);
         var draftRows = draft("E28-caller", generate(GENERATE, "caller"), input, 60);
         String stale = version();
-        tasks.patch(user, task, stale, "effort", Map.of("estimatedMinutes", 90));
+        tasks.patch(user, task, stale, "effort", Map.of(ESTIMATED_MINUTES, 90));
         String current = version();
         assertThat(current).isNotEqualTo(stale);
         var foreignVersion = profiles.get(foreignOwner).inputVersion();
