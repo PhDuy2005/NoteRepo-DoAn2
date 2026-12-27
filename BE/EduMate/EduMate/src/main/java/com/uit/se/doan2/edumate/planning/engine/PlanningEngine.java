@@ -262,7 +262,7 @@ public final class PlanningEngine {
         }
     }
 
-    static List<TaskDemand> eligible(PlanningSnapshot s) {
+    public static List<TaskDemand> eligible(PlanningSnapshot s) {
         return s.tasks().stream().filter(task -> task.ownerId() == s.ownerId())
                 .filter(task -> task.remainingMinutes() > task.reservedOtherWeeksMinutes()).sorted(PRIORITY).toList();
     }

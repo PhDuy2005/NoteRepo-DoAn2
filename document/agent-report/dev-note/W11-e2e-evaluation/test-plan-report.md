@@ -248,3 +248,47 @@ git diff --cached --check
 **PASS p2-final** 31/31, 0 skip. 29 input oracle, 29 candidate và 29 draft khớp theo run, không có rule bị vi phạm trong các draft này. Xem `p2-final/app_test/*-oracle-input.json` để biết tuần, input và vector mục tiêu mỗi lần. E21 từ chối dùng lại fingerprint sau đổi revision. E23–24 tổng actual và credited trong DB lần lượt là 60/60 và 25/25. E28 không tạo check-in cho cả hai owner. Quét marker không có match. Đây là kiểm tra marker trên kênh đã ghi nhận, không chứng minh mọi PII có thể có đều bị loại bỏ. MySQL test đã dừng.
 
 **PASS** `git diff --check` và `git diff --cached --check`. Thay đổi chỉ thuộc test, runner và dev-note. Dừng sau Phase 2 để review.
+
+## W11-F01
+
+### Test Plan
+
+Theo [W11-E11 A](minor-adr.md), kiểm E11 và E12 qua MockMvc, đếm run, đọc draft E12 qua service. Kiểm riêng trường hợp task đã được giữ hết ở tuần khác, retry cùng key sau 422, replay sau thay đổi dữ liệu, xung đột key, hàng đợi và Replan.
+
+### Test Report
+
+Ngày 28/12/2026, nền `d905391` cộng bản sửa. MySQL 8.4.13.1 riêng, schema `app_test`, Gradle offline, provider disabled. Dùng [runner W11](../../../../scripts/w11.ps1) với bản sao tạm chỉ thay bộ lọc test. Chạy từ gốc repo, đổi run ID và port khi chạy lại.
+
+```powershell
+$src=Get-Content scripts/w11.ps1 -Raw
+$src=$src.Substring(0,$src.IndexOf('            $filters =')) + @'
+            $filters = @()
+            foreach ($name in @('W11IntegrationTest','PlanningRunAcceptPolicyTest','PlanningRunReplanTest',
+                'PlanningQueueConsistencyIntegrationTest','PlanningWorkerRaceIntegrationTest',
+                'PlanningWorkerIntegrationTest','PlanningTraceCorrelationIntegrationTest',
+                'ReplanRunApiIntegrationTest.generateRejects*','ReplanRunApiIntegrationTest.replayMode*','ReplanRunApiIntegrationTest.activeNextWeek*')) {
+                $filters += @('--tests',"*$name")
+            }
+'@ + "`r`n" + $src.Substring($src.IndexOf('            & .\gradlew.bat'))
+$src | Set-Content .tmp/w11-f01-final.ps1 -Encoding ASCII
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f01-final.ps1 f01-02 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13432 -Suite Regression
+```
+
+Lượt đầu dùng cùng cách tạo script, bỏ filter `'ReplanRunApiIntegrationTest.generateRejects*',` và lưu thành `.tmp/w11-f01.ps1`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f01.ps1 f01-01 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13431 -Suite Regression
+```
+
+- **PASS f01-01**. Exit 0, 119/119, không skip. E11 trả 422 và 0 run, E12 trả 202 và 1 run. Lượt sau kiểm đúng trường `error.code` và thêm ca giữ chỗ liên tuần.
+- **PASS f01-02**. Exit 0, 120 PASS, 0 FAIL, 0 skip. Mỗi lượt lưu tại `.tmp/evidence/w11/<run>/app_test/` với `gradle.log`, `results.csv`, `xml/TEST-*.xml`. Không cộng hai lượt. MySQL riêng đã dừng.
+
+| Ca | Expected | Actual f01-02 | Kết quả |
+|---|---|---|---|
+| E11 | 422 NO_ELIGIBLE_TASKS, 0 run | 422, đúng `error.code`, 0 run trong transaction test, không gọi worker. Xem `E11-admission.json` và W11IntegrationTest. Trước sửa p2-replay trả 202 và 1 run. | PASS |
+| E12 | 202, 1 run, draft rỗng có cảnh báo | 202, 1 run, revision 141 không có phiên, thiếu 60 phút, NO_CAPACITY và UNSCHEDULED_DEMAND. Xem `E12-admission.json`, `E12-draft.json`. | PASS |
+| Giữ chỗ tuần khác | Từ chối khi đã giữ đủ 120 phút, cho retry khi còn nhu cầu | `generateRejectsFullyReservedDemandWithoutConsumingKey` nhận 422, 0 run tuần đích sau request. Tăng lên 180 phút, cùng key nhận 202. | PASS |
+| Replay và admission | Trả run cũ trước kiểm task, giữ conflict, giới hạn queue | Hai replay đồng thời sau khi archive task trả cùng ID, chỉ 1 run. Đổi mode/tuần trả IDEMPOTENCY_CONFLICT. Cả 4 ca PlanningQueueConsistencyIntegrationTest đạt. | PASS |
+| Replan | Giữ kiểm tra Active và xử lý nhu cầu tại preflight | PlanningRunReplanTest, các ca API được chọn và PreflightScenarios đạt. | PASS |
+
+`PlanningRunService.create` khóa profile và xử lý replay trước. Chỉ Generate mới gọi `PlanningSnapshotService.hasEligibleTasks` trong cùng transaction trước khi khóa queue và lưu run. Dùng lại `PlanningEngine.eligible` trên snapshot, không dùng số phiên xếp được làm điều kiện. Worker vẫn dựng lại snapshot khi xử lý. Chi phí dựng thêm snapshot chưa đo. Live và toàn bộ suite ngoài các filter trên **NOT RUN**.

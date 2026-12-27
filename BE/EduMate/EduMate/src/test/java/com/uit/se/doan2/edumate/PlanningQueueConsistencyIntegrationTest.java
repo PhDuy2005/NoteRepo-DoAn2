@@ -65,6 +65,7 @@ class PlanningQueueConsistencyIntegrationTest {
         jdbc.update("insert into student_profile(user_id,full_name,zone_id,target_session_minutes,"
                 + "max_daily_minutes,preferred_period,input_version,created_at,updated_at)"
                 + " values(?,?,'UTC',60,240,'MORNING',0,?,?)", id, "Simulated", stamp, stamp);
+        GenerateTaskFixture.seed(jdbc, id, NOW.plusSeconds(864000));
         return id;
     }
 
@@ -125,6 +126,8 @@ class PlanningQueueConsistencyIntegrationTest {
                     + " where status in ('QUEUED','RUNNING')", Long.class)).isEqualTo(100);
         } finally {
             jdbc.update("delete from planning_run where owner_id in (?,?,?)", existing, first, second);
+            jdbc.update("delete from academic_task where owner_id in (?,?,?)", existing, first, second);
+            jdbc.update("delete from course where owner_id in (?,?,?)", existing, first, second);
             jdbc.update("delete from student_profile where user_id in (?,?,?)", existing, first, second);
             jdbc.update("delete from app_user where id in (?,?,?)", existing, first, second);
         }
@@ -205,6 +208,8 @@ class PlanningQueueConsistencyIntegrationTest {
                     .isEqualTo(100);
         } finally {
             jdbc.update("delete from planning_run where owner_id in (?,?,?)", existing, contender, other);
+            jdbc.update("delete from academic_task where owner_id in (?,?,?)", existing, contender, other);
+            jdbc.update("delete from course where owner_id in (?,?,?)", existing, contender, other);
             jdbc.update("delete from student_profile where user_id in (?,?,?)", existing, contender, other);
             jdbc.update("delete from app_user where id in (?,?,?)", existing, contender, other);
         }
@@ -277,6 +282,8 @@ class PlanningQueueConsistencyIntegrationTest {
 
     private void cleanOwners(long existing, long contender) {
         jdbc.update("delete from planning_run where owner_id in (?,?)", existing, contender);
+        jdbc.update("delete from academic_task where owner_id in (?,?)", existing, contender);
+        jdbc.update("delete from course where owner_id in (?,?)", existing, contender);
         jdbc.update("delete from student_profile where user_id in (?,?)", existing, contender);
         jdbc.update("delete from app_user where id in (?,?)", existing, contender);
     }

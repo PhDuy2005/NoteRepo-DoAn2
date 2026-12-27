@@ -25,3 +25,7 @@
 | AC06–08 | NOT RUN ngoài các ca tích hợp liên quan, không xác nhận gate hay so sánh chất lượng. |
 
 Phase 2 dừng để review. Không đề nghị đóng E11 hoặc chấp nhận Gate D.
+
+## W11-F01 · 28/12/2026
+
+AC02 riêng E11 và E12 **PASS** sau [W11-E11 A](minor-adr.md). [Báo cáo kiểm tra lại](test-plan-report.md#w11-f01) thay kết luận E11 cho bản sửa này. Giữ nguyên lịch sử Phase 1–2 và trạng thái các phần chưa kiểm của AC02.

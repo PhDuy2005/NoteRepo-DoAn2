@@ -70,6 +70,7 @@ class PlanningTraceCorrelationIntegrationTest {
         jdbc.update("insert into student_profile(user_id,full_name,zone_id,target_session_minutes,"
                 + "max_daily_minutes,preferred_period,input_version,created_at,updated_at)"
                 + " values(?,?,'UTC',60,240,'MORNING',0,?,?)", id, "Simulated", stamp, stamp);
+        GenerateTaskFixture.seed(jdbc, id, NOW.plusSeconds(864000));
         return id;
     }
 

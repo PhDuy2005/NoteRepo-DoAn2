@@ -101,6 +101,24 @@ class ReplanRunApiIntegrationTest extends PlanningWorkerRaceIntegrationTest {
     }
 
     @Test
+    void generateRejectsFullyReservedDemandWithoutConsumingKey() throws Exception {
+        long owner = owner();
+        setupActiveForReplan(owner);
+        String nextWeek = "{\"weekStart\":\"2026-12-21\"}";
+        mvc.perform(post(PATH).with(user(owner)).header(IDEMPOTENCY_KEY, "next")
+                .contentType(MediaType.APPLICATION_JSON).content(nextWeek))
+                .andExpect(status().is(422)).andExpect(jsonPath(ERROR_CODE).value("NO_ELIGIBLE_TASKS"));
+        assertThat(jdbc.queryForObject("select count(*) from planning_run where owner_id=? and week_start=?",
+                Long.class, owner, WEEK.plusWeeks(1))).isZero();
+
+        jdbc.update("update academic_task set remaining_minutes=180,estimated_minutes=180 where owner_id=?", owner);
+        jdbc.update("update student_profile set input_version=input_version+1 where user_id=?", owner);
+        mvc.perform(post(PATH).with(user(owner)).header(IDEMPOTENCY_KEY, "next")
+                .contentType(MediaType.APPLICATION_JSON).content(nextWeek))
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
     void replanRequiresActiveAndCurrentWeek() throws Exception {
         long owner = owner();
         mvc.perform(post(PATH).with(user(owner)).header(IDEMPOTENCY_KEY, "no-active")

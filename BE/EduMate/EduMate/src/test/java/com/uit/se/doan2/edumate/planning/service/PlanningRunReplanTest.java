@@ -42,7 +42,8 @@ class PlanningRunReplanTest {
         when(prior.getWeekStart()).thenReturn(WEEK);
         when(prior.getMode()).thenReturn("REPLAN");
         when(prior.getId()).thenReturn(42L);
-        var service = new PlanningRunService(runs, profiles, Clock.fixed(NOW, ZoneOffset.UTC),
+        var service = new PlanningRunService(runs, profiles,
+                mock(PlanningSnapshotService.class), Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PlanningProvider.class), PlanningStrategyType.DETERMINISTIC);
         service.setPlans(plans);
         assertThat(service.create(1L, WEEK, "key", "REPLAN").runId()).isEqualTo(42L);
@@ -64,7 +65,8 @@ class PlanningRunReplanTest {
         when(runs.existsByOwnerIdAndWeekStartAndStatusInAndDeadlineAtAfter(
                 1L, WEEK, List.of("QUEUED", "RUNNING"), NOW))
                 .thenReturn(true);
-        var service = new PlanningRunService(runs, profiles, Clock.fixed(NOW, ZoneOffset.UTC),
+        var service = new PlanningRunService(runs, profiles,
+                mock(PlanningSnapshotService.class), Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PlanningProvider.class), PlanningStrategyType.DETERMINISTIC);
         service.setPlans(plans);
         assertThatThrownBy(() -> service.create(1L, WEEK, "a", "GENERATE"))

@@ -57,12 +57,16 @@ class PlanningRunAcceptPolicyTest {
         when(prior.getStatus()).thenReturn("SUCCEEDED");
         when(profile.getTimezone()).thenReturn("UTC");
         when(runs.lockActiveRunIds(ACCEPTED)).thenReturn(List.of());
-        var service = new PlanningRunService(runs, profiles, Clock.fixed(ACCEPTED, ZoneOffset.UTC), provider,
+        var snapshots = mock(PlanningSnapshotService.class);
+        when(snapshots.hasEligibleTasks(org.mockito.ArgumentMatchers.anyLong(), any())).thenReturn(true);
+        var service = new PlanningRunService(runs, profiles, snapshots,
+                Clock.fixed(ACCEPTED, ZoneOffset.UTC), provider,
                 PlanningStrategyType.MULTI_AGENT);
         assertThat(service.create(1L, week, "old").runId()).isEqualTo(4L);
         assertThatThrownBy(() -> service.create(1L, week.plusWeeks(1), "old"))
                 .isInstanceOfSatisfying(AppException.class,
                         failure -> assertThat(failure.getCode()).isEqualTo("IDEMPOTENCY_CONFLICT"));
+        org.mockito.Mockito.verifyNoInteractions(snapshots);
         assertThatThrownBy(() -> service.create(1L, week, "new"))
                 .isInstanceOfSatisfying(AppException.class,
                         failure -> assertThat(failure.getCode()).isEqualTo("POLICY_UNAVAILABLE"));
@@ -76,7 +80,10 @@ class PlanningRunAcceptPolicyTest {
         var profiles = mock(StudentProfileRepository.class);
         var profile = mock(StudentProfile.class);
         var provider = new PlanningProvider(PROVIDER, ROUTE, MODEL, FIXTURE_KEY);
-        var service = new PlanningRunService(runs, profiles, Clock.fixed(ACCEPTED, ZoneOffset.UTC), provider,
+        var snapshots = mock(PlanningSnapshotService.class);
+        when(snapshots.hasEligibleTasks(org.mockito.ArgumentMatchers.anyLong(), any())).thenReturn(true);
+        var service = new PlanningRunService(runs, profiles, snapshots,
+                Clock.fixed(ACCEPTED, ZoneOffset.UTC), provider,
                 strategy);
         when(profile.getTimezone()).thenReturn("UTC");
         when(profiles.findByOwnerForUpdate(1L)).thenReturn(Optional.of(profile));

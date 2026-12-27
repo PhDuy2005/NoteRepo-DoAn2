@@ -30,18 +30,21 @@ public class PlanningRunService {
         this.plans = plans;
     }
     private final StudentProfileRepository profiles;
+    private final PlanningSnapshotService snapshots;
     private final Clock clock;
     private final PlanningProvider provider;
     private final PlanningStrategyType strategy;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PlanningRunService(
-            PlanningRunRepository runs, StudentProfileRepository profiles, Clock clock,
+            PlanningRunRepository runs, StudentProfileRepository profiles,
+            PlanningSnapshotService snapshots, Clock clock,
             PlanningProvider provider,
             @org.springframework.beans.factory.annotation.Value("${edumate.planning.strategy:WORKFLOW}")
                     PlanningStrategyType strategy) {
         this.runs = runs;
         this.profiles = profiles;
+        this.snapshots = snapshots;
         this.clock = clock;
         this.provider = provider;
         this.strategy = strategy;
@@ -110,6 +113,9 @@ public class PlanningRunService {
             return prior;
         }
         var base = validateEligibility(owner, week, mode, profile.getTimezone());
+        if (GENERATE.equals(mode) && !snapshots.hasEligibleTasks(owner, week)) {
+            throw new AppException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_ELIGIBLE_TASKS", "No eligible tasks");
+        }
         checkLane(owner, week);
         runs.lockQueue();
         if (runs.lockActiveRunIds(clock.instant()).size() >= 100) {

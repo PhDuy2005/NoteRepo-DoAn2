@@ -65,6 +65,11 @@ public class PlanningSnapshotService {
         return assembleInternal(owner, week, java.util.Set.of(), java.util.Set.of(), true);
     }
 
+    @Transactional
+    public boolean hasEligibleTasks(long owner, LocalDate week) {
+        return !PlanningEngine.eligible(assemble(owner, week).snapshot()).isEmpty();
+    }
+
     /** Capture an arbitrary impacted week with explicitly removed future course allocations. */
     @Transactional
     public Result assembleForArchive(

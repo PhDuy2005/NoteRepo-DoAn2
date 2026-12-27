@@ -159,13 +159,16 @@ class W11IntegrationTest extends W11Harness {
                 availability.list(owner, WEEK).body(), tasks.list(owner, 0, 50, false, null, null, null, null).body()));
         var auth = new UsernamePasswordAuthenticationToken(new CurrentUser(owner, "w11-linh", 0), null,
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));
-        int status = mvc.perform(post("/api/v1/planning-runs").with(authentication(auth))
+        var response = mvc.perform(post("/api/v1/planning-runs").with(authentication(auth))
                 .header("Idempotency-Key", name).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"weekStart\":\"2026-12-14\"}")).andReturn().getResponse().getStatus();
+                .content("{\"weekStart\":\"2026-12-14\"}")).andReturn().getResponse();
+        int status = response.getStatus();
         int count = jdbc.queryForObject("select count(*) from planning_run where owner_id=?", Integer.class, owner);
         save(name + "-admission.json", Map.of("status", status, "runs", count));
         if (name.equals("E11")) {
             assertThat(List.of(status, count)).containsExactly(422, 0);
+            assertThat(JSON.readTree(response.getContentAsByteArray()).at("/error/code").asText())
+                    .isEqualTo("NO_ELIGIBLE_TASKS");
             return;
         }
         assertThat(List.of(status, count)).containsExactly(202, 1);

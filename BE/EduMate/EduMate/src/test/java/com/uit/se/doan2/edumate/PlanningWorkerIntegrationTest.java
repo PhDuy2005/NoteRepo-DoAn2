@@ -352,6 +352,7 @@ class PlanningWorkerIntegrationTest {
         when(clock.withZone(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Clock.fixed(now, ZoneOffset.UTC));
         long owner = createProfile(now);
+        createTask(owner, now.plusSeconds(864000));
         var created = runs.create(owner, LocalDate.of(2026, 12, 14), "stale-key");
         var oldClaim = worker.claim();
     var leaseUntil =
@@ -392,6 +393,7 @@ class PlanningWorkerIntegrationTest {
         when(clock.instant()).thenReturn(now);
         when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenReturn(Clock.fixed(now, ZoneOffset.UTC));
         long owner = createProfile(now);
+        createTask(owner, now.plusSeconds(864000));
         var created = runs.create(owner, LocalDate.of(2026, 12, 14), "stale-" + outcome);
         var claim = worker.claim();
         var captured = worker.capture(claim);
