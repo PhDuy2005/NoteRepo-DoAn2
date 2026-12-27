@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import com.sun.net.httpserver.HttpServer;
-
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.springframework.core.env.Environment;
@@ -102,7 +101,8 @@ final class E30ReadSideProbe {
         this.witness = witness;
         this.spies = spies.clone();
         if (enabled && (spies.length != 4 || entityManagerFactory == null || witness == null)) {
-            throw new IllegalArgumentException("Audit requires HTTP witness, Hibernate, provider and three strategy spies");
+            throw new IllegalArgumentException(
+                    "Audit requires HTTP witness, Hibernate, provider and three strategy spies");
         }
     }
 
@@ -177,7 +177,8 @@ final class E30ReadSideProbe {
                 strategyCalls += mockingDetails(spies[i]).getInvocations().size();
             }
             int outbound = witness.calls.get() - outboundBefore;
-            var evidence = new LinkedHashMap<String, Object>(Map.of("endpoint", endpoint.name(), "sample", sample.name(),
+            var evidence = new LinkedHashMap<String, Object>(Map.of(
+                    "endpoint", endpoint.name(), "sample", sample.name(),
                     "providerInteractions", providerCalls, "sqlWrites", observed,
                     "strategyInteractions", strategyCalls, "entityWrites", requestEntityWrites,
                     "dbChanged", databaseChanged, "outboundRequests", outbound,

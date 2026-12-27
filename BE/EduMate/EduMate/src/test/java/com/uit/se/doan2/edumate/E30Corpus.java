@@ -8,9 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
-
 import tools.jackson.databind.ObjectMapper;
+
+import com.uit.se.doan2.edumate.planning.service.PlanningQueryService;
 
 /** A predeclared test corpus. Missing cases and slots remain visible, not inferred from facts. */
 final class E30Corpus {

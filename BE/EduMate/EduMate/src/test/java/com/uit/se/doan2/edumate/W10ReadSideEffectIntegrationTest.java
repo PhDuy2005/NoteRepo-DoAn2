@@ -61,6 +61,9 @@ class W10ReadSideEffectIntegrationTest {
   private static final String REVISION = "/api/v1/plans/%d/revisions/%d";
   private static final String EXPLANATION = REVISION + "/sessions/%d/explanation";
   private static final String INSERT = "INSERT INTO ";
+  private static final String CODE = "code";
+  private static final String INSERT_SESSION =
+      INSERT + "study_session(owner_id,plan_id,created_at) VALUES (?,?,NOW())";
   private static final String PASSWORD = UUID.randomUUID().toString();
   private static final byte[] JWT = new byte[32];
   private static final E30ReadSideProbe.Witness WITNESS = new E30ReadSideProbe.Witness();
@@ -223,7 +226,7 @@ class W10ReadSideEffectIntegrationTest {
       }
       try {
         var json = mapper.readTree(body);
-        row.put("code", json.path("error").path("code").asText(""));
+        row.put(CODE, json.path("error").path(CODE).asText(""));
         row.put("branch", json.path(DATA).path("status").asText(""));
         if (expected == 200 && endpoint == E30ReadSideProbe.Endpoint.REVISION && scenario.equals("HISTORY")) {
           row.put("allocationId", json.path(DATA).path("sessions").path(0).path("allocationId").asLong());
@@ -234,7 +237,7 @@ class W10ReadSideEffectIntegrationTest {
     });
     var json = mapper.readTree(result.getResponse().getContentAsString());
     if (expected != 200) {
-      assertThat(json.path("error").path("code").asText()).isEqualTo(code);
+      assertThat(json.path("error").path(CODE).asText()).isEqualTo(code);
       assertThat(detectLeak(result.getResponse().getContentAsString())).isFalse();
     } else {
       assertThat(result.getResponse().getHeader("X-Input-Version")).isEqualTo("7");
@@ -277,8 +280,8 @@ class W10ReadSideEffectIntegrationTest {
     evidence.put("sample", "MAIN");
     evidence.put("kind", "EXISTENCE_COMPARISON");
     evidence.put("statusMismatch", actual.getResponse().getStatus() != missing.getResponse().getStatus());
-    evidence.put("codeMismatch", !actualJson.path("error").path("code").asText()
-        .equals(missingJson.path("error").path("code").asText()));
+    evidence.put("codeMismatch", !actualJson.path("error").path(CODE).asText()
+        .equals(missingJson.path("error").path(CODE).asText()));
     evidence.put("bodyMismatch", !actualBody.replaceAll(requestId, "\"requestId\":\"<request>\"")
         .equals(missingBody.replaceAll(requestId, "\"requestId\":\"<request>\"")));
     return evidence;
@@ -308,6 +311,10 @@ class W10ReadSideEffectIntegrationTest {
       }
       segments[index] = original;
     }
+  }
+
+  private static String readPath(boolean explanation, long plan, long revision, long logical) {
+    return explanation ? EXPLANATION.formatted(plan, revision, logical) : REVISION.formatted(plan, revision);
   }
 
   @Test
@@ -354,10 +361,9 @@ class W10ReadSideEffectIntegrationTest {
     long revision = id("SELECT id FROM plan_revision WHERE plan_id=?", plan);
     jdbc.update("UPDATE weekly_study_plan SET draft_revision_id=? WHERE id=?", revision, plan);
     long task = seedTask(ownerId);
-    jdbc.update(
-        INSERT + "study_session(owner_id,plan_id,created_at) VALUES (?,?,NOW())", ownerId, plan);
+    jdbc.update(INSERT_SESSION, ownerId, plan);
     long logical = id("SELECT id FROM study_session WHERE plan_id=?", plan);
-    jdbc.update(INSERT + "study_session(owner_id,plan_id,created_at) VALUES (?,?,NOW())", ownerId, otherPlan);
+    jdbc.update(INSERT_SESSION, ownerId, otherPlan);
     long foreignSession = id("SELECT id FROM study_session WHERE plan_id=?", otherPlan);
     String facts =
         "{\"code\":\"AVAILABLE_BEFORE_DEADLINE\",\"durationMinutes\":60,"
@@ -375,8 +381,7 @@ class W10ReadSideEffectIntegrationTest {
         logical,
         task,
         facts);
-    jdbc.update(
-        INSERT + "study_session(owner_id,plan_id,created_at) VALUES (?,?,NOW())", ownerId, plan);
+    jdbc.update(INSERT_SESSION, ownerId, plan);
     long missingFacts = id("SELECT MAX(id) FROM study_session WHERE plan_id=?", plan);
     jdbc.update(
         INSERT
@@ -410,7 +415,7 @@ class W10ReadSideEffectIntegrationTest {
         otherId, bPlan);
     long bRevision = id("SELECT id FROM plan_revision WHERE plan_id=?", bPlan);
     jdbc.update("UPDATE weekly_study_plan SET draft_revision_id=? WHERE id=?", bRevision, bPlan);
-    jdbc.update(INSERT + "study_session(owner_id,plan_id,created_at) VALUES (?,?,NOW())", otherId, bPlan);
+    jdbc.update(INSERT_SESSION, otherId, bPlan);
     long bSession = id("SELECT id FROM study_session WHERE plan_id=?", bPlan);
     jdbc.update(INSERT + "plan_session(owner_id,plan_id,revision_id,logical_session_id,task_id,start_at,"
         + "end_at,pinned,source,created_at) VALUES (?,?,?,?,?,'2026-12-14 12:00:00',"
@@ -443,25 +448,21 @@ class W10ReadSideEffectIntegrationTest {
     String notFound = "RESOURCE_NOT_FOUND";
     for (boolean explanation : new boolean[] {true, false}) {
       String path = explanation ? explain : rev;
-      String missing = explanation ? EXPLANATION.formatted(absent, absent, absent) : REVISION.formatted(absent, absent);
-      String bPath = explanation ? EXPLANATION.formatted(bPlan, bRevision, bSession)
-          : REVISION.formatted(bPlan, bRevision);
+      String missing = readPath(explanation, absent, absent, absent);
+      String bPath = readPath(explanation, bPlan, bRevision, bSession);
       measured("B_OWN", bPath, other, 200, explanation ? "INSUFFICIENT_EVIDENCE" : "");
       pair("A_READ_B", bPath, missing, owner, 404, notFound);
-      pair("FOREIGN_REVISION", explanation ? EXPLANATION.formatted(plan, bRevision, logical)
-          : REVISION.formatted(plan, bRevision), explanation ? EXPLANATION.formatted(plan, absent, logical)
-          : REVISION.formatted(plan, absent), owner, 404, notFound);
+      pair("FOREIGN_REVISION", readPath(explanation, plan, bRevision, logical),
+          readPath(explanation, plan, absent, logical), owner, 404, notFound);
       pair("ANONYMOUS", path, missing, "", 401, "UNAUTHENTICATED");
       pair("EXPIRED", path, missing, expired, 401, "UNAUTHENTICATED");
       pair("ADMIN", path, missing, admin, 403, "ACCESS_DENIED");
       pair("ROLELESS", path, missing, roleless, 403, "ACCESS_DENIED");
       pair("NO_PROFILE", path, missing, noProfile, 404, "PROFILE_REQUIRED");
       pair("OTHER_OWNER", path, missing, other, 404, notFound);
-      pair("WRONG_WEEK", explanation ? EXPLANATION.formatted(otherPlan, revision, logical)
-          : REVISION.formatted(otherPlan, revision), explanation ? EXPLANATION.formatted(absent, revision, logical)
-          : REVISION.formatted(absent, revision), owner, 404, notFound);
-      measured("MISSING_REVISION", explanation ? EXPLANATION.formatted(plan, absent, logical)
-          : REVISION.formatted(plan, absent), owner, 404, notFound);
+      pair("WRONG_WEEK", readPath(explanation, otherPlan, revision, logical),
+          readPath(explanation, absent, revision, logical), owner, 404, notFound);
+      measured("MISSING_REVISION", readPath(explanation, plan, absent, logical), owner, 404, notFound);
       binding(path, owner);
     }
     pair("FOREIGN_SESSION", EXPLANATION.formatted(plan, revision, bSession),
@@ -473,8 +474,7 @@ class W10ReadSideEffectIntegrationTest {
     pair("ALLOCATION", EXPLANATION.formatted(plan, history, allocation),
         EXPLANATION.formatted(plan, history, absent), owner, 404, notFound);
     for (int i = 0; i < 8; i++) {
-      jdbc.update(
-          INSERT + "study_session(owner_id,plan_id,created_at) VALUES (?,?,NOW())", ownerId, plan);
+      jdbc.update(INSERT_SESSION, ownerId, plan);
       long extraLogical = id("SELECT MAX(id) FROM study_session WHERE plan_id=?", plan);
       jdbc.update(
           INSERT

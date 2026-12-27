@@ -34,6 +34,21 @@ public final class E30SummaryEvidence {
                     "120 minutes", "two sessions", "one day", "same task twice", "one end within 24h");
             case "LEGACY-NULL", "LEGACY-INCOMPLETE", "LEGACY-MISMATCH", "T04-V1-HISTORY" ->
                     new Oracle(two, base, "120 minutes", "two sessions", "one day", "same task twice");
+            case "T04-MIXED-HISTORY", "T04-LEGACY-HISTORY" ->
+                    new Oracle("Tuần này bạn có 360 phút học trong 6 phiên trải trên 2 ngày."
+                            + " Chủ nhật có nhiều giờ học nhất với 240 phút."
+                            + " Công việc bắt đầu lúc 10:00 thứ Tư chiếm 120 phút trên tổng 360 phút,"
+                            + " chia thành 2 phiên.",
+                            base + ", UTC, seedInsufficient: four distinct 60 min tasks on Dec 20",
+                            "360 minutes", "six sessions", "two days", "Sunday maximum", "240 minutes Sunday",
+                            "top task starts Wednesday", "10:00 local", "120 task minutes", "360 total",
+                            "two task sessions");
+            default -> editHistory(id, base);
+        };
+    }
+
+    private static Oracle editHistory(String id, String base) {
+        return switch (id) {
             case "T03-AI", "T03-RULE_BASED", "T03-MANUAL" ->
                     new Oracle("Tuần này bạn dành 60 phút cho một phiên học vào thứ Sáu.",
                             "publishSource: 18 Dec 13:00-14:00 UTC", "60 minutes", "one session", "Friday");
@@ -51,15 +66,6 @@ public final class E30SummaryEvidence {
                     base + ", UTC+7, add another task on Dec 20 14:00-14:30 UTC",
                     "150 minutes", "three sessions", "two days", "Wednesday maximum", "120 minutes Wednesday",
                     "top task starts Wednesday", "17:00 local", "120 task minutes", "150 total", "two task sessions");
-            case "T04-MIXED-HISTORY", "T04-LEGACY-HISTORY" ->
-                    new Oracle("Tuần này bạn có 360 phút học trong 6 phiên trải trên 2 ngày."
-                            + " Chủ nhật có nhiều giờ học nhất với 240 phút."
-                            + " Công việc bắt đầu lúc 10:00 thứ Tư chiếm 120 phút trên tổng 360 phút,"
-                            + " chia thành 2 phiên.",
-                            base + ", UTC, seedInsufficient: four distinct 60 min tasks on Dec 20",
-                            "360 minutes", "six sessions", "two days", "Sunday maximum", "240 minutes Sunday",
-                            "top task starts Wednesday", "10:00 local", "120 task minutes", "360 total",
-                            "two task sessions");
             default -> throw new IllegalArgumentException(id);
         };
     }

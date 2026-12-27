@@ -45,6 +45,7 @@ class E30ManualHistoryIntegrationTest {
     private static final String BASE_DEADLINE = "2026-12-26T10:00:00Z";
     private static final String MINUTES_FIELD = "minutesBeforeDeadline";
     private static final String SOURCE_FIELD = "source";
+    private static final String ADD_STEP = "add";
     private static final String MANUAL = "MANUAL";
     private static final String ORIGIN_FIELD = "originRevisionId";
     private static final String ORIGIN = "origin";
@@ -350,12 +351,12 @@ class E30ManualHistoryIntegrationTest {
                 + "phiên học kết thúc trước hạn nộp 8370 phút.";
         String replaceText = "Bạn đã đổi nhiệm vụ của phiên học này. Theo thông tin được ghi trong lịch đã lưu, "
                 + "phiên học kết thúc trước hạn nộp 9810 phút, giờ bắt đầu nằm trong buổi tối bạn ưu tiên.";
-        manualRead(corpus, s, "add", added, logical, addText, BASE_DEADLINE, 8370, false);
+        manualRead(corpus, s, ADD_STEP, added, logical, addText, BASE_DEADLINE, 8370, false);
         manualRead(corpus, s, "patch", patched, logical, addText, BASE_DEADLINE, 8370, false);
         manualRead(corpus, s, "replace", replaced, replacementLogical, replaceText,
                 "2026-12-27T10:00:00Z", 9810, true);
-        corpus.pair("add", "patch", factsEqual);
-        corpus.observeSummary(queries, "add");
+        corpus.pair(ADD_STEP, "patch", factsEqual);
+        corpus.observeSummary(queries, ADD_STEP);
         corpus.save(mapper);
     }
 
@@ -770,13 +771,13 @@ class E30ManualHistoryIntegrationTest {
         commands.apply(owner, draft.plan(), replaced.revision(), INPUT_VERSION, "apply-replace");
         em.flush();
         em.clear();
-        readDecision(corpus, "add", added, logical, new DecisionOracle(
+        readDecision(corpus, ADD_STEP, added, logical, new DecisionOracle(
                 "Bạn đã thêm phiên học này vào lịch. Theo thông tin được ghi trong lịch đã lưu, "
                         + "phiên học kết thúc trước hạn nộp 9840 phút.", end, BASE_DEADLINE, 9840));
         readDecision(corpus, "replace", replaced, next, new DecisionOracle(
                 "Bạn đã đổi nhiệm vụ của phiên học này. Theo thông tin được ghi trong lịch đã lưu, "
                         + "phiên học kết thúc trước hạn nộp 11280 phút.", end, "2026-12-27T10:00:00Z", 11280));
-        corpus.observeSummary(queries, "add");
+        corpus.observeSummary(queries, ADD_STEP);
         corpus.save(mapper);
     }
 
