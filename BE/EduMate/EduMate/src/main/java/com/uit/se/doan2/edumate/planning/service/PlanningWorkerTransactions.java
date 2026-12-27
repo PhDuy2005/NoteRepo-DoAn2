@@ -298,8 +298,9 @@ public class PlanningWorkerTransactions {
         var snapshot = live.snapshot();
         var base = sessions.findByOwnerIdAndPlanIdAndRevisionIdOrderByStartAtAscIdAsc(
                 c.owner(), plan.getId(), run.getAcceptedBaseRevisionId());
-        new ReplanBaseValidation(replanIdentity).validate(c.owner(), captured.baseRows(), base);
-        var decision = ReplanPublishDecision.evaluate(base, snapshot, result, validation);
+        var origins = new ReplanBaseValidation(replanIdentity).validate(c.owner(), captured.baseRows(), base);
+        var decision = ReplanPublishDecision.evaluate(base, snapshot, result, validation,
+                row -> origins.get(row.getLogicalSessionId()));
         run.recordReplanResult(decision.outcome(), decision.warnings());
         if (DESTRUCTIVE_ZERO.equals(decision.outcome()) || "EMPTY_DRAFT".equals(decision.outcome())) {
             if (!finish(c, FAILED, decision.outcome(), terminal, traceContext)) {
@@ -320,8 +321,10 @@ public class PlanningWorkerTransactions {
                 REPLAN, live.baseActiveRevisionId(), live.inputVersion(),
                 snapshot.cutoff().atZone(snapshot.zone()).toInstant(),
                 now, mapper.writeValueAsString(summary), snapshot.rulesVersion(), snapshot.zone().getId())).getId();
-        sessions.saveAll(replanIdentity.normalize(c.owner(), plan.getId(), revision, snapshot,
-                result.allocations(), result.provenance(), base, now, live.originalDeadlines()));
+        var draft = replanIdentity.normalize(c.owner(), plan.getId(), revision, snapshot,
+                result.allocations(), result.provenance(), base, now, live.originalDeadlines());
+        ReplanBaseValidation.verifyDraftOrigins(origins, draft);
+        sessions.saveAll(draft);
         storeWarnings(c, plan, revision, validation.warnings(), now);
         replanSignals.persist(c.id(), captured.signals());
         plan.publishDraft(revision, now);

@@ -8,6 +8,67 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="f07-negative"></a>
+### T03–T04 · F07 · Phase 2/3 · 27/12/2026
+
+Baseline production `0097a96`. Xem [đối chiếu R01–R02 và DB](evidence.md#f07-phase2) cùng [giới hạn AC02–AC03](acceptance-criteria.md#f07). Kiểm giao dịch Spring trên MySQL 8.4.9 riêng từng lượt, schema `app_test`, JDK 21 UTC. Các ca âm sửa dữ liệu trực tiếp ngoài giao dịch đang thử. Không gọi provider ngoài.
+
+| Lượt | Kết quả | Bằng chứng cục bộ dưới `D:/w10-f07-p2-0097a96/` |
+| --- | --- | --- |
+| baseline1 | **FAIL** 23/26 đạt | `baseline1-xml/`, `baseline1.tsv`. NEW_RAW và NEW_DIRECT ghi thành công sai thiết kế. R02 nhận NO_CHANGE thay vì CHANGED ở ca hộp trắng. |
+| green1 | **FAIL** 73/75 đạt | `green1-xml/`. Hai lượt F07NormalConfirmation kế thừa từ lớp cha dừng trước assertion vì Spring không tìm được bean override auditReads. Checkstyle và PMD main/test PASS. |
+| green2 | **PASS** 75/75 | `green2.log`, `green2-xml/`, `green2.tsv`, `green2-r01-state.tsv`. Chuyển khai báo spy lên PlanningWorkerRaceIntegrationTest, giữ oracle và bộ lọc. Exit 0, 11 XML, 0 lỗi, 0 skip. Đủ cả 26 lượt baseline. |
+| Checkstyle và PMD toàn backend | **PASS** | `build/reports/checkstyle/{main,test}.xml` kiểm 181 và 120 file. `build/reports/pmd/{main,test}.xml` không vi phạm. Lượt cuối chạy lại hai task test, hai task main UP-TO-DATE từ green1. |
+| T12 toàn bộ, E30, frontend, browser và T11 | **NOT RUN** | Ngoài Phase 2. [T12 tại b94c32b](#t12-final) có trước thay đổi runtime. |
+
+**Kết quả theo đường ghi ở green2.** Cả 18 ca dưới đây đều PASS. Các mã 409 được kiểm trên AppException của service. Ngoại lệ trong bảng là kết quả ở biên giao dịch, không suy ra mã HTTP.
+
+| Lỗi | Publish sau capture | Apply REPLAN | Archive and Apply |
+| --- | --- | --- | --- |
+| Xóa raw hoặc thay audit cùng tuple (2 ca) | Replan base changed | 409 STALE_PLAN | 409 ARCHIVE_IMPACT_STALE |
+| Audit thừa | Copy has direct audit | Copy has direct audit | Copy has direct audit |
+| Tự trỏ hoặc qua trung gian (2 ca) | Missing override origin audit | 409 STALE_PLAN | Missing override origin audit |
+| Lỗi đọc audit | DataAccessResourceFailureException | DataAccessResourceFailureException | DataAccessResourceFailureException |
+
+- **PASS 23 lượt tích hợp âm và no-op** gồm 18 lượt trên, 4 ca ID mới tại Apply và 1 test kiểm cả publish SUCCEEDED/NO_CHANGE không tạo nháp lẫn Apply 409 NO_CHANGE. Mỗi lệnh bị từ chối đều kiểm trạng thái trước và sau.
+- **PASS 22 lượt đường hợp lệ** gồm 16 tổ hợp f07OverrideHistory và 2 ca F07NormalConfirmation chạy ở 3 lớp. Có 18 tổ hợp riêng như [Phase 1](#f07-positive).
+- **PASS 30 lượt còn lại** gồm ReplanPublishDecisionTest 3, ReplanIdentityTest 4, OverrideOriginTest 3, ReplanApplyOriginNoChangeTest 1, ReplanBusyOverrideTest 1, ArchivePreparationIntegrationTest 5, PlanningWorkerRaceIntegrationTest 9 và 4 lượt hồi quy khác của ReplanApplyIntegrationTest.
+
+**Lệnh từ gốc repo.** Các runner cục bộ khởi tạo và dừng MySQL, đặt DB_URL, thông tin xác thực tạm và `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC -XX:TieredStopAtLevel=1`. Init script chuyển buildDir ra `$w/build`.
+
+```powershell
+$w='D:/w10-f07-p2-0097a96'
+Push-Location BE/EduMate/EduMate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/run.ps1" baseline1 *> "$w/baseline1.log"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/verify.ps1" green1 *> "$w/green1.log"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w/verify.ps1" green2 *> "$w/green2.log"
+Pop-Location
+```
+
+**Lệnh Gradle trong các runner** tại `BE/EduMate/EduMate`. Lệnh đầu chạy trước sửa production. Hai lượt sau cùng dùng lệnh cuối với toàn bộ bộ lọc sau khi bổ sung.
+
+```powershell
+$tests=@('test','--tests','*ReplanApplyIntegrationTest.f07Negative*','--tests','*ReplanPublishDecisionTest')
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain --init-script $w/focus.gradle @tests
+$tests+=@(
+  '--tests','*ReplanApplyIntegrationTest.f07*',
+  '--tests','*ReplanApplyIntegrationTest.commitAfterWeekEnd*',
+  '--tests','*ReplanApplyIntegrationTest.changedProtected*',
+  '--tests','*ReplanApplyIntegrationTest.applyAcknowledges*',
+  '--tests','*ReplanApplyIntegrationTest.missedLedger*',
+  '--tests','*PlanningWorkerRaceIntegrationTest.replanNoChange*',
+  '--tests','*PlanningWorkerRaceIntegrationTest.persistedReplanDiff*',
+  '--tests','*PlanningWorkerRaceIntegrationTest.exactEditableAuditOrigin*',
+  '--tests','*PlanningWorkerRaceIntegrationTest.replanRejectsDestructive*',
+  '--tests','*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*',
+  '--tests','*ReplanIdentityTest','--tests','*ReplanApplyOriginNoChangeTest',
+  '--tests','*OverrideOriginTest','--tests','*ReplanBusyOverrideTest',
+  '--tests','*ArchivePreparationIntegrationTest',
+  'checkstyleMain','checkstyleTest','pmdMain','pmdTest','--continue'
+)
+./gradlew.bat --max-workers=2 --project-cache-dir $w/cache --init-script $w/init.gradle --console=plain --no-daemon @tests
+```
+
 <a id="f07-positive"></a>
 ### T03–T04 · F07 · Phase 1/3 · 27/12/2026
 
@@ -88,7 +149,7 @@ Get-ChildItem "$w/build/libs" | Get-FileHash
 | Phạm vi | Đối chiếu trong XML và Vitest |
 | --- | --- |
 | W6 | PlanningEngineTest 12, PlanningEngineTrustedFlagsTest 4, PlanningFallbackRegressionTest 4. Có fallback và rescue trong 22 lượt E30StrategyMatrixIntegrationTest. |
-| W7 | ManualIdempotencyIntegrationTest 20, OverrideOriginTest 3, F07NormalConfirmation 6 lượt cho 2 test. [Giới hạn AC02–AC03](acceptance-criteria.md#f07) vẫn chặn nghiệm thu. |
+| W7 | ManualIdempotencyIntegrationTest 20, OverrideOriginTest 3, F07NormalConfirmation 6 lượt cho 2 test. [Giới hạn AC02–AC03](acceptance-criteria.md#f07) tại mốc này được kiểm bổ sung ở Phase 1 và 2. |
 | W8 | ProgressCommandIntegrationTest 5, WeeklyProgressFactsTest 2, check-in và ledger trong ReplanApplyIntegrationTest. |
 | W9 | ReplanApplyIntegrationTest 55, ReplanRunApiIntegrationTest 48, ArchivePreparationIntegrationTest 5 và ArchiveReceiptFaultIntegrationTest 1. Frontend có router, PlannerFallback 34, WeeklyCalendarPagination 9 và parser cũ. |
 

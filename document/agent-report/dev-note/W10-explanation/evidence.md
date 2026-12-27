@@ -2,6 +2,30 @@
 
 [Index](../W10-explanation.md) · [Plan baseline](../../dev-plan/W10-explanation/evidence.md) · [Test report](test-plan-report.md)
 
+<a id="f07-phase2"></a>
+## F07 · Phase 2/3 · 27/12/2026
+
+Đối chiếu [D2.1 đã duyệt](../../dev-plan/W10-explanation/detail-design.md), [implementation](detail-design.md) và [AC02–AC03](acceptance-criteria.md#f07). Baseline dùng production tại `0097a96` cùng test âm mới. [Báo cáo](test-plan-report.md#f07-negative) ghi các lượt thất bại và lượt cuối.
+
+| Finding | Trạng thái Phase 2 | Bằng chứng |
+| --- | --- | --- |
+| R01 · Override trên allocation ngoài base | **FIXED · PASS tích hợp** | [W10OverrideRejection.apply](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W10OverrideRejection.java) tái hiện Apply chấp nhận NEW_RAW và NEW_DIRECT. Sau sửa, cả hai trả 409 STALE_PLAN. NEW_SELF và NEW_INVALID_AUDIT cũng bị bác. |
+| R02 · Thiếu origin trong so sánh publish | **FIXED · PASS hộp trắng và hồi quy NO_CHANGE** | [unmatchedSlotCannotInheritAnAuditFromTheSameTime](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/service/ReplanPublishDecisionTest.java) trước trả NO_CHANGE, sau trả CHANGED. [f07NegativeNoChange](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ReplanApplyIntegrationTest.java) xác nhận đổi biểu diễn vẫn là NO_CHANGE tại publish và Apply. |
+| F07 · Liên kết sai và rollback | **PASS 18/18** | 6 kiểu lỗi × 3 giao dịch. Publish sửa base sau capture. Apply và Archive and Apply sửa nháp đã tạo. Lỗi đọc dùng spy ở repository audit theo đúng owner và allocation. |
+
+**Giới hạn R02.** Ca hộp trắng đặt start đúng cutoff nhưng để danh sách protected rỗng, nên dòng cũ không thể ghép editable. [PlanningSnapshotService.classifySessions](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningSnapshotService.java) đưa dòng trong tuần có start ≤ now vào protected. Verifier giữ protected và [ReplanIdentity](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/ReplanIdentity.java) ghép lại dòng đó. Không tái hiện phân loại sai bằng snapshot production hợp lệ. Test hộp trắng dùng origin tường minh đã cho, đường worker dùng resolver trên base live.
+
+**Đối chứng DB.** MySQL riêng từng lượt, ID không so ngang giữa hai DB. Tại baseline, owner giả lập 14 và 15 có Active lần lượt 38 và 41, Draft null, mỗi owner thêm một receipt `f07-reject` và một ack. Dưới đây là dữ liệu lượt cuối từ `green2-r01-state.tsv`, đối chiếu `green2.tsv` và assertion trước/sau của helper.
+
+| Case | Owner | Allocation và dữ liệu giả mạo | Base = Active | Nháp đã publish = Draft | Receipt mới / ack |
+| --- | ---: | --- | ---: | ---: | ---: |
+| NEW_RAW | 34 | 670 → 672 có audit đúng tuple ở revision cũ | 190 | 191 | 0 / 0 |
+| NEW_DIRECT | 35 | 680 có audit trực tiếp 46 | 193 | 194 | 0 / 0 |
+| NEW_INVALID_AUDIT | 36 | 689 có audit 48, fingerprint dài 3 | 196 | 197 | 0 / 0 |
+| NEW_SELF | 37 | 698 → 698 | 199 | 200 | 0 / 0 |
+
+Mỗi nháp REPLAN có một tín hiệu ONE_OFF chưa xử lý. Helper chụp DB sau khi gieo dữ liệu sai, trước lệnh được thử. Sau từ chối, đọc lại plan, revision, logical session, allocation, audit, receipt, watermark, tín hiệu, input version, course, task và run. Guard queue của test kế tiếp có thể chuyển run đang chạy thành STALE. So sánh rollback dùng dữ liệu ngay sau lệnh. SQL giả mạo chỉ ở test. Các thay đổi runtime dùng repository interface hiện có.
+
 ## F07 · Phase 1/3 · 27/12/2026
 
 Từ baseline `a7f705b`, [F07NormalConfirmation](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/PlanningWorkerRaceIntegrationTest.java) giữ hai ca RULE_BASED đi thẳng vào REPLAN. [ReplanApplyIntegrationTest.f07OverrideHistory](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ReplanApplyIntegrationTest.java) chỉ thêm 16 tổ hợp còn thiếu. Xem [lệnh, kết quả và giới hạn](test-plan-report.md#f07-positive).

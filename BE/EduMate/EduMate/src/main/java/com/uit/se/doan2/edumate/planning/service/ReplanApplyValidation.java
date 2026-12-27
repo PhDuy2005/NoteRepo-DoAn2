@@ -78,13 +78,14 @@ final class ReplanApplyValidation {
         }
         boolean protectedRow = old.isPinned() || !old.getStartAt().isAfter(now)
                 || protectedIds.contains(old.getLogicalSessionId());
-        if (protectedRow && (copy == null || !sameProvenance(old, copy) || old.isPinned() != copy.isPinned())) {
+        if (protectedRow && copy == null) {
             throw conflict(STALE_PLAN);
         }
     }
 
     private boolean sameProvenance(PlanSession old, PlanSession copy) {
-        return old.sameExecution(copy) && java.util.Objects.equals(old.getSource(), copy.getSource())
+        return old.sameExecution(copy) && old.isPinned() == copy.isPinned()
+                && java.util.Objects.equals(old.getSource(), copy.getSource())
                 && java.util.Objects.equals(old.getReasonFacts(), copy.getReasonFacts())
                 && java.util.Objects.equals(explanationOrigin.copy(old), copy.getExplanationOriginRevisionId())
                 && java.util.Objects.equals(explanationOrigin.copy(copy), copy.getExplanationOriginRevisionId())
@@ -95,8 +96,10 @@ final class ReplanApplyValidation {
     }
 
     private void validateChange(List<PlanSession> base, List<PlanSession> rows, java.time.Instant now) {
-        var before = base.stream().map(this::semantic).sorted().toList();
-        var after = rows.stream().map(this::semantic).sorted().toList();
+        var baseIds = base.stream().map(PlanSession::getLogicalSessionId).collect(Collectors.toSet());
+        var before = ReplanSemanticSlot.counts(base.stream().map(row -> semantic(row, false)));
+        var after = ReplanSemanticSlot.counts(rows.stream()
+                .map(row -> semantic(row, !baseIds.contains(row.getLogicalSessionId()))));
         boolean oldEditable = base.stream().anyMatch(s -> !s.isPinned() && s.getStartAt().isAfter(now));
         boolean newEditable = rows.stream().anyMatch(s -> !s.isPinned() && s.getStartAt().isAfter(now));
         if (oldEditable && !newEditable) {
@@ -110,9 +113,15 @@ final class ReplanApplyValidation {
         }
     }
 
-    private String semantic(PlanSession row) {
-        return row.getTaskId() + "|" + row.getStartAt() + "|" + row.getEndAt() + "|"
-                + row.isPinned() + "|" + validator.copyOrigin(row.getOwnerId(), row);
+    private ReplanSemanticSlot semantic(PlanSession row, boolean added) {
+        if (added && row.getOverrideOriginAllocationId() != null) {
+            throw conflict(STALE_PLAN);
+        }
+        Long effective = validator.copyOrigin(row.getOwnerId(), row);
+        if (added && effective != null) {
+            throw conflict(STALE_PLAN);
+        }
+        return ReplanSemanticSlot.of(row, effective);
     }
 
     private static AppException conflict(String code) {

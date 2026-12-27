@@ -118,6 +118,8 @@ class PlanningWorkerRaceIntegrationTest {
     @Autowired com.uit.se.doan2.edumate.planning.repository.WeeklyStudyPlanRepository plans;
     @Autowired StudentProfileRepository profiles;
     @MockitoSpyBean PlanningProvider provider;
+    @MockitoSpyBean
+    com.uit.se.doan2.edumate.availability.repository.ManualOverrideAuditRepository auditReads;
     @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.WorkflowPlanningStrategy workflowSpy;
     @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.SingleAgentPlanningStrategy singleSpy;
     @MockitoSpyBean com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategy multiSpy;

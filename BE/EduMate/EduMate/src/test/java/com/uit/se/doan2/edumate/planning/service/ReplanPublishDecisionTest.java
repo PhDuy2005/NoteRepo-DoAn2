@@ -15,6 +15,25 @@ import com.uit.se.doan2.edumate.planning.provider.PlanningProvider;
 
 class ReplanPublishDecisionTest {
     @Test
+    void unmatchedSlotCannotInheritAnAuditFromTheSameTime() {
+        // White box: a real snapshot protects a row at cutoff. Force it out of both identity pools.
+        var week = LocalDate.of(2026, 12, 14);
+        var start = week.atTime(9, 0);
+        var task = new PlanningSnapshot.TaskDemand(1, 1, week.atTime(12, 0), 5, 60, 0);
+        var snapshot = new PlanningSnapshot(1, week, start, ZoneOffset.UTC,
+                "W5-1", 240, 60, "ANY", List.of(), List.of(task), List.of());
+        var old = new PlanSession(1, 2, 3, 4, 1, start.toInstant(ZoneOffset.UTC),
+                start.plusHours(1).toInstant(ZoneOffset.UTC), false, "AI", null, 41L,
+                week.atStartOfDay().toInstant(ZoneOffset.UTC));
+        var slot = new PlanningSnapshot.Allocation(9, 1, start, start.plusHours(1), false, false);
+        var candidate = new PlanningProvider.Result(List.of(slot), "AI");
+        var validation = PlanningEngine.validate(snapshot, candidate.allocations());
+        assertThat(validation.valid()).isTrue();
+        assertThat(ReplanPublishDecision.evaluate(List.of(old), snapshot, candidate, validation).outcome())
+                .isEqualTo("CHANGED");
+    }
+
+    @Test
     void rejectsEmptyReplanAgainstFeasibleDemandAndPreservesDestructivePrecedence() {
         var week = LocalDate.of(2026, 12, 14);
         var task = new PlanningSnapshot.TaskDemand(1, 1, week.atTime(12, 0), 5, 60, 0);

@@ -31,6 +31,35 @@ class ReplanApplyIntegrationTest extends PlanningWorkerRaceIntegrationTest {
     @Autowired WeeklyProgressSnapshotRepository progressSnapshots;
     @Autowired WeeklyProgressService progress;
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(W10OverrideRejection.Fault.class)
+    void f07NegativeApply(W10OverrideRejection.Fault fault) {
+        new W10OverrideRejection(this).apply(fault);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(W10OverrideRejection.CopyFault.class)
+    void f07NegativeApplyCopy(W10OverrideRejection.CopyFault fault) {
+        new W10OverrideRejection(this).applyCopy(fault);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(W10OverrideRejection.CopyFault.class)
+    void f07NegativePublish(W10OverrideRejection.CopyFault fault) {
+        new W10OverrideRejection(this).publish(fault);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(W10OverrideRejection.CopyFault.class)
+    void f07NegativeArchive(W10OverrideRejection.CopyFault fault) {
+        new W10OverrideRejection(this).archive(fault);
+    }
+
+    @Test
+    void f07NegativeNoChange() {
+        new W10OverrideRejection(this).noChange();
+    }
+
     // The two direct RULE_BASED paths already run in F07NormalConfirmation.
     @org.junit.jupiter.params.ParameterizedTest(name = "{0}, first copy {1}, protected={2}")
     @org.junit.jupiter.params.provider.MethodSource("overrideCases")
