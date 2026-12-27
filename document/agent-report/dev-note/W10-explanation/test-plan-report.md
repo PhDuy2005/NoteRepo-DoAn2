@@ -8,6 +8,99 @@ Kế hoạch và ma trận chấp nhận giữ tại [plan](../../dev-plan/W10-e
 
 ## Test Report
 
+<a id="phase3"></a>
+### Phase 3/3 · Nghiệm thu tại bba7c1c · 27/12/2026
+
+**W10 BLOCKED.** [F07 R03](evidence.md#f07-r03) làm [AC02 và AC03](acceptance-criteria.md#f07) FAIL. [Gate T12](evidence.md#phase3-gates) cũng FAIL. Các lượt dưới đây dùng bộ test và số đếm riêng, không cộng dồn. Thư mục cục bộ `D:/w10-p3-bba7c1c/`.
+
+| Kiểm tra | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| [Phase 1](#f07-positive) và [Phase 2](#f07-negative) | PASS | `phase1.log` xác nhận 189 dòng, 18 tổ hợp, 22 lượt. `history.log` đối chiếu XML theo lớp, tên và số lần chạy. Đủ 22 lượt Phase 1 và 26 lượt baseline trong 75/75 green2. Cả 75 đều PASS ở từng gate đầy đủ bên dưới, gồm các ca R01–R02. |
+| F07 bổ sung ngoài suite | **FAIL** | `f07/run.log`, exit 1, 20 PASS, 1 FAIL, 0 skip. MySQL cổng 57320. Resolver 14/14. Apply 6/7, chỉ NEW_ID FAIL. [Dữ liệu và cách tái hiện](evidence.md#f07-r03). |
+| Backend clean check bootJar, lượt final | **FAIL** | `final/run.log`, cổng 52409, exit 1 sau 5m10s. 111 XML, 790 lượt, 776 PASS, 1 FAIL, 13 skipped. Test watchdog kế thừa ở ReplanApplyIntegrationTest. |
+| Backend clean check bootJar, lượt recheck | **FAIL** | `recheck/run.log`, cổng 50068, exit 1 sau 7m30s. 111 XML, 790 lượt, 775 PASS, 2 FAIL, 13 skipped. Cùng phương thức watchdogExpiresAnotherRunWhileWorkerIsBlocked ở PlanningWorkerRaceIntegrationTest và ReplanRunApiIntegrationTest. Cả ba lỗi qua hai lượt đều tại PlanningWorkerRaceIntegrationTest.java:178 khi thiết lập mock. |
+| Checkstyle, PMD, bootJar | PASS | Cả hai lượt, Checkstyle 181 file main và 120 file test, PMD main/test không vi phạm. JAR tại `build/libs/` của mỗi lượt. Gradle chạy với --continue. |
+| jacocoTestReport | NOT RUN | Gradle không chạy task này vì test thất bại. Không báo coverage mới. |
+| Frontend test và build | PASS | Exit 0 từng lệnh. `fe.log` có 333/333, 37 file, 0 skip, có cảnh báo Vue. `build.log` có vue-tsc và Vite thành công. |
+| Python evaluator | PASS | `python.log`, exit 0, 18/18, 0 skip. |
+| T10 mới | PASS | `t10/run.log`, exit 0, 98 lượt Java trong 17 XML, 0 skip. [Bằng chứng và lý do chạy lại](evidence.md#phase3-gates). |
+| T08 mới, T11 và bộ B | NOT RUN | FE không đổi từ `b1ae7e0`. Giữ phạm vi T08 ngày 25/12. [T11 COMPLETED_WITH_LIMITATIONS](t11/ket-qua.md) và điểm M11 giữ nguyên. |
+
+**T10.** 42 case và 6 nhóm D6 bổ sung, không thiếu artifact. M01/M03/M04 đạt 157/157, M02 đạt 134/134, M05 đạt 130/130, M06 có 0/499 mệnh đề thiếu căn cứ. M07 có 0/46 vi phạm và 0/22 cặp khác biệt. M08–M09 đều bằng 0 trên 340 GET giải thích và 73 GET revision. Có 219 lượt đọc chuẩn. D6 đạt 7/7. M10 chỉ báo cáo, 62/85 thiếu, 23/85 có căn cứ, 0 lỗi khác. Nhãn NOT VERIFIED cố định của M10 giữ nguyên. [Bảng theo nhóm](#t10-final) và [JSON theo case](e30/report.json) khớp lần chạy mới. Đối chứng PASS gồm 14 ca xóa và làm sai, 7 ca M05–M06 và 11 ca M07–M09. Các kết quả FAIL hoặc NOT VERIFIED được tiêm có chủ đích chỉ tính trong đối chứng.
+
+**Hồi quy W6–W9 theo lượt recheck.** `recheck/count.log` so với 750 lượt tại `b94c32b` có thêm 40, không mất tên hoặc thay đổi danh sách skip.
+
+| Phạm vi | Kết quả |
+| --- | --- |
+| W6 | PASS cho verifier, cờ tin cậy, fallback và rescue. PlanningEngineTest 12, PlanningEngineTrustedFlagsTest 4, PlanningFallbackRegressionTest 4, E30StrategyMatrixIntegrationTest 22. **FAIL** test watchdog. |
+| W7 | PASS cho ManualIdempotencyIntegrationTest 20, ManualSessionRulesTest 2, OverrideOriginTest 3 và xác nhận ghim/bỏ ghim. **FAIL** khi dùng lại quyền BUSY của W7 trên ID mới tại Apply W9, xem R03. |
+| W8 | PASS trong ca chạy. ProgressCommandIntegrationTest 5, WeeklyProgressFactsTest 2, checkInAndApplySerializeInBothLockOrders và missedLedgerSurvivesReplanAndReplacementCanBeCheckedInBeforeClose. |
+| W9 | **FAIL** R03. Trong suite, ReplanApplyIntegrationTest 94/94, ReplanRunApiIntegrationTest 47/48 do watchdog, ArchivePreparationIntegrationTest 5/5 và ArchiveReceiptFaultIntegrationTest 1/1. PASS router, PlannerFallback 34, WeeklyCalendarPagination 9 và planningApi 37. `contracts.log` xác nhận parser W9 tại `f87c773` nhận DTO có summary và parser `bba7c1c` nhận hai ví dụ 200 W10. |
+| Kiến trúc | PASS. Rà diff so với `f87c773`, không thấy service tự truy vấn trong 22 file thay đổi. Hai phương thức đọc theo tập ID ở PlanRevisionRepository và PlanSessionRepository. |
+
+**13 skipped · NOT RUN ở mỗi lượt đầy đủ.** Có 6 ca cần provider thật chưa cấu hình gồm MultiAgentNativeCanaryTest 1, PlanningNativeToolCanaryTest 3, PlanningProviderCorpusTest 1, PlanningProviderTest 1. Có 6 ca cần schema nâng cấp trống riêng, không đặt W4_UPGRADE_DB_URL đến W9_UPGRADE_DB_URL cho Task, Planning, PlanningRun, ManualSession, Progress và W9FlywayUpgrade. Một W9LegacyReplayIntegrationTest không bật W9_LEGACY_REPLAY, yêu cầu DB riêng tại 13337. Xem từng tên trong `final/count.log` và `recheck/count.log`.
+
+**Lượt Docker không dùng để tính kết quả.** Thử khởi động ban đầu bị ngắt khi chờ MySQL. Lượt `gate/gate.log` cổng 65264 bị dừng khi worker chờ đọc socket MySQL và Docker trả 500. Gradle FAIL do worker bị dừng. `f07/probe.log` gặp Docker 500 trước Gradle, test NOT RUN. Chuyển sang MySQL 8.4.13 cục bộ, mỗi lượt một server mới trên loopback, schema app_test, UTC, performance_schema bật. Các server thử nghiệm đã dừng. Không sửa suite, production hoặc giới hạn chất lượng.
+
+#### Lệnh đã chạy
+
+Từ gốc repo, JDK 21. Script, log và mã probe chỉ lưu cục bộ. Lệnh rg trả exit 1 vì không có kết quả khớp. Hai lệnh đầu trong thư mục backend bên dưới là các lượt Docker gặp lỗi. Runner portable tạo thông tin xác thực tạm, đặt DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET_BASE64, bật W10_READ_AUDIT, W10_READ_AUDIT_EXCLUSIVE và ghép URL/UUID riêng cho final, recheck và t10. Chỉ t10 đặt E30_CAPTURE, khởi tạo lock trước Gradle. Chỉ f07 thêm `f07/src` vào test source set bằng init.gradle.
+
+```powershell
+$root='D:/w10-p3-bba7c1c'
+$e="$root/t10"
+$env:PYTHONUTF8=1
+python D:/w10-f07-p1-a7f705b/review.py
+python -m unittest discover -v -s BE/EduMate/EduMate/src/test/e30
+npm.cmd --prefix FE test -- --maxWorkers=2
+npm.cmd --prefix FE run build
+node "$root/contracts.cjs"
+git diff --exit-code b1ae7e0 HEAD -- FE
+git diff 5a5c761..HEAD --stat -- BE/EduMate/EduMate/src/main BE/EduMate/EduMate/src/test/e30 FE
+git diff origin/main...HEAD -- '*src/main/*/repository/*'
+$s=git diff --name-only origin/main...HEAD -- '*src/main/*/service/*'
+rg -n -i 'JdbcTemplate|entityManager|JdbcClient|org.hibernate.Session|DataSource|\b(createQuery|createNativeQuery|prepareStatement|@Query)\b|\b(select|insert into|delete from|update [a-z_]+ set)\b' $s
+Push-Location BE/EduMate/EduMate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/gate/gate.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/f07/run.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/portable.ps1" final
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/portable.ps1" f07
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/portable.ps1" recheck
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/portable.ps1" t10
+Pop-Location
+python "$root/history.py"
+python "$root/count.py" "$root/final/build/test-results/test"
+python "$root/count.py" "$root/recheck/build/test-results/test"
+Get-ChildItem "$root/recheck/build/libs" | Get-FileHash
+```
+
+Trong portable.ps1, `$w` là thư mục của từng lượt. Hai gate chạy lệnh đầu, probe chạy lệnh thứ hai, T10 chạy hai lệnh cuối.
+
+```powershell
+$env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
+$gradle=@('--max-workers=2','--project-cache-dir',"$w/cache",'--init-script',"$w/init.gradle",'--console=plain','--no-daemon')
+./gradlew.bat @gradle clean check bootJar --continue
+./gradlew.bat @gradle test --tests '*F07ClosureProbe.live*'
+python src/test/e30/evaluate.py init $env:E30_CAPTURE
+./gradlew.bat @gradle test --tests '*E30*Test' --tests '*WeeklyStrategyRendererTest' --tests '*ReasonFactsReaderTest' --tests '*ReasonFactsWriterTest' --tests '*PlanningWorkerRaceIntegrationTest.exactEditableAuditOriginSurvivesTwoReplansAndApplies' --tests '*PlanningWorkerRaceIntegrationTest*F07NormalConfirmation*' --tests '*ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay' --tests '*W10ReadSideEffectIntegrationTest'
+```
+
+Đối chứng T10 từ backend. Dùng thư mục mới cho lượt capture khác để không ghi đè bằng chứng. `baseline.json` là bản sao report trong repo. `verify.py` dùng lock cũ chỉ để đối chiếu.
+
+```powershell
+$env:E30_CAPTURE="$e/final"
+Get-ChildItem "$e/final" -File | Get-FileHash | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content "$e/before.sha256" -Encoding ascii
+python -X utf8 src/test/e30/evaluate.py evaluate $env:E30_CAPTURE | Set-Content -Encoding utf8 "$e/report.json"
+python "$e/verify.py"
+python src/test/e30/check_history.py $env:E30_CAPTURE --summaries
+python src/test/e30/check_history.py $env:E30_CAPTURE --case-summaries
+python D:/e30t06/controls.py $env:E30_CAPTURE
+Get-ChildItem "$e/final" -File | Get-FileHash | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content "$e/after.sha256" -Encoding ascii
+if(Compare-Object (Get-Content "$e/before.sha256") (Get-Content "$e/after.sha256")){throw 'capture changed'}
+Get-FileHash "$e/final/side-effects.jsonl" | Format-List
+python -c "import sys,json,pathlib; a,b,c,d=[pathlib.Path(f).read_text(encoding='utf-8-sig') for f in sys.argv[1:]];assert json.loads(a)==json.loads(b);assert c==d;print('PASS report, normalized lock')" "$e/report.json" "$e/baseline.json" "$e/final/corpus-lock.json" "../../../document/agent-report/dev-note/W10-explanation/e30/corpus-lock.json"
+```
+
 <a id="f07-negative"></a>
 ### T03–T04 · F07 · Phase 2/3 · 27/12/2026
 
@@ -108,7 +201,7 @@ Hai runner `verify.ps1` và `final.ps1` chạy cùng lệnh Gradle trong `BE/Edu
 - **Đối chiếu DB PASS** · `review.py` đọc XML, `history.tsv` (189 dòng phiên đích) và `runs.tsv` xuất trước khi dừng MySQL. Tính cả lượt kế thừa có 22 GENERATE, 44 REPLAN CHANGED và 10 NO_CHANGE, tất cả SUCCEEDED. Ví dụ MANUAL legacy, owner giả lập 18, B allocation 494 có audit 26, C allocation 497 có audit 27. Từ C raw null → effective 497, các allocation 498 (Archive), 500 và 503 (REPLAN), 507 (thêm tay), 512 (Archive), 516 (sửa phiên khác) đều giữ raw = effective = 497, audit 27, `MANUAL_EDIT` và tổng 2 audit.
 
 <a id="t12-final"></a>
-### T12 · Gate cuối và hồi quy W6–W9 · 27/12/2026
+### T12 · Gate trước Phase 2 và hồi quy W6–W9 · 27/12/2026
 
 Mốc đầu `5a5c761`, mã đã kiểm tại `b94c32b`. Chỉ sửa import, độ dài dòng, hằng lặp và tách nhánh trong 5 file test để gỡ lỗi Checkstyle và PMD. Giữ nguyên oracle, assertion, endpoint, cấu hình chất lượng và mã ứng dụng. Artifact cục bộ tại `D:/w10-closure-5a5c761/`.
 
@@ -160,7 +253,7 @@ Get-ChildItem "$w/build/libs" | Get-FileHash
 **Lượt đầu FAIL.** Cùng lệnh với `$w=$root`, MySQL cổng 52998. Runner kế thừa performance_schema=OFF từ T10 khiến ba test Archive không quan sát được data_lock_waits. Dừng worker sau 5 lượt, 3 lỗi. PMD còn báo độ phức tạp 10 ở editHistory. Đã chuyển nhóm T04 về cùng nhánh lịch sử trước khi biên dịch test cuối. Xem `gate.log`, `build/reports/pmd/test.xml`. Probe hợp đồng đầu cũng FAIL do kỳ vọng client trả nguyên DTO. Đã đối chiếu parseExplanation và sửa kỳ vọng về đúng hai trường client trả sau xác thực, xem `contracts-first.log`. Không đổi API.
 
 <a id="t10-final"></a>
-### T10 · Capture cuối E30 · 27/12/2026
+### T10 · Capture E30 trước Phase 2 · 27/12/2026
 
 **T10 PASS trên corpus đã khóa.** [Kết quả evaluator](e30/report.json) ghi M01–M09 PASS trong cùng một lượt. [Lock](e30/corpus-lock.json) có 42 case và 6 nhóm D6 bổ sung. Không thiếu, loại hay ghép artifact. `coverageGaps` rỗng, không có case chưa đủ mẫu bắt buộc, request hoặc cặp so sánh bị thiếu, kênh chưa đo hay lỗi binding. 219 khóa owner/plan/revision/logical khác nhau gồm 89 quyết định gốc và 130 bản sao. Các lượt lặp, đối chứng âm và tuần trống không làm tăng S.
 
@@ -255,7 +348,7 @@ $env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
 
 ## Lịch sử kiểm chứng
 
-Các trạng thái bên dưới áp dụng cho từng lượt tại thời điểm ghi nhận. Dùng [capture cuối T10](#t10-final) để tra kết quả E30 hiện tại. Giữ riêng kết quả cũ và các lần chạy lỗi để truy vết.
+Các trạng thái bên dưới áp dụng cho từng lượt tại thời điểm ghi nhận. Dùng [Phase 3](#phase3) để tra kết quả E30 hiện tại. Giữ riêng kết quả cũ và các lần chạy lỗi để truy vết.
 
 ### T08 chạy lại luồng chính · 25/12/2026
 
