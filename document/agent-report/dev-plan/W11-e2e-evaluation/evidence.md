@@ -1,0 +1,15 @@
+# Evidence · Mốc đối chiếu trước W11
+
+[Chỉ mục W11](../W11-e2e-evaluation.md)
+
+Kiểm tra tĩnh trên main tại `a6098ee` ngày 27/12/2026. Các liên kết sau dùng để thiết kế phép đo. Khi bắt đầu triển khai phải khóa lại SHA và xác nhận trạng thái từng gate.
+
+| Nguồn | Điều cần xử lý |
+|---|---|
+| [W6.5](../../dev-note/W6.5-initial-evaluation.md) và [ADR](../../dev-note/W6.5-initial-evaluation/minor-adr.md) | Gate B v2 còn NOT VERIFIED. Preflight một fixture và cap Planner của pilot không đại diện cho ma trận W11. Xác nhận lại policy thực tế khi enqueue. |
+| [Corpus provider](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/PlanningProviderCorpusTest.java) | Gọi provider trực tiếp. Cần đọc outcome từng lượt, bổ sung worker, publication và thời gian render. |
+| [Giới hạn theo strategy](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningBudgetLimits.java) và [Multi-Agent](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentPlanningStrategy.java) | Cap model/tool khác nhau. Supervisor có quyền chọn nhánh. Cần chứng minh giới hạn matched và overlap thực, không suy từ tên test. |
+| [W9](../../dev-note/W9-replan/test-plan-report.md) | AC06 chưa quan sát EMPTY_DRAFT qua đường chạy bình thường. Tách ca phòng vệ khỏi E12 zero capacity. Kiểm kê migration và canary bị skip từng lần chạy. |
+| [W10](../../dev-note/W10-explanation.md) và [T11](../../dev-note/W10-explanation/t11/ket-qua.md) | Note ghi READY FOR FINAL REVIEW. Giữ M10 report-only NOT VERIFIED, T11 COMPLETED_WITH_LIMITATIONS, một người nội bộ và một độc lập, bộ B chưa chạy. Giữ nguyên M11. Điểm đánh giá giải thích W10 không đo thời gian hoàn thành USAB-01. |
+
+Theo [roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md), T00 cần lập danh sách bằng chứng Gate A, B v2, C theo commit, dữ liệu, môi trường, owner acceptance và phạm vi thực sự đã đo. Chỉ tái sử dụng khi chứng minh tương đương, nếu có thay đổi liên quan thì chạy lại. Merge không tự xác nhận gate. [Kế hoạch kiểm tra](test-plan-report.md).
