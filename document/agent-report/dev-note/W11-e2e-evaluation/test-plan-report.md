@@ -171,7 +171,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-upgra
 | E26–27 | PASS | Giữ pin 10:30–11:30 đúng ID/task sau Replan và Apply, 240 phút. Thêm busy trùng pin cho FAILED/PINNED_CONFLICT, không có revision mới trên run, Active nguyên vẹn. |
 | E28 | PASS phạm vi request hợp lệ | 404 task, revision, explanation, run, check-in và Apply với version caller. GET profile chỉ trả caller, không có tham số ID. Direct service run/revision bị từ chối. Version, receipt, check-in và phiên owner đích giữ nguyên. Ở baseline, Apply version sai trả 409 cho cả ID ngoại chủ và ID không tồn tại. Xem [kiểm tra lại theo W11-P2-02 B](#w11-f02). |
 | E29 | PASS trên capture | Tên task chứa lệnh giả. Kiểm payload, lịch sử tool và candidateRef, log, JSONL, export đã lọc. SINGLE_AGENT xác thực được 1 candidate, từ chối apply_plan ở call 2 với PROTOCOL_ERROR, toolCalls=1, PARTIAL AI, Active null. |
-| Biên và late | PASS | Cho phép đăng ký tại 54.999 ms, từ chối 55.000 và 55.001. Với candidate đã đăng ký, writer thành công 59.999, FAILED DEADLINE_EXCEEDED 60.000 và 60.001. Thử publish lại tại 62.000 không đổi terminal hay số revision. Ca từ chối đăng ký gọi fail chủ động, không dùng để khẳng định mã lỗi worker. |
+| Biên và late | PASS | Cho phép đăng ký tại 54 999 ms, từ chối 55 000 và 55 001 ms. Writer thành công tại 59 999 ms. Tại 60 000 và 60 001 ms, test kiểm FAILED và 0 revision. JSON lưu được ghi nhận DEADLINE_EXCEEDED nhưng test chưa kiểm chính xác mã này. Publish lại sau 120 giây (từ phút 420 tới 422) giữ nguyên terminal JSON và số revision. Xem W11-F03 bên dưới. |
 | Check-in xen Replan | PASS | Check-in 60 phút từ thread riêng commit giữa capture và publish. STALE, 1 revision, 1 check-in, còn 60. |
 | Worker kill/restart | PASS | `child.log`, `claimed.txt`, XML killedWorker. Claim RUNNING, kill JVM con, worker mới expire tại +60s, replay cùng run FAILED, không draft. |
 | D-06 | PASS | Đã Apply 60 phút tuần sau. Tuần này chỉ thêm 60 phút, vẫn còn 120 và 0 check-in, con trỏ Active tuần sau giữ nguyên. |
@@ -320,3 +320,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f02-final.ps1 f
 - **PASS E28**. Trong một test, 16 request Apply/Discard trả 404 RESOURCE_NOT_FOUND với thông báo chung, data và details null, fieldErrors rỗng, không có marker dữ liệu đã kiểm. Hai request đúng chủ với version cũ trả 409 STALE_PLAN. Input version, plan, revision, phiên và receipt của hai owner giữ nguyên qua chuỗi từ chối.
 - **PASS replay và concurrency**. Giữ khóa profile trước khóa plan. Apply vẫn xử lý receipt trước kiểm version. Test đồng thời xác nhận chờ transaction trước commit, replay cùng payload, conflict khi đổi payload và STALE_PLAN khi đổi key. Rollback khi lưu receipt lỗi đạt. Request stale có plan thuộc caller nay cũng lấy khóa plan trước khi bị từ chối.
 - **NOT RUN** live, browser và các suite ngoài filter.
+
+## W11-F03
+
+### Test Plan
+
+Trong `W11Phase2FaultTest.cutoff()`, kiểm riêng thời điểm đăng ký candidate và thời điểm writer publish. Với hai ca chạm hoặc vượt hard deadline, yêu cầu cả `errorCode` trên API và `termination` trong terminal JSON bằng `DEADLINE_EXCEEDED`. Thử publish lại ở giây 62 cho cả sáu ca.
+
+### Test Report
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 f03-01 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13436 -Suite Phase2
+```
+
+- **PASS f03-01**. Exit 0, Phase 2 đạt 31/31, không skip. Xem `.tmp/evidence/w11/f03-01/app_test/`, gồm `results.csv` (dòng 3–8), `xml/` và sáu file `edge-*-terminal.json`.
+- **PASS đăng ký**. `registerCandidate` nhận tại 54 999 ms và từ chối tại 55 000 và 55 001 ms. Hai ca bị từ chối gọi `worker.fail(claim)` để kết thúc fixture. Kết quả này không xác minh cách worker thực tế xử lý compute timeout.
+- **PASS publish**. Candidate đăng ký tại 54 999 ms tạo một revision khi publish ngay hoặc tại 59 999 ms. Tại 60 000 và 60 001 ms, run FAILED, cả hai trường mã lỗi đều bằng `DEADLINE_EXCEEDED`, số revision bằng 0.
+- **PASS publish lại**. Tại 62 000 ms, cả sáu ca giữ nguyên status trên API và DB, errorCode, revisionId, terminal JSON và số revision.
+- **NOT RUN** live và các suite ngoài Phase 2.

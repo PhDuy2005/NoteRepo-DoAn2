@@ -265,21 +265,31 @@ class W11Phase2FaultTest extends W11Phase2Harness {
         if (accepted) {
             worker.publish(claim, capture, proposal);
         } else {
+            // Explicit cleanup after registration rejection bypasses the worker lifecycle.
             worker.fail(claim);
         }
-        if (accepted && millis < 60000) {
+        boolean published = accepted && millis < 60000;
+        if (published) {
             var stored = draft(name, run, input, 60);
             assertThat(stored).usingRecursiveFieldByFieldElementComparatorIgnoringFields("id")
                     .containsExactlyElementsOf(proposed);
         } else {
-            read(run, "FAILED");
             assertThat(count(REVISIONS)).isZero();
         }
+        String status = published ? "SUCCEEDED" : "FAILED";
+        var before = read(run, status);
         String terminal = jdbc.queryForObject(TERMINAL, String.class, run);
-        advance(422);
+        if (millis >= 60000) {
+            assertThat(before.path("errorCode").asString()).isEqualTo("DEADLINE_EXCEEDED");
+            assertThat(JSON.readTree(terminal).path("termination").asString()).isEqualTo("DEADLINE_EXCEEDED");
+        }
+        when(clock.instant()).thenReturn(at(420).plusSeconds(62));
         worker.publish(claim, capture, proposal);
+        var after = read(run, status);
+        assertThat(after.path("errorCode")).isEqualTo(before.path("errorCode"));
+        assertThat(after.path(REVISION_ID)).isEqualTo(before.path(REVISION_ID));
         assertThat(jdbc.queryForObject(TERMINAL, String.class, run)).isNotNull().isEqualTo(terminal);
-        assertThat(count(REVISIONS)).isEqualTo(accepted && millis < 60000 ? 1 : 0);
+        assertThat(count(REVISIONS)).isEqualTo(published ? 1 : 0);
         save(name + "-terminal.json", List.of(run, registration, millis, accepted, JSON.readTree(terminal)));
     }
 }
