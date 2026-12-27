@@ -133,6 +133,7 @@ class PlanningWorkerRaceIntegrationTest {
     @Autowired com.uit.se.doan2.edumate.planning.service.ArchivePreparationService archives;
     @Autowired com.uit.se.doan2.edumate.course.service.CourseService courseService;
     @MockitoBean Clock clock;
+    private volatile Instant currentInstant;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -165,17 +166,19 @@ class PlanningWorkerRaceIntegrationTest {
     }
 
     @BeforeEach
-    void isolateWorkerQueue() {
+    void resetWorkerFixture() {
         // The datasource initializer only allows an isolated local test schema.
         // Each test owns its queue state; earlier cases may intentionally leave runs pending.
         jdbc.update("update planning_run set status='STALE',error_code='TEST_FIXTURE_RESET',"
                 + "claim_token=null,lease_until=null where status in ('QUEUED','RUNNING')");
+
+        // Progress writes can read the clock even while the strategy is blocked.
+        currentInstant = NOW;
+        when(clock.instant()).thenAnswer(call -> currentInstant);
+        when(clock.withZone(any())).thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     long owner() {
-        when(clock.instant()).thenReturn(NOW);
-        when(clock.withZone(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(Clock.fixed(NOW, ZoneOffset.UTC));
         var stamp = Timestamp.from(NOW);
         jdbc.update("insert into app_user(username,password_hash,enabled,token_version,created_at,updated_at)"
                 + " values(?,?,true,0,?,?)", "race-" + UUID.randomUUID(), "test", stamp, stamp);
@@ -305,7 +308,7 @@ class PlanningWorkerRaceIntegrationTest {
             assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
             long secondOwner = owner();
             long queued = service.create(secondOwner, WEEK, "watchdog-queued").runId();
-            when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+            currentInstant = NOW.plusSeconds(60);
             watchdog.schedule(() -> {
                 try {
                     execution.expireDueRuns();
@@ -401,7 +404,7 @@ class PlanningWorkerRaceIntegrationTest {
                     }
                 }
                 assertThat(waiting).isTrue();
-                when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+                currentInstant = NOW.plusSeconds(61);
             } finally {
                 release.countDown();
             }
@@ -432,7 +435,7 @@ class PlanningWorkerRaceIntegrationTest {
         var result = PlanningEngine.generate(captured.inputs().snapshot());
         long secondOwner = owner();
         long queued = service.create(secondOwner, WEEK, "queued-expiry").runId();
-        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        currentInstant = NOW.plusSeconds(60);
         worker.expireDueRuns();
         worker.publish(claim, captured, new PlanningProvider.Result(result.allocations(), RULE_BASED));
         worker.fail(claim, "GENERATION_FAILED", null, null);
@@ -476,7 +479,7 @@ class PlanningWorkerRaceIntegrationTest {
         }
         assertThat(service.get(owner, run).status()).isEqualTo(SUCCEEDED);
         var revision = service.get(owner, run).revisionId();
-        when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+        currentInstant = NOW.plusSeconds(61);
         worker.expireDueRuns();
         worker.fail(winner.get(), "GENERATION_FAILED", null, null);
         assertThat(service.get(owner, run).status()).isEqualTo(SUCCEEDED);
@@ -503,7 +506,7 @@ class PlanningWorkerRaceIntegrationTest {
         assertThat(late.id()).isEqualTo(lateRun);
         var lateCapture = worker.capture(late);
         var lateResult = PlanningEngine.generate(lateCapture.inputs().snapshot());
-        when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+        currentInstant = NOW.plusSeconds(61);
         worker.publish(late, lateCapture, new PlanningProvider.Result(lateResult.allocations(), RULE_BASED));
         assertThat(service.get(owner, lateRun).status()).isEqualTo(FAILED);
         assertThat(jdbc.queryForObject(REVISION_COUNT, Long.class, owner))
@@ -1831,7 +1834,7 @@ class PlanningWorkerRaceIntegrationTest {
         var requested = mock(PlanningStrategy.class);
         when(requested.type()).thenReturn(PlanningStrategyType.WORKFLOW);
         when(requested.fallbackOnFailure()).thenReturn(true);
-        when(clock.instant()).thenReturn(NOW.plusSeconds(55));
+        currentInstant = NOW.plusSeconds(55);
         var poller = new PlanningWorker(worker, provider, clock,
                 java.util.List.of(requested,
                         new com.uit.se.doan2.edumate.planning.provider.DeterministicPlanningStrategy()),
@@ -1867,7 +1870,7 @@ class PlanningWorkerRaceIntegrationTest {
         when(requested.type()).thenReturn(PlanningStrategyType.WORKFLOW);
         when(requested.execute(any(), any())).thenAnswer(invocation -> {
             var candidate = PlanningEngine.generate(invocation.getArgument(0));
-            when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+            currentInstant = NOW.plusSeconds(61);
             return candidate;
         });
         var poller = new PlanningWorker(worker, provider, clock, java.util.List.of(requested),
@@ -1903,7 +1906,7 @@ class PlanningWorkerRaceIntegrationTest {
         long version = jdbc.queryForObject(INPUT_VERSION_QUERY,
                 Long.class, owner);
         long revisionsBefore = jdbc.queryForObject(REVISION_COUNT, Long.class, owner);
-        when(clock.instant()).thenReturn(NOW.plusSeconds(30));
+        currentInstant = NOW.plusSeconds(30);
         var runs = new PlanningRunService(repository, profiles, clock, provider, PlanningStrategyType.WORKFLOW);
         runs.setPlans(plans);
         long run = tx.execute(status -> runs.create(owner, WEEK, "replan-start-race", REPLAN).runId());
@@ -1916,7 +1919,7 @@ class PlanningWorkerRaceIntegrationTest {
             assertThat(candidate.valid()).isTrue();
             assertThat(candidate.allocations()).anyMatch(row ->
                     row.start().toInstant(ZoneOffset.UTC).equals(NOW.plusSeconds(60)));
-            when(clock.instant()).thenReturn(NOW.plusSeconds(61));
+            currentInstant = NOW.plusSeconds(61);
             return candidate;
         });
         var poller = new PlanningWorker(worker, provider, clock, java.util.List.of(requested),
@@ -2050,7 +2053,7 @@ class PlanningWorkerRaceIntegrationTest {
         var current = Clock.fixed(NOW, ZoneOffset.UTC);
         when(clock.withZone(any())).thenReturn(current, current).thenAnswer(call -> {
             if (expires) {
-                when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+                currentInstant = NOW.plusSeconds(60);
                 return current;
             }
             return Clock.fixed(WEEK.plusWeeks(1).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
@@ -2079,11 +2082,11 @@ class PlanningWorkerRaceIntegrationTest {
         jdbc.update("update academic_task set remaining_minutes=20 where owner_id=?", owner);
         jdbc.update(BUMP_INPUT, owner);
         var accepted = futureStart.minusSeconds(30);
-        when(clock.instant()).thenReturn(accepted);
+        currentInstant = accepted;
         long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
         var localClock = Clock.fixed(accepted, ZoneOffset.UTC);
         when(clock.withZone(any())).thenReturn(localClock, localClock).thenAnswer(call -> {
-            when(clock.instant()).thenReturn(futureStart);
+            currentInstant = futureStart;
             return localClock;
         });
         var strategy = mock(PlanningStrategy.class);
@@ -2107,7 +2110,7 @@ class PlanningWorkerRaceIntegrationTest {
                 Timestamp.from(end.toInstant().plusSeconds(44 * 60)), owner);
         jdbc.update(BUMP_INPUT, owner);
         long run = createPreflightRun(owner, PlanningStrategyType.DETERMINISTIC);
-        when(clock.instant()).thenReturn(NOW.plusSeconds(54));
+        currentInstant = NOW.plusSeconds(54);
         var computeClock = mock(Clock.class);
         var samples = new java.util.concurrent.atomic.AtomicInteger();
         when(computeClock.instant()).thenAnswer(call -> {
