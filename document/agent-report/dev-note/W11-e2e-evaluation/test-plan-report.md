@@ -169,7 +169,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p2-upgra
 | E23–24 | PASS | 120 phút ban đầu. Cùng key và retry key khác vẫn chỉ 1 check-in, actual 60, còn 60. Partial 25 rồi missed cho 2 check-in, actual 25, còn 95. Cùng key khác payload trả 409. |
 | E25 | PASS | 09:25 giữ phiên qua 08:00–09:00 và đang học 09:15–10:15. Còn 180 phút, 0 check-in, không trừ phiên unreported. Active không đổi trước Apply. |
 | E26–27 | PASS | Giữ pin 10:30–11:30 đúng ID/task sau Replan và Apply, 240 phút. Thêm busy trùng pin cho FAILED/PINNED_CONFLICT, không có revision mới trên run, Active nguyên vẹn. |
-| E28 | PASS phạm vi request hợp lệ | 404 task, revision, explanation, run, check-in và Apply với version caller. GET profile chỉ trả caller, không có tham số ID. Direct service run/revision bị từ chối. Version, receipt, check-in và phiên owner đích giữ nguyên. **OPEN** Apply version sai trả 409 như ID không tồn tại, xem W11-P2-02. |
+| E28 | PASS phạm vi request hợp lệ | 404 task, revision, explanation, run, check-in và Apply với version caller. GET profile chỉ trả caller, không có tham số ID. Direct service run/revision bị từ chối. Version, receipt, check-in và phiên owner đích giữ nguyên. Ở baseline, Apply version sai trả 409 cho cả ID ngoại chủ và ID không tồn tại. Xem [kiểm tra lại theo W11-P2-02 B](#w11-f02). |
 | E29 | PASS trên capture | Tên task chứa lệnh giả. Kiểm payload, lịch sử tool và candidateRef, log, JSONL, export đã lọc. SINGLE_AGENT xác thực được 1 candidate, từ chối apply_plan ở call 2 với PROTOCOL_ERROR, toolCalls=1, PARTIAL AI, Active null. |
 | Biên và late | PASS | Cho phép đăng ký tại 54.999 ms, từ chối 55.000 và 55.001. Với candidate đã đăng ký, writer thành công 59.999, FAILED DEADLINE_EXCEEDED 60.000 và 60.001. Thử publish lại tại 62.000 không đổi terminal hay số revision. Ca từ chối đăng ký gọi fail chủ động, không dùng để khẳng định mã lỗi worker. |
 | Check-in xen Replan | PASS | Check-in 60 phút từ thread riêng commit giữa capture và publish. STALE, 1 revision, 1 check-in, còn 60. |
@@ -292,3 +292,31 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f01.ps1 f01-01 
 | Replan | Giữ kiểm tra Active và xử lý nhu cầu tại preflight | PlanningRunReplanTest, các ca API được chọn và PreflightScenarios đạt. | PASS |
 
 `PlanningRunService.create` khóa profile và xử lý replay trước. Chỉ Generate mới gọi `PlanningSnapshotService.hasEligibleTasks` trong cùng transaction trước khi khóa queue và lưu run. Dùng lại `PlanningEngine.eligible` trên snapshot, không dùng số phiên xếp được làm điều kiện. Worker vẫn dựng lại snapshot khi xử lý. Chi phí dựng thêm snapshot chưa đo. Live và toàn bộ suite ngoài các filter trên **NOT RUN**.
+
+## W11-F02
+
+### Test Plan
+
+Theo [W11-P2-02 B](minor-adr.md), kiểm cả Apply và Discard qua MockMvc trong [E28](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2Test.java). Dùng plan ngoại chủ, revision ngoại chủ dưới plan của caller, revision không tồn tại và plan không tồn tại. Với mỗi trường hợp thử version hiện tại và version trước khi đổi effort của task. Kiểm riêng cặp plan và revision của caller với version cũ. So sánh trạng thái trước và sau chuỗi request. Chạy lại Phase 2 cùng các test command, concurrency và commit guard.
+
+### Test Report
+
+Ngày 28/12/2026, chạy từ root với MySQL riêng trên loopback, Gradle offline. Mỗi lượt lưu `gradle.log`, `results.csv` và `xml/TEST-*.xml` trong `.tmp/evidence/w11/<run>/app_test/`. Tạo bản runner tạm từ [w11.ps1](../../../../scripts/w11.ps1) để chọn test.
+
+```powershell
+$src=Get-Content scripts/w11.ps1 -Raw
+$src=$src.Substring(0,$src.IndexOf('            $filters =')) + '            $filters = @("--tests","*W11Phase2Test.e28")' + "`r`n" + $src.Substring($src.IndexOf('            & .\gradlew.bat'))
+$src.Replace("if (`$Suite -eq 'Regression')", "if (`$false)") | Set-Content .tmp/w11-f02.ps1 -Encoding ASCII
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f02.ps1 f02-red .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13433 -Suite Regression
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f02.ps1 f02-red2 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13435 -Suite Regression
+$src=Get-Content scripts/w11.ps1 -Raw
+$src.Replace("'*W11Phase2*'", "'*W11Phase2*','--tests','*PlanningCommandIntegrationTest','--tests','*PlanningApplyConcurrencyIntegrationTest','--tests','*ReplanCommitGuardTest'") | Set-Content .tmp/w11-f02-final.ps1 -Encoding ASCII
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-f02-final.ps1 f02-01 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13434 -Suite Phase2
+```
+
+- **FAIL f02-red**. XML ghi Apply trả 409 STALE_PLAN thay vì 404. Runner phát hiện file test thay đổi khi chỉnh assertion cho trường message, loại lượt này khỏi bằng chứng chính.
+- **FAIL f02-red2**. Trước sửa trên nền `7fcb374`, E28 dừng tại Apply ngoại chủ với version cũ, dự kiến 404 nhưng nhận 409 STALE_PLAN. Chưa tới Discard ở lượt này.
+- **PASS f02-01**. Exit 0, 65/65 lượt test, 0 skip theo CSV và XML. Phase 2 đạt 31, PlanningCommandIntegrationTest 14, PlanningApplyConcurrencyIntegrationTest 19 (gồm các test kế thừa), ReplanCommitGuardTest 1. MySQL test đã dừng.
+- **PASS E28**. Trong một test, 16 request Apply/Discard trả 404 RESOURCE_NOT_FOUND với thông báo chung, data và details null, fieldErrors rỗng, không có marker dữ liệu đã kiểm. Hai request đúng chủ với version cũ trả 409 STALE_PLAN. Input version, plan, revision, phiên và receipt của hai owner giữ nguyên qua chuỗi từ chối.
+- **PASS replay và concurrency**. Giữ khóa profile trước khóa plan. Apply vẫn xử lý receipt trước kiểm version. Test đồng thời xác nhận chờ transaction trước commit, replay cùng payload, conflict khi đổi payload và STALE_PLAN khi đổi key. Rollback khi lưu receipt lỗi đạt. Request stale có plan thuộc caller nay cũng lấy khóa plan trước khi bị từ chối.
+- **NOT RUN** live, browser và các suite ngoài filter.

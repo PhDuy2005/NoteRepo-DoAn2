@@ -88,9 +88,6 @@ public class PlanningCommandService {
             return replay;
         }
         long version = parse(match);
-        if (profile.getInputVersion() != version) {
-            throw conflict(STALE_PLAN);
-        }
         var plan =
                 plans.findByOwnerIdAndIdForUpdate(owner, planId)
                         .orElseThrow(PlanningCommandService::missing);
@@ -98,6 +95,9 @@ public class PlanningCommandService {
                 revisions
                         .findByOwnerIdAndPlanIdAndId(owner, planId, revisionId)
                         .orElseThrow(PlanningCommandService::missing);
+        if (profile.getInputVersion() != version) {
+            throw conflict(STALE_PLAN);
+        }
         validateDraft(plan, rev, revisionId, version);
         var live = snapshots.assemble(owner, plan.getWeekStart());
         validateLive(live, plan, version);
@@ -202,9 +202,6 @@ public class PlanningCommandService {
         var profile =
                 profiles.findByOwnerForUpdate(owner).orElseThrow(PlanningCommandService::missing);
         long version = parse(match);
-        if (profile.getInputVersion() != version) {
-            throw conflict(STALE_PLAN);
-        }
         var plan =
                 plans.findByOwnerIdAndIdForUpdate(owner, planId)
                         .orElseThrow(PlanningCommandService::missing);
@@ -212,6 +209,9 @@ public class PlanningCommandService {
                 revisions
                         .findByOwnerIdAndPlanIdAndId(owner, planId, revisionId)
                         .orElseThrow(PlanningCommandService::missing);
+        if (profile.getInputVersion() != version) {
+            throw conflict(STALE_PLAN);
+        }
         if (!"DRAFT".equals(rev.getState())
                 || !java.util.Objects.equals(plan.getDraftRevisionId(), revisionId)) {
             throw conflict("DRAFT_NOT_CURRENT");

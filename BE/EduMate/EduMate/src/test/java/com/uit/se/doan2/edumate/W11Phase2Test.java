@@ -298,12 +298,6 @@ class W11Phase2Test extends W11Phase2Harness {
             var error = http(other, get(uri), 404);
             assertThat(error.toString()).doesNotContain("linh-E28", "Essay", "taskId", "ownerId", REVISION_ID);
         }
-        String match = "\"input-" + profiles.get(other).inputVersion() + "\"";
-        http(other, command(path(revision) + APPLY, "foreign", match, ""), 404);
-        for (long target : List.of(revision, Long.MAX_VALUE)) {
-            var stale = http(other, command(path(target) + APPLY, "foreign", before, ""), 409);
-            assertThat(stale.path("error").path("code").asString()).isEqualTo("STALE_PLAN");
-        }
         check(other, original.getFirst(), "foreign", DONE, 404);
         assertThat(http(other, get("/api/v1/profile"), 200).path("fullName").asString()).isEqualTo("minh-E28");
         assertThatThrownBy(() -> tasks.get(other, task)).isInstanceOf(AppException.class)
@@ -319,5 +313,45 @@ class W11Phase2Test extends W11Phase2Harness {
                 Integer.class, other)).isZero();
         assertThat(rows(active())).isEqualTo(original);
         remaining(60);
+        verifyRejectedCommands(path(revision), user, revision);
+    }
+
+    private void verifyRejectedCommands(String foreignPath, long foreignOwner, long foreignRevision) throws Exception {
+        setup("E28-caller", 60);
+        var draftRows = draft("E28-caller", generate(GENERATE, "caller"), input, 60);
+        String stale = version();
+        tasks.patch(user, task, stale, "effort", Map.of("estimatedMinutes", 90));
+        String current = version();
+        assertThat(current).isNotEqualTo(stale);
+        var foreignVersion = profiles.get(foreignOwner).inputVersion();
+        var before = commandState(foreignOwner);
+        for (String action : List.of(APPLY, "/discard")) {
+            for (String match : List.of(current, stale)) {
+                for (String uri : List.of(foreignPath, path(foreignRevision), path(Long.MAX_VALUE),
+                        "/api/v1/plans/" + Long.MAX_VALUE + "/revisions/" + revision)) {
+                    var body = http(user, command(uri + action, "foreign", match, ""), 404);
+                    var error = body.path("error");
+                    assertThat(error.path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
+                    assertThat(body.path("message").asString()).isEqualTo("Resource not found");
+                    assertThat(body.path("data").isNull()).isTrue();
+                    assertThat(error.path("details").isNull()).isTrue();
+                    assertThat(error.path("fieldErrors").size()).isZero();
+                    assertThat(body.toString()).doesNotContain("linh-E28", "Essay", "taskId", "ownerId",
+                            "planId", REVISION_ID, "inputVersion");
+                }
+            }
+            var body = http(user, command(path(revision) + action, "stale", stale, ""), 409);
+            assertThat(body.path("error").path("code").asString()).isEqualTo("STALE_PLAN");
+        }
+        assertThat(version()).isEqualTo(current);
+        assertThat(profiles.get(foreignOwner).inputVersion()).isEqualTo(foreignVersion);
+        assertThat(commandState(foreignOwner)).isEqualTo(before);
+        assertThat(rows(revision)).isEqualTo(draftRows);
+    }
+
+    private List<?> commandState(long foreignOwner) {
+        return List.of("weekly_study_plan", REVISIONS, "plan_session", "command_receipt").stream()
+                .map(table -> jdbc.queryForList("select * from " + table + " where owner_id in (?,?) order by id",
+                        user, foreignOwner)).toList();
     }
 }

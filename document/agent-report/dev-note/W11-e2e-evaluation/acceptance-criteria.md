@@ -20,7 +20,7 @@
 | AC01 | PASS tái tạo Phase 1 trên hai schema, 35 cặp SHA. Chưa kiểm replay mọi workload. |
 | AC02 | T02–03 không phát hiện draft sai trong 29 lần đối chiếu. E11 **FAIL** cả hai schema. Chưa đủ E30 và mẫu mọi strategy. |
 | AC03 | PASS phần backend Apply, replay, stale, progress, protected và D-06 đã đo. Hành trình trình duyệt NOT RUN. |
-| AC04 | PASS các đường owner và marker privacy trong report. [W11-P2-02](minor-adr.md) còn mở về thứ tự 409/404. Chưa xác nhận mọi kênh live hay audit kiến trúc T09. |
+| AC04 | PASS các đường owner và marker privacy trong report. [W11-P2-02](minor-adr.md) đã chốt B. Xem [E28 sau sửa](test-plan-report.md#w11-f02). Chưa xác nhận mọi kênh live hay audit kiến trúc T09. |
 | AC05 | PASS fault offline trong report. Review ACCEPT mô phỏng ở writer. Demo UI và canary NOT RUN. |
 | AC06–08 | NOT RUN ngoài các ca tích hợp liên quan, không xác nhận gate hay so sánh chất lượng. |
 
