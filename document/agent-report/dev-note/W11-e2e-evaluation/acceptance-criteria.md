@@ -39,3 +39,17 @@ Phạm vi E15 của AC05 theo [W11-P2-01 · APPROVED A](minor-adr.md) và [test 
 | WORKFLOW candidate validation | **PASS** | Validator từ chối candidate chồng phiên từ transport; lần repair tạo candidate hợp lệ. |
 | Final publication veto | **PASS** | Writer từ chối candidate chồng phiên được đưa trực tiếp vào publish, run `STALE` với `PLAN_INVALID` và 0 revision. |
 | Integrated Review ACCEPT → invalid candidate → validator veto | **PARTIALLY VERIFIED** | Đã kiểm các điểm veto riêng. Bước Review ACCEPT thực tế trong cùng luồng là **NOT RUN**. Owner chấp nhận giới hạn này để đóng W11-F04. |
+
+## Phase 2 · Final verification sau F01–F04
+
+Kết luận cho source `597fd22` trong [lượt xác minh cuối](test-plan-report.md#phase-2--final-verification-sau-f01f04). Các bảng trước ghi kết quả tại thời điểm chạy.
+
+| AC | Kết quả hiện tại |
+|---|---|
+| AC01 | **PASS** phần T00–T01 offline. Hai schema sạch có 35 cặp hash dữ liệu khóa và 11 draft khớp byte. 334 hash nguồn khớp qua ba suite. Replay các workload khác chưa được xác minh. |
+| AC02 | **PASS** E11 và E12 trên cả hai schema. E11 trả 422 và 0 run. E12 vẫn tạo draft rỗng với hai cảnh báo. Oracle 18/18 mỗi lần Phase1 và trong Regression. Phase2 có 30 lần đối chiếu candidate/draft hợp lệ. E30 mới và mẫu đủ theo từng strategy **NOT RUN**. |
+| AC03 | **PASS** phần backend đã kiểm qua Phase2 gồm Apply/replay, tiến độ, protected Replan và D-06. Hành trình trình duyệt **NOT RUN**. |
+| AC04 | **PASS** E28 theo W11-P2-02 B và quét marker trên các kênh đã capture. Apply/Discard ưu tiên 404 cho ID ngoại chủ hoặc thiếu. ID thuộc caller với version cũ trả 409. Phạm vi rộng hơn của AC04 vẫn **NOT VERIFIED**. |
+| AC05 | **PASS** các fault đã kiểm, gồm hard deadline và publish lại muộn. E15 giữ nguyên giới hạn W11-P2-01 A. Integrated Review ACCEPT → invalid candidate → validator veto **PARTIALLY VERIFIED**. Demo UI và canary **NOT RUN**. |
+| AC06–07 | E3/E4 parity trong script **PASS**. Matched **NOT VERIFIED**. Benchmark, mẫu NFR và live **NOT RUN**. |
+| AC08 | **FAIL** trong phạm vi final verification. Regression có 1 assertion Archive còn theo hành vi cũ. Checkstyle và PMD trên test vẫn FAIL. Ma trận cuối và Gate D vẫn **NOT VERIFIED**. |

@@ -32,3 +32,18 @@ Các SHA ghi rõ mốc tài liệu khi thiếu SHA chạy. Kiểm kê từ note 
 | Integrated Review ACCEPT → invalid candidate → validator veto | **PARTIALLY VERIFIED** | Hai test xác nhận từng điểm veto. Đầu ra Review ACCEPT được mô phỏng bằng candidate lỗi đưa thẳng vào writer. Bước Review ACCEPT thực tế là **NOT RUN**. |
 
 [Quyết định chấp nhận giới hạn](minor-adr.md) · [Test Report](test-plan-report.md#w11-f04)
+
+## Phase 2 · Final verification
+
+[Suite, lệnh và findings](test-plan-report.md#phase-2--final-verification-sau-f01f04). Root cục bộ `.tmp/evidence/w11/`. Prefix run `p2-finalverify-20261228-a`. Source `597fd22d982e80a30dc42aa80ad6ccd15e6f77e9`, policy tree `c387320f24ffa547b131aa7e60a17760af7f1378`.
+
+| Vị trí theo hậu tố run | Bằng chứng đối soát |
+|---|---|
+| `-phase1/{app_test,edumate_test}/` | `results.csv` khớp từng dòng XML JUnit theo suite, tên test và kết quả. 35 cặp dữ liệu khớp SHA-256, kể cả sidecar. 11 draft khớp byte. SHA-256 `manifest.json` là `ed5c1e10aab76b9e274c093d70581f1eb85778674b975a10e439161f2ca381f5`. E3/E4 trong script quan sát overlap lần lượt 0 và 1.588.600 ns. |
+| `-phase2/app_test/` | 30 bộ `*-candidate.json`, `*-draft.json` và `*-oracle-input.json`, gồm bộ `E28-caller` bổ sung từ F02. Candidate và draft cùng run, vector khớp input oracle, 0 rule bị vi phạm trong mẫu. E28 dựa vào assertion trong code và invocation `e28()` ở XML/CSV. |
+| `-phase2/app_test/edge-*-terminal.json` | Sáu artifact deadline khớp thời điểm đăng ký, publish và termination. XML/CSV ghi đủ sáu invocation PASS, bao gồm assertion API và kiểm publish lại. |
+| `-phase2/app_test/E15*` | JSONL có `BREAK_OR_OVERLAP` và `rejected_by_validator`. Export ghi 2 calls, 1 repair, 1 candidate hợp lệ. Veto artifact ghi oracle 007 và `PLAN_INVALID`. Hai test PASS trong XML/CSV, Review ACCEPT thực tế cùng luồng **NOT RUN**. Quét marker ở XML, log, JSONL và export không có match. |
+| `-regression/app_test/` | 34 XML khớp CSV theo từng invocation. XML của `ArchivePreparationIntegrationTest` ghi `Status expected:<409> but was:<404>` và response `RESOURCE_NOT_FOUND`. Oracle 18/18. |
+| `-static/` | `static.log`, `build/reports/{checkstyle,pmd}/{main,test}.xml`, log và exit code của hai lệnh diff. |
+
+Ba file `environment.json` đều khớp sidecar SHA-256 và cùng 334 hash source trên đĩa. `-static/reconcile.ps1` đối chiếu XML/CSV, hash nguồn và artifact. Kết quả lưu ở `-static/reconcile.log`. Manifest `-static/artifact-hashes.sha256` có 439 file, kiểm lại toàn bộ digest **PASS**, SHA-256 `48c6f8d4ec2928a84908bce17183f7d0585258b6a4f9c2cb9a78ed1cfeef3928`. Ba log MySQL trong `.tmp/w11-<run>/server.log` đều ghi `Shutdown complete`. Artifact thô nằm trong thư mục evidence cục bộ.

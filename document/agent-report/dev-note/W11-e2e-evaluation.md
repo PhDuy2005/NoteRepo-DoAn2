@@ -1,8 +1,14 @@
 # W11 · Phase 1–2 · T00–T03 offline
 
+**Final verification sau F01–F04 · FAIL · chờ review.** Trên source `597fd22`, Phase1 đạt 66/66 và 30/30 trên hai schema, Phase2 đạt 31/31, Regression đạt 428/429. Cả ba suite có 0 skip. E11, E12, E28 và sáu ca deadline **PASS**. Regression còn một assertion Archive theo hợp đồng cũ. Checkstyle và PMD đạt trên mã chính, còn lỗi ở mã test. Đề xuất giữ Phase 3 cho đến khi xử lý và xác minh lại các findings. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-2--final-verification-sau-f01f04) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-2--final-verification-sau-f01f04) · [Evidence](W11-e2e-evaluation/evidence.md#phase-2--final-verification)
+
+## Lịch sử Phase 1–2
+
 [Kế hoạch đã duyệt](../dev-plan/W11-e2e-evaluation.md) · **Phase 2 chờ review**. Owner duyệt HEAD Phase 1 `ce97f8a` làm nền cho T02–T03 ngày 28/12/2026. [Kết quả và reproducer](W11-e2e-evaluation/test-plan-report.md#phase-2). E11 FAIL ở baseline Phase 2. [W11-F01 sau quyết định A](W11-e2e-evaluation/test-plan-report.md#w11-f01) đã sửa Generate, E11 và E12 PASS, 120/120 test offline đạt. [W11-F02 theo quyết định B](W11-e2e-evaluation/test-plan-report.md#w11-f02) đã sửa Apply và Discard, E28 PASS trong 65/65 lượt regression offline. Chưa kết luận Gate D. Browser, live và benchmark NOT RUN.
 
 [W11-F04](W11-e2e-evaluation/test-plan-report.md#w11-f04) đã đóng theo **W11-P2-01 · APPROVED A**. WORKFLOW candidate validation và Final publication veto đều **PASS**. Integrated Review ACCEPT → invalid candidate → validator veto **PARTIALLY VERIFIED**.
+
+## Tài liệu
 
 1. [Root Requirements](W11-e2e-evaluation/requirements.md)
 2. [Detail Design](W11-e2e-evaluation/detail-design.md)

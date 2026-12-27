@@ -356,3 +356,59 @@ Theo [W11-P2-01 · APPROVED A](minor-adr.md), đối chiếu riêng hai test off
 | Integrated Review ACCEPT → invalid candidate → validator veto | **PARTIALLY VERIFIED** | Hai phép thử đạt ở các điểm veto riêng. Bước Review ACCEPT thực tế trong cùng luồng là **NOT RUN**. Giới hạn được chấp nhận theo phương án A. |
 
 **NOT RUN** test mới và live cho W11-F04.
+
+## Phase 2 · Final verification sau F01–F04
+
+### Test Plan
+
+Chạy [W11 runner](../../../../scripts/w11.ps1) trên một revision sạch cho Phase1, Phase2 và Regression. Đối soát XML, CSV, số skip, oracle và hash trước khi cập nhật AC. Chạy Checkstyle và PMD trên toàn bộ Java main và test.
+
+### Test Report
+
+Ngày 28/12/2026, source SHA `597fd22d982e80a30dc42aa80ad6ccd15e6f77e9`. JDK 21 UTC, Gradle 9.9.3 offline, MySQL portable 8.4.13 trên loopback. Ba run có cùng 334 hash nguồn và working tree sạch. Phase1 và Phase2 ép DETERMINISTIC ở runner. Regression ép WORKFLOW ở runner. Provider bên ngoài bị tắt.
+
+```powershell
+$run = 'p2-finalverify-20261228-a'
+$bin = '.tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run "$run-phase1" -Bin $bin -Port 13447 -Suite Phase1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run "$run-phase2" -Bin $bin -Port 13448 -Suite Phase2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run "$run-regression" -Bin $bin -Port 13449 -Suite Regression
+
+$env:W11_STATIC = (Resolve-Path ".tmp/evidence/w11/$run-static").Path
+$env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC -XX:TieredStopAtLevel=1'
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --console=plain --continue --init-script "$env:W11_STATIC/static.gradle" checkstyleMain checkstyleTest pmdMain pmdTest
+Pop-Location
+git diff --check
+git diff --cached --check
+git diff --check d905391..597fd22
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:W11_STATIC/reconcile.ps1"
+```
+
+`static.gradle` đặt build directory riêng cho lượt chạy qua `W11_STATIC`. Khi chạy lại, dùng run ID mới. [Đường dẫn artifact và SHA-256](evidence.md#phase-2--final-verification).
+
+| Suite / kiểm tra | Kết quả | PASS | FAIL | Skipped | Căn cứ |
+|---|---|---:|---:|---:|---|
+| Phase1 · `app_test` | **PASS**, exit 0 | 66 | 0 | 0 | 6 XML. E01–12 và oracle 18/18. |
+| Phase1 · `edumate_test` | **PASS**, exit 0 | 30 | 0 | 0 | 2 XML. E01–12 và oracle 18/18. |
+| Phase2 | **PASS**, exit 0 | 31 | 0 | 0 | 16 fault, 15 vòng đời và tích hợp. 30 bộ candidate/draft/oracle input. |
+| Regression | **FAIL**, exit 1 | 428 | 1 | 0 | 34 XML. Oracle 18/18. Số lượt gồm cả test thừa kế. |
+| Checkstyle | **FAIL** | — | — | — | `checkstyleMain` PASS. `checkstyleTest` FAIL với 10 lỗi. |
+| PMD | **FAIL** | — | — | — | `pmdMain` PASS. `pmdTest` FAIL với 2 vi phạm. Gradle static exit 1. |
+| `git diff --check` và `git diff --cached --check` | **PASS**, exit 0 | — | — | — | Tree sạch lúc chạy, staged diff của báo cáo và diff F01–F04 `d905391..597fd22` đều đạt. |
+
+| Ca bắt buộc | Kết quả đối chiếu |
+|---|---|
+| E11 / F01 | **PASS** trên cả hai schema. JSON ghi HTTP 422, 0 run. Assertion MockMvc kiểm mã `NO_ELIGIBLE_TASKS`. Worker không được gọi trong ca này. |
+| E12 / F01 | **PASS** trên cả hai schema. HTTP 202, 1 run, draft rỗng hợp lệ, 0/60 phút xếp được, cảnh báo `NO_CAPACITY` và `UNSCHEDULED_DEMAND`. |
+| E28 / F02 | **PASS** theo [W11-P2-02 B](minor-adr.md). Cả 16 request Apply/Discard với ID ngoại chủ hoặc không tồn tại trả 404 `RESOURCE_NOT_FOUND` cho version hiện tại và version cũ. Hai request đúng chủ với version cũ trả 409 `STALE_PLAN`. Assertion kiểm response chung và trạng thái hai owner không đổi. |
+| Deadline / F03 | **PASS** đủ sáu invocation. Chấp nhận đăng ký ở 54 999 ms, từ chối ở 55 000 và 55 001 ms. Writer tạo revision khi publish trước 60 000 ms. Tại 60 000 và 60 001 ms, API `errorCode` và terminal `termination` đều là `DEADLINE_EXCEEDED`, 0 revision. Publish lại tại 62 000 ms giữ nguyên trạng thái, mã lỗi, revision và terminal. Hai ca từ chối đăng ký dùng `worker.fail` để kết thúc fixture. |
+| E15 / F04 | WORKFLOW candidate validation **PASS**, final publication veto **PASS**. Chuỗi Integrated Review ACCEPT → invalid candidate → validator veto **PARTIALLY VERIFIED**. Review ACCEPT tích hợp **NOT RUN**, theo [W11-P2-01 A](minor-adr.md). |
+
+**Findings mở.**
+
+- `checkstyleTest` · `LineLength` tại `PlanningWorkerRaceIntegrationTest.java`, dòng 1263, 1304, 1348, 1387, 1481, 1587, 1839, 1874, 1918 và 1968. Mười dòng gọi constructor được sửa ở F01.
+- `pmdTest` · `CyclomaticComplexity` tại `PlanningWorkerRaceIntegrationTest.java:56`, tổng 80, cao nhất 8. `AvoidDuplicateLiterals` tại `W11Phase2Test.java:71`, literal `estimatedMinutes` xuất hiện 5 lần, gồm lần dùng thêm ở F02.
+- **Regression** · [`ArchivePreparationIntegrationTest.httpArchiveWorkflowRequiresAuthenticationAndUsesWireContract`](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/ArchivePreparationIntegrationTest.java#L726) vẫn kỳ vọng 409 `STALE_PLAN` khi Apply vào `/api/v1/plans/1/revisions/1/apply` sau khi mới tạo profile. XML ghi 404 `RESOURCE_NOT_FOUND`, đúng ADR B khi caller không sở hữu cặp plan/revision. Assertion cũ dừng invocation trước phần kiểm tra course archive qua HTTP. Cần cập nhật kỳ vọng và chạy lại test đó cùng Regression.
+
+**Đề xuất Phase 3.** **Chưa đề nghị bắt đầu**. Xử lý assertion Archive và các lỗi kiểm tra tĩnh, sau đó xác minh lại trên một revision. Gate D vẫn **NOT VERIFIED**. Browser, E30 mới, live/canary, benchmark, đo NFR, Upgrade và full Gradle check **NOT RUN** trong lượt này. Dừng để review.
