@@ -10,14 +10,14 @@ Theo [chiến lược đánh giá](../../../approved-application-docs/system-des
 
 | ID | Thực hiện | Quan sát |
 |---|---|---|
-| T00 | Kiểm kê Gate A–C, test bị skip và các quyết định [ADR](minor-adr.md). Khóa manifest, dry-run offline, dựng lại hai lần. | Hash trùng, oracle chạy độc lập, đối soát đủ số ô. Chưa chốt live thì giữ provider giả. |
+| T00 | Kiểm kê Gate A–C, test bị skip và các quyết định [ADR](minor-adr.md). Khóa manifest, kiểm parity E3 theo [thiết kế](detail-design.md), dry-run offline, dựng lại hai lần. | Hash trùng, oracle chạy độc lập, đối soát đủ số ô. Chưa đạt parity thì chưa chạy T07. Trước live chốt model, cap tài nguyên và trần chi phí. |
 | T01 | E01–E10 kiểm chia phiên, hợp lịch bận, chạm biên, deadline, cap, gap, priority và residual. E11 không có task, E12 không còn capacity. | Phân biệt 422 không tạo run với draft rỗng có cảnh báo. Đối chiếu BR-PLAN-001–008 bằng timeline từng phút và liệt kê lịch nhỏ. Thử hai phía mốc 30/180 phút, gap 15 phút và deadline. |
 | T02 | E13–E16 timeout, 429, JSON/ID sai, review sai, cạn repair. E17–E20 Generate khi đã Active, sửa input giữa run, Apply cũ và Apply đồng thời. | Kiểm từng nhánh PARTIAL có candidate đã kiểm, fallback đã validate, safe failure và stale. Chỉ một Active. Chạy thêm queue chậm, retry, lỗi Critic, cancel, kết quả ở hai phía mốc 55/60s, terminal bất biến. |
 | T03 | E21–E22 manual override, xác nhận sai/cũ và CRUD. E23–E25 duplicate, partial 25 phút, missed, unreported, ongoing. E26–E27 pin bình thường và xung đột. E28–E29 hai owner và prompt giả trong tên task. | Đối chiếu BR-USER-001–005, BR-PROGRESS-001–004. Audit gắn fingerprint và revision, manual không trừ effort. Cấm ghi đè AI. Kiểm 404 và không đổi DB, kiểm payload, tools, context, candidate, log, trace và export. Tool lạ bị từ chối. |
 | T04 | Trình duyệt với backend và MySQL thật. Tạo hồ sơ, lịch lớp và việc làm, môn, task → Generate → xem draft, cảnh báo, lý do → Apply → chỉnh và pin → check-in → Replan → xem diff → Apply → reload. | Chụp UI, API và trạng thái persisted trước/sau. E30 đọc lý do cũ và mới sau sửa tay hoặc đổi sở thích, so từng claim với facts đúng revision. Thêm nhánh pin xung đột và bỏ draft, Active giữ nguyên. |
 | T05 | Đo theo bảng NFR bên dưới, tách tải lạnh, warm-up và mẫu chính. | Ghi thiết bị, browser, mạng, cấu hình, cỡ mẫu thực và từng lần lỗi. Không dùng thời gian automation làm thời gian sinh viên. |
-| T06 | Offline trước, sau opt-in chạy canary riêng OpenAI-compatible và Ollama cho tool round trip, malformed arguments, concurrency, timeout/cancel. | Kiểm từng capability qua request/response đã lọc. Skip hoặc chưa quan sát được là NOT VERIFIED. Lỗi quan sát được ghi FAIL. Chỉ dùng nhóm đủ năng lực cho T07 live. |
-| T07 | Chạy ma trận [E0–E4](detail-design.md) offline rồi live theo block được duyệt. Reconcile log với dữ liệu lưu và tính lại metric từ file thô đã lọc. | Phân tách budget, provider, fixture và outcome. Báo cặp thiếu, lần thất bại, overlap, quota, chi phí và hạn chế suy luận. |
+| T06 | Offline trước, sau opt-in chạy canary riêng OpenAI-compatible và Ollama cho tool round trip, malformed arguments, concurrency, timeout/cancel. | Kiểm từng capability qua request/response đã lọc. Skip hoặc chưa quan sát được là NOT VERIFIED. Lỗi quan sát được ghi FAIL. Chạy đủ T07 live cho một nhóm đạt capability trước, giữ báo cáo riêng cho cả hai họ. |
+| T07 | Chạy [ma trận E0–E4](detail-design.md) offline rồi live khi được phép. Khóa 3 lượt mỗi ô, gồm 30 click C12 normal trên browser thật mỗi nhóm. | Đối soát timeline, publication, trần chung model calls, tổng token và deadline của matched, tách riêng product. Tính lại metric từ artifact đã lọc. Báo cặp thiếu, lỗi, overlap, quota, chi phí và giới hạn. |
 | T08 | Demo local giữ FE/BE/DB chạy, ngắt provider bằng cấu hình test trước khi có candidate, Generate với fixture đủ slot. | UI thông báo nguồn dự phòng, oracle xác nhận draft W5, Active chỉ đổi sau Apply, reload giữ kết quả. Thử thêm fallback không hợp lệ phải dừng an toàn. Khôi phục cấu hình sau demo. |
 | T09 | Chạy tích hợp bổ sung và hồi quy trên SHA cuối. Đối chiếu [AC01–08](acceptance-criteria.md), lập ma trận bằng chứng và khuyến nghị về WORKFLOW. | Ghi gate riêng, lý do từng thiếu sót, ảnh hưởng sửa lỗi đến kết quả cũ. Không tự đổi cấu hình mặc định. |
 
@@ -29,14 +29,33 @@ Theo [chiến lược đánh giá](../../../approved-application-docs/system-des
 |---|---|---|
 | USAB-01 | Giữ mục tiêu dưới 5 phút từ khi sinh viên có sẵn đầu vào yêu cầu lập lịch đến khi Apply được xác nhận. Theo [quyết định của owner](minor-adr.md), W11 không tổ chức đo với sinh viên. Nếu thiếu bằng chứng trực tiếp, ghi NOT VERIFIED. | T04–05 |
 | USAB-02 | Quan sát weekly time-grid phân biệt màu lớp, việc làm, session, trạng thái xử lý và kết quả. | T04–05 |
-| PERF-01 | Tối đa 10 môn/25 task, Generate đến draft render mục tiêu 60s. Đo thêm acceptedAt đến kết thúc, gồm queue, SSE/polling và mốc 55/60s theo từng lớp. | T02/05/07 |
+| PERF-01 | [C12 normal](detail-design.md) Generate 10 môn/25 task. Đo click→render đúng run/revision và acceptedAt→terminal riêng, kiểm queue, SSE/polling và giới hạn 55/60s. Áp dụng [AC07](acceptance-criteria.md) cho mọi lượt bắt buộc. | T02/05/07 |
 | PERF-02 | Từng click check-in hoàn thành hoặc cập nhật tiến độ đến xác nhận hiển thị dưới 500ms, không dừng ở optimistic update. | T04–05 |
 | REL-01 | Đóng/mở lại, reload, race và restart giữ đúng plan, progress, không nhân đôi. | T02–04/09 |
 | AI-01 | 100% draft đúng hard rules, 0 publish sai, ngoại lệ manual có audit. | T01–03/07 |
 | AI-02 | Lỗi provider, rescue, fallback hoặc fail an toàn, deadline và late result đúng chính sách. | T02/06/08 |
-| EXPL-01 | Tiếng Việt 20–60 từ, 1–2 câu theo oracle, 100% claim có căn cứ. Đánh giá độ dễ hiểu riêng, không điền điểm thiếu. | T04/09 |
+| EXPL-01 | Áp dụng rubric bên dưới cho lời giải thích phân bổ E30 theo revision, tách khỏi tóm tắt tuần và thông báo thiếu dữ kiện. | T04/09 |
 | PRIV-01 | Đối chiếu dữ liệu tối thiểu và redaction trên từng kênh T03 cả khi có lỗi. | T03/06/07 |
 | MAINT-01 | Kiểm dependency và review thay strategy/provider, tách orchestration, query chỉ ở repository interface theo [AGENTS](../../../../AGENTS.md). | T09 |
+
+### T05/T07 · Kiểm tra phép đo trước khi tổng hợp
+
+- Theo [M4 v1](../W6.5-initial-evaluation/metrics-specification.md), mẫu 10, 20, 30, 40 ms phải cho p50 = 25 ms, p95 = 38,5 ms và max = 40 ms. Kiểm thêm mẫu rỗng, một phần tử và giá trị lặp. Chỉ làm tròn khi hiển thị.
+- Kiểm [kế toán C12](detail-design.md) bằng dữ liệu tổng hợp riêng. Với 6 click gồm 2 đúng hạn (một FALLBACK đúng 60s), 1 trễ, 1 sai revision, 1 reject và 1 mất capture, kỳ vọng 3/6 draft hợp lệ, 2/6 đúng hạn và FAIL. Thêm lượt chưa bấm phải tăng shortfall, giữ mẫu số 6. Kiểm riêng terminal không draft, timeout rồi render trễ và lỗi trước admission. Nếu chỉ thiếu timestamp và các lượt khác đều đạt thì NOT VERIFIED.
+
+### T04/T09 · Rubric NFR-EXPL-01
+
+Khóa danh sách mẫu trước khi đánh giá. Với từng lời giải thích, lưu ID, revision, văn bản đã lọc, phiên bản template, facts, kết quả từng tiêu chí và đường dẫn bằng chứng. Kiểm tiếng Việt 20–60 từ, 1–2 câu và đối chiếu [oracle W10](../W10-explanation/test-plan-report.md).
+
+| Tiêu chí | Bằng chứng cần đối chiếu cho từng mẫu |
+|---|---|
+| Tiếng Việt tự nhiên | Câu hoàn chỉnh, dùng từ và trật tự câu tự nhiên, không lộ mã hoặc ghép cụm gượng ép. Đối chiếu nguyên văn và nhận xét về cách diễn đạt. |
+| Dễ hiểu | Người đọc diễn giải đúng lý do xếp phiên, không nhầm mốc thời gian hoặc đối tượng. Đối chiếu lời diễn giải với lý do thực, ghi nhận cả hiểu sai. |
+| Có ý nghĩa | Nêu được căn cứ cụ thể giải thích lựa chọn, tránh lặp lại tên phiên hoặc giờ học mà không giải thích. Đối chiếu nội dung và phản hồi hữu ích nếu có. |
+| Đúng trọng tâm | Lý do gắn với thời gian, deadline hoặc ưu tiên thực sự liên quan đến phiên, không thêm lý do ngoài phạm vi hay buộc nêu yếu tố không có bằng chứng. |
+| Factual grounding | Tách mọi mệnh đề, kể cả số liệu, so sánh và quan hệ nhân quả. Đối chiếu snapshot, allocation và facts đúng revision với oracle độc lập M01/M06. Chỉ ghi có căn cứ khi truy được nguồn cho từng mệnh đề. |
+
+Chỉ tái dùng [E30 W10](../../dev-note/W10-explanation.md) và [T11](../../dev-note/W10-explanation/t11/ket-qua.md) khi ánh xạ được mẫu, nguyên văn, template, facts và revision tương đương. Ghi rõ phạm vi tương đương theo từng tiêu chí. Không tuyển thêm người, không chấm lại M11, không điền điểm thiếu hay suy từ điểm hữu ích sang độ tự nhiên. Giữ M10 report-only NOT VERIFIED và T11 COMPLETED_WITH_LIMITATIONS (một nội bộ, một độc lập, bộ B chưa chạy). Báo riêng số mẫu có bằng chứng, thiếu và mâu thuẫn theo tiêu chí và nhóm người đọc. Áp dụng [AC07](acceptance-criteria.md) kể cả khi không có mẫu tương đương.
 
 ### Lệnh hồi quy dự kiến
 
