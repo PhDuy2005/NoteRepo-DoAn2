@@ -35,6 +35,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run f04
 
 Bằng chứng cục bộ dưới `.tmp/evidence/w11/` gồm `f04-d90daf6-before/gradle.log`, `f04-d90daf6-verified/{gradle.log,checkstyle*.xml,pmd*.xml,xml/}` và `f04-d90daf6-campaign/app_test/{gradle.log,results.csv,xml/,*-campaign.json}`.
 
+Sau khi ngắt dòng trong hai fixture, `checkstyleMain`, `checkstyleTest`, `pmdMain` và `pmdTest` đều **PASS**, 0 vi phạm. Regression và live **NOT RUN** trong lượt kiểm định dạng này. Log và XML ở `.tmp/evidence/w11/f04-fixture-line-length/`.
+
+```powershell
+# Từ BE/EduMate/EduMate
+$scratch = (Resolve-Path ../../../.tmp/w11-f04-fixture-static).Path
+.\gradlew.bat --offline --no-daemon --max-workers=2 --console=plain --continue --init-script "$scratch/init.gradle" --project-cache-dir "$scratch/cache" checkstyleMain checkstyleTest pmdMain pmdTest
+```
+
 ### F01–F03 · Targeted integration
 
 Review `54d8b92` ghi **CONDITIONAL PASS**. Các phép kiểm dưới đây chạy offline với upstream loopback.

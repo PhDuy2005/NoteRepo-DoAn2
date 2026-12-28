@@ -30,7 +30,10 @@ import com.uit.se.doan2.edumate.planning.engine.PlanningEngine;
 import com.uit.se.doan2.edumate.planning.engine.PlanningSnapshot;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 
-/** Loopback protocol witness. The script and rendezvous are identical for both Multi-Agent cells. */
+/**
+ * Loopback protocol witness. The script and rendezvous are identical for both
+ * Multi-Agent cells.
+ */
 public final class W11ComparativeTransport implements AutoCloseable {
     private static final String DELEGATE = "delegate";
     private static final String PLANNER = "PLANNER";
@@ -69,7 +72,8 @@ public final class W11ComparativeTransport implements AutoCloseable {
         if (root == null || root.isBlank()) {
             return provider(trace);
         }
-        campaign = new W11CampaignProxyFixture(root, attempt, "E" + configuration, server.getAddress().getPort(), MODEL);
+        campaign = new W11CampaignProxyFixture(root, attempt, "E" + configuration, server.getAddress().getPort(),
+                MODEL);
         var provider = campaign.provider(MODEL);
         provider.setTraceRecorder(trace);
         return provider;
@@ -182,7 +186,8 @@ public final class W11ComparativeTransport implements AutoCloseable {
 
     private void rendezvous() throws InterruptedException {
         batch.countDown();
-        // Serial repair reaches the timeout before Critic is dispatched. Parallel children release each other.
+        // Serial repair reaches the timeout before Critic is dispatched. Parallel
+        // children release each other.
         batch.await(2, TimeUnit.SECONDS);
     }
 

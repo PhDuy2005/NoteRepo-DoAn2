@@ -16,9 +16,13 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.openai.errors.OpenAIServiceException;
 
-/** Runs the same Java campaign HTTP binding inside the isolated caller namespace. */
+/**
+ * Runs the same Java campaign HTTP binding inside the isolated caller
+ * namespace.
+ */
 public final class W11CampaignIsolationProbe {
-    private W11CampaignIsolationProbe() { }
+    private W11CampaignIsolationProbe() {
+    }
 
     public static void main(String[] args) throws Exception {
         String host = args[0];
@@ -33,7 +37,8 @@ public final class W11CampaignIsolationProbe {
         var chat = PlanningProviderConfiguration.chat("openai", proxy, "loopback-model", "fixture-key",
                 Instant.now().plusSeconds(8), null, "docker-probe", new AtomicReference<>(), dispatch);
         assertThatThrownBy(() -> chat.call("offline test"))
-                .isInstanceOfSatisfying(OpenAIServiceException.class, error -> assertThat(error.statusCode()).isEqualTo(503));
+                .isInstanceOfSatisfying(OpenAIServiceException.class,
+                        error -> assertThat(error.statusCode()).isEqualTo(503));
         assertThatThrownBy(() -> chat.call("offline test"))
                 .hasRootCauseMessage("Campaign dispatch already attempted");
         assertThat(issued).hasSize(1);
