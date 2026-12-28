@@ -43,7 +43,7 @@ Pop-Location
 | Product NFR E0/E1/E2/E4 | 12 | 12/12 | 12/12 | 463.5 / 954.2 / 963.0 |
 | Experimental E3 | 3 | 3/3 | 3/3 | 2,963.0 / 3,710.9 / 3,794.0 |
 
-- **M1/M2.** 120 draft hợp lệ, 45/45 protected rows giữ nguyên, tất cả vector bằng E0 theo fixture. Ledger lưu demand, unmet, capacity còn trống trước khi tính khoảng nghỉ của phiên mới, fragmentation và PPM. Coverage dưới 100% ở workload có tranh chấp thời gian. E2 thử một tool call sai cú pháp mỗi run. Lời gọi này chưa tạo candidate và được ghi riêng. Mẫu số repair success trên candidate sai là 0.
+- **M1/M2.** 120 draft hợp lệ, 45/45 protected rows giữ nguyên, tất cả vector bằng E0 theo fixture. Ledger lưu demand, unmet, capacity còn trống trước khi tính khoảng nghỉ của phiên mới, fragmentation và PPM. Coverage dưới 100% ở workload có tranh chấp thời gian. E2 thử một tool call sai cú pháp mỗi run. Lời gọi này chưa tạo candidate và được ghi riêng. [Đối soát Repair Success Rate](#test-report-f02)
 - **M3/M5.** 120 SUCCESS đúng strategy theo script, 0 PARTIAL/FALLBACK/FAILED/STALE. E3 overlap 0 trên 24/24 run, E4 overlap dương 24/24. Lịch script sinh từ W5. Usage là 8 input + 3 output trên mỗi HTTP response scripted. Tổng 384 model calls, 360 tool calls và 4224 token fixture. Số liệu không đo chất lượng AI, token thực, billing hoặc hiệu năng provider.
 - **M4/M6.** 120/120 receipt/trace khớp và 120/120 run có bằng chứng deadline trong harness. Không thấy duplicate Active, stale publication hoặc vi phạm các cap đếm product đã đối chiếu. Có 240 lượt GET trái owner bị từ chối về run/revision trong MockMvc. Timeout recovery, kiểm write trái owner và kiểm leak marker đầy đủ chưa chạy trong ma trận product. C12 đi qua Chromium và HTTP thật trên loopback. Harness gọi worker sau admission, nên queue latency thuộc phương pháp điều phối của lần chạy. Điểm đồng bộ trong script thêm thời gian chờ cho E3. Giữ nguyên cả các mẫu lạnh theo thứ tự manifest. Số đo chỉ mô tả các mẫu này. Cột `postComputeMs` là elapsed trừ queue và compute, gồm cả phần chuẩn bị ngoài compute. Finalization thuần chưa có timestamp tách riêng.
 - Chẩn đoán trước lượt cuối giữ tại `.tmp/evidence/w11/`. `p43-product-a` dừng sau lỗi đăng nhập trước click C12, `p43-product-b` lỗi compile, `p43-diagnostic-c12` gặp lỗi JVM, `p43-diagnostic-c12b` đo được click và draft nhưng lỗi thiết lập owner đối chứng. Các lượt này nằm ngoài 120 ô của lần chạy cuối.
@@ -81,6 +81,40 @@ python "$replay/verify_replay.py"
 | `checkstyleTest`, `pmdTest` | **PASS** | Cùng log Gradle. Lượt `.tmp/evidence/w11/p43-f01-offline/` **FAIL** do khoảng trắng nhóm import và literal lặp, đã sửa trước lượt cuối. |
 | Syntax, tái tổng hợp, đối soát raw và SHA-256 | **PASS** | 120 trace, 5 checksum theo LF. `paired-deltas.jsonl` và các trường số liệu ngoài F01 khớp lần đo gốc. Log tại `.tmp/evidence/w11/p43-f01-replay-final/replay-verification.log`. [Artifact Product](p43-product/SHA256SUMS) |
 | Chạy lại Product benchmark, matched, live và canary | **NOT RUN** | Ma trận Product dùng raw bundle gốc. 120 ô matched giữ **NOT RUN** theo manifest. |
+
+### Test Plan F02
+
+Đối chiếu reporter với [Metrics Specification M1–M6 v1](../../dev-plan/W6.5-initial-evaluation/metrics-specification.md). Tái tổng hợp evidence của 120 lượt Product đã có. Kiểm các trạng thái thiếu dữ liệu, tách transport span khỏi vòng đời child invocation, đối chiếu lại F01, kết quả C12, pairing và checksum.
+
+### Test Report F02
+
+| Metric | E0–E2 | E3–E4 | Evidence |
+|---|---|---|---|
+| M3 · Feedback Repair Rate | **N/A** | **NOT VERIFIED**, dữ liệu **UNAVAILABLE** | Receipt ghi 24 repair theo generation counter mỗi cấu hình. Trace có `report_critique` ở trạng thái `started` và thiếu bằng chứng Planner đã nhận feedback hợp lệ trong từng repair. |
+| M1 · Late Publication Count | **NOT VERIFIED** | **NOT VERIFIED** | Dữ liệu ở rào transaction và rào trước commit **UNAVAILABLE**. Có elapsed persisted và cận trên commit từ thời điểm worker trả về cho 120/120 lượt. C12 có quan sát API/UI cho 15/15 lượt. |
+| M6 · Late Candidate Acceptance Count | **NOT VERIFIED** | **NOT VERIFIED** | Có thời lượng compute. Timestamp kiểm và nhận candidate tại cutoff **UNAVAILABLE**, kể cả với E0. |
+| M5 · Peak Concurrent Subagents | **N/A** | **NOT VERIFIED**, dữ liệu **UNAVAILABLE** | Child trace ghi start và thiếu sự kiện kết thúc. Đỉnh HTTP con đo riêng từ span cùng clock, E3 là 1 và E4 là 2 trên 24/24 lượt mỗi cấu hình. |
+| M6 · Sensitive Data Leakage Count | **NOT RUN** | **NOT RUN** | Trace của 120 lượt cho thấy các event model call có input/output null. Ma trận Product chưa chạy bộ kiểm marker trên payload, log, trace và artifact. |
+
+- **NOT VERIFIED** là kết luận khi evidence chưa đủ, **UNAVAILABLE** là dữ liệu đo bị thiếu, **NOT RUN** là phép kiểm chưa chạy, **N/A** là chỉ số không áp dụng hoặc mẫu số đã xác lập bằng 0. M1 Repair Success Rate là **N/A** ở E0–E2 và **NOT VERIFIED** ở E3/E4 vì F01 thiếu verdict ban đầu.
+- M2 tách demand coverage của full AI path khỏi draft cuối. M3 tách model grant trong receipt và HTTP dispatch. M4 giữ 120/120 lượt đạt phép kiểm 55/60 giây của harness và đánh dấu Deadline Compliance Rate đầy đủ **NOT VERIFIED**. Finalization thuần **UNAVAILABLE**. Các số đo C12 và chênh lệch ghép cặp giữ kết quả gốc.
+- M6 ghi 0 vi phạm trong bốn cap đã đối soát (model, tool, delegation và proposal), trên 120/120 lượt. Budget Violation Count đầy đủ **NOT VERIFIED** vì thiếu dữ liệu về vòng đời child và thời điểm mở compute. Unauthorized Access Count **NOT VERIFIED** với phạm vi đọc/ghi đầy đủ. 240 lượt đọc trái owner bị từ chối là số liệu riêng. Timeout recovery, partial rescue và cancellation theo fault **NOT RUN** trong Product.
+
+```powershell
+$run = '.tmp/evidence/w11/p43-f02-final-b'
+node --check FE/scripts/w11-product-report.cjs
+node --test FE/scripts/w11-nfr-metrics.test.cjs
+node FE/scripts/w11-product-report.cjs .tmp/evidence/w11/p43-product-final/app_test "$run/report"
+python -X utf8 "$run/verify_replay.py" --publish
+git diff --check
+```
+
+| Kiểm tra | Trạng thái | Bằng chứng |
+|---|---|---|
+| Syntax reporter và unit M4/C12 | **PASS** | 6/6, 0 skip. `.tmp/evidence/w11/p43-f02-final-b/node-test.log`. |
+| Replay và đối soát độc lập từ raw Product | **PASS** | 120 lượt và trace, 48 capture HTTP con, 5 checksum LF. F01, số đo C12 và 120 cặp khớp sau khi đối chiếu tên trường deadline của harness. `.tmp/evidence/w11/p43-f02-final-b/verification.log`. [Summary](p43-product/summary.json) · [SHA-256](p43-product/SHA256SUMS) |
+| Diff whitespace | **PASS** | `git diff --check`, exit 0. |
+| Chạy lại benchmark Product, matched, live và canary | **NOT RUN** | Replay dùng raw bundle gốc. 120 ô matched giữ **NOT RUN**. |
 
 ## Phase 4.2 · Matched budget audit và C12
 

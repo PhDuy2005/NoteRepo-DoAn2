@@ -5,8 +5,10 @@
 | Điều kiện | Kết quả |
 |---|---|
 | AC06 · Product offline | **PASS** 120/120 ô, 120/120 oracle và receipt/trace, 120/120 cặp đủ snapshot tương đương. Đo theo policy product tại enqueue. |
+| AC06 · F02, báo cáo M1–M6 v1 | **PASS** khi tái tổng hợp từ 120 ô gốc. Feedback Repair Rate và Peak Concurrent Subagents của E3/E4, Late Publication Count và Late Candidate Acceptance Count của E0–E4 giữ **NOT VERIFIED** vì dữ liệu đo **UNAVAILABLE**. Sensitive Data Leakage Count **NOT RUN** vì ma trận Product chưa chạy bộ kiểm marker. [Đối soát F02](test-plan-report.md#test-report-f02) |
+| AC06 · Đóng Phase 4.3 | F01 và F02 đã sửa. Kết quả Product offline theo phương án C đủ để đưa vào vòng review đóng phase. Trạng thái đóng chính thức đang **chờ review**. |
 | AC06 · Matched | **NOT VERIFIED**. 120/120 ô matched giữ **NOT RUN** trong manifest gốc. W11-P4-01 và W11-P4-02 **DEFERRED**. |
-| AC07 · PERF-01 offline product NFR | **PASS** 12/12, với deadline có chứng cứ 12/12. Phạm vi là Chromium/loopback scripted. |
+| AC07 · PERF-01 offline product NFR | **PASS** 12/12 draft render đúng hạn, 12/12 lượt đạt phép kiểm thời hạn của harness. Phạm vi là Chromium/loopback scripted. M4 Deadline Compliance Rate đầy đủ **NOT VERIFIED**. |
 | AC07 · C12 experimental E3 | **PASS** 3/3 offline. 15 lượt C12 experimental matched **NOT RUN**. |
 | Gate D và chất lượng AI thực tế | **NOT VERIFIED**. Live/canary **NOT RUN**. |
 

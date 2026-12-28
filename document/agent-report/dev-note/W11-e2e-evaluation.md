@@ -6,6 +6,8 @@ Owner duyệt phương án C trên base `3c83c59`. Product offline **PASS 120/12
 
 F01 của `06ac844` đã được sửa và tái tổng hợp từ raw trace. M1 v1 first-pass validity của E3 và E4 đều **NOT VERIFIED** (0/0, thiếu verdict đầu ở 24/24 lượt mỗi cấu hình). [Kết quả kiểm chứng F01](W11-e2e-evaluation/test-plan-report.md#test-report-f01)
 
+F02 đã bổ sung các chỉ số M1–M6 v1 còn thiếu vào báo cáo Product. Tái tổng hợp 120 ô gốc và đối soát SHA-256 **PASS**. F01 và F02 đã xử lý, Phase 4.3 **chờ review đóng** theo phạm vi Product offline. Các chỉ số thiếu capture giữ **NOT VERIFIED** và phép kiểm leak marker giữ **NOT RUN**. [Kết quả kiểm chứng F02](W11-e2e-evaluation/test-plan-report.md#test-report-f02)
+
 [Root Requirements](W11-e2e-evaluation/requirements.md#phase-43--product-budget-benchmark) · [Detail Design](W11-e2e-evaluation/detail-design.md#phase-43--product-budget-benchmark) · [Evidence](W11-e2e-evaluation/evidence.md#phase-43--product-budget-benchmark) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-43--product-budget-benchmark) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#phase-43--product-budget-benchmark) · [Plan](../dev-plan/W11-e2e-evaluation.md)
 
 ## Phase 4.2 · Matched budget audit và C12 · Chờ review

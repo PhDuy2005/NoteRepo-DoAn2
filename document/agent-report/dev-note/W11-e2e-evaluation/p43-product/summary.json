@@ -1,5 +1,5 @@
 {
-  "metricSpec": "W6.5 M1?M6 v1",
+  "metricSpec": "W6.5 M1–M6 v1",
   "scope": "Product offline / scripted W5 allocations and token receipts",
   "planned": 120,
   "completed": 120,
@@ -7,6 +7,13 @@
   "matchedNotRun": 120,
   "matched": "NOT VERIFIED",
   "live": "NOT RUN",
+  "evidence": {
+    "feedbackRepairRate": "Planner repair telemetry does not record delivery of validated Critic feedback.",
+    "latePublicationCount": "Persisted elapsed time and worker return bound are available, but transaction fence checks were not captured.",
+    "lateCandidateAcceptanceCount": "Compute duration is available, but timed candidate acceptance at the cutoff was not captured.",
+    "peakConcurrentSubagents": "Child starts and HTTP spans are available, but child invocation finish events were not captured.",
+    "sensitiveDataLeakageCount": "Full payload, log, trace and artifact marker checks were not run in Product."
+  },
   "byConfiguration": {
     "E0": {
       "planned": 24,
@@ -26,7 +33,16 @@
         },
         "firstCandidate": "N/A",
         "missingFirstCandidate": "N/A",
+        "firstCandidateVerification": "N/A",
         "repairSuccess": "N/A",
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "latePublicationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
         "invalidToolArguments": 0
       },
       "M2": {
@@ -34,6 +50,7 @@
           "numerator": 11160,
           "denominator": 11580
         },
+        "fullAiPathDemandCoverage": "N/A",
         "unmetMinutes": 420,
         "priorityEqualToW5": {
           "numerator": 24,
@@ -82,14 +99,13 @@
           }
         },
         "repairs": 0,
-        "calls": 0,
+        "modelCallsGranted": 0,
+        "modelHttpCalls": 0,
         "tools": 0,
         "delegations": "N/A",
         "criticUtilization": "N/A",
-        "partialRescue": {
-          "numerator": 0,
-          "denominator": 0
-        },
+        "feedbackRepairRate": "N/A",
+        "partialRescue": "N/A",
         "parallel": "N/A"
       },
       "M4": {
@@ -116,7 +132,18 @@
           "p50": 31.547500000000003,
           "p95": 104.51465,
           "max": 145.77099999999996
-        }
+        },
+        "finalizationMs": "UNAVAILABLE",
+        "timeToTerminalWithoutDraftMs": "N/A",
+        "deadlineCompliance": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "harnessDeadlineChecks": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "parallelOverlapNs": "N/A"
       },
       "M5": {
         "tokensIn": 0,
@@ -126,9 +153,11 @@
           "numerator": 0,
           "denominator": 0
         },
+        "runsMissingUsage": 0,
         "tokenEfficiency": "N/A",
+        "peakConcurrentSubagents": "N/A",
         "peakConcurrentChildTransports": "N/A",
-        "providerCost": "N/A, fixture"
+        "estimatedProviderCost": "N/A"
       },
       "M6": {
         "receiptTraceConsistency": {
@@ -137,14 +166,23 @@
         },
         "deniedCrossOwnerReads": 48,
         "duplicateActive": 0,
-        "budgetViolations": 0,
-        "stalePublications": 0,
-        "deadlineCompliance": {
-          "numerator": 24,
-          "denominator": 24
+        "budgetViolationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
-        "timeoutRecovery": "N/A, normal fixture",
-        "faultAndCancellation": "NOT RUN in Product matrix"
+        "countedBudgetViolations": 0,
+        "stalePublications": 0,
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "lateCandidateAcceptanceCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "sensitiveDataLeakageCount": "NOT RUN",
+        "timeoutRecovery": "NOT RUN",
+        "transportCancellation": "N/A"
       }
     },
     "E1": {
@@ -168,14 +206,24 @@
           "denominator": 24
         },
         "missingFirstCandidate": 0,
-        "repairSuccess": {
-          "numerator": 0,
-          "denominator": 0
+        "firstCandidateVerification": "PASS",
+        "repairSuccess": "N/A",
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "latePublicationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
         "invalidToolArguments": 0
       },
       "M2": {
         "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "fullAiPathDemandCoverage": {
           "numerator": 11160,
           "denominator": 11580
         },
@@ -227,14 +275,13 @@
           }
         },
         "repairs": 0,
-        "calls": 24,
+        "modelCallsGranted": 24,
+        "modelHttpCalls": 24,
         "tools": 0,
         "delegations": "N/A",
         "criticUtilization": "N/A",
-        "partialRescue": {
-          "numerator": 0,
-          "denominator": 0
-        },
+        "feedbackRepairRate": "N/A",
+        "partialRescue": "NOT RUN",
         "parallel": "N/A"
       },
       "M4": {
@@ -261,7 +308,18 @@
           "p50": 37.783,
           "p95": 93.73844999999999,
           "max": 135.20499999999998
-        }
+        },
+        "finalizationMs": "UNAVAILABLE",
+        "timeToTerminalWithoutDraftMs": "N/A",
+        "deadlineCompliance": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "harnessDeadlineChecks": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "parallelOverlapNs": "N/A"
       },
       "M5": {
         "tokensIn": 192,
@@ -271,12 +329,14 @@
           "numerator": 24,
           "denominator": 24
         },
+        "runsMissingUsage": 0,
         "tokenEfficiency": {
           "numerator": 10800000,
           "denominator": 264
         },
+        "peakConcurrentSubagents": "N/A",
         "peakConcurrentChildTransports": "N/A",
-        "providerCost": "N/A, fixture"
+        "estimatedProviderCost": "N/A"
       },
       "M6": {
         "receiptTraceConsistency": {
@@ -285,14 +345,26 @@
         },
         "deniedCrossOwnerReads": 48,
         "duplicateActive": 0,
-        "budgetViolations": 0,
-        "stalePublications": 0,
-        "deadlineCompliance": {
-          "numerator": 24,
-          "denominator": 24
+        "budgetViolationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
-        "timeoutRecovery": "N/A, normal fixture",
-        "faultAndCancellation": "NOT RUN in Product matrix"
+        "countedBudgetViolations": 0,
+        "stalePublications": 0,
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "lateCandidateAcceptanceCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "sensitiveDataLeakageCount": "NOT RUN",
+        "timeoutRecovery": "NOT RUN",
+        "transportCancellation": {
+          "client": "NOT RUN",
+          "provider": "NOT RUN"
+        }
       }
     },
     "E2": {
@@ -316,14 +388,24 @@
           "denominator": 24
         },
         "missingFirstCandidate": 0,
-        "repairSuccess": {
-          "numerator": 0,
-          "denominator": 0
+        "firstCandidateVerification": "PASS",
+        "repairSuccess": "N/A",
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "latePublicationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
         "invalidToolArguments": 24
       },
       "M2": {
         "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "fullAiPathDemandCoverage": {
           "numerator": 11160,
           "denominator": 11580
         },
@@ -375,14 +457,13 @@
           }
         },
         "repairs": 24,
-        "calls": 72,
+        "modelCallsGranted": 72,
+        "modelHttpCalls": 72,
         "tools": 72,
         "delegations": "N/A",
         "criticUtilization": "N/A",
-        "partialRescue": {
-          "numerator": 0,
-          "denominator": 0
-        },
+        "feedbackRepairRate": "N/A",
+        "partialRescue": "NOT RUN",
         "parallel": "N/A"
       },
       "M4": {
@@ -409,7 +490,18 @@
           "p50": 36.414500000000004,
           "p95": 128.1615,
           "max": 130.79500000000002
-        }
+        },
+        "finalizationMs": "UNAVAILABLE",
+        "timeToTerminalWithoutDraftMs": "N/A",
+        "deadlineCompliance": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "harnessDeadlineChecks": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "parallelOverlapNs": "N/A"
       },
       "M5": {
         "tokensIn": 576,
@@ -419,12 +511,14 @@
           "numerator": 72,
           "denominator": 72
         },
+        "runsMissingUsage": 0,
         "tokenEfficiency": {
           "numerator": 10800000,
           "denominator": 792
         },
+        "peakConcurrentSubagents": "N/A",
         "peakConcurrentChildTransports": "N/A",
-        "providerCost": "N/A, fixture"
+        "estimatedProviderCost": "N/A"
       },
       "M6": {
         "receiptTraceConsistency": {
@@ -433,14 +527,26 @@
         },
         "deniedCrossOwnerReads": 48,
         "duplicateActive": 0,
-        "budgetViolations": 0,
-        "stalePublications": 0,
-        "deadlineCompliance": {
-          "numerator": 24,
-          "denominator": 24
+        "budgetViolationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
-        "timeoutRecovery": "N/A, normal fixture",
-        "faultAndCancellation": "NOT RUN in Product matrix"
+        "countedBudgetViolations": 0,
+        "stalePublications": 0,
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "lateCandidateAcceptanceCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "sensitiveDataLeakageCount": "NOT RUN",
+        "timeoutRecovery": "NOT RUN",
+        "transportCancellation": {
+          "client": "NOT RUN",
+          "provider": "NOT RUN"
+        }
       }
     },
     "E3": {
@@ -464,14 +570,27 @@
           "denominator": 0
         },
         "missingFirstCandidate": 24,
+        "firstCandidateVerification": "NOT VERIFIED",
         "repairSuccess": {
-          "numerator": 0,
-          "denominator": 0
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "latePublicationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
         "invalidToolArguments": 0
       },
       "M2": {
         "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "fullAiPathDemandCoverage": {
           "numerator": 11160,
           "denominator": 11580
         },
@@ -523,17 +642,19 @@
           }
         },
         "repairs": 24,
-        "calls": 144,
+        "modelCallsGranted": 144,
+        "modelHttpCalls": 144,
         "tools": 144,
         "delegations": 72,
         "criticUtilization": {
           "numerator": 24,
           "denominator": 24
         },
-        "partialRescue": {
-          "numerator": 0,
-          "denominator": 0
+        "feedbackRepairRate": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
+        "partialRescue": "NOT RUN",
         "parallel": {
           "numerator": 0,
           "denominator": 24
@@ -563,6 +684,22 @@
           "p50": 38.544999999999845,
           "p95": 169.52519999999987,
           "max": 203.83500000000004
+        },
+        "finalizationMs": "UNAVAILABLE",
+        "timeToTerminalWithoutDraftMs": "N/A",
+        "deadlineCompliance": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "harnessDeadlineChecks": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "parallelOverlapNs": {
+          "n": 24,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
         }
       },
       "M5": {
@@ -573,12 +710,17 @@
           "numerator": 144,
           "denominator": 144
         },
+        "runsMissingUsage": 0,
         "tokenEfficiency": {
           "numerator": 10800000,
           "denominator": 1584
         },
+        "peakConcurrentSubagents": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
         "peakConcurrentChildTransports": 1,
-        "providerCost": "N/A, fixture"
+        "estimatedProviderCost": "N/A"
       },
       "M6": {
         "receiptTraceConsistency": {
@@ -587,14 +729,26 @@
         },
         "deniedCrossOwnerReads": 48,
         "duplicateActive": 0,
-        "budgetViolations": 0,
-        "stalePublications": 0,
-        "deadlineCompliance": {
-          "numerator": 24,
-          "denominator": 24
+        "budgetViolationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
-        "timeoutRecovery": "N/A, normal fixture",
-        "faultAndCancellation": "NOT RUN in Product matrix"
+        "countedBudgetViolations": 0,
+        "stalePublications": 0,
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "lateCandidateAcceptanceCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "sensitiveDataLeakageCount": "NOT RUN",
+        "timeoutRecovery": "NOT RUN",
+        "transportCancellation": {
+          "client": "NOT RUN",
+          "provider": "NOT RUN"
+        }
       }
     },
     "E4": {
@@ -618,14 +772,27 @@
           "denominator": 0
         },
         "missingFirstCandidate": 24,
+        "firstCandidateVerification": "NOT VERIFIED",
         "repairSuccess": {
-          "numerator": 0,
-          "denominator": 0
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "latePublicationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
         "invalidToolArguments": 0
       },
       "M2": {
         "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "fullAiPathDemandCoverage": {
           "numerator": 11160,
           "denominator": 11580
         },
@@ -677,17 +844,19 @@
           }
         },
         "repairs": 24,
-        "calls": 144,
+        "modelCallsGranted": 144,
+        "modelHttpCalls": 144,
         "tools": 144,
         "delegations": 72,
         "criticUtilization": {
           "numerator": 24,
           "denominator": 24
         },
-        "partialRescue": {
-          "numerator": 0,
-          "denominator": 0
+        "feedbackRepairRate": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
+        "partialRescue": "NOT RUN",
         "parallel": {
           "numerator": 24,
           "denominator": 24
@@ -717,6 +886,22 @@
           "p50": 39.71249999999999,
           "p95": 110.87899999999996,
           "max": 131.69099999999997
+        },
+        "finalizationMs": "UNAVAILABLE",
+        "timeToTerminalWithoutDraftMs": "N/A",
+        "deadlineCompliance": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "harnessDeadlineChecks": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "parallelOverlapNs": {
+          "n": 24,
+          "p50": 2034350,
+          "p95": 3133534.9999999986,
+          "max": 3925100
         }
       },
       "M5": {
@@ -727,12 +912,17 @@
           "numerator": 144,
           "denominator": 144
         },
+        "runsMissingUsage": 0,
         "tokenEfficiency": {
           "numerator": 10800000,
           "denominator": 1584
         },
+        "peakConcurrentSubagents": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
         "peakConcurrentChildTransports": 2,
-        "providerCost": "N/A, fixture"
+        "estimatedProviderCost": "N/A"
       },
       "M6": {
         "receiptTraceConsistency": {
@@ -741,14 +931,26 @@
         },
         "deniedCrossOwnerReads": 48,
         "duplicateActive": 0,
-        "budgetViolations": 0,
-        "stalePublications": 0,
-        "deadlineCompliance": {
-          "numerator": 24,
-          "denominator": 24
+        "budgetViolationCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
         },
-        "timeoutRecovery": "N/A, normal fixture",
-        "faultAndCancellation": "NOT RUN in Product matrix"
+        "countedBudgetViolations": 0,
+        "stalePublications": 0,
+        "unauthorizedAccessCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "lateCandidateAcceptanceCount": {
+          "status": "NOT VERIFIED",
+          "value": "UNAVAILABLE"
+        },
+        "sensitiveDataLeakageCount": "NOT RUN",
+        "timeoutRecovery": "NOT RUN",
+        "transportCancellation": {
+          "client": "NOT RUN",
+          "provider": "NOT RUN"
+        }
       }
     }
   },
@@ -783,11 +985,11 @@
         "numerator": 12,
         "denominator": 12
       },
-      "deadlineCompliance": {
+      "status": "PASS",
+      "harnessDeadlineChecks": {
         "numerator": 12,
         "denominator": 12
       },
-      "status": "PASS",
       "renderMs": {
         "n": 12,
         "p50": 463.5,
@@ -821,11 +1023,11 @@
         "numerator": 3,
         "denominator": 3
       },
-      "deadlineCompliance": {
+      "status": "PASS",
+      "harnessDeadlineChecks": {
         "numerator": 3,
         "denominator": 3
       },
-      "status": "PASS",
       "renderMs": {
         "n": 3,
         "p50": 2963,

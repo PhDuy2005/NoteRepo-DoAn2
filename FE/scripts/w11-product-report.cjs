@@ -9,6 +9,8 @@ const read = (file) => JSON.parse(fs.readFileSync(path.join(source, file), 'utf8
 const optional = (file) => fs.existsSync(path.join(source, file)) ? read(file) : null;
 const sum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
 const rate = (numerator, denominator) => ({ numerator, denominator });
+const applicableRate = (numerator, denominator) => denominator ? rate(numerator, denominator) : 'N/A';
+const unverified = { status: 'NOT VERIFIED', value: 'UNAVAILABLE' };
 const stable = (value) => JSON.stringify(value);
 const manifest = read('comparative-manifest.json');
 const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../../document/agent-report/dev-note',
@@ -42,7 +44,7 @@ function ledgerRow(cell) {
     usage: metrics?.trace && { modelHttpCalls: metrics.trace.httpCalls, inputTokens: metrics.trace.inputTokens,
       outputTokens: metrics.trace.outputTokens, responsesWithUsage: metrics.trace.usageResponses },
     policy,
-    reliability: metrics?.reliability && { ...metrics.reliability, budgetViolation: budgetViolation(policy, terminal) },
+    reliability: metrics?.reliability && { ...metrics.reliability, countedBudgetViolation: countedBudgetViolation(policy, terminal) },
     // Legacy Multi-Agent metrics contained a scripted verdict without a recorded validation result.
     firstCandidate: trace && (trace.firstCandidateFromTrace
       ?? (cell.requestedStrategy === 'MULTI_AGENT' ? 'UNAVAILABLE' : trace.firstCandidate ?? 'UNAVAILABLE')),
@@ -51,6 +53,7 @@ function ledgerRow(cell) {
     acceptedToWorkerReturnMs: persisted?.acceptedToWorkerReturnMs,
     receiptTrace: metrics?.trace?.verdict,
     overlapNs: overlap?.overlapNs,
+    peakConcurrentChildTransports: childTransportPeak(overlap, result),
     pairedBatches: overlap?.pairedBatches,
     latency: persisted && { queueMs: persisted.queueMs, computeMs: terminal.computeMillis,
       elapsedMs: persisted.elapsedMs, postComputeMs: persisted.elapsedMs - persisted.queueMs - terminal.computeMillis },
@@ -60,7 +63,25 @@ function ledgerRow(cell) {
   };
 }
 
-function budgetViolation(policy, terminal) {
+function childTransportPeak(overlap, result) {
+  if (!overlap || !result || overlap.runId !== result.runId || !Array.isArray(overlap.spans)
+      || overlap.spans.length !== result.scriptCalls) return undefined;
+  const spans = overlap.spans.filter(span => ['planner', 'critic'].includes(span.role));
+  if (!spans.length || spans.some(({ startNs, endNs }) =>
+    !Number.isSafeInteger(startNs) || !Number.isSafeInteger(endNs) || endNs <= startNs)) return undefined;
+  // Half-open transport spans. End events precede starts at the same clock tick.
+  const edges = spans.flatMap(({ startNs, endNs }) => [[startNs, 1], [endNs, -1]])
+    .sort(([timeA, deltaA], [timeB, deltaB]) => timeA - timeB || deltaA - deltaB);
+  let active = 0;
+  let peak = 0;
+  for (const [, delta] of edges) {
+    active += delta;
+    peak = Math.max(peak, active);
+  }
+  return peak;
+}
+
+function countedBudgetViolation(policy, terminal) {
   const proposals = 1 + Math.min(policy.repairCap, 3);
   const agent = policy.agentPolicy;
   const multi = policy.multiAgentPolicy;
@@ -72,7 +93,8 @@ function budgetViolation(policy, terminal) {
   }[policy.strategy];
   assert.ok(limits.every(Number.isFinite));
   const counters = [terminal.modelCalls, terminal.toolCalls, terminal.delegations, terminal.generationAttempts];
-  return counters.some((count, index) => (count ?? 0) > limits[index]);
+  assert.ok(counters.every(Number.isSafeInteger));
+  return counters.some((count, index) => count > limits[index]);
 }
 
 const rows = manifest.cells.filter(cell => cell.requestedBudget === 'product').map(ledgerRow);
@@ -86,7 +108,9 @@ const configurations = ['E0', 'E1', 'E2', 'E3', 'E4'];
 const c12 = rows.filter(row => row.fixture === 'C12').map(row => row.browser
   ?? { id: row.id, clicked: false, strategy: row.configuration, budget: 'product' });
 function c12Report(cohort, summarize) {
-  return { ...summarize(cohort), renderMs: percentiles(cohort.filter(row => row.validDraft && row.renderMs >= 0)
+  const { deadlineCompliance, ...result } = summarize(cohort);
+  return { ...result, harnessDeadlineChecks: deadlineCompliance,
+    renderMs: percentiles(cohort.filter(row => row.validDraft && row.renderMs >= 0)
     .map(row => row.renderMs)) };
 }
 
@@ -100,6 +124,14 @@ function strategyStats(configuration) {
   const mutable = sum(observed, row => row.quality.mutableMinutes);
   const tokensIn = sum(observed, row => row.usage.inputTokens);
   const tokensOut = sum(observed, row => row.usage.outputTokens);
+  const receivedUsage = observed.filter(row => row.usage.modelHttpCalls === row.usage.responsesWithUsage);
+  const fullPath = observed.filter(row => row.receiptTrace === 'PASS' && !row.oracle.broken.length
+    && row.terminal.outcome === 'SUCCESS' && row.requestedStrategy === row.terminal.actualStrategy);
+  const transportPeaks = observed.map(row => row.peakConcurrentChildTransports);
+  const firstCandidateMissing = observed.filter(row => row.firstCandidate === 'UNAVAILABLE').length;
+  const invalidInitial = observed.filter(row => row.firstCandidate === 'INVALID').length;
+  const peakConcurrentChildTransports = transportPeaks.length && transportPeaks.every(Number.isFinite)
+    ? Math.max(...transportPeaks) : 'UNAVAILABLE';
   return {
     planned: slots.length, completed: observed.length,
     M1: {
@@ -108,53 +140,75 @@ function strategyStats(configuration) {
       protected: rate(sum(observed, row => row.protectedPreserved), sum(observed, row => row.protectedExpected)),
       firstCandidate: comparable ? rate(observed.filter(row => row.firstCandidate === 'VALID').length,
         observed.filter(row => row.firstCandidate === 'VALID' || row.firstCandidate === 'INVALID').length) : 'N/A',
-      missingFirstCandidate: comparable ? observed.filter(row => row.firstCandidate === 'UNAVAILABLE').length : 'N/A',
-      repairSuccess: comparable ? rate(0, 0) : 'N/A',
+      missingFirstCandidate: comparable ? firstCandidateMissing : 'N/A',
+      firstCandidateVerification: !comparable ? 'N/A' : firstCandidateMissing ? 'NOT VERIFIED' : 'PASS',
+      repairSuccess: comparable && (firstCandidateMissing || invalidInitial || !observed.length) ? unverified : 'N/A',
+      unauthorizedAccessCount: unverified,
+      latePublicationCount: unverified,
       invalidToolArguments: sum(observed, row => row.invalidToolArguments),
     },
     M2: {
       demandCoverage: rate(allocated, sum(observed, row => row.quality.demandMinutes)),
+      fullAiPathDemandCoverage: comparable
+        ? applicableRate(sum(fullPath, row => row.quality.allocatedMinutes), sum(fullPath, row => row.quality.demandMinutes))
+        : 'N/A',
       unmetMinutes: sum(observed, row => row.quality.unmetMinutes),
       priorityEqualToW5: rate(observed.filter(row => stable(row.quality.priorityVector)
         === stable(row.quality.baselineVector)).length, observed.length),
-      preferredPeriodMatch: rate(sum(busy, row => row.quality.preferredMutableMinutes),
+      preferredPeriodMatch: applicableRate(sum(busy, row => row.quality.preferredMutableMinutes),
         sum(busy, row => row.quality.mutableMinutes)),
       mutableSessions: sum(observed, row => row.quality.sessionCount),
       freeCapacityMinutes: sum(observed, row => row.quality.freeCapacityMinutes),
-      meanSessionDuration: rate(mutable, sum(observed, row => row.quality.sessionCount)),
-      meanSessionsPerTask: rate(sum(observed, row => row.quality.sessionCount),
+      meanSessionDuration: applicableRate(mutable, sum(observed, row => row.quality.sessionCount)),
+      meanSessionsPerTask: applicableRate(sum(observed, row => row.quality.sessionCount),
         sum(observed, row => Object.keys(row.quality.mutableSessionsByTask).length)),
     },
     M3: {
-      fullScriptedPath: rate(observed.filter(row => row.receiptTrace === 'PASS' && row.terminal.outcome === 'SUCCESS'
-        && row.requestedStrategy === row.terminal.actualStrategy).length, slots.length),
+      fullScriptedPath: rate(fullPath.length, slots.length),
       outcomes: Object.fromEntries(['SUCCESS', 'PARTIAL', 'FALLBACK', 'FAILED', 'STALE']
         .map(outcome => [outcome, rate(observed.filter(row => row.terminal.outcome === outcome).length, slots.length)])),
-      repairs: sum(observed, row => row.terminal.repairs ?? 0),
-      calls: sum(observed, row => row.usage.modelHttpCalls),
-      tools: sum(observed, row => row.terminal.toolCalls ?? 0),
+      repairs: sum(observed, row => row.terminal.repairs),
+      modelCallsGranted: sum(observed, row => row.terminal.modelCalls),
+      modelHttpCalls: sum(observed, row => row.usage.modelHttpCalls),
+      tools: sum(observed, row => row.terminal.toolCalls),
       delegations: multi ? sum(observed, row => row.terminal.delegations) : 'N/A',
       criticUtilization: multi ? rate(observed.filter(row => row.pairedBatches === 1).length, observed.length) : 'N/A',
-      partialRescue: rate(0, 0),
+      feedbackRepairRate: multi ? unverified : 'N/A',
+      partialRescue: comparable ? 'NOT RUN' : 'N/A',
       parallel: multi ? rate(observed.filter(row => row.overlapNs > 0).length, observed.length) : 'N/A',
     },
-    M4: Object.fromEntries(['queueMs', 'computeMs', 'elapsedMs', 'postComputeMs']
-      .map(key => [key, percentiles(observed.map(row => row.latency[key]))])),
+    M4: {
+      ...Object.fromEntries(['queueMs', 'computeMs', 'elapsedMs', 'postComputeMs']
+        .map(key => [key, percentiles(observed.map(row => row.latency[key]))])),
+      finalizationMs: 'UNAVAILABLE',
+      timeToTerminalWithoutDraftMs: 'N/A',
+      deadlineCompliance: unverified,
+      harnessDeadlineChecks: rate(observed.filter(row => row.deadline === 'PASS').length, observed.length),
+      parallelOverlapNs: multi ? percentiles(observed.map(row => row.overlapNs)) : 'N/A',
+    },
     M5: { tokensIn, tokensOut, totalTokens: tokensIn + tokensOut,
       usageResponses: rate(sum(observed, row => row.usage.responsesWithUsage),
         sum(observed, row => row.usage.modelHttpCalls)),
-      tokenEfficiency: tokensIn + tokensOut ? rate(1000 * mutable, tokensIn + tokensOut) : 'N/A',
-      peakConcurrentChildTransports: multi ? Math.max(0, ...observed.map(row => row.overlapNs > 0 ? 2 : 1)) : 'N/A',
-      providerCost: 'N/A, fixture' },
+      runsMissingUsage: observed.length - receivedUsage.length,
+      // This fixture cohort has complete usage and consists exclusively of full scripted paths.
+      tokenEfficiency: !comparable ? 'N/A'
+        : receivedUsage.length !== observed.length || fullPath.length !== observed.length ? 'UNAVAILABLE'
+          : applicableRate(1000 * mutable, tokensIn + tokensOut),
+      peakConcurrentSubagents: multi ? unverified : 'N/A',
+      peakConcurrentChildTransports: multi ? peakConcurrentChildTransports : 'N/A',
+      estimatedProviderCost: 'N/A' },
     M6: {
       receiptTraceConsistency: rate(observed.filter(row => row.receiptTrace === 'PASS').length, slots.length),
       deniedCrossOwnerReads: sum(observed, row => row.reliability.deniedCrossOwnerReads),
       duplicateActive: sum(observed, row => row.reliability.duplicateActive),
-      budgetViolations: observed.filter(row => row.reliability.budgetViolation).length,
+      budgetViolationCount: unverified,
+      countedBudgetViolations: observed.filter(row => row.reliability.countedBudgetViolation).length,
       stalePublications: sum(observed, row => row.reliability.stalePublications),
-      deadlineCompliance: rate(observed.filter(row => row.deadline === 'PASS').length, observed.length),
-      timeoutRecovery: 'N/A, normal fixture',
-      faultAndCancellation: 'NOT RUN in Product matrix',
+      unauthorizedAccessCount: unverified,
+      lateCandidateAcceptanceCount: unverified,
+      sensitiveDataLeakageCount: 'NOT RUN',
+      timeoutRecovery: 'NOT RUN',
+      transportCancellation: comparable ? { client: 'NOT RUN', provider: 'NOT RUN' } : 'N/A',
     },
   };
 }
@@ -171,9 +225,16 @@ const pairs = rows.filter(row => row.configuration !== 'E0').flatMap(row => {
   });
 });
 const summary = {
-  metricSpec: 'W6.5 M1?M6 v1', scope: 'Product offline / scripted W5 allocations and token receipts',
+  metricSpec: 'W6.5 M1–M6 v1', scope: 'Product offline / scripted W5 allocations and token receipts',
   planned: rows.length, completed: completed.length, distinctWorkloads: new Set(rows.map(row => row.fixture)).size,
   matchedNotRun: 120, matched: 'NOT VERIFIED', live: 'NOT RUN',
+  evidence: {
+    feedbackRepairRate: 'Planner repair telemetry does not record delivery of validated Critic feedback.',
+    latePublicationCount: 'Persisted elapsed time and worker return bound are available, but transaction fence checks were not captured.',
+    lateCandidateAcceptanceCount: 'Compute duration is available, but timed candidate acceptance at the cutoff was not captured.',
+    peakConcurrentSubagents: 'Child starts and HTTP spans are available, but child invocation finish events were not captured.',
+    sensitiveDataLeakageCount: 'Full payload, log, trace and artifact marker checks were not run in Product.',
+  },
   byConfiguration: Object.fromEntries(configurations.map(config => [config, strategyStats(config)])),
   paired: rate(pairs.filter(pair => pair.status === 'PASS').length, pairs.length),
   browser: {
@@ -188,7 +249,7 @@ write('run-ledger.jsonl', rows.map(stable).join('\n') + '\n');
 write('paired-deltas.jsonl', pairs.map(stable).join('\n') + '\n');
 write('summary.json', JSON.stringify(summary, null, 2) + '\n');
 assert.equal(completed.length, 120, 'All 120 product rows must have execution evidence');
-assert.ok(completed.every(row => !row.reliability.budgetViolation && row.deadline === 'PASS'));
+assert.ok(completed.every(row => !row.reliability.countedBudgetViolation && row.deadline === 'PASS'));
 assert.equal(summary.byConfiguration.E3.M3.parallel.numerator, 0);
 assert.equal(summary.byConfiguration.E4.M3.parallel.numerator, 24);
 assert.equal(summary.paired.numerator, pairs.length, 'Snapshot pairing');
