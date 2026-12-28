@@ -94,7 +94,7 @@ function handleCheckInSubmit(payload: {
     <FeedbackBanner
       v-if="planStore.missedCount >= 2"
       variant="warning"
-      title="Phát hiện từ 2 phiên học bị bỏ lỡ (FR-REPLAN-002)"
+      title="Phát hiện từ 2 phiên học bị bỏ lỡ"
       description="Hệ thống khuyến nghị chạy Re-plan ngay để phân bổ lại khối lượng công việc còn thiếu."
     >
       <template #actions>

@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { profileApi } from '@/services/profileApi';
 import { formatPlanningInstant } from '@/utils/planningTime';
 import { currentDateInTimeZone } from '@/utils/planningTime';
+import { formatDuration, formatDurationsInText } from '@/utils/duration';
 import AppIcon from '@/components/icons/AppIcon.vue';
 import { AiExplanationPanel, StudySessionCard } from '@/components/domain';
 import SavedSessionExplanation from '@/components/domain/SavedSessionExplanation.vue';
@@ -564,9 +565,13 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
 
     <section v-if="!isMockMode && activeRevision" class="sf-card sf-card-body sf-stack" aria-label="Kế hoạch đang áp dụng">
       <div class="sf-row-between"><h3>Kế hoạch đang áp dụng</h3><StatusBadge status="active" label="Đang áp dụng" size="sm" /></div>
-      <p v-if="activeRevision.weeklyStrategySummary">{{ activeRevision.weeklyStrategySummary }}</p>
-      <p class="sf-text-secondary">{{ mapAllocations(activeRevision).length }} phiên<span v-if="activeTotal !== null"> · {{ activeTotal }} phút được phân bổ</span>. Bản nháp bên dưới không thay đổi lịch này trước khi bạn xác nhận.</p>
-      <div v-for="session in mapAllocations(activeRevision)" :key="`active-${session.id}`"><StudySessionCard :session="session" read-only /><SavedSessionExplanation v-if="activeRevision" :revision="activeRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" /></div>
+      <p v-if="activeRevision.weeklyStrategySummary">{{ formatDurationsInText(activeRevision.weeklyStrategySummary) }}</p>
+      <p class="sf-text-secondary">{{ mapAllocations(activeRevision).length }} phiên<span v-if="activeTotal !== null"> · {{ formatDuration(activeTotal) }} được phân bổ</span>. Bản nháp bên dưới không thay đổi lịch này trước khi bạn xác nhận.</p>
+      <StudySessionCard v-for="session in mapAllocations(activeRevision)" :key="`active-${session.id}`" :session="session" read-only>
+        <template #actions>
+          <SavedSessionExplanation :revision="activeRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" />
+        </template>
+      </StudySessionCard>
     </section>
 
     <StateView
@@ -623,14 +628,14 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
             <BaseButton v-if="canEditDraft" size="sm" variant="secondary" @click="addDraftSession">Thêm phiên học</BaseButton>
           </div>
           <dl v-if="summary && summary.demandMinutes !== null && summary.capacityMinutes !== null && summary.allocatedMinutes !== null && summary.shortfallMinutes !== null" class="sf-planner__summary">
-            <div><dt>Nhu cầu</dt><dd>{{ summary.demandMinutes }} phút</dd></div>
-            <div><dt>Thời gian khả dụng tối đa</dt><dd>{{ summary.capacityMinutes }} phút</dd></div>
-            <div><dt>Đã xếp</dt><dd>{{ summary.allocatedMinutes }} phút</dd></div>
-            <div><dt>Còn thiếu</dt><dd>{{ summary.shortfallMinutes }} phút</dd></div>
+            <div><dt>Nhu cầu</dt><dd>{{ formatDuration(summary.demandMinutes) }}</dd></div>
+            <div><dt>Thời gian khả dụng tối đa</dt><dd>{{ formatDuration(summary.capacityMinutes) }}</dd></div>
+            <div><dt>Đã xếp</dt><dd>{{ formatDuration(summary.allocatedMinutes) }}</dd></div>
+            <div><dt>Còn thiếu</dt><dd>{{ formatDuration(summary.shortfallMinutes) }}</dd></div>
           </dl>
           <ul v-if="summary?.tasks.length" class="sf-planner__task-reasons">
             <li v-for="row in summary.tasks.filter(t => t.shortfallMinutes > 0)" :key="row.taskId">
-              {{ planStore.tasks.find(t => Number(t.id) === row.taskId)?.title ?? `Công việc #${row.taskId}` }}: còn {{ row.shortfallMinutes }} phút chưa xếp — {{ summaryReason(row.reasonCode) }}
+              {{ planStore.tasks.find(t => Number(t.id) === row.taskId)?.title ?? `Công việc #${row.taskId}` }}: còn {{ formatDuration(row.shortfallMinutes) }} chưa xếp — {{ summaryReason(row.reasonCode) }}
             </li>
           </ul>
           <StudySessionCard
@@ -641,7 +646,11 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
             @explain="inspectedSession = $event"
             @edit="isMockMode ? inspectedSession = $event : manualTarget = $event"
             @toggle-pin="pinDraftSession"
-          />
+          >
+            <template v-if="draftRevision && !isMockMode" #actions>
+              <SavedSessionExplanation :revision="draftRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" />
+            </template>
+          </StudySessionCard>
           <FeedbackBanner v-if="fallbackDraft" variant="warning" title="Đề xuất dùng phương án dự phòng" description="Bản nháp được tạo bằng quy tắc lập lịch do không có kết quả AI hợp lệ. Hãy xem kỹ các phiên trước khi quyết định." />
           <FeedbackBanner v-else-if="summary?.executionOutcome === 'PARTIAL'" variant="warning" title="Đề xuất từ kết quả tạm thời" description="Quá trình tạo dừng sớm. Bản nháp dùng kết quả đã qua kiểm tra quy tắc lập lịch. Hãy xem các phiên trước khi áp dụng." />
           <FeedbackBanner v-if="noCapacity" variant="warning" title="Không có sức chứa phù hợp" description="Không tìm thấy khung giờ khả dụng trong tuần này. Hãy cập nhật thời gian rảnh và tạo lại bản nháp." />
@@ -659,12 +668,8 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
         <section v-else class="sf-card sf-card-body sf-stack">
           <h3>Lý do phân bổ</h3>
           <p v-if="draftRevision?.stale" class="sf-text-secondary">Thông tin này phản ánh dữ liệu tại thời điểm tạo bản nháp.</p>
-          <p v-if="reviewSummary" class="sf-text-secondary">{{ reviewSummary }}</p>
+          <p v-if="reviewSummary" class="sf-text-secondary">{{ formatDurationsInText(reviewSummary) }}</p>
           <p v-if="!reviewSessions.length" class="sf-text-secondary">Bản nháp chưa có phiên để giải thích.</p>
-          <div v-for="session in reviewSessions" :key="`reason-${session.id}`" class="sf-stack">
-            <strong>{{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</strong>
-            <SavedSessionExplanation v-if="draftRevision" :revision="draftRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" />
-          </div>
         </section>
       </div>
     </template>

@@ -39,7 +39,8 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
         },
       }],
       warnings: [],
-      summary: { provenance: fixture.provenance, executionOutcome: fixture.executionOutcome, demandMinutes: 0, capacityMinutes: 60, allocatedMinutes: 0, shortfallMinutes: 0, tasks: [] },
+      weeklyStrategySummary: 'Tuần này bạn có 60 phút học. Công việc còn 210 phút chưa xếp.',
+      summary: { provenance: fixture.provenance, executionOutcome: fixture.executionOutcome, demandMinutes: 270, capacityMinutes: 1575, allocatedMinutes: 60, shortfallMinutes: 210, tasks: [] },
     },
     inputVersion: 1,
   })),
@@ -64,13 +65,22 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe('W10 saved explanation lifecycle', () => {
-  it('shows only the explanation response, never raw session fields', async () => {
-    vi.mocked(planningApi.explanation).mockResolvedValueOnce({ value: { status: 'GROUNDED', text: 'SAVED_EXPLANATION' }, inputVersion: 1 });
+  it('formats planner durations and shows the saved explanation without raw session fields', async () => {
+    vi.mocked(planningApi.explanation).mockResolvedValueOnce({
+      value: { status: 'GROUNDED', text: 'Phiên học kéo dài 60 phút và kết thúc trước hạn nộp 1374 phút.' },
+      inputVersion: 1,
+    });
     const wrapper = mount(PlannerView, { attachTo: document.body });
     await flushPromises();
-    await wrapper.findAll('button').find(button => button.text() === 'Tại sao?')!.trigger('click');
+    expect(wrapper.findAll('.sf-planner__summary dd').map(metric => metric.text()))
+      .toEqual(['4 giờ 30 phút', '1 ngày 2 giờ 15 phút', '60 phút', '3 giờ 30 phút']);
+    expect(wrapper.text()).toContain('Tuần này bạn có 60 phút học. Công việc còn 3 giờ 30 phút chưa xếp.');
+    const reasonButton = wrapper.get('.sf-planner__review-grid article').get('button[aria-haspopup="dialog"]');
+    expect(reasonButton.text()).toBe('Lý do xếp lịch');
+    await reasonButton.trigger('click');
     await flushPromises();
-    expect(document.body.textContent).toContain('SAVED_EXPLANATION');
+    expect(document.body.querySelector('[role="dialog"]')?.textContent)
+      .toContain('Phiên học kéo dài 60 phút và kết thúc trước hạn nộp 22 giờ 54 phút.');
     for (const marker of ['PLANNER_RAW_MARKER', 'PLANNER_RATIONALE_MARKER', 'PLANNER_FACTS_MARKER']) {
       expect(document.body.textContent).not.toContain(marker);
     }
@@ -82,7 +92,7 @@ describe('W10 saved explanation lifecycle', () => {
     vi.mocked(planningApi.explanation).mockReturnValueOnce(pending as ReturnType<typeof planningApi.explanation>);
     const wrapper = mount(PlannerView, { attachTo: document.body });
     await flushPromises();
-    await wrapper.findAll('button').find(button => button.text() === 'Tại sao?')!.trigger('click');
+    await wrapper.get('.sf-planner__review-grid article').get('button[aria-haspopup="dialog"]').trigger('click');
     const signal = vi.mocked(planningApi.explanation).mock.calls[0]![4]!;
     if (change === 'week') await wrapper.get('select').setValue('2026-W52');
     if (change === 'logout') useAuthStore().state = 'unauthenticated';

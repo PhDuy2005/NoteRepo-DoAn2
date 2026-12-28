@@ -14,6 +14,7 @@ import { coursesApi } from '@/services/coursesApi';
 import { tasksApi } from '@/services/tasksApi';
 import { profileApi } from '@/services/profileApi';
 import { currentDateInTimeZone, formatPlanningInstant } from '@/utils/planningTime';
+import { formatDuration } from '@/utils/duration';
 import { useAuthStore } from '@/stores/authStore';
 import { addCalendarDays, formatISOWeekLabel, formatLocalDate, getISOWeekKey, getISOWeekStartDate } from '@/utils/localDate';
 import {
@@ -386,7 +387,7 @@ function handleCheckInSubmit(payload: {
     <FeedbackBanner
       v-if="planStore.auditLogs.length > 0"
       variant="warning"
-      title="Nhật ký ghi đè lịch bận (BR-USER-003)"
+      title="Nhật ký ghi đè lịch bận"
       :description="planStore.auditLogs[0]"
     />
 
@@ -434,7 +435,7 @@ function handleCheckInSubmit(payload: {
           </header>
           <p class="sf-text-secondary">
             {{ selectedSession.courseCode }} · {{ formatLocalDate(selectedSession.date) }} ·
-            {{ selectedSession.startTime }}–{{ selectedSession.endTime }} · {{ selectedSession.durationMinutes }} phút
+            {{ selectedSession.startTime }}–{{ selectedSession.endTime }} · {{ formatDuration(selectedSession.durationMinutes) }}
           </p>
           <div class="sf-session-details__status">
             <StatusBadge :status="selectedSession.status" size="sm" />

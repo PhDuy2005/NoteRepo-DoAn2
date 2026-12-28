@@ -141,7 +141,7 @@ async function handleSave() {
       <BaseButton type="button" variant="secondary" :disabled="saving || loading" @click="acceptVersion">Đã đối chiếu, giữ nội dung đang nhập</BaseButton>
     </div>
     <form v-if="ready" class="sf-card sf-card-body sf-profile-form" @submit.prevent="handleSave">
-      <h2 class="sf-section-title">Thông tin cá nhân &amp; tham số lập lịch (FR-PROFILE-001/002)</h2>
+      <h2 class="sf-section-title">Thông tin cá nhân &amp; tham số lập lịch</h2>
       <div class="sf-form-grid">
         <BaseTextField v-model="form.fullName" :disabled="saving" label="Họ và tên" :error="fields.fullName" required />
         <BaseTextField v-model="form.studentCode" :disabled="saving" label="Mã số sinh viên (không bắt buộc)" :error="fields.studentCode" />

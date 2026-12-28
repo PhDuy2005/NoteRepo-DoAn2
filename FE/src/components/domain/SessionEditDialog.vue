@@ -115,7 +115,7 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
 
         <form class="sf-dialog__body" @submit.prevent="handleSave" @change="emit('change')">
           <slot name="explanation" />
-          <BaseSelect v-model="taskId" label="Công việc (Task)" :options="taskOptions" required />
+          <BaseSelect v-model="taskId" label="Công việc" :options="taskOptions" required />
 
           <div class="sf-edit-grid">
             <BaseSelect :model-value="String(dayOfWeek ?? '')" disabled label="Thứ trong tuần" :options="DAY_OPTIONS" required />
@@ -136,13 +136,13 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
           <label class="sf-pin-toggle">
             <input v-model="locked" type="checkbox" />
             <span>
-              <strong>Ghim / khóa phiên học (FR-PLAN-005)</strong>
-              <small>Giữ nguyên khung giờ này khi chạy tái lập lịch (Re-plan).</small>
+              <strong>Ghim phiên học</strong>
+              <small>Giữ nguyên khung giờ này khi tái lập lịch.</small>
             </span>
           </label>
 
           <p class="sf-text-caption">
-            Lưu ý (FR-MODIFY-002): Chỉnh sửa hoặc xóa phiên học chỉ thay đổi kế hoạch, không làm thay đổi Remaining Effort của task.
+            Chỉnh sửa hoặc xóa phiên học chỉ thay đổi kế hoạch. Thời lượng còn lại của công việc giữ nguyên.
           </p>
 
           <p v-if="saveError" role="alert" class="sf-text-caption">{{ saveError }}</p>
@@ -252,11 +252,19 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
 .sf-dialog__footer-right {
   display: flex;
   gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+@media (max-width: 360px) {
+  .sf-edit-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

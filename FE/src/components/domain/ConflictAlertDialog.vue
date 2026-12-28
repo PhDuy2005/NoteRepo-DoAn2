@@ -76,7 +76,7 @@ const { dialog, onKeydown } = useDialogFocus(() => emit('close'));
           </div>
 
           <div v-if="conflict.overridable !== false" class="sf-override-box">
-            <p class="sf-override-box__title">Ghi đè thủ công (BR-USER-003)</p>
+            <p class="sf-override-box__title">Ghi đè thủ công</p>
             <p class="sf-override-box__desc">
               AI không được phép tự xếp trùng giờ bận. Chỉ sinh viên mới có thể chủ động ghi đè sau khi xác nhận đánh đổi lịch bận; thao tác sẽ được ghi vào audit log.
             </p>

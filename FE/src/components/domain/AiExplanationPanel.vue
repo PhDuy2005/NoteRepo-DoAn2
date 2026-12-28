@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { AiExplanation, StudySession } from '@/types/study';
+import { formatDurationsInText } from '@/utils/duration';
 
 const props = defineProps<{
   session?: StudySession | null;
@@ -25,23 +26,23 @@ const factors = computed(() => [
   <aside class="sf-explain sf-card" aria-label="Lý do xếp lịch">
     <h3 v-if="!hideHeading">{{ session ? 'Vì sao phiên này được xếp vào giờ này?' : 'Lý do xếp lịch' }}</h3>
 
-    <p v-if="savedText !== undefined" class="sf-explain__text">{{ savedText }}</p>
+    <p v-if="savedText !== undefined" class="sf-explain__text">{{ formatDurationsInText(savedText) }}</p>
 
     <div v-if="weeklyStrategySummary" class="sf-explain__strategy">
       <p class="sf-explain__label">Chiến lược tuần</p>
-      <p class="sf-explain__text">{{ weeklyStrategySummary }}</p>
+      <p class="sf-explain__text">{{ formatDurationsInText(weeklyStrategySummary) }}</p>
     </div>
 
     <div v-if="session" class="sf-explain__session">
       <p v-if="!hideSessionLabel" class="sf-explain__label">
         Phiên học: [{{ session.courseCode }}] {{ session.taskTitle }} ({{ session.startTime }} – {{ session.endTime }})
       </p>
-      <p v-if="summary" class="sf-explain__text">{{ summary }}</p>
+      <p v-if="summary" class="sf-explain__text">{{ formatDurationsInText(summary) }}</p>
 
       <dl v-if="factors.length" class="sf-explain__factors">
         <div v-for="factor in factors" :key="factor.label">
           <dt>{{ factor.label }}</dt>
-          <dd>{{ factor.value }}</dd>
+          <dd>{{ formatDurationsInText(factor.value ?? '') }}</dd>
         </div>
       </dl>
       <p v-if="!summary && !factors.length" class="sf-explain__empty">Chưa có lý do xếp lịch cho phiên này.</p>

@@ -35,7 +35,7 @@ function diffMeta(type: DiffChangeType) {
           <StatusBadge status="draft" label="Bản nháp — Chưa áp dụng" />
         </div>
         <p class="sf-text-caption">
-          Kiểm tra các phiên giữ nguyên, di dời hoặc bổ sung trước khi bấm Áp dụng kế hoạch (BR-USER-005).
+          Kiểm tra các phiên giữ nguyên, di dời hoặc bổ sung trước khi bấm Áp dụng kế hoạch.
         </p>
       </div>
 

@@ -4,6 +4,7 @@ import FeedbackBanner from '@/components/ui/FeedbackBanner.vue';
 import type { PlanningRun, ReplanWarning } from '@/services/planningApi';
 import { formatLocalDate } from '@/utils/localDate';
 import { formatPlanningInstant } from '@/utils/planningTime';
+import { formatDuration } from '@/utils/duration';
 
 const props = defineProps<{
   run: PlanningRun;
@@ -59,7 +60,7 @@ function instant(value?: string) {
 const warnings = computed(() => (props.run.replanWarnings ?? []).map((warning: ReplanWarning) => {
   const task = props.tasks.find(item => item.id === String(warning.taskId));
   const taskLabel = task?.title ?? (warning.taskId != null ? `Công việc #${warning.taskId}` : 'Công việc');
-  const remaining = warning.unscheduledMinutes != null ? `${warning.unscheduledMinutes} phút chưa xếp` : '';
+  const remaining = warning.unscheduledMinutes != null ? `${formatDuration(warning.unscheduledMinutes)} chưa xếp` : '';
   const deadline = instant(task?.deadline);
   if (outcome.value === 'PINNED_CONFLICT') {
     const session = warning.logicalSessionId != null ? `Phiên #${warning.logicalSessionId}` : 'Phiên đã ghim';

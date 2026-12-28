@@ -39,7 +39,7 @@ function handleCreateTask() {
   }
   const imp = Number(importance.value);
   if (!Number.isFinite(imp) || imp < 1 || imp > 5) {
-    formError.value = 'Hệ số mức độ quan trọng phải nằm trong khoảng 1.0 – 5.0 (FR-TASK-002).';
+    formError.value = 'Hệ số mức độ quan trọng phải nằm trong khoảng 1.0 – 5.0.';
     return;
   }
   const hours = Number(estimatedHours.value);
@@ -68,7 +68,7 @@ function handleCreateTask() {
 <template>
   <div class="sf-tasks-page">
     <section class="sf-card sf-card-body">
-      <h2 class="sf-section-title">Thêm task học thuật mới (FR-TASK-002)</h2>
+      <h2 class="sf-section-title">Thêm công việc học tập</h2>
       <form class="sf-task-form" @submit.prevent="handleCreateTask">
         <BaseTextField
           v-model="title"

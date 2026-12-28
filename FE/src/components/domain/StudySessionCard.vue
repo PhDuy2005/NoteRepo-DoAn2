@@ -4,6 +4,7 @@ import AppIcon from '@/components/icons/AppIcon.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import type { StudySession } from '@/types/study';
+import { formatDuration } from '@/utils/duration';
 
 const props = withDefaults(
   defineProps<{
@@ -44,7 +45,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
         <div class="sf-session-card__tags">
           <span class="sf-session-card__course">{{ session.courseCode }}</span>
           <span class="sf-session-card__time">
-            {{ dayLabel }} · {{ session.startTime }} – {{ session.endTime }} ({{ session.durationMinutes }} phút)
+            {{ dayLabel }} · {{ session.startTime }} – {{ session.endTime }} ({{ formatDuration(session.durationMinutes) }})
           </span>
         </div>
 
@@ -52,7 +53,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
           <span
             v-if="session.locked"
             class="sf-session-card__pin"
-            title="Phiên học đã khóa (BR-USER-004)"
+            title="Phiên học đã khóa"
           >
             <AppIcon name="lock" :size="13" />
             <span>Đã khóa</span>
@@ -64,7 +65,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
       <h4 class="sf-session-card__title">{{ session.taskTitle }}</h4>
 
       <p v-if="session.status === 'partial' && session.actualMinutes !== undefined" class="sf-session-card__meta">
-        Đã học thực tế: <strong>{{ session.actualMinutes }} phút</strong> / {{ session.durationMinutes }} phút dự kiến
+        Đã học thực tế: <strong>{{ formatDuration(session.actualMinutes) }}</strong> / {{ formatDuration(session.durationMinutes) }} dự kiến
       </p>
 
       <p v-if="session.hasConflict" class="sf-session-card__conflict-msg" role="alert">
@@ -72,7 +73,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
         <span>Xung đột lịch bận: {{ session.conflictReason || 'Trùng khung giờ bận cố định (đã ghi đè thủ công)' }}</span>
       </p>
 
-      <div v-if="!compact && (!readOnly || showDetails)" class="sf-session-card__actions">
+      <div v-if="!compact && (!readOnly || showDetails || $slots.actions)" class="sf-session-card__actions">
         <template v-if="!readOnly">
           <BaseButton
             v-if="session.status !== 'draft'"
@@ -102,6 +103,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
           <template #icon><AppIcon name="sparkles" :size="14" /></template>
           {{ showDetails ? 'Chi tiết phiên học' : 'Lý do xếp lịch' }}
         </BaseButton>
+        <slot name="actions" />
       </div>
     </div>
   </article>

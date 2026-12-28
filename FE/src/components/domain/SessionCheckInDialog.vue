@@ -74,15 +74,15 @@ const impactMessage = computed(() => {
   if (outcome.value === 'completed') {
     return props.realMode
       ? `Ghi nhận ${props.session.durationMinutes} phút thực tế. Công việc còn lại giảm tối đa bằng thời lượng chưa hoàn thành.`
-      : `Remaining Effort của task sẽ giảm ${props.session.durationMinutes} phút (FR-PROGRESS-001).`;
+      : `Thời lượng còn lại của công việc sẽ giảm ${props.session.durationMinutes} phút.`;
   }
   if (outcome.value === 'partial') {
     return props.realMode
       ? 'Phút đã học được trừ tối đa bằng phần việc còn lại. Ước lượng bạn báo cáo được lưu để tham khảo.'
-      : 'Chỉ số phút thực tế đã học được trừ vào Remaining Effort; phần còn lại được đưa vào hàng đợi Re-plan (BR-PROGRESS-002).';
+      : 'Thời lượng còn lại của công việc giảm theo số phút thực tế đã học. Phần còn lại sẽ được đưa vào lần tái lập lịch.';
   }
   return props.realMode ? 'Thời lượng công việc còn lại giữ nguyên. Phiên bị bỏ lỡ được ghi nhận.'
-    : 'Remaining Effort giữ nguyên; phiên bị bỏ lỡ sẽ được đề xuất tái lập lịch (BR-PROGRESS-003).';
+    : 'Thời lượng còn lại của công việc giữ nguyên. Phiên bị bỏ lỡ sẽ được đề xuất tái lập lịch.';
 });
 
 function handleSubmit() {

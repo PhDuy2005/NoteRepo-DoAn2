@@ -160,10 +160,7 @@ async function main() {
   const modal = page.locator('.run-progress');
   const activeUi = page.getByRole('region', { name: 'Kế hoạch đang áp dụng' });
   const planner = () => goto('/planner?week=' + week);
-  const explanationPanel = draftGrid.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Lý do phân bổ' }),
-  });
-  const explanationRow = (panel, row) => panel.locator(':scope > div').filter({
+  const explanationRow = (panel, row) => panel.locator('article.sf-session-card').filter({
     has: page.getByText(new RegExp(local(row.startAt) + '\\s*–\\s*' + local(row.endAt))),
   });
 
@@ -268,9 +265,12 @@ async function main() {
 
   async function showExplanation(locator, rev, row, name) {
     const route = explainRoute(rev, row);
-    const reply = await action(route, 'GET', () => button('Tại sao?', locator).click(), 200);
+    const reply = await action(route, 'GET', () => button('Lý do xếp lịch', locator).click(), 200);
     const dialog = page.getByRole('dialog', { name: 'Lý do xếp lịch' });
-    await dialog.getByText(reply.text, { exact: true }).waitFor();
+    const displayed = await dialog.locator('.sf-explain__text').innerText();
+    const inMinutes = displayed.replace(/(?:(\d+) ngày(?: (\d+) giờ)?|(\d+) giờ)(?: (\d+) phút)?/g,
+      (_, days, dayHours, hours, minutes) => `${Number(days ?? 0) * 1440 + Number(dayHours ?? hours ?? 0) * 60 + Number(minutes ?? 0)} phút`);
+    check(inMinutes, reply.text, 'displayed explanation matches the response');
     await picture(name);
     await button('Đóng', dialog).click();
     return reply;
@@ -381,7 +381,7 @@ async function main() {
     });
     await step('E30 generated', async () => {
       for (const [index, row] of [first, oldSecond].entries()) {
-        const reply = await showExplanation(explanationRow(explanationPanel, row), generated, row, '06-generated-explanation-' + index);
+        const reply = await showExplanation(explanationRow(draftGrid, row), generated, row, '06-generated-explanation-' + index);
         marker(current, explanationOracle(reply, row, 'MORNING'));
         if (index === 1) oldExplanation = reply;
       }
@@ -464,7 +464,7 @@ async function main() {
       marker(current, explanationOracle(manuallyMoved, pinned, 'MORNING', true));
       const newRow = proposal.sessions.find(row => proposal.diff.added.includes(row.logicalSessionId));
       assert.ok(newRow);
-      const reply = await showExplanation(explanationRow(explanationPanel, newRow), proposal, newRow, '11-replan-explanation');
+      const reply = await showExplanation(explanationRow(draftGrid, newRow), proposal, newRow, '11-replan-explanation');
       marker(current, explanationOracle(reply, newRow, 'AFTERNOON'));
     }, true);
     await step('Replan Apply / Reload', async () => {

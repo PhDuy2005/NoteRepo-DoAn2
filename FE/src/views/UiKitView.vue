@@ -115,7 +115,7 @@ const confirmOpen = ref(false);
       <div>
         <BaseButton variant="secondary" @click="confirmOpen = true">
           <template #icon><AppIcon name="alert" :size="15" /></template>
-          Mở Confirmation Dialog (Mẫu xác nhận BR-USER-003)
+          Mở hộp thoại xác nhận
         </BaseButton>
       </div>
     </section>
@@ -136,7 +136,7 @@ const confirmOpen = ref(false);
       description="Phiên học mới trùng với lịch thực tập 13:30 – 17:30."
       variant="danger"
       :require-acknowledgement="true"
-      acknowledgement-text="Tôi xác nhận chấp nhận đánh đổi lịch bận này (BR-USER-003)."
+      acknowledgement-text="Tôi đồng ý ghi đè lịch bận này."
       confirm-label="Xác nhận ghi đè"
       @cancel="confirmOpen = false"
       @confirm="confirmOpen = false"

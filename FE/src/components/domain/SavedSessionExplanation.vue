@@ -47,7 +47,7 @@ watch(() => [props.scope, props.revision.planId, props.revision.revisionId, prop
 onBeforeUnmount(close);
 </script>
 <template>
-  <BaseButton type="button" variant="secondary" size="sm" @click="show">Tại sao?</BaseButton>
+  <BaseButton type="button" variant="secondary" size="sm" aria-haspopup="dialog" @click="show">Lý do xếp lịch</BaseButton>
   <Teleport to="body">
     <div v-if="open" class="explain-backdrop" @click.self="close">
       <section ref="dialog" class="explain-dialog sf-card" role="dialog" aria-modal="true" aria-labelledby="explain-title" tabindex="-1" @keydown="onKeydown">
