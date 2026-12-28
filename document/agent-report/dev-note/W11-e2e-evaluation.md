@@ -1,12 +1,18 @@
-# W11 · Phase 1–4.3 offline
+# W11 · Phase 1–5.1 offline
 
-## Phase 4.3 · Product Budget Benchmark · Chờ review
+## Phase 5.1 · T09 Final Integration offline
+
+**PASS** toàn bộ 15 dòng tích hợp bắt buộc trong ma trận. Chạy mới migration MySQL 1/1 và focused 3/3, 0 skip. Các ca còn lại dùng evidence đã đối soát tính tương đương. MAINT-01 đạt trong phạm vi T09. AC08 và Gate D còn **NOT VERIFIED** ở phạm vi nghiệm thu cuối W11.
+
+[Root Requirements](W11-e2e-evaluation/requirements.md#phase-51--t09-final-integration-offline) · [Detail Design](W11-e2e-evaluation/detail-design.md#phase-51--t09-final-integration-offline) · [Evidence](W11-e2e-evaluation/evidence.md#phase-51--t09-final-integration-offline) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-51--t09-final-integration-offline) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-51--t09-final-integration-offline) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#phase-51--t09-final-integration-offline) · [Plan](../dev-plan/W11-e2e-evaluation.md)
+
+## Phase 4.3 · Product Budget Benchmark
 
 Owner duyệt phương án C trên base `3c83c59`. Product offline **PASS 120/120**. C12 ghi nhận 12/12 và 3/3 lượt hiển thị draft đúng hạn theo hai cohort R01. Oracle **PASS 120/120**. Matched **NOT VERIFIED**, 120 ô matched và live **NOT RUN**. Kết quả chất lượng chỉ mô tả fixture scripted.
 
 F01 của `06ac844` đã được sửa và tái tổng hợp từ raw trace. M1 v1 first-pass validity của E3 và E4 đều **NOT VERIFIED** (0/0, thiếu verdict đầu ở 24/24 lượt mỗi cấu hình). [Kết quả kiểm chứng F01](W11-e2e-evaluation/test-plan-report.md#test-report-f01)
 
-F02 đã bổ sung các chỉ số M1–M6 v1 còn thiếu vào báo cáo Product. Tái tổng hợp 120 ô gốc và đối soát SHA-256 **PASS**. F01 và F02 đã xử lý, Phase 4.3 **chờ review đóng** theo phạm vi Product offline. Các chỉ số thiếu capture giữ **NOT VERIFIED** và phép kiểm leak marker giữ **NOT RUN**. [Kết quả kiểm chứng F02](W11-e2e-evaluation/test-plan-report.md#test-report-f02)
+F02 đã bổ sung các chỉ số M1–M6 v1 còn thiếu vào báo cáo Product. Tái tổng hợp 120 ô gốc và đối soát SHA-256 **PASS**. Owner **APPROVED** tại `b858f9d` ngày 28/12/2026. Phase 4.3 **CLOSED** trong phạm vi Product offline sau khi backend CI trên đúng SHA **PASS**. Các chỉ số thiếu capture giữ **NOT VERIFIED** và phép kiểm leak marker giữ **NOT RUN**. [Kết quả kiểm chứng F02](W11-e2e-evaluation/test-plan-report.md#test-report-f02) · [Backend CI](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52277107985)
 
 [Root Requirements](W11-e2e-evaluation/requirements.md#phase-43--product-budget-benchmark) · [Detail Design](W11-e2e-evaluation/detail-design.md#phase-43--product-budget-benchmark) · [Evidence](W11-e2e-evaluation/evidence.md#phase-43--product-budget-benchmark) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-43--product-budget-benchmark) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#phase-43--product-budget-benchmark) · [Plan](../dev-plan/W11-e2e-evaluation.md)
 

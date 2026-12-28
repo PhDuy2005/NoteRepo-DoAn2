@@ -1,12 +1,27 @@
 # Acceptance Criteria
 
+## Phase 5.1 · T09 Final Integration offline
+
+| AC | Kết quả của Phase 5.1 |
+|---|---|
+| AC01 | **PASS** đối soát biến thể focused và upgrade, manifest, XML/CSV và nguồn tái sử dụng. Phạm vi là ma trận T09. |
+| AC02 | **PASS** oracle ở các ca D-06 đã chạy, gồm demand, đặt chỗ cả hai chiều và từ chối overcommit. Toàn bộ corpus theo strategy **NOT VERIFIED**. |
+| AC03 | **PASS** cho migration, concurrency, idempotency, rollback và bảo toàn Active, history, ledger, receipt trong T09. |
+| AC04 | **PASS** cho phân quyền service, bảo toàn dữ liệu khi từ chối và guard datasource của T09. Rà mã backend đạt ranh giới query repository. Toàn bộ kênh privacy của AC04 **NOT VERIFIED**. |
+| AC05 | **PASS** ca worker restart sau kill trong T09. Live/canary **NOT RUN**. |
+| AC06 | Kết luận Product giữ theo Phase 4.3. Matched **NOT VERIFIED**. Benchmark mới **NOT RUN**. |
+| AC07 | **PASS** phần tích hợp REL-01 và rà MAINT-01 của T09. EXPL-01 **NOT VERIFIED** theo giới hạn evidence Phase 3.2. Các kết quả NFR trước đó giữ theo từng phép đo. |
+| AC08 | **PASS** ma trận các tích hợp bắt buộc offline T09. Ma trận nghiệm thu cuối W11 và Gate D **NOT VERIFIED**. Full regression **NOT RUN** trong Phase 5.1. |
+
+[Kết quả từng ca](test-plan-report.md#phase-51--t09-final-integration-offline) · [Evidence](evidence.md#phase-51--t09-final-integration-offline)
+
 ## Phase 4.3 · Product Budget Benchmark
 
 | Điều kiện | Kết quả |
 |---|---|
 | AC06 · Product offline | **PASS** 120/120 ô, 120/120 oracle và receipt/trace, 120/120 cặp đủ snapshot tương đương. Đo theo policy product tại enqueue. |
 | AC06 · F02, báo cáo M1–M6 v1 | **PASS** khi tái tổng hợp từ 120 ô gốc. Feedback Repair Rate và Peak Concurrent Subagents của E3/E4, Late Publication Count và Late Candidate Acceptance Count của E0–E4 giữ **NOT VERIFIED** vì dữ liệu đo **UNAVAILABLE**. Sensitive Data Leakage Count **NOT RUN** vì ma trận Product chưa chạy bộ kiểm marker. [Đối soát F02](test-plan-report.md#test-report-f02) |
-| AC06 · Đóng Phase 4.3 | F01 và F02 đã sửa. Kết quả Product offline theo phương án C đủ để đưa vào vòng review đóng phase. Trạng thái đóng chính thức đang **chờ review**. |
+| AC06 · Đóng Phase 4.3 | **CLOSED** trong phạm vi Product offline phương án C. Owner **APPROVED** `b858f9d` ngày 28/12/2026 và backend CI **PASS** trên đúng SHA. [Backend CI](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52277107985) |
 | AC06 · Matched | **NOT VERIFIED**. 120/120 ô matched giữ **NOT RUN** trong manifest gốc. W11-P4-01 và W11-P4-02 **DEFERRED**. |
 | AC07 · PERF-01 offline product NFR | **PASS** 12/12 draft render đúng hạn, 12/12 lượt đạt phép kiểm thời hạn của harness. Phạm vi là Chromium/loopback scripted. M4 Deadline Compliance Rate đầy đủ **NOT VERIFIED**. |
 | AC07 · C12 experimental E3 | **PASS** 3/3 offline. 15 lượt C12 experimental matched **NOT RUN**. |

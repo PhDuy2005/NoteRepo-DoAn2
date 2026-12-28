@@ -1,5 +1,7 @@
 # Evidence · Mốc đối chiếu trước W11
 
+[Evidence Phase 5.1 · T09 Final Integration offline](../../dev-note/W11-e2e-evaluation/evidence.md#phase-51--t09-final-integration-offline)
+
 ## Phase 4.3 · Nguồn đối chiếu product
 
 Dùng [manifest 240 ô Phase 4.1](../../dev-note/W11-e2e-evaluation/t06-t07/comparative-manifest.json), seed 19377 và [đặc tả M1–M6 v1](../W6.5-initial-evaluation/metrics-specification.md). Kết quả thực thi nằm ở [Evidence](../../dev-note/W11-e2e-evaluation/evidence.md#phase-43--product-budget-benchmark) và [Test Report](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark).

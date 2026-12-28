@@ -1,6 +1,6 @@
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,
       [Parameter(Mandatory)][string]$Bin, [int]$Port = 13411,
-      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative","Product")][string]$Suite = "Phase1",
+      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative","Product","FinalIntegration")][string]$Suite = "Phase1",
       [ValidatePattern('^(C0[1-6]|C12|Replan25)-E[0-4]$')][string]$Probe,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ReplayOf,
       [int]$ApiPort = 18443, [int]$UiPort = 15443)
@@ -132,6 +132,8 @@ allprojects {
                 $filters = @('--tests','*ProgressMigrationIntegrationTest')
             } elseif ($Suite -eq 'Phase2') {
                 $filters = @('--tests','*W11Phase2*')
+            } elseif ($Suite -eq 'FinalIntegration') {
+                $filters = @('--tests','*W11FinalIntegrationTest')
             } elseif ($Suite -in @('Comparative','Product')) {
                 $filters = @('--tests','*W11ComparativeTest','--tests','*W11OracleTest',
                     '--tests','*MultiAgentToolIsolationTest','--tests','*MultiAgentTransportCancellationTest',
@@ -203,6 +205,9 @@ allprojects {
             }
             if ($Suite -eq 'Phase2' -and @($checks | Where-Object suite -like '*W11Phase2*Test').Count -ne 31) {
                 throw "Incomplete Phase 2 $schema"
+            }
+            if ($Suite -eq 'FinalIntegration' -and @($checks | Where-Object suite -like '*W11FinalIntegrationTest').Count -ne 3) {
+                throw "Incomplete T09 focused integration $schema"
             }
             if ($Suite -eq 'Phase1' -and @($checks | Where-Object suite -like '*W11IntegrationTest').Count -ne 12) {
                 throw "Missing W11 cases $schema"

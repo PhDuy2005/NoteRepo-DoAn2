@@ -1,5 +1,9 @@
 # Minor ADR
 
+## Phase 5.1 · T09 Final Integration offline
+
+N/A cho quyết định thiết kế mới. D-06 và quy tắc owner đã có trong yêu cầu. Phạm vi owner duyệt ngày 28/12/2026 là T09 offline, tái sử dụng evidence tương đương và bổ sung ca thiếu. Đề xuất thay mặc định WORKFLOW để lại cho đánh giá cuối W11 khi có đủ evidence. [Test Report](test-plan-report.md#phase-51--t09-final-integration-offline)
+
 ## Phase 4.3 · Product Budget Benchmark
 
 | Quyết định | Trạng thái | Hệ quả |
@@ -8,6 +12,8 @@
 | W11-P4-02 | **DEFERRED** | Hoãn chốt cap chung model calls, token và chi phí matched. |
 
 Owner chọn **C** ngày 28/12/2026 trên base `3c83c59`. Chạy 120 ô product offline, giữ 120 ô matched **NOT RUN** và trạng thái matched **NOT VERIFIED**. Hợp đồng A giữ làm điều kiện nếu matched được mở lại. Policy product, token reservation và mặc định WORKFLOW nằm ngoài phạm vi sửa. [Amendment W11-02 A](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-02-a--amendment-phase-43--approved-c)
+
+Ngày 28/12/2026, owner **APPROVED** review Phase 4.3 tại `b858f9d` với điều kiện CI **PASS** để đóng. Điều kiện đã đạt trên SHA được duyệt. [Backend CI](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52277107985)
 
 ## Phase 4.2 · Matched budget
 

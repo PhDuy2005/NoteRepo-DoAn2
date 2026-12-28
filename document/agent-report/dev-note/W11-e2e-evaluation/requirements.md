@@ -1,5 +1,9 @@
 # Root Requirements
 
+## Phase 5.1 · T09 Final Integration offline
+
+Phạm vi owner giao ngày 28/12/2026 gồm các tích hợp bắt buộc T09, kiểm rollback, ghi trùng và toàn vẹn dữ liệu. Dừng để review nếu xác nhận lỗi production hoặc cần quyết định thiết kế. Full regression, live, matched budget và thay đổi mặc định WORKFLOW ngoài phạm vi. [T09](../../dev-plan/W11-e2e-evaluation/test-plan-report.md) · [Decision register](../../../approved-application-docs/system-design/08-decision-register.md)
+
 ## Phase 4.3 · Product Budget Benchmark
 
 Owner duyệt phương án C trên base `3c83c59`. Chạy 120 ô product theo seed đã khóa. C12 dùng 15 click browser và báo riêng 12 product NFR với 3 E3 experimental. Lưu M1–M6, chất lượng draft fixture, latency, model/tool calls, token usage, outcome và oracle verdict. Giữ manifest matched và policy production. [Amendment](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-02-a--amendment-phase-43--approved-c)

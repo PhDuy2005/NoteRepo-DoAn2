@@ -1,6 +1,24 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Phase 5.1 · T09 Final Integration offline
+
+Các artifact nằm ở `.tmp/evidence/w11/<run>/` trong checkout. Đối soát `environment.json` với `environment.sha256`, so từng invocation trong `app_test/results.csv` với `app_test/xml/` và so manifest hash với checkout. Production backend và build config khớp byte ở cả hai lượt tái sử dụng. P2 chỉ khác runner do thêm suite mới. P42 còn khác `W11ComparativeTest.java`, lớp ngoài các filter Regression và ngoài ma trận T09. Các fixture và test được trích dẫn tại P2/P42 đều khớp.
+
+| Run | Base | SHA-256 của `app_test/results.csv` |
+|---|---|---|
+| `p2rrb-phase2` | `43f1be8` | `0DA8F2022CC48824CD0142FBAE80A1668FA55F76F73E91621E04643DB608433B` |
+| `p42-reg-offline-03` | `c463379` | `C780242D81EE3B38D4AF80E3EC43FC13E5C694A9F81AA0D8D0E0E656F669B454` |
+| `p51-upgrade` | `b858f9d` | `F9EFD6757634F5C4CFB54C2873A2D7D005ACD4BA020986B3307F699CCB3EAD4E` |
+| `p51-focused-final` · assertion fixture ban đầu | `b858f9d` + test | `D59272DCC1EEB1D6718ECE639F990097875095150FE9040CA34C6B26C9B399A8` |
+| `p51-focused-b` | `b858f9d` + test | `F01B03A7AB9C81675B7F19C4B5AA7D60104910875E07E68358D07375EF7478A5` |
+
+- Restart dùng child JVM bị kill sau khi ghi `p2rrb-phase2/app_test/claimed.txt`. XML xác nhận assertion expiry và retry của worker trên cùng MySQL.
+- XML của `p51-upgrade` ghi Flyway tới V2, V10, V13 và V16. Artifact `T09-*-oracle-input.json`, `T09-*-candidate.json` và `T09-*-draft.json` cùng XML chứng minh allocation và đối soát DB trong lượt focused.
+- Review kiến trúc theo [worker](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningWorker.java), [Apply transaction](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningCommandService.java) và [repository](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/repository/PlanningRunRepository.java).
+
 ## Phase 4.3 · Product Budget Benchmark
+
+Owner **APPROVED** tại `b858f9d` ngày 28/12/2026. Backend CI run `52277107985` kết thúc `success` trên `b858f9dcb1955cb935540dfb7f368ae61c2076c5`. [Backend CI](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52277107985)
 
 - [Ledger 120 ô](p43-product/run-ledger.jsonl) ghi run/revision, verdict và vector oracle, chỉ số chất lượng, timeline, cấu hình, outcome, resource counters và evidence C12. [Summary M1–M6](p43-product/summary.json) · [120 chênh lệch ghép cặp](p43-product/paired-deltas.jsonl) · [Môi trường](p43-product/environment.json) · [SHA-256](p43-product/SHA256SUMS)
 - [Manifest gốc](t06-t07/comparative-manifest.json) có SHA-256 `a4b03d5ddbfac40b3dd76d58923df30a5b16d100e145c00a63a92bfcf15fae81`, khớp byte với manifest runner tạo trước benchmark. Manifest ghi nhận 240 ô kế hoạch, gồm 120 matched giữ **NOT RUN**. Kết quả product nằm trong ledger của lần chạy Phase 4.3.

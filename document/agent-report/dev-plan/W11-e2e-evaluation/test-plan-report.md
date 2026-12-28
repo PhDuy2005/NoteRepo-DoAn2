@@ -80,4 +80,6 @@ Các lệnh trên chỉ là hồi quy nền. T00 phải ghi riêng lệnh runner
 
 [Báo cáo W11 và lệnh thực tế](../../dev-note/W11-e2e-evaluation/test-plan-report.md). Kết luận gate theo [AC](acceptance-criteria.md).
 
+[Test Report Phase 5.1 · T09 Final Integration offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-51--t09-final-integration-offline)
+
 [Test Report Phase 4.1 · T06/T07 offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline)

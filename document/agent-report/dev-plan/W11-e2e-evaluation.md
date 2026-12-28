@@ -2,7 +2,9 @@
 
 **APPROVED · Owner duyệt kế hoạch W11 ngày 27/12/2026.** [W11-PLAN và W11-01–03 đã duyệt](W11-e2e-evaluation/minor-adr.md). Model cụ thể, cap tài nguyên và trần chi phí còn mở. Owner cho phép T00–T01 offline và [R01](W11-e2e-evaluation/minor-adr.md). Xem [trạng thái kiểm thử và giới hạn](../dev-note/W11-e2e-evaluation.md). Các bước tiếp theo chờ chỉ đạo riêng.
 
-**Phase 4.3 · Owner APPROVED C ngày 28/12/2026.** Phạm vi là 120 ô product offline trên base `3c83c59`. Matched hoãn theo [amendment W11-02 A](W11-e2e-evaluation/minor-adr.md#w11-02-a--amendment-phase-43--approved-c). [Trạng thái kiểm chứng và hồ sơ review](../dev-note/W11-e2e-evaluation.md#phase-43--product-budget-benchmark--chờ-review).
+**Phase 4.3 · Owner APPROVED C ngày 28/12/2026.** Phạm vi là 120 ô product offline trên base `3c83c59`. Matched hoãn theo [amendment W11-02 A](W11-e2e-evaluation/minor-adr.md#w11-02-a--amendment-phase-43--approved-c). [Trạng thái kiểm chứng và hồ sơ review](../dev-note/W11-e2e-evaluation.md#phase-43--product-budget-benchmark).
+
+**Phase 5.1 · Owner cho phép ngày 28/12/2026.** Phạm vi là tích hợp T09 offline và tái sử dụng ca tương đương. Full regression, live, matched budget và thay đổi mặc định WORKFLOW nằm ngoài phạm vi. [Test Plan T09](W11-e2e-evaluation/test-plan-report.md) · [Trạng thái Phase 5.1](../dev-note/W11-e2e-evaluation.md#phase-51--t09-final-integration-offline)
 
 Theo [roadmap W11](../../approved-application-docs/system-design/06-implementation-roadmap.md), cần trả lời hai câu hỏi riêng. Người dùng có hoàn tất một tuần học đúng quy tắc và đạt các NFR không? Với cùng đầu vào và ngân sách, mỗi cách lập lịch cho kết quả gì, mất bao lâu và có thực sự chạy đúng kiến trúc đã yêu cầu không?
 

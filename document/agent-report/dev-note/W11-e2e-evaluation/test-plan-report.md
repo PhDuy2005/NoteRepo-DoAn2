@@ -1,5 +1,51 @@
 # Test Plan / Report · W11
 
+## Phase 5.1 · T09 Final Integration offline
+
+### Test Plan
+
+Đối chiếu từng ca bắt buộc với [T09](../../dev-plan/W11-e2e-evaluation/test-plan-report.md) và [D-06](../../../approved-application-docs/system-design/08-decision-register.md). Tái dùng XML khi mã production, fixture và đường gọi tương đương. Chạy migration trên schema MySQL trống và bổ sung ba kiểm tra D-06, phân quyền gọi thẳng service. Dùng MySQL loopback, provider tắt và DETERMINISTIC của harness.
+
+### Test Report
+
+Base `b858f9d`. **P2** là `p2rrb-phase2`, **P42** là `p42-reg-offline-03`, hai lượt tái sử dụng. **Final** là `p51-focused-b`. [Đối soát artifact](evidence.md#phase-51--t09-final-integration-offline)
+
+| Ca | Lượt và kiểm tra | Kết quả |
+|---|---|---|
+| T09.01 · V2 → latest | `p51-upgrade` · `ProgressMigrationIntegrationTest.preservesV2AccountV10ScheduleAndV13LedgerThenAddsSnapshot` | **PASS**. V2 → V10 → V13 → V16. Giữ tài khoản, owner, con trỏ Active, remaining, ledger và ràng buộc snapshot. |
+| T09.02 · Check-in xen Replan | P2 · `W11Phase2Test.checkInDuringReplan` | **PASS**. Candidate cũ thành STALE. Một ledger, remaining 60/120 phút, Active và revision gốc giữ nguyên. |
+| T09.03 · Check-in xen Apply | P42 · `ReplanApplyIntegrationTest.checkInAndApplySerializeInBothLockOrders` | **PASS** cả hai thứ tự khóa. Con trỏ Active, ledger, remaining và receipt khớp với giao dịch thắng. |
+| T09.04 · Archive allocation tương lai | P42 · `ArchivePreparationIntegrationTest.preparesAllWeeksAndAppliesAtomicallyWithReplay` | **PASS**. Archive hai tuần nguyên tử, loại allocation tương lai bị ảnh hưởng, giữ history và replay cùng receipt. |
+| T09.05 · Cùng key đổi payload | P2 · `W11Phase2Test.progress` E23/E24. P42 · `PlanningApplyConcurrencyIntegrationTest.identicalAndConflictingCommandsWaitForCommittedReceipt` và `ManualIdempotencyIntegrationTest.retriesReplayAndChangedCommandConflicts` | **PASS**. Cùng payload replay. Payload khác cùng key bị conflict. Check-in, manual và Apply giữ bản ghi và số phút theo giao dịch đã commit. |
+| T09.06 · Kill và restart worker | P2 · `W11Phase2Test.killedWorker` | **PASS**. Kill JVM con sau claim RUNNING. Worker mới trên cùng MySQL ghi FAILED / DEADLINE_EXCEEDED khi hết hạn. Retry trả cùng run ID, một run và không sinh revision. |
+| T09.07 · Đổi deadline/effort sau proposal | P2 · `W11Phase2Test.e19` | **PASS** cả hai biến thể. Apply proposal cũ trả 409, Active và allocation gốc giữ nguyên. |
+| T09.08 · Provenance override | P42 · `ReplanApplyIntegrationTest.f07NegativeApply`, `f07NegativeApplyCopy`, `f07AppliesExactBusyIdentityAfterTemporaryProviderIds` | **PASS**. Từ chối provenance hoặc audit bị thay, kể cả tuple giống và origin trung gian. Bản sao giữ lineage được Apply qua WORKFLOW. |
+| T09.09 · D-06 đặt chỗ tuần sau trước | P2 · `W11Phase2Test.reservationAcrossWeeks` | **PASS**. Hai Active chia 60 + 60 phút. Remaining vẫn 120, ledger bằng 0. |
+| T09.10 · D-06 đặt chỗ tuần hiện tại trước | Final · `currentWeekReservesEffortAgainstNextWeekWithoutCredit` | **PASS**. Tuần hiện tại đặt đủ 180 phút. Generate tuần sau trả 422 NO_ELIGIBLE_TASKS. Một plan, một run, một revision, remaining 180 và ledger bằng 0. |
+| T09.11 · Hai draft cạnh tranh effort | Final · `applyingOneWeekRejectsCompetingDraftWithoutWritingReceipt` | **PASS**. Hai draft cùng lấy 60 phút. Sau Apply tuần hiện tại, draft tuần sau bị 409 STALE_PLAN. Chỉ một Active và ca bị từ chối không sinh receipt, actual hay revision. |
+| T09.12 · Quyền đọc gọi thẳng service | P2 · `W11Phase2Test.e28` | **PASS**. Service đọc task, revision và run của owner khác trả 404. Các lệnh ghi qua HTTP trong E28 giữ nguyên trạng thái DB. |
+| T09.13 · Quyền ghi gọi thẳng service | Final · `directPlanningCommandsRejectAnotherOwnersDraft` | **PASS**. Apply và Discard trả RESOURCE_NOT_FOUND. Giữ con trỏ, allocation, input version hai owner và receipt. |
+| T09.14 · Guard datasource | P42 · `IsolatedTestDatasourceTest.rejectsUnsafeOrMismatchedConfigurationAndActualConnection`, `rejectsAlternateDatasourceBeforeContextStartup` | **PASS**. Guard từ chối URL/cấu hình/kết nối sai bằng giá trị giả. |
+| T09.15 · Rollback và toàn vẹn | P42 · `ArchiveReceiptFaultIntegrationTest.failureAtReceiptSaveRollsBackAllMutations`, `ArchivePreparationIntegrationTest.failureDuringTaskArchiveRollsBackBothWeeksAndReceipt`, `PlanningApplyConcurrencyIntegrationTest.receiptPersistenceFailureRollsBackApply`, `ReplanApplyIntegrationTest.commitAfterWeekEndRollsBackPointerReceiptAndWatermark` | **PASS**. Tiêm lỗi cuối giao dịch giữ con trỏ, revision, receipt hoặc watermark cũ theo từng ca. |
+
+#### Lệnh chạy mới
+
+```powershell
+$bin = '.tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p51-upgrade -Bin $bin -Port 13521 -Suite Upgrade
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p51-focused-a -Bin $bin -Port 13522 -Suite FinalIntegration
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p51-focused-final -Bin $bin -Port 13523 -Suite FinalIntegration
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p51-focused-b -Bin $bin -Port 13524 -Suite FinalIntegration
+```
+
+`p51-focused-a` **PASS** 2/2 trước khi bổ sung T09.13. `p51-focused-final` **FAIL** 1/3 do assertion kỳ vọng 0 receipt của owner phụ. Fixture `owner()` gọi `profiles.create` và đã tạo một receipt trước lệnh đang kiểm. Hai lời gọi đều trả RESOURCE_NOT_FOUND. Lượt chạy lại `p51-focused-b` so toàn bộ receipt trước và sau cho cả hai owner và **PASS** 3/3. Migration **PASS** 1/1, cả hai lượt đạt đều 0 skip. [Lệnh gốc P2](#phase-2--re-review-r01r04) · [Lệnh gốc P42](#phase-42--matched-budget-audit-và-c12)
+
+**PASS** Checkstyle và PMD cả main/test. Từ `BE/EduMate/EduMate`, chạy `.\gradlew.bat --offline --no-daemon --console=plain --init-script "$env:W11_T09_STATIC/verify.gradle" checkstyleMain checkstyleTest pmdMain pmdTest`. `W11_T09_STATIC` trỏ đến đường dẫn tuyệt đối của `.tmp/evidence/w11/p51-static-b`, chứa init script chỉ định build directory và `gradle.log`.
+
+**MAINT-01 · PASS trong phạm vi T09.** Đối chiếu dispatch qua `PlanningWorker` và `PlanningStrategy`, ranh giới `PlanningProvider` và transaction trong các service. Lệnh `rg -n -i 'JdbcTemplate|EntityManager|createQuery\(|createNativeQuery\(|\.prepareStatement\(|@Query|DriverManager|DSLContext|JdbcClient' BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate` chỉ trả về annotation tại repository interfaces.
+
+**NOT RUN trong Phase 5.1** cho full regression, live/canary, matched budget, benchmark mới và chấm lại E30. EXPL-01 và Gate D giữ **NOT VERIFIED**. [AC Phase 5.1](acceptance-criteria.md#phase-51--t09-final-integration-offline)
+
 ## Phase 4.3 · Product Budget Benchmark
 
 ### Test Plan

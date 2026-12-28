@@ -1,5 +1,9 @@
 # Detail Design
 
+## Phase 5.1 · T09 Final Integration offline
+
+`FinalIntegration` dùng harness MySQL cô lập của W11. Hai ca D-06 đi qua enqueue, worker, oracle độc lập, Apply và đối soát DB. Ca owner gọi trực tiếp `PlanningCommandService` và so receipt của cả hai owner với snapshot trước lệnh. Các ca hiện có giữ cấu hình strategy và fixture của lượt gốc khi đối soát được tính tương đương. [Ma trận](test-plan-report.md#phase-51--t09-final-integration-offline)
+
 ## Phase 4.3 · Product Budget Benchmark
 
 Dùng fixture và transport loopback Phase 4.1. Mỗi ô có owner riêng. C12 đi qua Vite và Spring HTTP từ click Generate, còn 105 ô đi qua MockMvc. Harness gọi worker sau admission, dùng đồng hồ server neo vào phút fixture và trôi theo thời gian đơn điệu trong lúc đo. Chromium đo click → khung Draft đầu tiên sau khi mở “Xem bản nháp”. ID khớp giữa UI, API, DB và oracle độc lập. E3 dùng một executor child, E4 dùng executor sản phẩm. Script trả allocation theo W5 và usage cố định. Số đo mô tả đường thực thi offline. [Evidence](evidence.md#phase-43--product-budget-benchmark)
