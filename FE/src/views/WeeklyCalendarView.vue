@@ -2,6 +2,8 @@
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { isMockMode } from '@/config/runtimeMode';
 import { planningApi } from '@/services/planningApi';
+import { availabilityApi } from '@/services/availabilityApi';
+import { blocksForDate, minuteLabel } from '@/components/domain/availabilityCalendarHelpers';
 import type { PlanningRevision } from '@/services/planningApi';
 import { newSessionForm } from '@/services/manualSessionApi';
 import SavedSessionExplanation from '@/components/domain/SavedSessionExplanation.vue';
@@ -29,13 +31,15 @@ import AppIcon from '@/components/icons/AppIcon.vue';
 import { BaseButton, FeedbackBanner, StatusBadge, TabBar } from '@/components/ui';
 import { useDialogFocus } from '@/composables/useDialogFocus';
 import { usePlanStore } from '@/stores/planStore';
-import type { ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
+import type { BusySlot, ConflictDetail, DayOfWeek, StudySession } from '@/types/study';
 import { validateSession, suggestAlternatives, type SessionCandidate } from '@/utils/scheduleValidation';
 
 const planStore = usePlanStore();
 const auth = useAuthStore();
 const calendarLoading = ref(false);
 const calendarError = ref('');
+const busySlots = ref<BusySlot[]>([]);
+const busyError = ref('');
 const editableRevision = ref<PlanningRevision | null>(null);
 const manualTimezone = ref('Asia/Ho_Chi_Minh');
 const manualTarget = ref<StudySession | null>(null);
@@ -50,6 +54,26 @@ let checkInRetry: { signature: string; key: string } | undefined;
 let checkInScope = 0;
 let calendarEpoch = 0;
 
+async function loadBusySlots(week: string, epoch: number) {
+  busyError.value = '';
+  try {
+    const { value: blocks } = await availabilityApi.blocks(week);
+    if (epoch !== calendarEpoch) return;
+    busySlots.value = Array.from({ length: 7 }, (_, day) =>
+      blocksForDate(blocks, addCalendarDays(week, day), day).map(block => ({
+        id: block.id,
+        title: block.title,
+        dayOfWeek: (day + 1) as DayOfWeek,
+        startTime: minuteLabel(block.startMinute),
+        endTime: minuteLabel(block.endMinute),
+        recurring: block.kind === 'WEEKLY',
+      })),
+    ).flat();
+  } catch {
+    if (epoch === calendarEpoch) busyError.value = 'Không thể tải khung giờ bận. Hãy thử tải lại.';
+  }
+}
+
 async function loadProgress(week: string, epoch: number) {
   progressError.value = '';
   try {
@@ -61,10 +85,11 @@ async function loadProgress(week: string, epoch: number) {
 }
 
 async function loadActiveWeek() {
-  if (isMockMode) return;
+  if (isMockMode || !auth.isAuthenticated) return;
   const epoch = ++calendarEpoch; const monday = getISOWeekStartDate(selectedWeek.value); calendarLoading.value = true; calendarError.value = '';
   replanEligible.value = false;
   void loadProgress(monday, epoch);
+  void loadBusySlots(monday, epoch);
   try {
     const [week, taskPage, profile] = await Promise.all([planningApi.week(monday), tasksApi.list(0, { archived: false }), profileApi.get()]);
     if (epoch !== calendarEpoch) return;
@@ -129,8 +154,28 @@ const selectedSessionId = ref<string | null>(null);
 function closeSessionDetails() { selectedSessionId.value = null; }
 const { dialog: sessionDetails, onKeydown: onDetailsKeydown } = useDialogFocus(closeSessionDetails);
 onMounted(() => void loadActiveWeek());
-watch(selectedWeek, () => { closeSessionDetails(); calendarEpoch++; void loadActiveWeek(); });
-watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => { closeSessionDetails(); calendarEpoch++; if (isMockMode) return; planStore.activeSessions = []; void loadActiveWeek(); }, { flush:'sync' });
+watch(selectedWeek, () => {
+  closeSessionDetails();
+  calendarEpoch++;
+  busySlots.value = [];
+  busyError.value = '';
+  void loadActiveWeek();
+}, { flush: 'sync' });
+watch(() => [auth.sessionId ?? auth.token, auth.user?.id, auth.isAuthenticated], () => {
+  closeSessionDetails();
+  calendarEpoch++;
+  if (isMockMode) return;
+  busySlots.value = [];
+  busyError.value = '';
+  planStore.activeSessions = [];
+  editableRevision.value = null;
+  weekProgress.value = null;
+  calendarLoading.value = false;
+  calendarError.value = '';
+  progressError.value = '';
+  replanEligible.value = false;
+  void loadActiveWeek();
+}, { flush: 'sync' });
 onBeforeUnmount(() => { calendarEpoch++; checkInScope++; });
 const weekStart = computed(() => getISOWeekStartDate(selectedWeek.value));
 const canEditWeek = computed(() => {
@@ -379,6 +424,9 @@ function handleCheckInSubmit(payload: {
     <FeedbackBanner v-if="progressError" variant="warning" title="Không tải được tiến độ" :description="progressError">
       <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử lại</BaseButton></template>
     </FeedbackBanner>
+    <FeedbackBanner v-if="busyError" variant="warning" title="Không tải được lịch bận" :description="busyError">
+      <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử tải lại</BaseButton></template>
+    </FeedbackBanner>
 
     <FeedbackBanner v-if="editError" variant="warning" title="Không thể lưu phiên học" :description="editError" />
     <FeedbackBanner v-if="editableRevision?.warnings.some(warning => warning.code === 'MANUAL_SHORT_BREAK')"
@@ -395,7 +443,7 @@ function handleCheckInSubmit(payload: {
       v-if="viewMode === 'grid'"
       :sessions="visibleSessions"
       :week-start="weekStart"
-      :busy-slots="planStore.busySlots"
+      :busy-slots="isMockMode ? planStore.busySlots : busySlots"
       :allocated-minutes="allocatedMinutes"
       :can-add-session="canEditWeek"
       @select-session="handleSelectSession"

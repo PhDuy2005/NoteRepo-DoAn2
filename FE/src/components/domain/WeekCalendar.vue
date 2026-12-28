@@ -51,7 +51,8 @@ const options = computed(() => ({
   events: [
     ...props.busySlots.map((busy) => {
       const date = addCalendarDays(monday.value, busy.dayOfWeek - 1);
-      return { id: `busy-${busy.id}`, start: `${date}T${busy.startTime}`, end: `${date}T${busy.endTime}`, title: `${busy.title} (Bận)`, extendedProps: { busy } };
+      const end = busy.endTime === '24:00' ? `${addCalendarDays(date, 1)}T00:00` : `${date}T${busy.endTime}`;
+      return { id: `busy-${busy.id}`, start: `${date}T${busy.startTime}`, end, title: `${busy.title} (Bận)`, extendedProps: { busy } };
     }),
     ...props.sessions.map((session) => ({
       id: `session-${session.id}`, start: `${session.date}T${session.startTime}`, end: `${session.date}T${session.endTime}`,
@@ -82,7 +83,7 @@ const options = computed(() => ({
         <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--study" /> Phiên học</span>
         <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--draft" /> Bản nháp</span>
         <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--completed" /> Hoàn thành</span>
-        <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--busy" /> Lịch bận cố định</span>
+        <span class="sf-legend-item"><i class="sf-legend-dot sf-legend-dot--busy" /> Lịch bận</span>
       </div>
     </div>
 

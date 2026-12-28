@@ -4,7 +4,12 @@
 
 - **Quyết định thực thi** ngày 28/12/2026. Dùng chiến lược `DETERMINISTIC` và provider tắt trong một runtime cô lập, với dữ liệu tổng hợp tuần 28/12. Đây là cấu hình của lượt thử offline theo phạm vi owner giao.
 - Dùng clock nghiệp vụ có offset trong fixture để kiểm check-in sau giờ kết thúc giữa cùng một lượt. Đồng hồ xác thực giữ theo runtime. Cách này cho phép chạy qua UI, scheduler và các API sản phẩm, kể cả reload và kiểm tra session thật. Thời lượng automation không dùng để kết luận NFR.
-- N/A cho thay đổi quyết định sản phẩm. Các phát hiện UI chuyển vào [báo cáo T04](test-plan-report.md#phase-31--t04-browser-e2e) để review.
+### W11-P3-01 · OPEN · Phân loại lịch bận để áp dụng mã màu
+
+- **Câu hỏi:** Lớp học và ca làm có cần trường phân loại riêng ngoài tần suất lặp của khung bận không?
+- **Phương án A (đề xuất):** Owner duyệt taxonomy cho lớp học, việc làm và lịch bận khác, cùng cách xử lý bản ghi cũ. Sau khi duyệt mới lập kế hoạch cho schema, API, form và mã màu.
+- **Phương án B:** Giữ hợp đồng hiện có và giữ trạng thái FAIL của phép kiểm màu lớp/việc làm trong USAB-02. Cách này hiện cho phép đọc tên, giờ và phân biệt khung bận với phiên học trên lưới.
+- **Nguồn và trạng thái:** Yêu cầu xử lý P3-F01 ngày 28/12/2026 giao ghi ADR mở khi cần category. Hợp đồng hiện tại có `WEEKLY` và `ONE_OFF` cho tần suất, còn [NFR-USAB-02](../../../approved-application-docs/requirements_analysis.md#nfr-usab-02-usability--trực-quan-hóa-lịch) yêu cầu mã màu theo loại hoạt động. **OPEN**, chờ owner quyết định. [Hợp đồng khung bận hiện tại](../../../../FE/src/services/availabilityApi.ts)
 
 [Chỉ mục](../W11-e2e-evaluation.md) · [Quyết định nguồn](../../dev-plan/W11-e2e-evaluation/minor-adr.md)
 

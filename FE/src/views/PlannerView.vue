@@ -104,8 +104,10 @@ function writeTracking(key: string | undefined, value: string | null) {
 }
 function localizedError(error: unknown, fallback: string) { if (!(error instanceof HttpClientError)) return fallback; const code = error.apiError?.code; return ({ PLANNING_QUEUE_FULL: 'Hệ thống đang bận. Hãy đợi một chút rồi thử lại.', STALE_PLAN: 'Dữ liệu đã thay đổi. Hãy tải lại kế hoạch trước khi thử lại.', DRAFT_NOT_CURRENT: 'Bản nháp không còn hiện hành. Hãy tải lại và tạo bản mới.', EMPTY_DRAFT: 'Không thể áp dụng bản nháp rỗng. Hãy cập nhật dữ liệu rồi tạo lại.', PLAN_INVALID: 'Bản nháp không còn hợp lệ. Hãy tạo lại để kiểm tra các quy tắc mới.', PROFILE_REQUIRED: 'Hãy hoàn tất hồ sơ trước khi lập kế hoạch.' } as Record<string, string>)[code ?? ''] ?? (error.status === 0 ? 'Không thể kết nối máy chủ. Hãy kiểm tra kết nối rồi thử lại.' : fallback); }
 const reviewSessions = computed(() => isMockMode ? (planStore.draftProposal?.sessions ?? []) : mapAllocations(draftRevision.value, true));
+const activeSessions = computed(() => mapAllocations(activeRevision.value));
+const activeSessionMinutes = computed(() => activeSessions.value.reduce((total, session) => total + session.durationMinutes, 0));
+const draftSessionMinutes = computed(() => reviewSessions.value.reduce((total, session) => total + session.durationMinutes, 0));
 const reviewSummary = computed(() => draftRevision.value?.weeklyStrategySummary ?? '');
-const activeTotal = computed(() => activeRevision.value?.summary.allocatedMinutes ?? null);
 const summary = computed(() => draftRevision.value?.summary ?? null);
 const fallbackDraft = computed(() => summary.value?.executionOutcome === 'FALLBACK'
   || (summary.value?.executionOutcome === undefined && summary.value?.provenance === 'RULE_BASED'));
@@ -114,6 +116,14 @@ const canEditDraft = computed(() => !isMockMode && !!draftRevision.value && !dra
   && !archiveOnlyDraft.value && draftRevision.value.source !== 'REPLAN' && !realBusy.value);
 const emptyManualDraft = computed(() => !isMockMode && draftRevision.value?.source === 'MANUAL_DRAFT'
   && reviewSessions.value.length === 0);
+const applyDescription = computed(() => {
+  if (isMockMode) return 'Các phiên hiện có được giữ nguyên. Những phiên mới trong đề xuất sẽ được thêm vào kế hoạch sau khi bạn xác nhận.';
+  if (emptyManualDraft.value && activeRevision.value) return 'Áp dụng bản nháp sẽ xóa các phiên còn lại của tuần khỏi lịch đang dùng.';
+  if (!reviewSessions.value.length && !emptyManualDraft.value) return 'Bản nháp rỗng không thể áp dụng. Hãy điều chỉnh dữ liệu và tạo lại.';
+  return activeRevision.value
+    ? 'Phiên bản nháp sẽ thay thế phiên bản đang áp dụng của tuần này sau khi bạn xác nhận.'
+    : 'Bản nháp sẽ trở thành kế hoạch đầu tiên được áp dụng cho tuần này sau khi bạn xác nhận.';
+});
 function canEditDraftSession(session: StudySession) {
   const row = draftRevision.value?.sessions.find(a => String(a.logicalSessionId) === session.id);
   return canEditDraft.value && !!row && Date.parse(row.startAt) > Date.now();
@@ -151,10 +161,21 @@ function warningText(code: string) { return ({ NO_CAPACITY: 'Tuần này không 
 function summaryReason(code: string) { return ({ NONE: 'Đã xếp đủ thời lượng.', RESIDUAL_BELOW_MINIMUM: 'Phần còn lại thấp hơn thời lượng tối thiểu của một phiên.', UNSCHEDULED_DEMAND: 'Chưa tìm thấy đủ thời gian khả dụng.' } as Record<string,string>)[code] ?? 'Cần xem lại dữ liệu công việc.'; }
 function monday(week: string) { const [year, number] = week.split('-W').map(Number); const jan4 = new Date(year!, 0, 4); const day = (jan4.getDay() + 6) % 7; const date = new Date(year!, 0, 4 - day + (number! - 1) * 7); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
 function mapAllocations(revision: PlanningRevision | null, draft = false): StudySession[] {
-  return (revision?.sessions ?? []).flatMap(a => {
+  return (revision?.sessions ?? []).map(a => {
     const task = planStore.tasks.find(x => Number(x.id) === a.taskId); const course = planStore.courses.find(x => x.id === task?.courseId);
     const start = formatPlanningInstant(a.startAt, profileTimezone.value); const end = formatPlanningInstant(a.endAt, profileTimezone.value);
-    return [{ id: String(a.logicalSessionId), taskId: task?.id ?? `task-${a.taskId}`, courseId: course?.id ?? '', courseCode: course?.code ?? 'Môn học', courseColor: course?.color ?? '#64748b', taskTitle: task?.title ?? `Công việc #${a.taskId}`, date: start.date, dayOfWeek: start.dayOfWeek, startTime: start.time, endTime: end.time, durationMinutes: Math.round((Date.parse(a.endAt)-Date.parse(a.startAt))/60000), status: draft ? 'draft' as const : 'planned' as const, locked: a.pinned }];
+    const status = a.checkIn?.outcome === 'COMPLETED' ? 'completed'
+      : a.checkIn?.outcome === 'PARTIALLY_COMPLETED' ? 'partial'
+      : a.checkIn?.outcome === 'MISSED' ? 'missed'
+      : draft ? 'draft' : 'planned';
+    return {
+      id: String(a.logicalSessionId), taskId: task?.id ?? `task-${a.taskId}`,
+      courseId: course?.id ?? '', courseCode: course?.code ?? 'Môn học', courseColor: course?.color ?? '#64748b',
+      taskTitle: task?.title ?? `Công việc #${a.taskId}`, date: start.date, dayOfWeek: start.dayOfWeek,
+      startTime: start.time, endTime: end.time,
+      durationMinutes: Math.round((Date.parse(a.endAt) - Date.parse(a.startAt)) / 60000),
+      status, actualMinutes: a.checkIn?.actualMinutes, locked: a.pinned,
+    };
   });
 }
 async function refreshReal(week: string, epoch = viewEpoch, expectedDraft?: number) {
@@ -566,8 +587,9 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
     <section v-if="!isMockMode && activeRevision" class="sf-card sf-card-body sf-stack" aria-label="Kế hoạch đang áp dụng">
       <div class="sf-row-between"><h3>Kế hoạch đang áp dụng</h3><StatusBadge status="active" label="Đang áp dụng" size="sm" /></div>
       <p v-if="activeRevision.weeklyStrategySummary">{{ formatDurationsInText(activeRevision.weeklyStrategySummary) }}</p>
-      <p class="sf-text-secondary">{{ mapAllocations(activeRevision).length }} phiên<span v-if="activeTotal !== null"> · {{ formatDuration(activeTotal) }} được phân bổ</span>. Bản nháp bên dưới không thay đổi lịch này trước khi bạn xác nhận.</p>
-      <StudySessionCard v-for="session in mapAllocations(activeRevision)" :key="`active-${session.id}`" :session="session" read-only>
+      <p class="sf-text-secondary">{{ activeSessions.length }} phiên · Tổng thời lượng các phiên: {{ formatDuration(activeSessionMinutes) }}.</p>
+      <p v-if="draftRevision" class="sf-text-secondary">Lịch này giữ nguyên cho đến khi bạn xác nhận áp dụng bản nháp.</p>
+      <StudySessionCard v-for="session in activeSessions" :key="`active-${session.id}`" :session="session" read-only>
         <template #actions>
           <SavedSessionExplanation :revision="activeRevision" :session-id="Number(session.id)" :scope="`${selectedWeek}:${auth.sessionId ?? auth.token}:${auth.user?.id}:${auth.isAuthenticated}:${realBusy}:${!!manualTarget}:${applyDialogOpen}`" />
         </template>
@@ -597,7 +619,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
       <FeedbackBanner
         variant="info"
         title="Bản nháp đang chờ phê duyệt (Draft ≠ Active)"
-        description="Kế hoạch hiện tại của bạn vẫn giữ nguyên cho tới khi bạn bấm 'Áp dụng kế hoạch (Apply)'."
+        :description="isMockMode || activeRevision ? 'Kế hoạch hiện tại giữ nguyên cho đến khi bạn xác nhận áp dụng bản nháp.' : 'Đây là bản nháp cho kế hoạch đầu tiên của tuần. Lịch học xuất hiện sau khi bạn xác nhận áp dụng.'"
       >
         <template #actions>
           <BaseButton size="sm" variant="secondary" :disabled="realBusy || connection === 'interrupted' || (!isMockMode && !!draftRevision?.stale)" @click="isMockMode ? planStore.discardDraftProposal() : discardReal()">
@@ -613,7 +635,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
         <h3>So sánh với lịch đang áp dụng</h3>
         <p>Bản gốc #{{ draftRevision.baseActiveRevisionId }} · Bản nháp #{{ draftRevision.revisionId }}</p>
         <p>Thêm {{ draftRevision.diff.added.length }} · Bỏ {{ draftRevision.diff.removed.length }} · Giữ nguyên {{ draftRevision.diff.unchanged.length }}</p>
-        <p v-for="session in mapAllocations(activeRevision).filter(s => draftRevision?.diff.removed.includes(Number(s.id)))" :key="`removed-${session.id}`">Bỏ: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
+        <p v-for="session in activeSessions.filter(s => draftRevision?.diff.removed.includes(Number(s.id)))" :key="`removed-${session.id}`">Bỏ: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
         <p v-for="session in reviewSessions.filter(s => draftRevision?.diff.added.includes(Number(s.id)))" :key="`added-${session.id}`">Thêm: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
       </section>
       <div class="sf-planner__review-grid">
@@ -627,11 +649,12 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
             <StatusBadge status="draft" />
             <BaseButton v-if="canEditDraft" size="sm" variant="secondary" @click="addDraftSession">Thêm phiên học</BaseButton>
           </div>
+          <p v-if="!isMockMode" class="sf-text-secondary">Tổng thời lượng các phiên: {{ formatDuration(draftSessionMinutes) }}.</p>
           <dl v-if="summary && summary.demandMinutes !== null && summary.capacityMinutes !== null && summary.allocatedMinutes !== null && summary.shortfallMinutes !== null" class="sf-planner__summary">
-            <div><dt>Nhu cầu</dt><dd>{{ formatDuration(summary.demandMinutes) }}</dd></div>
+            <div><dt>Nhu cầu còn lại cần xếp trong tuần</dt><dd>{{ formatDuration(summary.demandMinutes) }}</dd></div>
             <div><dt>Thời gian khả dụng tối đa</dt><dd>{{ formatDuration(summary.capacityMinutes) }}</dd></div>
-            <div><dt>Đã xếp</dt><dd>{{ formatDuration(summary.allocatedMinutes) }}</dd></div>
-            <div><dt>Còn thiếu</dt><dd>{{ formatDuration(summary.shortfallMinutes) }}</dd></div>
+            <div><dt>Đã xếp cho nhu cầu còn lại</dt><dd>{{ formatDuration(summary.allocatedMinutes) }}</dd></div>
+            <div><dt>Nhu cầu còn lại chưa xếp</dt><dd>{{ formatDuration(summary.shortfallMinutes) }}</dd></div>
           </dl>
           <ul v-if="summary?.tasks.length" class="sf-planner__task-reasons">
             <li v-for="row in summary.tasks.filter(t => t.shortfallMinutes > 0)" :key="row.taskId">
@@ -695,7 +718,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
     <ConfirmationDialog
       :open="applyDialogOpen"
       title="Xác nhận áp dụng kế hoạch tuần"
-      :description="!isMockMode ? (emptyManualDraft ? 'Áp dụng bản nháp sẽ xóa các phiên còn lại của tuần khỏi lịch đang dùng.' : reviewSessions.length ? 'Phiên bản nháp sẽ thay thế phiên bản đang áp dụng của tuần này sau khi bạn xác nhận.' : 'Bản nháp rỗng không thể áp dụng. Hãy điều chỉnh dữ liệu và tạo lại.') : 'Các phiên hiện có được giữ nguyên. Những phiên mới trong đề xuất sẽ được thêm vào kế hoạch sau khi bạn xác nhận.'"
+      :description="applyDescription"
       :confirm-disabled="!isMockMode && ((!reviewSessions.length && !emptyManualDraft) || realBusy)"
       confirm-label="Áp dụng kế hoạch"
       @cancel="applyDialogOpen = false"

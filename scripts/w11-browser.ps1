@@ -54,9 +54,13 @@ try {
     $fixtureFiles = @('scripts/w11-browser.ps1','scripts/w11-browser/BrowserClock.java','FE/scripts/w11-browser.cjs')
     $hashes = @{}
     foreach ($file in $fixtureFiles) { $hashes[$file] = (Get-FileHash $file).Hash }
+    $changedFe = @{}
+    foreach ($file in (git diff --name-only --diff-filter=ACMR HEAD -- FE)) {
+        $changedFe[$file] = (Get-FileHash $file).Hash
+    }
     @{
         base = (git rev-parse HEAD); changes = @(git status --porcelain); harness = $hashes
-        backendJar = (Get-FileHash $Jar).Hash; feTree = (git rev-parse HEAD:FE)
+        backendJar = (Get-FileHash $Jar).Hash; feTree = (git rev-parse HEAD:FE); changedFe = $changedFe
         mysql = (& "$Bin/mysqld.exe" --no-defaults --version)
         provider = 'disabled'; strategy = 'DETERMINISTIC'; timezone = 'Asia/Ho_Chi_Minh'
         initialClock = '2026-12-27T23:55:00Z, advancing with wall time; security uses system UTC'

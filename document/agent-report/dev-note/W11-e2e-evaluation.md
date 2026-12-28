@@ -1,6 +1,6 @@
 # W11 · Phase 1–3.1 offline
 
-**Phase 3.1 · T04 Browser E2E · chờ review.** Owner duyệt base `52f822c`. Hành trình chức năng và hai nhánh pin xung đột, bỏ draft đạt **15/15** trên FE, BE và MySQL local với provider tắt. Astra 6.3 xác nhận **USAB-02 FAIL** do lịch tuần thiếu khung bận đã lưu và màu lớp/ca làm không phân biệt. Gate D chưa đạt ở tiêu chí này. T05 trở đi và live **NOT RUN**. [Test Report và UI review](W11-e2e-evaluation/test-plan-report.md#phase-31--t04-browser-e2e) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-31--t04) · [Evidence](W11-e2e-evaluation/evidence.md#phase-31--t04-browser-e2e)
+**Phase 3.1 · T04 Browser E2E · chờ review.** Re-review UI từ `3e595bc` xử lý P3-F01, P3-F02, P3-F03 và P3-F05. T04 offline đạt **17/17**, FE đạt **346/346** và build PASS. Lưới tuần đã hiện khung bận thật. Tiêu chí mã màu lớp/việc làm trong USAB-02 vẫn **FAIL**, chờ quyết định [W11-P3-01](W11-e2e-evaluation/minor-adr.md#w11-p3-01--open--phân-loại-lịch-bận-để-áp-dụng-mã-màu). Gate D còn mở. T05 trở đi và live **NOT RUN**. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-31--re-review-ui) · [AC](W11-e2e-evaluation/acceptance-criteria.md#re-review-ui-trên-base-3e595bc) · [Evidence](W11-e2e-evaluation/evidence.md#phase-31--evidence-re-review-ui)
 
 ## Lịch sử Phase 2
 

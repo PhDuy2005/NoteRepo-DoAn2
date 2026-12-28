@@ -5,7 +5,7 @@ import WeeklyCalendarView from './WeeklyCalendarView.vue';
 import { useAuthStore } from '@/stores/authStore';
 import SavedSessionExplanation from '@/components/domain/SavedSessionExplanation.vue';
 
-const api = vi.hoisted(() => ({ tasks: vi.fn(), courses: vi.fn(), week: vi.fn(), revision: vi.fn(), profile: vi.fn(), progress: vi.fn(), checkIn: vi.fn(), store: vi.fn(), explanation: vi.fn() }));
+const api = vi.hoisted(() => ({ tasks: vi.fn(), courses: vi.fn(), week: vi.fn(), revision: vi.fn(), profile: vi.fn(), progress: vi.fn(), checkIn: vi.fn(), store: vi.fn(), explanation: vi.fn(), blocks: vi.fn() }));
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
 vi.mock('@/stores/planStore', () => ({ usePlanStore: api.store }));
 vi.mock('@/stores/authStore', async () => { const { reactive } = await import('vue'); const auth = reactive({ token: 'test', sessionId: 'a', user: { id: 1 }, isAuthenticated: true }); return { useAuthStore: () => auth }; });
@@ -14,8 +14,66 @@ vi.mock('@/services/coursesApi', () => ({ coursesApi: { list: api.courses } }));
 vi.mock('@/services/profileApi', () => ({ profileApi: { get: api.profile } }));
 vi.mock('@/services/planningApi', () => ({ planningApi: { week: api.week, revision: api.revision, explanation: api.explanation } }));
 vi.mock('@/services/progressApi', () => ({ progressApi: { week: api.progress, checkIn: api.checkIn } }));
+vi.mock('@/services/availabilityApi', () => ({ availabilityApi: { blocks: api.blocks } }));
 const task = (id: number) => ({ id, courseId: 4, title: `Archived ${id}`, type: 'OTHER', deadlineAt: '2026-12-30T00:00:00Z', estimatedMinutes: 60, remainingMinutes: 60, importance: 1, status: 'PENDING' });
 const page = (items: ReturnType<typeof task>[], totalPages: number) => ({ value: { items, totalPages } });
+
+describe('weekly calendar busy blocks', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+    Object.assign(useAuthStore(), { token: 'test', sessionId: 'a', user: { id: 1 }, isAuthenticated: true });
+    api.store.mockReturnValue(reactive({ activeSessions: [], auditLogs: [] }));
+    api.week.mockResolvedValue({ value: { planId: null, activeRevisionId: null } });
+    api.tasks.mockResolvedValue(page([], 0));
+    api.profile.mockResolvedValue({ timezone: 'Asia/Ho_Chi_Minh' });
+    api.progress.mockResolvedValue(null);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const weekly = { id: '1', title: 'Lớp thiết kế', kind: 'WEEKLY', weekday: 1, localDate: null, startMinute: 600, endMinute: 660 };
+  const once = { id: '2', title: 'Lịch hẹn', kind: 'ONE_OFF', weekday: null, localDate: '2026-12-31', startMinute: 1380, endMinute: 1440 };
+
+  it('shows recurring and dated blocks for the selected week without an active plan', async () => {
+    api.blocks.mockResolvedValue({ value: [weekly, once] });
+    const wrapper = shallowMount(WeeklyCalendarView, { global: { stubs: { BaseButton: false } } });
+    const grid = () => wrapper.findComponent({ name: 'WeekCalendar' }).props('busySlots');
+    await flushPromises();
+    expect(grid()).toEqual([
+      { id: '1', title: 'Lớp thiết kế', dayOfWeek: 1, startTime: '10:00', endTime: '11:00', recurring: true },
+      { id: '2', title: 'Lịch hẹn', dayOfWeek: 4, startTime: '23:00', endTime: '24:00', recurring: false },
+    ]);
+    await wrapper.get('[aria-label="Tuần sau"]').trigger('click');
+    await flushPromises();
+    expect(api.blocks.mock.calls).toEqual([['2026-12-28'], ['2027-01-04']]);
+    expect(grid()).toEqual([expect.objectContaining({ id: '1' })]);
+    expect(api.revision).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('clears busy data on logout and ignores the pending response from the previous owner', async () => {
+    let finish!: (value: { value: object[] }) => void;
+    api.blocks.mockResolvedValueOnce({ value: [weekly] })
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue({ value: [] });
+    const wrapper = shallowMount(WeeklyCalendarView, { global: { stubs: { BaseButton: false } } });
+    const grid = () => wrapper.findComponent({ name: 'WeekCalendar' }).props('busySlots');
+    await flushPromises();
+    expect(grid()).toEqual([expect.objectContaining({ id: '1' })]);
+    await wrapper.get('[aria-label="Tuần sau"]').trigger('click');
+    Object.assign(useAuthStore(), { isAuthenticated: false });
+    await flushPromises();
+    expect(grid()).toEqual([]);
+    expect(api.blocks).toHaveBeenCalledTimes(2);
+    Object.assign(useAuthStore(), { sessionId: 'b', user: { id: 2 }, isAuthenticated: true });
+    await flushPromises();
+    finish({ value: [weekly] });
+    await flushPromises();
+    expect(api.blocks).toHaveBeenCalledTimes(3);
+    expect(grid()).toEqual([]);
+    wrapper.unmount();
+  });
+});
 
 describe('weekly calendar task pagination', () => {
   beforeEach(() => {
@@ -25,6 +83,7 @@ describe('weekly calendar task pagination', () => {
     api.week.mockResolvedValue({ value: { planId: 1, activeRevisionId: 2 } });
     api.profile.mockResolvedValue({ timezone: 'UTC' });
     api.progress.mockResolvedValue(null);
+    api.blocks.mockResolvedValue({ value: [] });
     api.courses.mockImplementation((_page: number, _size: number, archived: boolean) => Promise.resolve({ value: { items: archived ? [{ id: 4, code: 'COURSE', name: 'Course', color: '#123456' }] : [], totalPages: archived ? 1 : 0 } }));
     api.revision.mockResolvedValue({ value: { planId: 1, warnings: [], sessions: [{ logicalSessionId: 9, taskId: 21, startAt: '2026-12-23T09:00:00Z', endAt: '2026-12-23T10:00:00Z', pinned: false }] } });
   });

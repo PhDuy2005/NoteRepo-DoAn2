@@ -64,7 +64,7 @@ const dayLabel = computed(() => DAY_NAMES[props.session.dayOfWeek] || '');
 
       <h4 class="sf-session-card__title">{{ session.taskTitle }}</h4>
 
-      <p v-if="session.status === 'partial' && session.actualMinutes !== undefined" class="sf-session-card__meta">
+      <p v-if="session.actualMinutes !== undefined" class="sf-session-card__meta">
         Đã học thực tế: <strong>{{ formatDuration(session.actualMinutes) }}</strong> / {{ formatDuration(session.durationMinutes) }} dự kiến
       </p>
 

@@ -76,3 +76,15 @@ Kết quả mới trên base `43f1be8`. Bảng trên giữ kết quả lịch s�
 | AC04–06, AC08 | **NOT RUN** các gate riêng ngoài T04, gồm đo NFR, demo fallback, benchmark, live/canary và ma trận cuối. |
 
 [Test Report và nhận xét UI](test-plan-report.md#phase-31--t04-browser-e2e) · [Evidence](evidence.md#phase-31--t04-browser-e2e)
+
+### Re-review UI trên base `3e595bc`
+
+| Finding | AC | Kết quả |
+|---|---|---|
+| P3-F01 | AC03 / AC07 | **PASS** hiển thị hai khung `WEEKLY` và một `ONE_OFF` theo tên và giờ trước Apply, sau Apply và sau reload. Tuần kế tiếp chỉ hiện các khung lặp. Tài khoản thứ hai nhận danh sách trống qua API và lưới, trong khi tài khoản gốc vẫn thấy cả ba khung. Focused FE test kiểm phản hồi cũ không ghi đè khi đổi owner. |
+| P3-F02 | AC03 | **PASS** map `COMPLETED`, `PARTIALLY_COMPLETED`, `MISSED` và số phút thực tế, kể cả 0. T04 thấy nhãn “Một phần” cùng 25 phút trên Active, phiên được giữ trong Draft và Active sau reload. |
+| P3-F03 | AC03 / AC07 | **PASS** Draft Replan hiển thị tổng thời lượng phiên 230 phút và 170 phút đã xếp cho nhu cầu còn lại bằng nhãn riêng. Ledger và demand được đối chiếu qua API/MySQL. |
+| P3-F05 | AC03 | **PASS** hộp thoại phân biệt áp dụng lần đầu và thay thế Active. Khi Draft trống sau Apply/reload, khu vực Active hiển thị tổng thời lượng phiên và không còn hướng dẫn xác nhận Draft. |
+| Mã màu lớp học và việc làm | AC07 / USAB-02 | **FAIL** tiêu chí phân biệt hai loại hoạt động bằng màu. Cả hai xuất hiện trên lưới dưới dạng khung bận, riêng với phiên học. Category còn mở tại [W11-P3-01](minor-adr.md#w11-p3-01--open--phân-loại-lịch-bận-để-áp-dụng-mã-màu). |
+
+[Test Report re-review](test-plan-report.md#phase-31--re-review-ui) · [Evidence re-review](evidence.md#phase-31--evidence-re-review-ui)

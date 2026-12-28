@@ -515,3 +515,38 @@ Bốn mẫu riêng, năm lần đọc. Các mẫu có 35–36 từ, hai câu và
 Ngoài review Astra, lượt `t04-07` tái hiện mở trực tiếp `/register` trong context mới dẫn về `/login`. Từ liên kết “Chưa có tài khoản?” trên màn đăng nhập, đăng ký và đăng nhập tiếp thành công. [Route guard và trạng thái xác thực](../../../../FE/src/App.vue#L18)
 
 Review mã còn ghi nhận focus từ “Xem bản nháp” đi thẳng đến danh sách phiên phía sau phần so sánh. Các cảnh báo ở cuối danh sách có nhánh loại trừ với cảnh báo thiếu thời lượng. Hai điểm này là quan sát từ mã, chưa xác nhận ảnh hưởng bằng kiểm thử bàn phím và fixture đa cảnh báo. [PlannerView.vue](../../../../FE/src/views/PlannerView.vue#L415)
+
+## Phase 3.1 · Re-review UI
+
+### Test Plan
+
+Chạy lại trọn hành trình T04 offline theo plan đã duyệt. Bổ sung khung một lần ngoài khoảng có thể xếp cho task fixture, rồi kiểm lưới trước Apply, khi đổi tuần theo cả hai chiều và sau reload. Dùng một tài khoản tổng hợp riêng để kiểm GET và lưới theo owner. Kiểm nhãn check-in ở Active và Draft, tổng thời lượng phiên và phần xếp cho nhu cầu còn lại, cùng thông điệp khi Apply lần đầu hoặc thay thế. Dedicated FE specs kiểm thêm ba outcome và phản hồi từ owner cũ đến muộn.
+
+### Test Report
+
+| Kiểm tra | Kết quả | Bằng chứng |
+|---|---|---|
+| Focused FE | **PASS** 52/52 trong 2 file | `.tmp/evidence/w11/p31-fe-02/focused.log` |
+| Full FE | **PASS** 346/346 trong 37 file | `.tmp/evidence/w11/p31-fe-02/test.log` |
+| FE production build | **PASS** `vue-tsc -b` và Vite | `.tmp/evidence/w11/p31-fe-02/build.log`. Build đầu báo lỗi TypeScript do gán trực tiếp thuộc tính auth chỉ đọc trong test. Đã sửa fixture và chạy lại. |
+| T04 browser offline | **PASS** 17/17 bước, gồm E30, pinned conflict và discard | Chrome 159.0.8154.113, 1366×1000, loopback, API mode, MySQL fixture sạch, provider tắt. `.tmp/evidence/w11/t04-p31-01/report.json`, 39 digest capture khớp. |
+| USAB-02 · mã màu lớp học/việc làm | **FAIL** | Lớp học và ca làm hiện đúng giờ trên lưới, dùng cùng màu khung bận. [W11-P3-01 · OPEN](minor-adr.md#w11-p3-01--open--phân-loại-lịch-bận-để-áp-dụng-mã-màu) |
+| T05–T09 và live | **NOT RUN** | Dừng ở re-review UI Phase 3.1. Giữ kết luận **NOT VERIFIED** cho USAB-01 và EXPL-01 tổng thể. |
+
+Lệnh chạy từ `FE/`.
+
+```powershell
+npm.cmd test -- src/views/WeeklyCalendarPagination.spec.ts src/views/__tests__/PlannerFallback.spec.ts
+npm.cmd test
+npm.cmd run build
+```
+
+Lệnh chạy từ gốc repo.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Run t04-p31-01 -DbPort 13451 -ApiPort 18451 -UiPort 15451 -Bin D:/w10-portable-8413/mysql-8.4.13.1-winx64/bin -Jar .tmp/w11-t04-build/build/libs/EduMate-0.0.1-SNAPSHOT.jar
+```
+
+Vite phục vụ FE đã sửa trên base `3e595bc`. JAR được tái sử dụng từ lượt T04 trước vì cây BE giống nhau. Các assertion browser kiểm trực tiếp tên và giờ của khối đã render. Khung `ONE_OFF` chỉ xuất hiện trong tuần 28/12. Owner thứ hai tải thành công lưới trống, sau đó owner ban đầu vẫn thấy đầy đủ ba khung. Kiểm tra ảnh ở viewport đã ghi nhận tên dài có ellipsis trong ô lịch và có giờ bên dưới.
+
+[AC re-review](acceptance-criteria.md#re-review-ui-trên-base-3e595bc) · [Capture và đối chiếu](evidence.md#phase-31--evidence-re-review-ui)

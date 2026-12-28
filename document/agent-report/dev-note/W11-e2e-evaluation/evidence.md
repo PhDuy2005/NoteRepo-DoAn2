@@ -78,3 +78,15 @@ Base `43f1be8`. [Lệnh và kết quả](test-plan-report.md#phase-2--re-review-
 | `report.json` | Trạng thái 15 bước chức năng và giải thích theo revision. |
 
 Evidence loại khỏi capture body xác thực, header xác thực, cookie, mật khẩu và metadata định danh request. Các ID plan, revision và session là ID do MySQL cô lập cấp cho fixture. File DB, log server và môi trường bí mật thuộc scratch runtime, không dùng trong handoff. Artifacts đã lọc lưu local theo quy ước của repo.
+
+## Phase 3.1 · Evidence re-review UI
+
+Lượt `t04-p31-01` lưu tại `.tmp/evidence/w11/t04-p31-01/`. `environment.json` ghi base `3e595bc`, hash file FE thay đổi, harness và JAR. JAR cùng SHA-256 với T04 trước đó. Cây BE tại `52f822c` và `3e595bc` giống nhau.
+
+| Finding | Capture và assertion |
+|---|---|
+| P3-F01 | `02-week-grid-no-active.png`, `02-week-grid-next.png`, `12-reloaded-calendar.png`, `15-other-owner-calendar.png`. `oracle.json` ghi tên và giờ các khối đã qua assertion visible sau khi cuộn vào vùng lưới. `api.json` có GET lịch bận trả 200 và danh sách rỗng cho owner thứ hai. `mysql.json` ghi hai khung lặp và một khung ngày 31/12 đã lưu qua Availability. |
+| P3-F02, P3-F03 | `10-diff.png`, `10-replan.png`, `12-reloaded-planner.png`. `oracle.json` ghi 230 phút tổng phiên, 170 phút nhu cầu còn lại và 25 phút thực tế. `mysql.json` và `api.json` đối chiếu phiên được giữ, revision và ledger. |
+| P3-F05 | `06-generate-apply-confirm.png`, `12-replan-apply-confirm.png`, `12-reloaded-planner.png`. `browser-writes.json` và các mốc trước xác nhận trong `mysql.json` đối chiếu đúng hai POST Apply sau xác nhận. |
+
+`report.json` lưu kết quả từng bước. `SHA256SUMS` kiểm toàn vẹn capture. FE logs nằm tại `.tmp/evidence/w11/p31-fe-02/`. [Test Report re-review](test-plan-report.md#phase-31--re-review-ui)

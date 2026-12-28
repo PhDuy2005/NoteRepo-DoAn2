@@ -9,11 +9,16 @@ const week = '2026-12-28';
 const zone = 'Asia/Ho_Chi_Minh';
 const title = 'Phác thảo bản đồ thư viện';
 const deadline = '2026-12-30T11:00:00Z';
+const recurringBusy = [
+  { title: 'Lớp thiết kế (mô phỏng)', hours: '10:00–11:00' },
+  { title: 'Ca làm thư viện (mô phỏng)', hours: '15:00–17:00' },
+];
+const oneOffBusy = { title: 'Lịch hẹn cuối năm (mô phỏng)', hours: '18:00–19:00' };
 const scenarios = [
-  'Profile', 'Availability', 'Course', 'Task', 'Generate / Draft / Warning',
+  'Profile', 'Availability', 'Busy blocks before Apply / week switching', 'Course', 'Task', 'Generate / Draft / Warning',
   'E30 generated', 'Generate Apply', 'Manual edit', 'Pin', 'Check-in',
   'Replan / Diff / protected sessions', 'E30 changed and historical',
-  'Replan Apply / Reload', 'Pinned conflict', 'Discard',
+  'Replan Apply / Reload', 'Pinned conflict', 'Discard', 'Busy blocks owner isolation',
 ];
 const report = Object.fromEntries(scenarios.map(name => [name, { status: 'NOT RUN' }]));
 const apiCapture = [];
@@ -85,13 +90,17 @@ async function main() {
     executablePath: process.env.W2_TEST_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     headless: true,
   });
-  const context = await browser.newContext({
-    viewport: { width: 1366, height: 1000 }, timezoneId: zone, locale: 'vi-VN', reducedMotion: 'reduce',
-  });
-  await context.route('**/*', async route => {
-    if (new URL(route.request().url()).origin === origin) await route.continue();
-    else await route.abort();
-  });
+  async function localContext() {
+    const isolated = await browser.newContext({
+      viewport: { width: 1366, height: 1000 }, timezoneId: zone, locale: 'vi-VN', reducedMotion: 'reduce',
+    });
+    await isolated.route('**/*', async route => {
+      if (new URL(route.request().url()).origin === origin) await route.continue();
+      else await route.abort();
+    });
+    return isolated;
+  }
+  const context = await localContext();
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   let authorization;
@@ -163,6 +172,35 @@ async function main() {
   const explanationRow = (panel, row) => panel.locator('article.sf-session-card').filter({
     has: page.getByText(new RegExp(local(row.startAt) + '\\s*–\\s*' + local(row.endAt))),
   });
+  const busyBlocks = target => target.locator('.sf-cal-block--busy');
+
+  async function registerAndLogin(target, username) {
+    await target.clock.setFixedTime(new Date('2026-12-28T00:00:00Z'));
+    await target.goto(origin + '/login');
+    await target.getByRole('link', { name: /Chưa có tài khoản/ }).click();
+    await target.getByRole('heading', { name: 'Đăng ký StudyFlow' }).waitFor();
+    await target.getByLabel('Tên đăng nhập').fill(username);
+    const registrationPasswords = target.locator('input[autocomplete="new-password"]');
+    await registrationPasswords.nth(0).fill(password);
+    await registrationPasswords.nth(1).fill(password);
+    await button('Tạo tài khoản', target).click();
+    await target.waitForURL(url => url.pathname === '/login');
+    await target.getByLabel('Tên đăng nhập').fill(username);
+    await target.getByLabel('Mật khẩu').fill(password);
+    await button('Đăng nhập', target).click();
+    await target.waitForURL(url => url.pathname !== '/login');
+  }
+
+  async function assertBusyBlocks(expected) {
+    for (const block of expected) {
+      const item = busyBlocks(page).filter({ has: page.getByText(block.title + ' (Bận)', { exact: true }) });
+      await item.getByText(block.hours, { exact: true }).waitFor({ state: 'visible' });
+      await item.scrollIntoViewIfNeeded();
+      assert.ok(await item.isVisible(), 'visible busy block: ' + block.title);
+    }
+    check(await busyBlocks(page).count(), expected.length, 'no unexpected busy blocks in the grid');
+    marker(current, { renderedBusyBlocks: expected });
+  }
 
   async function matchState(label) {
     const api = await weekState();
@@ -226,6 +264,9 @@ async function main() {
     await button('Áp dụng').click();
     const dialog = page.getByRole('dialog', { name: 'Xác nhận áp dụng kế hoạch tuần' });
     await dialog.waitFor();
+    await dialog.getByText(before === null
+      ? 'Bản nháp sẽ trở thành kế hoạch đầu tiên được áp dụng cho tuần này sau khi bạn xác nhận.'
+      : 'Phiên bản nháp sẽ thay thế phiên bản đang áp dụng của tuần này sau khi bạn xác nhận.', { exact: true }).waitFor();
     await picture(name + '-confirm');
     const pending = await matchState(name + '-before-confirm');
     check(pending.activeRevisionId, before, 'active before confirmation');
@@ -235,6 +276,7 @@ async function main() {
     check(receipt.revisionId, draft.revisionId, 'Apply receipt');
     await draftGrid.waitFor({ state: 'hidden' });
     await activeUi.waitFor();
+    check(await activeUi.getByText(/xác nhận áp dụng bản nháp/).count(), 0, 'no draft guidance in Active after Apply');
     const applied = await matchState(name);
     check([applied.activeRevisionId, applied.draftRevisionId], [draft.revisionId, null], 'Apply pointers');
     await picture(name);
@@ -282,20 +324,7 @@ async function main() {
       version: browser.version(), viewport: page.viewportSize(), timezone: zone,
       migrations: query("SELECT JSON_ARRAY(version, checksum, success) FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank"),
     });
-    await page.clock.setFixedTime(new Date('2026-12-28T00:00:00Z'));
-    await goto('/login');
-    await page.getByRole('link', { name: /Chưa có tài khoản/ }).click();
-    await page.getByRole('heading', { name: 'Đăng ký StudyFlow' }).waitFor();
-    await page.getByLabel('Tên đăng nhập').fill('w11_simulated_student');
-    const registrationPasswords = page.locator('input[autocomplete="new-password"]');
-    await registrationPasswords.nth(0).fill(password);
-    await registrationPasswords.nth(1).fill(password);
-    await button('Tạo tài khoản').click();
-    await page.waitForURL(url => url.pathname === '/login');
-    await page.getByLabel('Tên đăng nhập').fill('w11_simulated_student');
-    await page.getByLabel('Mật khẩu').fill(password);
-    await button('Đăng nhập').click();
-    await page.waitForURL(url => url.pathname !== '/login');
+    await registerAndLogin(page, 'w11_simulated_student');
 
     await step('Profile', async () => {
       await goto('/profile');
@@ -314,12 +343,26 @@ async function main() {
       await goto('/availability');
       await busy('Lớp thiết kế (mô phỏng)', '10:00', '11:00', 1);
       await busy('Ca làm thư viện (mô phỏng)', '15:00', '17:00', 2);
+      await busy(oneOffBusy.title, '18:00', '19:00', '2026-12-31');
       await page.getByText('Lớp thiết kế (mô phỏng)', { exact: true }).first().waitFor();
       await page.getByText('Ca làm thư viện (mô phỏng)', { exact: true }).first().waitFor();
       check(dbSnapshot().busy.map(row => row.slice(1)), [
         ['WEEKLY', 1, null, 600, 660], ['WEEKLY', 2, null, 900, 1020],
+        ['ONE_OFF', null, '2026-12-31', 1080, 1140],
       ], 'stored busy slots');
       await picture('02-availability');
+    });
+    await step('Busy blocks before Apply / week switching', async () => {
+      await goto('/calendar');
+      check((await weekState()).activeRevisionId, null, 'busy grid before any Apply');
+      await assertBusyBlocks([...recurringBusy, oneOffBusy]);
+      await picture('02-week-grid-no-active');
+      await button('Tuần sau').click();
+      await page.getByText('Tuần 04/01 – 10/01/2027', { exact: true }).waitFor();
+      await assertBusyBlocks(recurringBusy);
+      await picture('02-week-grid-next');
+      await button('Tuần trước').click();
+      await assertBusyBlocks([...recurringBusy, oneOffBusy]);
     });
     await step('Course', async () => {
       await goto('/courses');
@@ -391,7 +434,7 @@ async function main() {
       await goto('/calendar');
       await slot(first).waitFor();
       await picture('07-week-grid');
-      marker(current, { busyBlocksInWeeklyGrid: await page.locator('.sf-cal-block--busy').count() });
+      await assertBusyBlocks([...recurringBusy, oneOffBusy]);
       await edit(oldSecond, { date: '2026-12-29' });
       const state = await matchState('07-manual-active');
       assert.notEqual(state.activeRevisionId, generated.revisionId);
@@ -452,6 +495,17 @@ async function main() {
       const newlyAllocated = proposal.sessions.filter(row => !protectedRows.some(old => old.logicalSessionId === row.logicalSessionId));
       assert.ok(newlyAllocated.length && proposal.diff.added.length && proposal.diff.removed.length);
       check(dbSnapshot().tasks[0][3], 170, 'replan does not credit effort');
+      for (const panel of [activeUi, draftGrid]) {
+        const checkedIn = explanationRow(panel, first);
+        await checkedIn.getByText('Một phần', { exact: true }).waitFor();
+        await checkedIn.getByText('25 phút', { exact: true }).waitFor();
+      }
+      const sessionTotal = proposal.sessions.reduce((total, row) => total + minutes(row.startAt, row.endAt), 0);
+      check([sessionTotal, proposal.summary.demandMinutes, proposal.summary.allocatedMinutes], [230, 170, 170], 'session total vs remaining demand');
+      await draftGrid.getByText('Tổng thời lượng các phiên: 3 giờ 50 phút.', { exact: true }).waitFor();
+      await draftGrid.locator('dl > div').filter({ hasText: 'Đã xếp cho nhu cầu còn lại' })
+        .getByText('2 giờ 50 phút', { exact: true }).waitFor();
+      marker(current, { sessionTotal, remainingDemand: proposal.summary.demandMinutes, partialActualMinutes: 25 });
       marker(current, { protected: comparison(protectedRows), preserved: comparison(preserved), diff: proposal.diff });
       await diff.scrollIntoViewIfNeeded();
       await picture('10-diff');
@@ -477,10 +531,15 @@ async function main() {
       check(comparison(active.sessions), comparison(proposal.sessions), 'reload allocations');
       check(active.sessions.find(row => row.logicalSessionId === first.logicalSessionId).checkIn.actualMinutes, 25, 'reload check-in');
       check(dbSnapshot().progress.length, 1, 'reload ledger');
+      const checkedIn = explanationRow(activeUi, first);
+      await checkedIn.getByText('Một phần', { exact: true }).waitFor();
+      await checkedIn.getByText('25 phút', { exact: true }).waitFor();
+      check(await activeUi.getByText(/xác nhận áp dụng bản nháp/).count(), 0, 'no draft guidance in reloaded Active');
       await picture('12-reloaded-planner');
       await goto('/calendar');
       await page.getByText('25 phút từ các phiên hoàn thành một phần', { exact: true }).waitFor();
       await slot(pinned).locator('[title="Đã khóa"]').waitFor();
+      await assertBusyBlocks([...recurringBusy, oneOffBusy]);
       await picture('12-reloaded-calendar');
     });
     await step('Pinned conflict', async () => {
@@ -531,6 +590,28 @@ async function main() {
       check(mutations.filter(row => row[2].endsWith('/apply')).length, 2, 'exactly two explicit applies');
       check(networkErrors, [], 'browser runtime errors');
       await picture('14-discarded');
+    });
+    await step('Busy blocks owner isolation', async () => {
+      const otherContext = await localContext();
+      try {
+        const other = await otherContext.newPage();
+        await registerAndLogin(other, 'w11_simulated_other_student');
+        await other.goto(origin + '/profile');
+        await other.getByLabel('Họ và tên').fill('Nguyễn Bình An (mô phỏng)');
+        await button('Lưu thay đổi', other).click();
+        await other.getByText('Đã lưu hồ sơ học tập').waitFor();
+        const response = other.waitForResponse(res => new URL(res.url()).pathname === '/api/v1/availability/blocks');
+        await other.goto(origin + '/calendar');
+        const blocks = await readResponse(await response, 'second owner browser', '/api/v1/availability/blocks', 'GET');
+        check([blocks.status, blocks.data], [200, []], 'other owner receives no busy blocks');
+        await other.getByRole('region', { name: 'Lịch học 7 ngày' }).waitFor();
+        check(await busyBlocks(other).count(), 0, 'other owner sees no busy blocks');
+        await other.screenshot({ path: evidence('15-other-owner-calendar.png'), fullPage: true });
+        await goto('/calendar');
+        await assertBusyBlocks([...recurringBusy, oneOffBusy]);
+      } finally {
+        await otherContext.close();
+      }
     });
     if (Object.values(report).some(result => result.status === 'FAIL')) process.exitCode = 1;
   } catch (error) {

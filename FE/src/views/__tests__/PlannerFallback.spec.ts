@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { planningApi, type PlanningRun } from '@/services/planningApi';
+import { planningApi, type AllocationCheckIn, type PlanningRun } from '@/services/planningApi';
 import { HttpClientError } from '@/services/httpClient';
 import { tasksApi } from '@/services/tasksApi';
 import { useAuthStore } from '@/stores/authStore';
 import PlannerView from '../PlannerView.vue';
 
 const fixture = vi.hoisted(() => ({ provenance: 'RULE_BASED', executionOutcome: undefined as string | undefined, stale: false, activeId: null as number | null, draftId: 2 as number | null, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false }));
+const checkIn = vi.hoisted(() => ({ value: undefined as AllocationCheckIn | undefined }));
 vi.mock('@/config/runtimeMode', () => ({ isMockMode: false }));
 vi.mock('@/stores/authStore', async () => {
   const { reactive } = await import('vue');
@@ -31,6 +32,7 @@ vi.mock('@/services/planningApi', () => ({ planningApi: {
       sessions: [{
         logicalSessionId: 1, taskId: 1,
         startAt: '2026-12-14T01:00:00Z', endAt: '2026-12-14T02:00:00Z', pinned: false,
+        checkIn: checkIn.value,
         rawText: 'PLANNER_RAW_MARKER', rationale: 'PLANNER_RATIONALE_MARKER',
         reasonFacts: {
           code: 'AVAILABLE_BEFORE_DEADLINE',
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(planningApi.run).mockReset();
   sessionStorage.clear();
+  checkIn.value = undefined;
   useAuthStore().state = 'authenticated';
   useAuthStore().sessionId = 'session-a';
   useAuthStore().user!.id = 1;
@@ -63,6 +66,68 @@ beforeEach(() => {
   Object.assign(fixture, { provenance: 'RULE_BASED', executionOutcome: undefined, stale: false, activeId: null, draftId: 2, rejectApply: false, rejectDiscard: false, recommended: false, replanDraft: false });
 });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('W11 Planner UI findings', () => {
+  it.each([
+    ['COMPLETED', 'completed', 60],
+    ['PARTIALLY_COMPLETED', 'partial', 25],
+    ['MISSED', 'missed', 0],
+  ] as const)('shows %s and actual minutes on active and preserved draft sessions', async (outcome, status, actualMinutes) => {
+    fixture.activeId = 1;
+    fixture.replanDraft = true;
+    checkIn.value = { outcome, actualMinutes };
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    const cards = wrapper.findAll(`.sf-session-card--${status}`);
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card.get('.sf-session-card__meta').text()).toBe(`Đã học thực tế: ${actualMinutes} phút / 60 phút dự kiến`);
+    }
+    wrapper.unmount();
+  });
+
+  it('shows the session total separately from the allocation against remaining demand', async () => {
+    const revision = await planningApi.revision(1, 2);
+    vi.mocked(planningApi.revision).mockResolvedValueOnce({
+      ...revision,
+      value: {
+        ...revision.value,
+        summary: { ...revision.value.summary, demandMinutes: 35, allocatedMinutes: 35, shortfallMinutes: 0 },
+      },
+    });
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Tổng thời lượng các phiên: 60 phút.');
+    const metric = wrapper.findAll('.sf-planner__summary > div')
+      .find(row => row.get('dt').text() === 'Đã xếp cho nhu cầu còn lại');
+    expect(metric?.get('dd').text()).toBe('35 phút');
+    wrapper.unmount();
+  });
+
+  it.each([
+    [null, 'kế hoạch đầu tiên được áp dụng'],
+    [1, 'thay thế phiên bản đang áp dụng'],
+  ] as const)('describes Apply when the prior active revision is %s', async (prior, expected) => {
+    fixture.activeId = prior;
+    const wrapper = mount(PlannerView, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.findAll('button').find(button => button.text() === 'Áp dụng')!.trigger('click');
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(expected);
+    expect(planningApi.apply).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('shows active duration without draft guidance when there is no draft', async () => {
+    fixture.activeId = 1;
+    fixture.draftId = null;
+    const wrapper = mount(PlannerView);
+    await flushPromises();
+    const active = wrapper.get('[aria-label="Kế hoạch đang áp dụng"]');
+    expect(active.text()).toContain('Tổng thời lượng các phiên: 60 phút.');
+    expect(active.text()).not.toContain('xác nhận áp dụng bản nháp');
+    wrapper.unmount();
+  });
+});
 
 describe('W10 saved explanation lifecycle', () => {
   it('formats planner durations and shows the saved explanation without raw session fields', async () => {
