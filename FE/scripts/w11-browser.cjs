@@ -5,8 +5,10 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 
 const { W11_UI: origin, W11_EVIDENCE: out, W11_FIXTURE_PASSWORD: password } = process.env;
-const week = '2026-12-28';
 const zone = 'Asia/Ho_Chi_Minh';
+const fallbackDemo = process.env.W11_BROWSER_FALLBACK === '1';
+const fallbackSuite = fallbackDemo ? require('./w11-fallback-browser.cjs') : null;
+const week = fallbackSuite?.currentWeek(zone) ?? '2026-12-28';
 const title = 'Phác thảo bản đồ thư viện';
 const deadline = '2026-12-30T11:00:00Z';
 const recurringBusy = [
@@ -175,7 +177,7 @@ async function main() {
   const busyBlocks = target => target.locator('.sf-cal-block--busy');
 
   async function registerAndLogin(target, username) {
-    await target.clock.setFixedTime(new Date('2026-12-28T00:00:00Z'));
+    if (!fallbackDemo) await target.clock.setFixedTime(new Date('2026-12-28T00:00:00Z'));
     await target.goto(origin + '/login');
     await target.getByRole('link', { name: /Chưa có tài khoản/ }).click();
     await target.getByRole('heading', { name: 'Đăng ký StudyFlow' }).waitFor();
@@ -325,6 +327,17 @@ async function main() {
       migrations: query("SELECT JSON_ARRAY(version, checksum, success) FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank"),
     });
     await registerAndLogin(page, 'w11_simulated_student');
+
+    if (fallbackDemo) {
+      await fallbackSuite.demo({
+        page, context, origin, zone, week, evidence, write, query, button, local,
+        authorization: () => authorization, planner, begin, draftFor, revision, get,
+        matchState, apply, modal, draftGrid, activeUi, picture, mutations, apiCapture, checkpoints, marker,
+        setScenario: name => { current = name; },
+      });
+      check(networkErrors, [], 'browser runtime errors');
+      return;
+    }
 
     if (process.env.W11_BROWSER_NFR === '1') {
       await require('./w11-nfr-browser.cjs').measure({
@@ -630,7 +643,7 @@ async function main() {
     throw error;
   } finally {
     if (process.env.W11_BROWSER_NFR !== '1') {
-      write('report.json', report);
+      if (!fallbackDemo) write('report.json', report);
       write('api.json', apiCapture);
       write('oracle.json', oracle);
       write('mysql.json', checkpoints);

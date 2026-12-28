@@ -1,0 +1,50 @@
+﻿{
+    "initialClock":  "System UTC",
+    "samples":  [
+                    "Generate valid fallback",
+                    "Replan invalid fallback"
+                ],
+    "suite":  "T08",
+    "strategy":  "WORKFLOW",
+    "changedFe":  {
+                      "FE/scripts/w11-browser.cjs":  "0FAF8C75342C490EF938B1FF98217A0F655E89FDBF78CC25FB0910A42DAAFE37"
+                  },
+    "localhostPorts":  [
+                           13486,
+                           18486,
+                           15486,
+                           19486
+                       ],
+    "feTree":  "47718525337e3ab2b8c66e480f74d912d70358cd",
+    "provider":  "openai-compatible loopback HTTP 429",
+    "java":  "openjdk 21.0.12 2026-07-21 LTS",
+    "viewport":  "1366x1000",
+    "live":  "NOT RUN",
+    "mysql":  "D:\\w10-portable-8413\\mysql-8.4.13.1-winx64\\bin\\mysqld.exe  Ver 8.4.13 for Win64 on x86_64 (MySQL Community Server - GPL)",
+    "changes":  [
+                    " M FE/scripts/w11-browser.cjs",
+                    " M document/agent-report/dev-note/W11-e2e-evaluation.md",
+                    " M document/agent-report/dev-note/W11-e2e-evaluation/acceptance-criteria.md",
+                    " M document/agent-report/dev-note/W11-e2e-evaluation/test-plan-report.md",
+                    " M scripts/w11-browser.ps1",
+                    "?? FE/scripts/w11-fallback-browser.cjs",
+                    "?? scripts/w11-browser/FallbackFault.java",
+                    "?? scripts/w11-browser/provider-429.cjs"
+                ],
+    "harness":  {
+                    "FE/scripts/w11-browser.cjs":  "0FAF8C75342C490EF938B1FF98217A0F655E89FDBF78CC25FB0910A42DAAFE37",
+                    "scripts/w11-browser/BrowserClock.java":  "05CBF8F1DF8F16E0CF187667D2099C0BC8F79901B23186DA1C2F11944B01DD4F",
+                    "scripts/w11-browser.ps1":  "C48979167F5A16029C76BB795661B6FE4C3D01AB9ED4F73F08A1590748FDA81B",
+                    "scripts/w11-browser/provider-429.cjs":  "7432F7109A16CC269308044E9EBDBCC276E7FDB09D871EA0064303659F3C2C9A",
+                    "FE/scripts/w11-fallback-browser.cjs":  "925C1D18A3FE8445E8E0C3BF67F0B6D1124E1800B20C8CBAB4F0FAEB49155536",
+                    "scripts/w11-browser/FallbackFault.java":  "01724AAE65346070DFA7E999566329467E87C63E4114F29EBA86820B5F9F10A7"
+                },
+    "node":  "v22.22.2",
+    "backendJar":  "09551EE7AFF550634401120723AF9C2A3336947D74EA1EF605D5E89A4EC01913",
+    "base":  "e0c02ede7ef5aa8d4afb3b9f5607e44e0ec42e42",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "cpu":  "Intel(R) Core(TM) i7-14700HX",
+    "timezone":  "Asia/Ho_Chi_Minh",
+    "network":  "loopback",
+    "memoryBytes":  16944848896
+}

@@ -1,0 +1,2231 @@
+[
+  {
+    "scenario": "fixture",
+    "source": "fixture API",
+    "route": "/profile",
+    "method": "POST",
+    "status": 201,
+    "inputVersion": "0",
+    "data": {
+      "fullName": "Trần An Nhiên (mô phỏng)",
+      "studentCode": null,
+      "major": null,
+      "notes": null,
+      "timezone": "Asia/Ho_Chi_Minh",
+      "targetSessionMinutes": 60,
+      "maxDailyMinutes": 180,
+      "preferredPeriod": "MORNING",
+      "inputVersion": 0,
+      "createdAt": "2026-12-28T08:14:42.553322Z",
+      "updatedAt": "2026-12-28T08:14:42.553322Z",
+      "sleepStartMinute": 1380,
+      "wakeMinute": 420
+    }
+  },
+  {
+    "scenario": "fixture",
+    "source": "fixture API",
+    "route": "/availability/blocks",
+    "method": "POST",
+    "status": 201,
+    "inputVersion": "1",
+    "data": {
+      "id": 1,
+      "title": "Ca thư viện (mô phỏng)",
+      "kind": "ONE_OFF",
+      "weekday": null,
+      "localDate": "2026-12-28",
+      "startMinute": 960,
+      "endMinute": 1020
+    }
+  },
+  {
+    "scenario": "fixture",
+    "source": "fixture API",
+    "route": "/courses",
+    "method": "POST",
+    "status": 201,
+    "inputVersion": "2",
+    "data": {
+      "id": 1,
+      "name": "Thiết kế thông tin (mô phỏng)",
+      "code": "T08",
+      "instructor": null,
+      "color": "#2563EB",
+      "archivedAt": null
+    }
+  },
+  {
+    "scenario": "fixture",
+    "source": "fixture API",
+    "route": "/tasks",
+    "method": "POST",
+    "status": 201,
+    "inputVersion": "3",
+    "data": {
+      "id": 1,
+      "courseId": 1,
+      "title": "Phác thảo bản đồ thư viện (mô phỏng)",
+      "type": "PROJECT",
+      "deadlineAt": "2027-01-03T15:00:00Z",
+      "estimatedMinutes": 195,
+      "remainingMinutes": 195,
+      "importance": 4,
+      "status": "PENDING",
+      "completedAt": null,
+      "archivedAt": null
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": null,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:42.803167500Z",
+        "validUntil": null
+      }
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "browser",
+    "route": "/api/v1/planning-runs",
+    "method": "POST",
+    "status": 202,
+    "data": {
+      "runId": 1,
+      "weekStart": "2026-12-28",
+      "status": "QUEUED",
+      "revisionId": null,
+      "errorCode": null,
+      "mode": "GENERATE",
+      "replanOutcome": null,
+      "replanWarnings": []
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/planning-runs/1",
+    "method": "GET",
+    "status": 200,
+    "data": {
+      "runId": 1,
+      "weekStart": "2026-12-28",
+      "status": "SUCCEEDED",
+      "revisionId": 1,
+      "errorCode": null,
+      "progress": {
+        "seq": 6,
+        "phase": "SAVE",
+        "completed": [
+          "PREPARE",
+          "BUILD",
+          "CHECK",
+          "SAVE"
+        ],
+        "activeRoles": [],
+        "activity": null,
+        "fallback": true
+      },
+      "mode": "GENERATE",
+      "replanOutcome": null,
+      "replanWarnings": []
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": 1,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:46.047467500Z",
+        "validUntil": null
+      }
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "DRAFT",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": null,
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "DRAFT",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": null,
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/planning-runs/1",
+    "method": "GET",
+    "status": 200,
+    "data": {
+      "runId": 1,
+      "weekStart": "2026-12-28",
+      "status": "SUCCEEDED",
+      "revisionId": 1,
+      "errorCode": null,
+      "progress": {
+        "seq": 6,
+        "phase": "SAVE",
+        "completed": [
+          "PREPARE",
+          "BUILD",
+          "CHECK",
+          "SAVE"
+        ],
+        "activeRoles": [],
+        "activity": null,
+        "fallback": true
+      },
+      "mode": "GENERATE",
+      "replanOutcome": null,
+      "replanWarnings": []
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": 1,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:46.838865700Z",
+        "validUntil": null
+      }
+    }
+  },
+  {
+    "scenario": "valid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "DRAFT",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": null,
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": 1,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:47.400464300Z",
+        "validUntil": null
+      }
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "3",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "DRAFT",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": null,
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "browser",
+    "route": "/api/v1/plans/1/revisions/1/apply",
+    "method": "POST",
+    "status": 200,
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "inputVersion": 4,
+      "appliedAt": "2026-12-28T08:14:47.851133400Z"
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:48.117320Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "ACTIVE",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": "2026-12-28T08:14:47.851133Z",
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "ACTIVE",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": "2026-12-28T08:14:47.851133Z",
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:49.685222700Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "ACTIVE",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": "2026-12-28T08:14:47.851133Z",
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "explicit Apply and reload",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "ACTIVE",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": "2026-12-28T08:14:47.851133Z",
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/profile",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "4",
+    "data": {
+      "fullName": "Trần An Nhiên (mô phỏng)",
+      "studentCode": null,
+      "major": null,
+      "notes": null,
+      "timezone": "Asia/Ho_Chi_Minh",
+      "targetSessionMinutes": 60,
+      "maxDailyMinutes": 180,
+      "preferredPeriod": "MORNING",
+      "inputVersion": 4,
+      "createdAt": "2026-12-28T08:14:42.553322Z",
+      "updatedAt": "2026-12-28T08:14:47.851133Z",
+      "sleepStartMinute": 1380,
+      "wakeMinute": 420
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "fixture API",
+    "route": "/tasks",
+    "method": "POST",
+    "status": 201,
+    "inputVersion": "5",
+    "data": {
+      "id": 2,
+      "courseId": 1,
+      "title": "Hoàn thiện bản đồ (mô phỏng)",
+      "type": "PROJECT",
+      "deadlineAt": "2027-01-03T15:00:00Z",
+      "estimatedMinutes": 60,
+      "remainingMinutes": 60,
+      "importance": 3,
+      "status": "PENDING",
+      "completedAt": null,
+      "archivedAt": null
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "5",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:50.317481200Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "5",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "ACTIVE",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": "2026-12-28T08:14:47.851133Z",
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "browser",
+    "route": "/api/v1/planning-runs",
+    "method": "POST",
+    "status": 202,
+    "data": {
+      "runId": 2,
+      "weekStart": "2026-12-28",
+      "status": "QUEUED",
+      "revisionId": null,
+      "errorCode": null,
+      "mode": "REPLAN",
+      "replanOutcome": null,
+      "replanWarnings": []
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/planning-runs/2",
+    "method": "GET",
+    "status": 200,
+    "data": {
+      "runId": 2,
+      "weekStart": "2026-12-28",
+      "status": "FAILED",
+      "revisionId": null,
+      "errorCode": "PLAN_INVALID",
+      "progress": {
+        "seq": 5,
+        "phase": "BUILD",
+        "completed": [
+          "PREPARE"
+        ],
+        "activeRoles": [],
+        "activity": null,
+        "fallback": true
+      },
+      "mode": "REPLAN",
+      "replanOutcome": null,
+      "replanWarnings": []
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/weeks/2026-12-28/plan",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "5",
+    "data": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:51.825634500Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    }
+  },
+  {
+    "scenario": "invalid fallback",
+    "source": "read-only probe",
+    "route": "/api/v1/plans/1/revisions/1",
+    "method": "GET",
+    "status": 200,
+    "inputVersion": "5",
+    "data": {
+      "planId": 1,
+      "revisionId": 1,
+      "revisionNo": 1,
+      "state": "ACTIVE",
+      "source": "GENERATE",
+      "baseActiveRevisionId": null,
+      "inputVersion": 3,
+      "stale": false,
+      "weekStart": "2026-12-28",
+      "cutoffAt": "2026-12-28T08:14:45.449385Z",
+      "createdAt": "2026-12-28T08:14:45.456890Z",
+      "appliedAt": "2026-12-28T08:14:47.851133Z",
+      "summary": {
+        "tasks": [
+          {
+            "taskId": 1,
+            "reasonCode": "NONE",
+            "demandMinutes": 195,
+            "allocatedMinutes": 195,
+            "shortfallMinutes": 0
+          }
+        ],
+        "provenance": "RULE_BASED",
+        "capacityKind": "UPPER_BOUND",
+        "demandMinutes": 195,
+        "fallbackReason": "PROVIDER_FAILED",
+        "capacityMinutes": 1260,
+        "allocatedMinutes": 195,
+        "executionOutcome": "FALLBACK",
+        "shortfallMinutes": 0
+      },
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "warnings": [],
+      "diff": {
+        "added": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "removed": [],
+        "moved": [],
+        "unchanged": []
+      },
+      "rulesVersion": "W5-1",
+      "zoneId": "Asia/Ho_Chi_Minh",
+      "weeklyStrategySummary": "Tuần này bạn có 195 phút học trong 4 phiên trải trên 2 ngày. Thứ Hai có nhiều giờ học nhất với 165 phút. Công việc này được chia thành 4 phiên."
+    }
+  }
+]

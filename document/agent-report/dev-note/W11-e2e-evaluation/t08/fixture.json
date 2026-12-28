@@ -1,0 +1,16 @@
+{
+  "week": "2026-12-28",
+  "wake": 420,
+  "sleep": 1380,
+  "dailyCap": 180,
+  "demand": 195,
+  "deadline": "2027-01-03T15:00:00Z",
+  "busy": {
+    "title": "Ca thư viện (mô phỏng)",
+    "kind": "ONE_OFF",
+    "localDate": "2026-12-28",
+    "startMinute": 960,
+    "endMinute": 1020
+  },
+  "taskId": 1
+}

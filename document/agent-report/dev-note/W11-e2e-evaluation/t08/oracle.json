@@ -1,0 +1,33 @@
+[
+  {
+    "scenario": "valid fallback",
+    "sessions": 4,
+    "total": 195,
+    "daily": {
+      "2026-12-28": 165,
+      "2026-12-29": 30
+    },
+    "cutoffUpperBound": "2026-12-28T08:14:45.360Z",
+    "deadline": "2027-01-03T15:00:00Z",
+    "checks": [
+      "task identity, unique session IDs and rule-based source",
+      "week, cutoff and deadline",
+      "minute alignment and 30–180 minute duration",
+      "15-minute gaps",
+      "sleep and busy exclusion",
+      "daily cap and demand accounting"
+    ]
+  },
+  {
+    "scenario": "invalid fallback",
+    "violations": [
+      "DEADLINE",
+      "DURATION_OR_ALIGNMENT",
+      "DAY_OR_WEEK"
+    ],
+    "noNewRevision": true,
+    "noNewAllocation": true,
+    "activeRevisionId": 1,
+    "draftRevisionId": null
+  }
+]

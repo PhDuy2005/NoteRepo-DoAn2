@@ -1,0 +1,17 @@
+[
+  [
+    "valid fallback",
+    "POST",
+    "/api/v1/planning-runs"
+  ],
+  [
+    "explicit Apply and reload",
+    "POST",
+    "/api/v1/plans/1/revisions/1/apply"
+  ],
+  [
+    "invalid fallback",
+    "POST",
+    "/api/v1/planning-runs"
+  ]
+]

@@ -1,0 +1,6 @@
+{
+  "fixture": "PASS",
+  "valid fallback": "PASS",
+  "explicit Apply and reload": "PASS",
+  "invalid fallback": "PASS"
+}

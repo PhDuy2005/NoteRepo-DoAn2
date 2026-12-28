@@ -1,0 +1,1 @@
+{"allocations":0,"injection":"protected session outside the week and shorter than 30 minutes","start":"2027-01-04T12:00","valid":false,"week":"2026-12-28","end":"2027-01-04T12:05","violations":[{"rule":"BR-PLAN-004","code":"DEADLINE","evidence":"1"},{"rule":"BR-PLAN-003","code":"DURATION_OR_ALIGNMENT","evidence":"1"},{"rule":"TIME","code":"DAY_OR_WEEK","evidence":"1"}]}

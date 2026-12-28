@@ -1,4 +1,17 @@
-# W11 · Phase 1–3.3 offline
+# W11 · Phase 1–3.4 offline
+
+## Tổng hợp Phase 3 · Chờ final review
+
+| Bước | Kết quả |
+|---|---|
+| 3.1 · T04 | **PASS 17/17** hành trình browser sau sửa UI. USAB-02 vẫn **FAIL** ở tiêu chí mã màu lớp học và việc làm theo quyết định W11-P3-01 B. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-31--re-review-ui) |
+| 3.2 · E30 | **PASS** factual grounding ở 4 mẫu. **NOT VERIFIED** EXPL-01 tổng thể vì thiếu bằng chứng người đọc tương đương. M10 chỉ báo cáo. T11 **COMPLETED_WITH_LIMITATIONS**. [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-32--e30-explanation-verification) |
+| 3.3 · T05 | **PASS** PERF-02 local, 10/10 lượt chính dưới 500 ms, tối đa 55 ms. **PASS** instrumentation PERF-01 3/3 lượt offline. PERF-01 product **NOT VERIFIED**, 0/12 lượt C12. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-33--t05-nfr-measurement) |
+| 3.4 · T08 | **PASS** demo offline trên base `e0c02ed` đã được owner duyệt. WORKFLOW gặp HTTP 429 trên loopback trước candidate xác minh. W5 tạo Draft hợp lệ, UI hiển thị cảnh báo dự phòng, Apply tường minh, reload giữ Active. W5 từ chối đầu vào được tiêm lỗi và không publish revision. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-34--t08-offline-fallback-demo) · [Evidence](W11-e2e-evaluation/evidence.md#phase-34--t08-offline-fallback-demo) |
+
+T06, T07, T09 và live vẫn **NOT RUN**. USAB-01 **NOT VERIFIED**. Gate D còn mở. [AC tổng hợp](W11-e2e-evaluation/acceptance-criteria.md#phase-34--kết-luận-offline-phase-3)
+
+## Lịch sử Phase 3
 
 **Phase 3.3 · T05 NFR measurement · chờ review.** Base `aa98a38` được owner duyệt. PERF-02 **PASS** trên môi trường local, 10/10 lượt chính dưới 500 ms, max 55 ms. Instrumentation PERF-01 **PASS** 3/3 lượt offline. PERF-01 product **NOT VERIFIED**, 0/12 lượt C12 bắt buộc. USAB-02 **FAIL** theo ADR B. USAB-01 và EXPL-01 **NOT VERIFIED**. Live **NOT RUN**, Gate D còn mở. [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-33--t05-nfr-measurement) · [Evidence](W11-e2e-evaluation/evidence.md#phase-33--t05-nfr-measurement) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-33--t05-nfr-measurement)
 

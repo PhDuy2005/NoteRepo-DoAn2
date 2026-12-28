@@ -1,5 +1,20 @@
 # Acceptance Criteria
 
+## Phase 3.4 · Kết luận offline Phase 3
+
+| AC | Kết quả trên phạm vi Phase 3 |
+|---|---|
+| AC01 | T04, T05 và T08 có môi trường, fixture và provenance của lượt chạy. Không nghiệm thu lại toàn bộ corpus T00–T01 trong Phase 3. |
+| AC02 | **PASS** các phép kiểm oracle browser trên fixture đã chạy. T08 xác nhận W5 cấp đủ phút và veto dữ liệu fallback sai trong ca tiêm lỗi. Độ bao phủ E01–E30 cho mọi strategy và T07 vẫn **NOT VERIFIED**. |
+| AC03 | **PASS** T04 17/17 và T08. T08 đối chiếu con trỏ Active/Draft, receipt Apply và nội dung revision qua UI, API và MySQL. Sau ca âm, Active vẫn là revision đã áp dụng. |
+| AC04 | Evidence Phase 2 và owner isolation trong T04 giữ phạm vi đã kiểm. Toàn bộ kênh và ma trận AC04 **NOT VERIFIED**, T09 **NOT RUN**. |
+| AC05 | **PASS T08** cho WORKFLOW nhận HTTP 429 với 0 verified candidate. W5 tạo Draft `RULE_BASED` có warning UI, chỉ chuyển Active sau Apply. W5 gặp đầu vào fixture sai trả `FAILED / PLAN_INVALID`, không có revision mới. Canary T06 **NOT RUN**. Chuỗi E15 tích hợp giữ **PARTIALLY VERIFIED** theo W11-P2-01 A. |
+| AC06 | **NOT VERIFIED**. Benchmark product và matched T07, canary T06 **NOT RUN**. |
+| AC07 | **FAIL** USAB-02 theo ADR B. PERF-02 **PASS** local, PERF-01 product, USAB-01 và EXPL-01 tổng thể **NOT VERIFIED**. AI-02 có thêm **PASS T08** cho hai đường fallback đã kiểm. Canary và toàn bộ NFR AI-02 còn **NOT VERIFIED**. |
+| AC08 | **NOT VERIFIED** toàn bộ ma trận cuối. T09 **NOT RUN**, Gate D còn mở. |
+
+[Test Report T08](test-plan-report.md#phase-34--t08-offline-fallback-demo) · [Evidence T08](evidence.md#phase-34--t08-offline-fallback-demo)
+
 ## Phase 3.3 · T05 NFR measurement
 
 Đối chiếu [AC07](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md) và [T05](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t05--ma-trận-nfr).

@@ -1,0 +1,156 @@
+[
+  {
+    "stage": "valid fallback",
+    "receipt": {
+      "runId": 1,
+      "weekStart": "2026-12-28",
+      "status": "QUEUED",
+      "revisionId": null,
+      "errorCode": null,
+      "mode": "GENERATE",
+      "replanOutcome": null,
+      "replanWarnings": []
+    },
+    "api": {
+      "runId": 1,
+      "weekStart": "2026-12-28",
+      "status": "SUCCEEDED",
+      "revisionId": 1,
+      "errorCode": null,
+      "progress": {
+        "seq": 6,
+        "phase": "SAVE",
+        "completed": [
+          "PREPARE",
+          "BUILD",
+          "CHECK",
+          "SAVE"
+        ],
+        "activeRoles": [],
+        "activity": null,
+        "fallback": true
+      },
+      "mode": "GENERATE",
+      "replanOutcome": null,
+      "replanWarnings": []
+    },
+    "db": {
+      "status": "SUCCEEDED",
+      "terminal": {
+        "outcome": "FALLBACK",
+        "repairs": 0,
+        "progress": {
+          "seq": 6,
+          "phase": "SAVE",
+          "activity": null,
+          "fallback": true,
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": []
+        },
+        "toolCalls": 0,
+        "modelCalls": 1,
+        "provenance": "RULE_BASED",
+        "delegations": 0,
+        "inputTokens": null,
+        "queueMillis": 895,
+        "termination": "PROVIDER_FAILED",
+        "outputTokens": null,
+        "computeMillis": 973,
+        "elapsedMillis": 1925,
+        "actualStrategy": "DETERMINISTIC",
+        "usageAvailable": false,
+        "generationAttempts": 1,
+        "verifiedCandidates": 0
+      },
+      "errorCode": null,
+      "acceptedAt": 1798445683.5701084,
+      "revisionId": 1,
+      "rulesVersion": "W5-1",
+      "requestedStrategy": "WORKFLOW"
+    },
+    "providerResponse": {
+      "at": "2026-12-28T08:14:45.360Z",
+      "route": "/v1/chat/completions",
+      "status": 429
+    }
+  },
+  {
+    "stage": "invalid fallback",
+    "receipt": {
+      "runId": 2,
+      "weekStart": "2026-12-28",
+      "status": "QUEUED",
+      "revisionId": null,
+      "errorCode": null,
+      "mode": "REPLAN",
+      "replanOutcome": null,
+      "replanWarnings": []
+    },
+    "api": {
+      "runId": 2,
+      "weekStart": "2026-12-28",
+      "status": "FAILED",
+      "revisionId": null,
+      "errorCode": "PLAN_INVALID",
+      "progress": {
+        "seq": 5,
+        "phase": "BUILD",
+        "completed": [
+          "PREPARE"
+        ],
+        "activeRoles": [],
+        "activity": null,
+        "fallback": true
+      },
+      "mode": "REPLAN",
+      "replanOutcome": null,
+      "replanWarnings": []
+    },
+    "db": {
+      "status": "FAILED",
+      "terminal": {
+        "outcome": "FAILED",
+        "repairs": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "BUILD",
+          "activity": null,
+          "fallback": true,
+          "completed": [
+            "PREPARE"
+          ],
+          "activeRoles": []
+        },
+        "toolCalls": 0,
+        "modelCalls": 1,
+        "provenance": null,
+        "delegations": 0,
+        "inputTokens": null,
+        "queueMillis": 23,
+        "termination": "PLAN_INVALID",
+        "outputTokens": null,
+        "computeMillis": 54,
+        "elapsedMillis": 79,
+        "actualStrategy": "DETERMINISTIC",
+        "usageAvailable": false,
+        "generationAttempts": 1,
+        "verifiedCandidates": 0
+      },
+      "errorCode": "PLAN_INVALID",
+      "acceptedAt": 1798445691.1221862,
+      "revisionId": null,
+      "rulesVersion": "W5-1",
+      "requestedStrategy": "WORKFLOW"
+    },
+    "providerResponse": {
+      "at": "2026-12-28T08:14:51.186Z",
+      "route": "/v1/chat/completions",
+      "status": 429
+    }
+  }
+]

@@ -1,0 +1,9 @@
+﻿{
+    "listeningPorts":  [
+
+                       ],
+    "overrides":  "Child PowerShell and its fixture processes only",
+    "processesStarted":  4,
+    "faultMarkerRemoved":  true,
+    "processesStillRunning":  0
+}

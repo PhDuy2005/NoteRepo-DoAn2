@@ -1,0 +1,13 @@
+t08-06 runner exit code 0
+PASS fixture
+PASS valid fallback
+PASS explicit Apply and reload
+PASS invalid fallback
+
+Backend log excerpts
+planning provider attempt=1 stage=PLANNING traceId=- failure=RateLimitException elapsedMs=919
+Planning stream completed runId=1 streamRequestId=02c5d3b7-037e-4724-a011-13dd58297784 status=SUCCEEDED revisionId=1 errorCode=null
+planning provider attempt=1 stage=PLANNING traceId=- failure=RateLimitException elapsedMs=9
+Planning stream completed runId=2 streamRequestId=40b3a86f-2c83-4ab1-a1a8-0253bb1d5b13 status=FAILED revisionId=null errorCode=PLAN_INVALID
+
+Cleanup: 4 stopped processes, 0 listening ports, fault marker removed.

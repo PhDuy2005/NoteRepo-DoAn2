@@ -1,0 +1,1468 @@
+{
+  "before-generate": {
+    "api": {
+      "planId": null,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:42.803167500Z",
+        "validUntil": null
+      }
+    },
+    "db": {
+      "plans": [],
+      "revisions": [],
+      "profiles": [
+        [
+          "MORNING",
+          3,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {}
+  },
+  "01-fallback-draft": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": 1,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:46.047467500Z",
+        "validUntil": null
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          null,
+          1
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "DRAFT",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          3,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    }
+  },
+  "fallback-ready": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": 1,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:46.838865700Z",
+        "validUntil": null
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          null,
+          1
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "DRAFT",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          3,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    }
+  },
+  "03-applied-before-confirm": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": null,
+      "draftRevisionId": 1,
+      "replan": {
+        "eligible": false,
+        "unavailableReason": "ACTIVE_PLAN_REQUIRED",
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": false,
+        "recommended": false,
+        "asOf": "2026-12-28T08:14:47.400464300Z",
+        "validUntil": null
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          null,
+          1
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "DRAFT",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          3,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    }
+  },
+  "03-applied": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:48.117320Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          1,
+          null
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "ACTIVE",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          4,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    }
+  },
+  "04-reload": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:49.685222700Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          1,
+          null
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "ACTIVE",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          4,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    }
+  },
+  "before-invalid": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:50.317481200Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          1,
+          null
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "ACTIVE",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          5,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ],
+        [
+          2,
+          1,
+          60,
+          60
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    },
+    "allSessions": [
+      [
+        1,
+        1,
+        1,
+        1,
+        "2026-12-28 08:15:00.000000",
+        "2026-12-28 09:00:00.000000",
+        "RULE_BASED"
+      ],
+      [
+        2,
+        1,
+        2,
+        1,
+        "2026-12-28 10:00:00.000000",
+        "2026-12-28 11:00:00.000000",
+        "RULE_BASED"
+      ],
+      [
+        3,
+        1,
+        3,
+        1,
+        "2026-12-28 11:15:00.000000",
+        "2026-12-28 12:15:00.000000",
+        "RULE_BASED"
+      ],
+      [
+        4,
+        1,
+        4,
+        1,
+        "2026-12-29 00:00:00.000000",
+        "2026-12-29 00:30:00.000000",
+        "RULE_BASED"
+      ]
+    ]
+  },
+  "after-invalid-reload": {
+    "api": {
+      "planId": 1,
+      "weekStart": "2026-12-28",
+      "activeRevisionId": 1,
+      "draftRevisionId": null,
+      "replan": {
+        "eligible": true,
+        "unavailableReason": null,
+        "unaddressedMissedCount": 0,
+        "hasNewOneOff": true,
+        "recommended": true,
+        "asOf": "2026-12-28T08:14:51.825634500Z",
+        "validUntil": "2026-12-28T10:00:00Z"
+      }
+    },
+    "db": {
+      "plans": [
+        [
+          1,
+          1,
+          null
+        ]
+      ],
+      "revisions": [
+        [
+          1,
+          "ACTIVE",
+          "GENERATE",
+          null,
+          3
+        ]
+      ],
+      "profiles": [
+        [
+          "MORNING",
+          5,
+          0
+        ]
+      ],
+      "tasks": [
+        [
+          1,
+          1,
+          195,
+          195
+        ],
+        [
+          2,
+          1,
+          60,
+          60
+        ]
+      ],
+      "busy": [
+        [
+          1,
+          "ONE_OFF",
+          null,
+          "2026-12-28",
+          960,
+          1020
+        ]
+      ],
+      "courses": [
+        [
+          1,
+          "T08",
+          "#2563EB"
+        ]
+      ],
+      "progress": []
+    },
+    "allocations": {
+      "1": [
+        {
+          "endAt": "2026-12-28T09:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T08:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T09:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T08:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 45,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9000,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T11:00:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T10:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T11:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T10:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8880,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-28T12:15:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-28T11:15:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-28T12:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T11:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8805,
+            "preferredPeriodMatched": false
+          },
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "explanationOriginRevisionId": null
+        },
+        {
+          "endAt": "2026-12-29T00:30:00Z",
+          "pinned": 0,
+          "source": "RULE_BASED",
+          "taskId": 1,
+          "startAt": "2026-12-29T00:00:00Z",
+          "reasonFacts": {
+            "endAt": "2026-12-29T00:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 30,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8070,
+            "preferredPeriodMatched": true
+          },
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "explanationOriginRevisionId": null
+        }
+      ]
+    },
+    "allSessions": [
+      [
+        1,
+        1,
+        1,
+        1,
+        "2026-12-28 08:15:00.000000",
+        "2026-12-28 09:00:00.000000",
+        "RULE_BASED"
+      ],
+      [
+        2,
+        1,
+        2,
+        1,
+        "2026-12-28 10:00:00.000000",
+        "2026-12-28 11:00:00.000000",
+        "RULE_BASED"
+      ],
+      [
+        3,
+        1,
+        3,
+        1,
+        "2026-12-28 11:15:00.000000",
+        "2026-12-28 12:15:00.000000",
+        "RULE_BASED"
+      ],
+      [
+        4,
+        1,
+        4,
+        1,
+        "2026-12-29 00:00:00.000000",
+        "2026-12-29 00:30:00.000000",
+        "RULE_BASED"
+      ]
+    ]
+  }
+}

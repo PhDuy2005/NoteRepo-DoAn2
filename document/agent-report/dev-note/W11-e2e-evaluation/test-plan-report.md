@@ -648,3 +648,50 @@ Pop-Location
 | PRIV-01 | E28 từ chối truy cập owner khác với lỗi chung, trạng thái DB giữ nguyên. E29/E29-native kiểm kênh payload, lịch sử tool, context/candidate reference, tool allowlist, log/trace/export đã lọc. Quét lại marker trên XML, log, JSONL và export trong `p2rrb-phase2/app_test` có 0 match. | Kênh transport provider thật và những tổ hợp lỗi/chuyển strategy chưa capture. Quét marker chỉ kiểm các giá trị đã chọn. |
 
 Nguồn cho từng kết quả gồm `.tmp/evidence/w11/p2rrb-phase2/app_test/results.csv`, XML theo test, oracle Phase 2 và artifact T04. [Kết quả Phase 2 theo case](#phase-2) · [Re-review Phase 2](#phase-2--re-review-r01r04) · [T04](#phase-31--re-review-ui) · [AC07](acceptance-criteria.md#phase-33--t05-nfr-measurement)
+
+## Phase 3.4 · T08 Offline Fallback Demo
+
+### Test Plan
+
+Chạy [T08 đã duyệt](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#các-bước-và-kết-quả-mong-đợi), dùng Chrome desktop, Vite API, backend Spring Boot và schema MySQL sạch. Trong tiến trình demo, chọn WORKFLOW, cấu hình provider OpenAI-compatible ở loopback trả 429 và đặt repair cap 0 để có một lỗi xác định mỗi run. Fixture API tạo hồ sơ, lịch bận, môn và task sau khi đăng ký và đăng nhập bằng tài khoản mô phỏng trên UI. Thao tác Generate, Xem bản nháp và Apply qua Planner. So sánh terminal, nội dung Draft, con trỏ và các phiên theo revision trước xác nhận, sau xác nhận và sau reload.
+
+Ca âm thêm một task để Replan có nhu cầu. Adapter Java chỉ bật tại lời gọi fallback khi có marker của lượt thử. Adapter đưa vào W5 một phiên protected dài 5 phút, nằm ngoài tuần, rồi chuyển tiếp đến implementation thật. Kiểm W5 từ chối và worker ghi terminal `PLAN_INVALID`. So sánh toàn bộ hàng kế hoạch, revision và allocation của schema thử nghiệm trước Replan và sau reload. Cấu hình provider chỉ tồn tại trong tiến trình fixture.
+
+### Test Report
+
+Base được duyệt `e0c02ede7ef5aa8d4afb3b9f5607e44e0ec42e42`. [Evidence đã đăng ký](evidence.md#phase-34--t08-offline-fallback-demo) · [AC tổng hợp Phase 3](acceptance-criteria.md#phase-34--kết-luận-offline-phase-3)
+
+| Kiểm tra | Kết quả | Căn cứ |
+|---|---|---|
+| WORKFLOW + HTTP 429, W5 fallback | **PASS** | POST Generate 202, một HTTP 429 trước candidate, terminal `SUCCEEDED / FALLBACK / PROVIDER_FAILED`, requested `WORKFLOW`, actual `DETERMINISTIC`, 0 verified candidate. Draft R1 mang `W5-1 / RULE_BASED`. |
+| Independent oracle | **PASS** | Kiểm ID task, phiên duy nhất, cutoff, tuần, deadline, độ dài và căn phút, nghỉ tối thiểu, ngủ, lịch bận, trần ngày và đủ 195 phút. API và DB khớp theo revision. Cutoff đối chứng dùng thời điểm stub nhận request, sau lúc backend chụp snapshot. |
+| Provenance và warning UI | **PASS** | Planner hiển thị “Đề xuất dùng phương án dự phòng” cùng mô tả quy tắc lập lịch vì thiếu kết quả AI hợp lệ. |
+| Explicit Apply và reload | **PASS** | Từ Active rỗng và Draft R1, mở xác nhận vẫn giữ hai con trỏ và 0 POST Apply. Chỉ một POST sau click xác nhận, Active R1, Draft rỗng. Reload giữ R1 và các phiên cùng giờ. |
+| Invalid fallback | **PASS** | Replan đi qua lần 429 thứ hai. Engine veto, terminal `FAILED / PLAN_INVALID`, 0 verified candidate và revision ID rỗng. UI hiện lỗi và không đưa ra hành động xem Draft. Reload giữ Active R1, Draft rỗng và dữ liệu revision/allocation bằng checkpoint trước ca âm. |
+| Cleanup | **PASS** | Bốn tiến trình fixture kết thúc, không còn listener trên bốn cổng của demo và marker đã dọn. Cấu hình app và mặc định strategy giữ nguyên theo diff. |
+| Hồi quy T04 | **PASS 17/17** | `.tmp/evidence/w11/t08-t04-final/report.json`, chạy lại nhánh browser mặc định từ cùng JAR. |
+| T06, T07, T09, live | **NOT RUN** | T08 dùng lỗi transport được kiểm soát, không đo canary, benchmark hay nghiệm thu Gate D. |
+
+Các lượt trước được giữ tại `.tmp/evidence/w11/`. `t08-01` **FAIL** ở locator giờ sau reload. `t08-02` **PASS** đến reload, **FAIL** khi seed ca âm với input version cũ sau Apply (HTTP 409 `STALE_INPUT`). Hai lượt đều chưa chạy đến fallback âm. `t08-03` đọc version mới và đến được ca âm, nhưng fixture đặt phiên protected trước cutoff nên W5 coi đó là lịch sử. Chốt publish trả `STALE / PLAN_INVALID`, còn phép kiểm veto ngay tại W5 **FAIL**. `t08-04` chuyển phiên protected ra tuần tương lai và quan sát được W5 veto cùng terminal `FAILED / PLAN_INVALID`. Phép đối chiếu Week API **FAIL** do gom cả `replan.asOf` sinh theo thời điểm truy vấn. `t08-05` kiểm con trỏ từ Week API và trạng thái lưu qua MySQL, đạt 4/4 nhóm browser.
+
+Kiểm tra listener sau `t08-05` phát hiện Windows MySQL monitor sinh tiến trình con ngoài danh sách tiến trình PowerShell giữ. Đã xác minh datadir và dừng các listener MySQL thuộc các lượt T08 và hồi quy T04 của phiên này. Runner dùng `--no-monitor` và kiểm tra cổng khi hoàn tất. `t08-06` là lượt đăng ký cuối.
+
+Lệnh từ root, dùng run ID và cổng mới khi chạy lại.
+
+```powershell
+$build = (Resolve-Path .tmp/w11-t08-build).Path
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --max-workers=2 --init-script "$build/init.gradle" --project-cache-dir "$build/cache" bootJar --console=plain
+Pop-Location
+$env:NODE_PATH = 'C:/Users/Admin/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'
+$bin = 'D:/w10-portable-8413/mysql-8.4.13.1-winx64/bin'
+$jar = '.tmp/w11-t08-build/build/libs/EduMate-0.0.1-SNAPSHOT.jar'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Fallback -Run t08-06 -DbPort 13486 -ApiPort 18486 -UiPort 15486 -FaultPort 19486 -Bin $bin -Jar $jar
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Run t08-t04-final -DbPort 13490 -ApiPort 18490 -UiPort 15490 -Bin $bin -Jar $jar
+node --check FE/scripts/w11-fallback-browser.cjs
+node --check FE/scripts/w11-browser.cjs
+node --check scripts/w11-browser/provider-429.cjs
+git diff --check
+```
+
+`init.gradle` đặt build output trong `.tmp/w11-t08-build/build`. Fixture Replan cần đang trong tuần hiện tại với đủ thời gian trước hạn. Mẫu âm tiêm snapshot sai tại ranh giới fallback và giữ W5/worker/publication thật. Phạm vi mẫu âm không bao gồm cách phát sinh snapshot sai qua thao tác người dùng.
