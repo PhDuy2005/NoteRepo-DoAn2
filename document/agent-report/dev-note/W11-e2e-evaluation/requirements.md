@@ -1,5 +1,9 @@
 # Root Requirements
 
+## Phase 4.3 · Product Budget Benchmark
+
+Owner duyệt phương án C trên base `3c83c59`. Chạy 120 ô product theo seed đã khóa. C12 dùng 15 click browser và báo riêng 12 product NFR với 3 E3 experimental. Lưu M1–M6, chất lượng draft fixture, latency, model/tool calls, token usage, outcome và oracle verdict. Giữ manifest matched và policy production. [Amendment](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-02-a--amendment-phase-43--approved-c)
+
 ## Phase 4.2 · Matched budget
 
 Owner yêu cầu áp dụng W11-02 A cho E1–E4, cùng trần model calls, tổng input + output token và deadline. Shared reservation phải có hiệu lực trước dispatch, kể cả nhiều subagent cùng chạy. Giữ policy product 55/60 giây và mặc định WORKFLOW. Cần ghi OPEN ADR trước khi triển khai phần thiếu cơ chế reservation đáng tin cậy hoặc giá trị cap. Phần độc lập là kiểm C12 với `renderMs` âm. Lượt này chỉ được chạy offline. [Quyết định W11](../../dev-plan/W11-e2e-evaluation/minor-adr.md#quyết-định-w11-đã-duyệt) · [AC06 và AC07](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md).

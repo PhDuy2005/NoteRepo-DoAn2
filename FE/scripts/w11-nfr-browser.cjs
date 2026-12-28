@@ -294,4 +294,4 @@ function checkDraft(row, draft, fixture, tasks, local) {
   row.oracle = { revisionId: draft.revisionId, sessions: sorted, dailyMinutes: Object.fromEntries(perDay) };
 }
 
-module.exports = { measure };
+module.exports = { measure, arm, finish };

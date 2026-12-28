@@ -1,5 +1,11 @@
 # AC · Điều kiện nghiệm thu đề xuất
 
+## Phase 4.3 · Phạm vi phương án C
+
+- **AC06** kiểm 120 ô product offline theo manifest, gồm 8 workload × 5 cấu hình × 3 lượt. Đối chiếu policy tại enqueue, M1–M6, oracle và run/revision theo từng ô. Phần trần chung matched tiếp tục **NOT VERIFIED**.
+- **AC07 PERF-01** áp dụng R01 cho 12 click product E0/E1/E2/E4. Báo ba click E3 product trong cohort experimental riêng. Mười lăm ô C12 matched giữ **NOT RUN**. Kết quả được giới hạn ở môi trường offline đã khóa.
+- [Kết quả kiểm chứng](../../dev-note/W11-e2e-evaluation/acceptance-criteria.md#phase-43--product-budget-benchmark) · [Amendment](minor-adr.md#w11-02-a--amendment-phase-43--approved-c)
+
 [Chỉ mục W11](../W11-e2e-evaluation.md)
 
 Đối chiếu [phạm vi](requirements.md), [oracle và metric gốc](../../../approved-application-docs/system-design/07-evaluation-strategy.md), [thiết kế](detail-design.md) và [các bước T00–T09](test-plan-report.md).

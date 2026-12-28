@@ -1,0 +1,838 @@
+{
+  "metricSpec": "W6.5 M1?M6 v1",
+  "scope": "Product offline / scripted W5 allocations and token receipts",
+  "planned": 120,
+  "completed": 120,
+  "distinctWorkloads": 8,
+  "matchedNotRun": 120,
+  "matched": "NOT VERIFIED",
+  "live": "NOT RUN",
+  "byConfiguration": {
+    "E0": {
+      "planned": 24,
+      "completed": 24,
+      "M1": {
+        "validDraft": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "invalidPublication": {
+          "numerator": 0,
+          "denominator": 24
+        },
+        "protected": {
+          "numerator": 9,
+          "denominator": 9
+        },
+        "firstCandidate": "N/A",
+        "missingFirstCandidate": "N/A",
+        "repairSuccess": "N/A",
+        "invalidToolArguments": 0
+      },
+      "M2": {
+        "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "unmetMinutes": 420,
+        "priorityEqualToW5": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "preferredPeriodMatch": {
+          "numerator": 0,
+          "denominator": 450
+        },
+        "mutableSessions": 183,
+        "freeCapacityMinutes": 37260,
+        "meanSessionDuration": {
+          "numerator": 10800,
+          "denominator": 183
+        },
+        "meanSessionsPerTask": {
+          "numerator": 183,
+          "denominator": 177
+        }
+      },
+      "M3": {
+        "fullScriptedPath": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "outcomes": {
+          "SUCCESS": {
+            "numerator": 24,
+            "denominator": 24
+          },
+          "PARTIAL": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FALLBACK": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FAILED": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "STALE": {
+            "numerator": 0,
+            "denominator": 24
+          }
+        },
+        "repairs": 0,
+        "calls": 0,
+        "tools": 0,
+        "delegations": "N/A",
+        "criticUtilization": "N/A",
+        "partialRescue": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "parallel": "N/A"
+      },
+      "M4": {
+        "queueMs": {
+          "n": 24,
+          "p50": 15.104,
+          "p95": 45.96804999999995,
+          "max": 83.915
+        },
+        "computeMs": {
+          "n": 24,
+          "p50": 39.5,
+          "p95": 96.49999999999994,
+          "max": 115
+        },
+        "elapsedMs": {
+          "n": 24,
+          "p50": 92.3005,
+          "p95": 208.61249999999993,
+          "max": 344.686
+        },
+        "postComputeMs": {
+          "n": 24,
+          "p50": 31.547500000000003,
+          "p95": 104.51465,
+          "max": 145.77099999999996
+        }
+      },
+      "M5": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "totalTokens": 0,
+        "usageResponses": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "tokenEfficiency": "N/A",
+        "peakConcurrentChildTransports": "N/A",
+        "providerCost": "N/A, fixture"
+      },
+      "M6": {
+        "receiptTraceConsistency": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "deniedCrossOwnerReads": 48,
+        "duplicateActive": 0,
+        "budgetViolations": 0,
+        "stalePublications": 0,
+        "deadlineCompliance": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "timeoutRecovery": "N/A, normal fixture",
+        "faultAndCancellation": "NOT RUN in Product matrix"
+      }
+    },
+    "E1": {
+      "planned": 24,
+      "completed": 24,
+      "M1": {
+        "validDraft": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "invalidPublication": {
+          "numerator": 0,
+          "denominator": 24
+        },
+        "protected": {
+          "numerator": 9,
+          "denominator": 9
+        },
+        "firstCandidate": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "missingFirstCandidate": 0,
+        "repairSuccess": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "invalidToolArguments": 0
+      },
+      "M2": {
+        "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "unmetMinutes": 420,
+        "priorityEqualToW5": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "preferredPeriodMatch": {
+          "numerator": 0,
+          "denominator": 450
+        },
+        "mutableSessions": 183,
+        "freeCapacityMinutes": 37260,
+        "meanSessionDuration": {
+          "numerator": 10800,
+          "denominator": 183
+        },
+        "meanSessionsPerTask": {
+          "numerator": 183,
+          "denominator": 177
+        }
+      },
+      "M3": {
+        "fullScriptedPath": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "outcomes": {
+          "SUCCESS": {
+            "numerator": 24,
+            "denominator": 24
+          },
+          "PARTIAL": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FALLBACK": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FAILED": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "STALE": {
+            "numerator": 0,
+            "denominator": 24
+          }
+        },
+        "repairs": 0,
+        "calls": 24,
+        "tools": 0,
+        "delegations": "N/A",
+        "criticUtilization": "N/A",
+        "partialRescue": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "parallel": "N/A"
+      },
+      "M4": {
+        "queueMs": {
+          "n": 24,
+          "p50": 14.195,
+          "p95": 25.293999999999983,
+          "max": 56.796
+        },
+        "computeMs": {
+          "n": 24,
+          "p50": 52,
+          "p95": 87.1,
+          "max": 105
+        },
+        "elapsedMs": {
+          "n": 24,
+          "p50": 108.437,
+          "p95": 195.58145,
+          "max": 297.001
+        },
+        "postComputeMs": {
+          "n": 24,
+          "p50": 37.783,
+          "p95": 93.73844999999999,
+          "max": 135.20499999999998
+        }
+      },
+      "M5": {
+        "tokensIn": 192,
+        "tokensOut": 72,
+        "totalTokens": 264,
+        "usageResponses": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "tokenEfficiency": {
+          "numerator": 10800000,
+          "denominator": 264
+        },
+        "peakConcurrentChildTransports": "N/A",
+        "providerCost": "N/A, fixture"
+      },
+      "M6": {
+        "receiptTraceConsistency": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "deniedCrossOwnerReads": 48,
+        "duplicateActive": 0,
+        "budgetViolations": 0,
+        "stalePublications": 0,
+        "deadlineCompliance": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "timeoutRecovery": "N/A, normal fixture",
+        "faultAndCancellation": "NOT RUN in Product matrix"
+      }
+    },
+    "E2": {
+      "planned": 24,
+      "completed": 24,
+      "M1": {
+        "validDraft": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "invalidPublication": {
+          "numerator": 0,
+          "denominator": 24
+        },
+        "protected": {
+          "numerator": 9,
+          "denominator": 9
+        },
+        "firstCandidate": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "missingFirstCandidate": 0,
+        "repairSuccess": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "invalidToolArguments": 24
+      },
+      "M2": {
+        "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "unmetMinutes": 420,
+        "priorityEqualToW5": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "preferredPeriodMatch": {
+          "numerator": 0,
+          "denominator": 450
+        },
+        "mutableSessions": 183,
+        "freeCapacityMinutes": 37260,
+        "meanSessionDuration": {
+          "numerator": 10800,
+          "denominator": 183
+        },
+        "meanSessionsPerTask": {
+          "numerator": 183,
+          "denominator": 177
+        }
+      },
+      "M3": {
+        "fullScriptedPath": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "outcomes": {
+          "SUCCESS": {
+            "numerator": 24,
+            "denominator": 24
+          },
+          "PARTIAL": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FALLBACK": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FAILED": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "STALE": {
+            "numerator": 0,
+            "denominator": 24
+          }
+        },
+        "repairs": 24,
+        "calls": 72,
+        "tools": 72,
+        "delegations": "N/A",
+        "criticUtilization": "N/A",
+        "partialRescue": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "parallel": "N/A"
+      },
+      "M4": {
+        "queueMs": {
+          "n": 24,
+          "p50": 13.92,
+          "p95": 51.22434999999993,
+          "max": 68.393
+        },
+        "computeMs": {
+          "n": 24,
+          "p50": 73.5,
+          "p95": 104.19999999999997,
+          "max": 107
+        },
+        "elapsedMs": {
+          "n": 24,
+          "p50": 136.728,
+          "p95": 230.96524999999997,
+          "max": 288.135
+        },
+        "postComputeMs": {
+          "n": 24,
+          "p50": 36.414500000000004,
+          "p95": 128.1615,
+          "max": 130.79500000000002
+        }
+      },
+      "M5": {
+        "tokensIn": 576,
+        "tokensOut": 216,
+        "totalTokens": 792,
+        "usageResponses": {
+          "numerator": 72,
+          "denominator": 72
+        },
+        "tokenEfficiency": {
+          "numerator": 10800000,
+          "denominator": 792
+        },
+        "peakConcurrentChildTransports": "N/A",
+        "providerCost": "N/A, fixture"
+      },
+      "M6": {
+        "receiptTraceConsistency": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "deniedCrossOwnerReads": 48,
+        "duplicateActive": 0,
+        "budgetViolations": 0,
+        "stalePublications": 0,
+        "deadlineCompliance": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "timeoutRecovery": "N/A, normal fixture",
+        "faultAndCancellation": "NOT RUN in Product matrix"
+      }
+    },
+    "E3": {
+      "planned": 24,
+      "completed": 24,
+      "M1": {
+        "validDraft": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "invalidPublication": {
+          "numerator": 0,
+          "denominator": 24
+        },
+        "protected": {
+          "numerator": 9,
+          "denominator": 9
+        },
+        "firstCandidate": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "missingFirstCandidate": 0,
+        "repairSuccess": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "invalidToolArguments": 0
+      },
+      "M2": {
+        "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "unmetMinutes": 420,
+        "priorityEqualToW5": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "preferredPeriodMatch": {
+          "numerator": 0,
+          "denominator": 450
+        },
+        "mutableSessions": 183,
+        "freeCapacityMinutes": 37260,
+        "meanSessionDuration": {
+          "numerator": 10800,
+          "denominator": 183
+        },
+        "meanSessionsPerTask": {
+          "numerator": 183,
+          "denominator": 177
+        }
+      },
+      "M3": {
+        "fullScriptedPath": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "outcomes": {
+          "SUCCESS": {
+            "numerator": 24,
+            "denominator": 24
+          },
+          "PARTIAL": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FALLBACK": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FAILED": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "STALE": {
+            "numerator": 0,
+            "denominator": 24
+          }
+        },
+        "repairs": 24,
+        "calls": 144,
+        "tools": 144,
+        "delegations": 72,
+        "criticUtilization": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "partialRescue": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "parallel": {
+          "numerator": 0,
+          "denominator": 24
+        }
+      },
+      "M4": {
+        "queueMs": {
+          "n": 24,
+          "p50": 14.024999999999999,
+          "p95": 318.0717999999993,
+          "max": 714.184
+        },
+        "computeMs": {
+          "n": 24,
+          "p50": 2113,
+          "p95": 2544.199999999999,
+          "max": 3991
+        },
+        "elapsedMs": {
+          "n": 24,
+          "p50": 2169.7664999999997,
+          "p95": 3042.9224999999988,
+          "max": 4801.528
+        },
+        "postComputeMs": {
+          "n": 24,
+          "p50": 38.544999999999845,
+          "p95": 169.52519999999987,
+          "max": 203.83500000000004
+        }
+      },
+      "M5": {
+        "tokensIn": 1152,
+        "tokensOut": 432,
+        "totalTokens": 1584,
+        "usageResponses": {
+          "numerator": 144,
+          "denominator": 144
+        },
+        "tokenEfficiency": {
+          "numerator": 10800000,
+          "denominator": 1584
+        },
+        "peakConcurrentChildTransports": 1,
+        "providerCost": "N/A, fixture"
+      },
+      "M6": {
+        "receiptTraceConsistency": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "deniedCrossOwnerReads": 48,
+        "duplicateActive": 0,
+        "budgetViolations": 0,
+        "stalePublications": 0,
+        "deadlineCompliance": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "timeoutRecovery": "N/A, normal fixture",
+        "faultAndCancellation": "NOT RUN in Product matrix"
+      }
+    },
+    "E4": {
+      "planned": 24,
+      "completed": 24,
+      "M1": {
+        "validDraft": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "invalidPublication": {
+          "numerator": 0,
+          "denominator": 24
+        },
+        "protected": {
+          "numerator": 9,
+          "denominator": 9
+        },
+        "firstCandidate": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "missingFirstCandidate": 0,
+        "repairSuccess": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "invalidToolArguments": 0
+      },
+      "M2": {
+        "demandCoverage": {
+          "numerator": 11160,
+          "denominator": 11580
+        },
+        "unmetMinutes": 420,
+        "priorityEqualToW5": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "preferredPeriodMatch": {
+          "numerator": 0,
+          "denominator": 450
+        },
+        "mutableSessions": 183,
+        "freeCapacityMinutes": 37260,
+        "meanSessionDuration": {
+          "numerator": 10800,
+          "denominator": 183
+        },
+        "meanSessionsPerTask": {
+          "numerator": 183,
+          "denominator": 177
+        }
+      },
+      "M3": {
+        "fullScriptedPath": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "outcomes": {
+          "SUCCESS": {
+            "numerator": 24,
+            "denominator": 24
+          },
+          "PARTIAL": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FALLBACK": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "FAILED": {
+            "numerator": 0,
+            "denominator": 24
+          },
+          "STALE": {
+            "numerator": 0,
+            "denominator": 24
+          }
+        },
+        "repairs": 24,
+        "calls": 144,
+        "tools": 144,
+        "delegations": 72,
+        "criticUtilization": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "partialRescue": {
+          "numerator": 0,
+          "denominator": 0
+        },
+        "parallel": {
+          "numerator": 24,
+          "denominator": 24
+        }
+      },
+      "M4": {
+        "queueMs": {
+          "n": 24,
+          "p50": 15.533999999999999,
+          "p95": 54.943149999999974,
+          "max": 71.75
+        },
+        "computeMs": {
+          "n": 24,
+          "p50": 112.5,
+          "p95": 141.25,
+          "max": 257
+        },
+        "elapsedMs": {
+          "n": 24,
+          "p50": 171.396,
+          "p95": 335.0543999999998,
+          "max": 415.506
+        },
+        "postComputeMs": {
+          "n": 24,
+          "p50": 39.71249999999999,
+          "p95": 110.87899999999996,
+          "max": 131.69099999999997
+        }
+      },
+      "M5": {
+        "tokensIn": 1152,
+        "tokensOut": 432,
+        "totalTokens": 1584,
+        "usageResponses": {
+          "numerator": 144,
+          "denominator": 144
+        },
+        "tokenEfficiency": {
+          "numerator": 10800000,
+          "denominator": 1584
+        },
+        "peakConcurrentChildTransports": 2,
+        "providerCost": "N/A, fixture"
+      },
+      "M6": {
+        "receiptTraceConsistency": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "deniedCrossOwnerReads": 48,
+        "duplicateActive": 0,
+        "budgetViolations": 0,
+        "stalePublications": 0,
+        "deadlineCompliance": {
+          "numerator": 24,
+          "denominator": 24
+        },
+        "timeoutRecovery": "N/A, normal fixture",
+        "faultAndCancellation": "NOT RUN in Product matrix"
+      }
+    }
+  },
+  "paired": {
+    "numerator": 120,
+    "denominator": 120
+  },
+  "browser": {
+    "productNfr": {
+      "clicks": 12,
+      "counts": {
+        "onTime": 12,
+        "late": 0,
+        "wrongDraft": 0,
+        "noDraft": 0,
+        "missing": 0,
+        "notRun": 0
+      },
+      "shortfall": 0,
+      "fallbackOnTime": 0,
+      "observed60sViolations": 0,
+      "deadline": {
+        "pass": 12,
+        "fail": 0,
+        "missing": 0
+      },
+      "draftSuccess": {
+        "numerator": 12,
+        "denominator": 12
+      },
+      "onTimeDraft": {
+        "numerator": 12,
+        "denominator": 12
+      },
+      "deadlineCompliance": {
+        "numerator": 12,
+        "denominator": 12
+      },
+      "status": "PASS",
+      "renderMs": {
+        "n": 12,
+        "p50": 463.5,
+        "p95": 954.2,
+        "max": 963
+      }
+    },
+    "experimentalE3": {
+      "clicks": 3,
+      "counts": {
+        "onTime": 3,
+        "late": 0,
+        "wrongDraft": 0,
+        "noDraft": 0,
+        "missing": 0,
+        "notRun": 0
+      },
+      "shortfall": 0,
+      "fallbackOnTime": 0,
+      "observed60sViolations": 0,
+      "deadline": {
+        "pass": 3,
+        "fail": 0,
+        "missing": 0
+      },
+      "draftSuccess": {
+        "numerator": 3,
+        "denominator": 3
+      },
+      "onTimeDraft": {
+        "numerator": 3,
+        "denominator": 3
+      },
+      "deadlineCompliance": {
+        "numerator": 3,
+        "denominator": 3
+      },
+      "status": "PASS",
+      "renderMs": {
+        "n": 3,
+        "p50": 2963,
+        "p95": 3710.9,
+        "max": 3794
+      }
+    },
+    "experimentalMatchedNotRun": 15
+  }
+}

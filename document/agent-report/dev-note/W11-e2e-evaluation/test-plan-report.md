@@ -1,10 +1,58 @@
-# Test Plan / Report · Phase 1
+# Test Plan / Report · W11
+
+## Phase 4.3 · Product Budget Benchmark
+
+### Test Plan
+
+Chạy [T07 theo amendment C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#phase-43--test-plan), trên 8 workload, 5 cấu hình, 3 lượt mỗi cấu hình. Ghép cặp cùng fixture/repetition. Kiểm click, receipt, SSE, GET terminal, draft, DB và oracle của đúng run C12. Chạy thêm oracle và kiểm tra transport/delegation đi kèm suite.
+
+### Test Report
+
+```powershell
+$env:GRADLE_USER_HOME = (Resolve-Path .tmp/p42-gradle).Path
+$bin = '.tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p43-product-final -Suite Product -Port 13447 -ApiPort 18447 -UiPort 15447 -Bin $bin
+node --test FE/scripts/w11-nfr-metrics.test.cjs
+node --check FE/scripts/w11-product-browser.cjs
+node --check FE/scripts/w11-product-report.cjs
+$root = (Get-Location).Path
+$env:W11_ROOT = (New-Item -ItemType Directory .tmp/evidence/w11/p43-static-rerun).FullName
+$env:JAVA_TOOL_OPTIONS = '-Xshare:off'
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --max-workers=2 --console=plain --continue --init-script "$root/.tmp/w11-p43-product-final/w11.gradle" checkstyleMain checkstyleTest pmdMain pmdTest
+Pop-Location
+```
+
+| Kiểm tra | Trạng thái | Bằng chứng |
+|---|---|---|
+| Product/Oracle/Transport | **PASS** | 149/149, 0 skip. 120 benchmark, 18 oracle, 11 transport/delegation. [Check ledger](p43-product/checks.csv) |
+| C12 accounting và syntax | **PASS** | 6/6 unit tests. Hai file CJS mới qua `node --check`. |
+| Static | **PASS** | Checkstyle main/test và PMD main/test, log `.tmp/evidence/w11/p43-static-rerun/static.log`. Lượt `p43-static-final` **FAIL** Checkstyle vì một dòng trống trong nhóm imports. Chỉ xóa dòng trống đó sau benchmark. Lượt `p43-static-a` gặp lỗi JVM trước khi chạy các gate. |
+| Matched, live, canary, regression toàn repo | **NOT RUN** | Ngoài lần chạy Product. [Amendment C](minor-adr.md#phase-43--product-budget-benchmark) |
+
+| Cấu hình | Oracle hợp lệ | Phút phân bổ / demand | Model / tool calls | Input / output tokens | Backend p50 / p95 / max (ms) |
+|---|---:|---:|---:|---:|---:|
+| E0 | 24/24 | 11160/11580 | 0 / 0 | 0 / 0 | 92.3 / 208.6 / 344.7 |
+| E1 | 24/24 | 11160/11580 | 24 / 0 | 192 / 72 | 108.4 / 195.6 / 297.0 |
+| E2 | 24/24 | 11160/11580 | 72 / 72 | 576 / 216 | 136.7 / 231.0 / 288.1 |
+| E3 | 24/24 | 11160/11580 | 144 / 144 | 1152 / 432 | 2,169.8 / 3,042.9 / 4,801.5 |
+| E4 | 24/24 | 11160/11580 | 144 / 144 | 1152 / 432 | 171.4 / 335.1 / 415.5 |
+
+| C12 browser | Clicks | Draft đúng hạn | Deadline | Render p50 / p95 / max (ms) |
+|---|---:|---:|---:|---:|
+| Product NFR E0/E1/E2/E4 | 12 | 12/12 | 12/12 | 463.5 / 954.2 / 963.0 |
+| Experimental E3 | 3 | 3/3 | 3/3 | 2,963.0 / 3,710.9 / 3,794.0 |
+
+- **M1/M2.** 120 draft hợp lệ, 45/45 protected rows giữ nguyên, tất cả vector bằng E0 theo fixture. Ledger lưu demand, unmet, capacity còn trống trước khi tính khoảng nghỉ của phiên mới, fragmentation và PPM. Coverage dưới 100% ở workload có tranh chấp thời gian. E2 thử một tool call sai cú pháp mỗi run. Lời gọi này chưa tạo candidate và được ghi riêng. Mẫu số repair success trên candidate sai là 0.
+- **M3/M5.** 120 SUCCESS đúng strategy theo script, 0 PARTIAL/FALLBACK/FAILED/STALE. E3 overlap 0 trên 24/24 run, E4 overlap dương 24/24. Lịch script sinh từ W5. Usage là 8 input + 3 output trên mỗi HTTP response scripted. Tổng 384 model calls, 360 tool calls và 4224 token fixture. Số liệu không đo chất lượng AI, token thực, billing hoặc hiệu năng provider.
+- **M4/M6.** 120/120 receipt/trace khớp và 120/120 run có bằng chứng deadline trong harness. Không thấy duplicate Active, stale publication hoặc vi phạm các cap đếm product đã đối chiếu. Có 240 lượt GET trái owner bị từ chối về run/revision trong MockMvc. Timeout recovery, kiểm write trái owner và kiểm leak marker đầy đủ chưa chạy trong ma trận product. C12 đi qua Chromium và HTTP thật trên loopback. Harness gọi worker sau admission, nên queue latency thuộc phương pháp điều phối của lần chạy. Điểm đồng bộ trong script thêm thời gian chờ cho E3. Giữ nguyên cả các mẫu lạnh theo thứ tự manifest. Số đo chỉ mô tả các mẫu này. Cột `postComputeMs` là elapsed trừ queue và compute, gồm cả phần chuẩn bị ngoài compute. Finalization thuần chưa có timestamp tách riêng.
+- Chẩn đoán trước lượt cuối giữ tại `.tmp/evidence/w11/`. `p43-product-a` dừng sau lỗi đăng nhập trước click C12, `p43-product-b` lỗi compile, `p43-diagnostic-c12` gặp lỗi JVM, `p43-diagnostic-c12b` đo được click và draft nhưng lỗi thiết lập owner đối chứng. Các lượt này nằm ngoài 120 ô của lần chạy cuối.
 
 ## Phase 4.2 · Matched budget audit và C12
 
 ### Test Plan
 
-Chạy red/green cho C12 âm. Kiểm product offline qua các lượt E1–E4 với provider loopback, trần strategy, subagents, hủy transport, deadline, rescue và fallback. Chạy bộ kiểm atomic reservation theo [thiết kế](detail-design.md#phase-42--thiết-kế-đề-xuất-cho-matched-budget) sau khi hai [OPEN ADR](minor-adr.md#phase-42--matched-budget) được giải quyết.
+Chạy red/green cho C12 âm. Kiểm product offline qua các lượt E1–E4 với provider loopback, trần strategy, subagents, hủy transport, deadline, rescue và fallback. Chạy bộ kiểm atomic reservation theo [thiết kế](detail-design.md#phase-42--thiết-kế-đề-xuất-cho-matched-budget) sau khi hai [ADR đã hoãn](minor-adr.md#phase-43--product-budget-benchmark) được giải quyết.
 
 ### Test Report
 

@@ -3,6 +3,7 @@ package com.uit.se.doan2.edumate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.nio.file.Files;
@@ -10,12 +11,16 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -24,6 +29,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.uit.se.doan2.edumate.W11ComparativeFixtures.Fixture;
@@ -46,6 +54,11 @@ import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions.Clai
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.profile.domain.dto.request.UpdateProfileRequest;
 
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = {
+        "server.port=${W11_API_PORT:0}", "server.address=127.0.0.1",
+        "edumate.planning.worker-enabled=false", "edumate.planning.strategy=DETERMINISTIC",
+        "app.cors.allowed-origins=${W11_UI:http://127.0.0.1:1}"
+})
 @EnabledIfEnvironmentVariable(named = "W11_DIR", matches = ".+")
 class W11ComparativeTest extends W11Phase2Harness {
     private static final int SEED = 19377;
@@ -55,6 +68,9 @@ class W11ComparativeTest extends W11Phase2Harness {
     private static final List<PlanningStrategyType> TYPES = List.of(PlanningStrategyType.DETERMINISTIC,
             PlanningStrategyType.WORKFLOW, PlanningStrategyType.SINGLE_AGENT,
             PlanningStrategyType.MULTI_AGENT, PlanningStrategyType.MULTI_AGENT);
+    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired TraceRecorder defaultTrace;
+    private Instant workerReturnedAt;
     private final List<Long> taskIds = new ArrayList<>();
     private final List<Long> courseIds = new ArrayList<>();
     private final List<Long> setupRunIds = new ArrayList<>();
@@ -62,10 +78,19 @@ class W11ComparativeTest extends W11Phase2Harness {
     record Cell(String id, String fixture, String mode, int repetition, String configuration,
             PlanningStrategyType requestedStrategy, String requestedBudget, String cohort, String status) {}
 
-    record Probe(Fixture fixture, int index) {
+    record Probe(Fixture fixture, int index, int repetition) {
+        Probe(Fixture fixture, int index) {
+            this(fixture, index, 0);
+        }
+
+        boolean browser() {
+            return repetition > 0 && fixture.id().equals(C12);
+        }
+
         @Override
         public String toString() {
-            return fixture.id() + "-E" + index;
+            String block = repetition > 0 ? "-product-" + repetition : "";
+            return fixture.id() + block + "-E" + index;
         }
     }
 
@@ -73,6 +98,10 @@ class W11ComparativeTest extends W11Phase2Harness {
         long overlap(Span other) {
             return Math.max(0, Math.min(endNs, other.endNs) - Math.max(startNs, other.startNs));
         }
+    }
+
+    private static String username(Probe probe) {
+        return ("simulated-w11-" + probe).toLowerCase(Locale.ROOT);
     }
 
     @BeforeAll
@@ -107,6 +136,9 @@ class W11ComparativeTest extends W11Phase2Harness {
     static Stream<Probe> probes() {
         var fixtures = W11ComparativeFixtures.all();
         String selected = System.getenv("W11_COMPARATIVE_PROBE");
+        if (productMatrix()) {
+            return productProbes(fixtures, selected);
+        }
         if (selected != null && !selected.isBlank()) {
             var matches = fixtures.stream().flatMap(f -> IntStream.range(0, TYPES.size())
                     .mapToObj(n -> new Probe(f, n))).filter(probe -> probe.toString().equals(selected)).toList();
@@ -114,6 +146,24 @@ class W11ComparativeTest extends W11Phase2Harness {
             return matches.stream();
         }
         return smokeProbes();
+    }
+
+    private static Stream<Probe> productProbes(List<Fixture> fixtures, String selected) {
+        var matrix = fixtures.stream().flatMap(fixture -> IntStream.rangeClosed(1, 3).boxed()
+                .flatMap(rep -> IntStream.range(0, TYPES.size())
+                        .map(i -> (SEED + rep + i) % TYPES.size())
+                        .mapToObj(i -> new Probe(fixture, i, rep))));
+        if (selected == null || selected.isBlank()) {
+            return matrix;
+        }
+        var matches = matrix.filter(probe -> probe.repetition() == 1
+                && new Probe(probe.fixture(), probe.index()).toString().equals(selected)).toList();
+        assertThat(matches).as("selected product diagnostic").hasSize(1);
+        return matches.stream();
+    }
+
+    private static boolean productMatrix() {
+        return "1".equals(System.getenv("W11_PRODUCT_MATRIX"));
     }
 
     private static Stream<Probe> smokeProbes() {
@@ -125,7 +175,7 @@ class W11ComparativeTest extends W11Phase2Harness {
     @AfterAll
     static void requirePairedSmokeParity() throws Exception {
         String selected = System.getenv("W11_COMPARATIVE_PROBE");
-        if (selected != null && !selected.isBlank()) {
+        if (productMatrix() || selected != null && !selected.isBlank()) {
             return;
         }
         Path directory = Path.of(System.getenv("W11_DIR"));
@@ -160,12 +210,50 @@ class W11ComparativeTest extends W11Phase2Harness {
         var trace = new TraceRecorder(true, traceDir.toString(), Duration.ofDays(1));
         try (var transport = new W11ComparativeTransport(requested)) {
             var provider = transport.provider(trace);
-            long run = enqueueWithPolicy(fixture.mode(), prefix, requested, provider);
-            bindCapture(probe, oracle, run, transport);
-            process(provider, trace, probe.index() == 3);
+            long run;
+            worker.setTraceRecorder(trace);
+            try {
+                run = executeProbe(probe, oracle, requested, provider, trace, transport);
+            } finally {
+                worker.setTraceRecorder(defaultTrace);
+            }
             int expectedCalls = List.of(0, 1, 3, 6, 6).get(probe.index());
             transport.verify(expectedCalls);
             verifyResult(probe, oracle, run, activeBefore, expectedCalls, traceDir);
+        }
+    }
+
+    private long executeProbe(Probe probe, Input oracle, PlanningStrategyType requested,
+            PlanningProvider provider, TraceRecorder trace, W11ComparativeTransport transport) throws Exception {
+        if (probe.repetition() > 0) {
+            long started = System.nanoTime();
+            var anchor = at(probe.fixture().cutoff());
+            when(clock.instant()).thenAnswer(invocation -> anchor.plusNanos(System.nanoTime() - started));
+        }
+        if (!probe.browser()) {
+            long run = enqueueWithPolicy(probe.fixture().mode(), probe.toString(), requested, provider);
+            bindCapture(probe, oracle, run, transport);
+            process(provider, trace, probe.index() == 3);
+            return run;
+        }
+        save(probe + "-browser-tasks.json", taskIds);
+        String username = username(probe);
+        String password = UUID.randomUUID().toString();
+        jdbc.update("update app_user set password_hash=? where id=?", passwordEncoder.encode(password), user);
+        jdbc.update("insert into user_role(user_id,role_id) select ?,id from app_role where code='USER'", user);
+        var originalType = ReflectionTestUtils.getField(runs, STRATEGY);
+        var originalProvider = ReflectionTestUtils.getField(runs, PROVIDER);
+        ReflectionTestUtils.setField(runs, STRATEGY, requested);
+        ReflectionTestUtils.setField(runs, PROVIDER, provider);
+        try (var browser = W11ProductBrowser.start(probe.toString(), username, password, WEEK, at(420))) {
+            long run = browser.awaitAdmission(jdbc, user);
+            bindCapture(probe, oracle, run, transport);
+            process(provider, trace, probe.index() == 3);
+            browser.awaitRender();
+            return run;
+        } finally {
+            ReflectionTestUtils.setField(runs, STRATEGY, originalType);
+            ReflectionTestUtils.setField(runs, PROVIDER, originalProvider);
         }
     }
 
@@ -183,7 +271,7 @@ class W11ComparativeTest extends W11Phase2Harness {
         var fixture = probe.fixture();
         advance(420);
         tx.executeWithoutResult(status -> {
-            user = owner("simulated-w11-" + probe, fixture.cap(), at(420));
+            user = owner(username(probe), fixture.cap(), at(420));
             profiles.patch(user, version(), new UpdateProfileRequest(Map.of("preferredPeriod", fixture.preference(),
                     "targetSessionMinutes", 60)));
             for (var busy : fixture.busy()) {
@@ -328,7 +416,8 @@ class W11ComparativeTest extends W11Phase2Harness {
             throws Exception {
         PlanningRunPolicy policy = claim.policy();
         assertThat(snapshot.dailyCapMinutes()).isEqualTo(oracle.cap());
-        assertThat(snapshot.cutoff()).isEqualTo(WEEK.atStartOfDay().plusMinutes(oracle.cutoff()));
+        assertThat(snapshot.cutoff().truncatedTo(ChronoUnit.MINUTES))
+                .isEqualTo(WEEK.atStartOfDay().plusMinutes(oracle.cutoff()));
         assertThat(snapshot.zone()).isEqualTo(ZONE);
         assertThat(snapshot.preferredPeriod()).isEqualTo(probe.fixture().preference());
         assertThat(snapshot.preferredDurationMinutes()).isEqualTo(60);
@@ -369,6 +458,7 @@ class W11ComparativeTest extends W11Phase2Harness {
         var runner = new PlanningWorker(worker, provider, clock, List.copyOf(strategies), trace);
         try {
             runner.poll();
+            workerReturnedAt = clock.instant();
         } finally {
             runner.shutdown();
             multi.shutdown();
@@ -397,14 +487,26 @@ class W11ComparativeTest extends W11Phase2Harness {
             assertThat(terminal.modelCalls()).isEqualTo(calls);
         }
         verifyTrace(probe, run, directory);
+        if (probe.repetition() > 0) {
+            verifyProductIsolation(probe, run, draft);
+            var evidence = new W11ProductWitness.Run(run, draft, calls, terminal, directory, workerReturnedAt);
+            W11ProductWitness.record(probe, oracle, rows, verdict, evidence, jdbc);
+        }
         lock(probe + "-allocation-shape", rows.stream()
                 .map(r -> List.of(r.task(), r.start(), r.end(), r.pin(), r.checked())).toList());
-        save(probe + "-result.json", Map.ofEntries(Map.entry("scope", "offline diagnostic"),
+        String scope = probe.repetition() > 0 ? "offline product" : "offline diagnostic";
+        save(probe + "-result.json", Map.ofEntries(Map.entry("scope", scope),
                 Map.entry("probeId", probe.toString()), Map.entry("runId", run), Map.entry("draftRevisionId", draft),
                 Map.entry("setupRunIds", setupRunIds), Map.entry("requestedStrategy", type),
                 Map.entry("actualStrategy", terminal.actualStrategy()), Map.entry("requestedBudget", PRODUCT),
                 Map.entry("actualBudget", PRODUCT), Map.entry("executionOutcome", terminal.outcome()),
                 Map.entry("scriptCalls", calls), Map.entry("terminal", terminal)));
+    }
+
+    private void verifyProductIsolation(Probe probe, long run, long draft) throws Exception {
+        long outsider = tx.execute(status -> owner("outsider-" + username(probe), 180, at(420)));
+        http(outsider, get(RUNS + "/" + run), 404);
+        http(outsider, get(path(draft)), 404);
     }
 
     private static void verifyTrace(Probe probe, long run, Path directory) throws Exception {

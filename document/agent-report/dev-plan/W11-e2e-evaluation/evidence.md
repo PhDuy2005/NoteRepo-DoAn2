@@ -1,5 +1,9 @@
 # Evidence · Mốc đối chiếu trước W11
 
+## Phase 4.3 · Nguồn đối chiếu product
+
+Dùng [manifest 240 ô Phase 4.1](../../dev-note/W11-e2e-evaluation/t06-t07/comparative-manifest.json), seed 19377 và [đặc tả M1–M6 v1](../W6.5-initial-evaluation/metrics-specification.md). Kết quả thực thi nằm ở [Evidence](../../dev-note/W11-e2e-evaluation/evidence.md#phase-43--product-budget-benchmark) và [Test Report](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark).
+
 [Chỉ mục W11](../W11-e2e-evaluation.md) · [Kết quả đối chiếu T00–T01](../../dev-note/W11-e2e-evaluation/test-plan-report.md)
 
 Kiểm tra tĩnh trên main tại `a6098ee` ngày 27/12/2026. Các liên kết sau dùng để thiết kế phép đo. Khi bắt đầu triển khai phải khóa lại SHA và xác nhận trạng thái từng gate.

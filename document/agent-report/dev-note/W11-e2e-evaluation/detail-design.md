@@ -1,8 +1,12 @@
 # Detail Design
 
+## Phase 4.3 · Product Budget Benchmark
+
+Dùng fixture và transport loopback Phase 4.1. Mỗi ô có owner riêng. C12 đi qua Vite và Spring HTTP từ click Generate, còn 105 ô đi qua MockMvc. Harness gọi worker sau admission, dùng đồng hồ server neo vào phút fixture và trôi theo thời gian đơn điệu trong lúc đo. Chromium đo click → khung Draft đầu tiên sau khi mở “Xem bản nháp”. ID khớp giữa UI, API, DB và oracle độc lập. E3 dùng một executor child, E4 dùng executor sản phẩm. Script trả allocation theo W5 và usage cố định. Số đo mô tả đường thực thi offline. [Evidence](evidence.md#phase-43--product-budget-benchmark)
+
 ## Phase 4.2 · Thiết kế đề xuất cho matched budget
 
-Chờ [W11-P4-01 và W11-P4-02](minor-adr.md#phase-42--matched-budget). Phạm vi triển khai của lượt này là validation C12. Negative `renderMs` được xử lý như timestamp không hợp lệ, vẫn giữ click trong mẫu và giữ các tín hiệu timeout, lỗi draft và deadline độc lập.
+Thiết kế lịch sử cho [W11-P4-01 và W11-P4-02](minor-adr.md#phase-42--matched-budget). Phạm vi triển khai của lượt này là validation C12. Negative `renderMs` được xử lý như timestamp không hợp lệ, vẫn giữ click trong mẫu và giữ các tín hiệu timeout, lỗi draft và deadline độc lập.
 
 1. Chỉ runner experimental chọn matched tường minh. Khóa cùng bộ cap và định danh adapter/model cho mỗi ô E1–E4, tạo ledger mới cho từng claim. Product tiếp tục dùng `PlanningBudgetLimits` và default `WORKFLOW`. Giữ giới hạn tool, proposal và delegation của từng kiến trúc. Tách số model grants của strategy khỏi số dispatch thực tế khi đối soát.
 2. Trước mỗi dispatch có thể đến provider, adapter xác nhận cận trên input của payload hoàn chỉnh và output cap có hiệu lực. Dưới cùng một khóa, kiểm claim còn mở, còn hạn, còn model call và đủ token cho cả cận trên. Cấp đồng thời một call và một reservation theo invocation ID, hoặc từ chối cả hai. Supervisor và các child dùng chung ledger. Cấu hình transport để mọi dispatch matched đều được hạch toán.

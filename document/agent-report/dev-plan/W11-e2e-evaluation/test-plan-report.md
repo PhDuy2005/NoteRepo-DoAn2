@@ -1,5 +1,9 @@
 # Test Plan / Report
 
+## Phase 4.3 · Test Plan
+
+Chạy product T07 offline theo [amendment W11-02 A](minor-adr.md#w11-02-a--amendment-phase-43--approved-c). Giữ thứ tự theo seed 19377 và theo dõi mỗi ô đúng một lần. Chạy 15 ô C12 qua Chromium và dùng đúng run/revision phát sinh từ từng click. Mỗi workload giữ ba lượt E0 để so với E1–E4 trong cùng block. Matched, canary và live nằm ngoài lượt chạy này. [Test Report](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark)
+
 [Chỉ mục W11](../W11-e2e-evaluation.md)
 
 ## Test Plan

@@ -1,10 +1,22 @@
 # Acceptance Criteria
 
+## Phase 4.3 · Product Budget Benchmark
+
+| Điều kiện | Kết quả |
+|---|---|
+| AC06 · Product offline | **PASS** 120/120 ô, 120/120 oracle và receipt/trace, 120/120 cặp đủ snapshot tương đương. Đo theo policy product tại enqueue. |
+| AC06 · Matched | **NOT VERIFIED**. 120/120 ô matched giữ **NOT RUN** trong manifest gốc. W11-P4-01 và W11-P4-02 **DEFERRED**. |
+| AC07 · PERF-01 offline product NFR | **PASS** 12/12, với deadline có chứng cứ 12/12. Phạm vi là Chromium/loopback scripted. |
+| AC07 · C12 experimental E3 | **PASS** 3/3 offline. 15 lượt C12 experimental matched **NOT RUN**. |
+| Gate D và chất lượng AI thực tế | **NOT VERIFIED**. Live/canary **NOT RUN**. |
+
+[Evidence](evidence.md#phase-43--product-budget-benchmark) · [Test Report](test-plan-report.md#phase-43--product-budget-benchmark)
+
 ## Phase 4.2 · Matched budget và C12
 
 | AC | Trạng thái |
 |---|---|
-| AC06 · Chung trần model calls E1–E4 | **NOT VERIFIED**. Audit xác nhận trần product theo strategy. Cap matched còn [W11-P4-02 OPEN](minor-adr.md#phase-42--matched-budget). |
+| AC06 · Chung trần model calls E1–E4 | **NOT VERIFIED**. Audit xác nhận trần product theo strategy. Cap matched đã hoãn theo [W11-P4-02 DEFERRED](minor-adr.md#phase-42--matched-budget). |
 | AC06 · Chung trần tổng token, reserve trước dispatch và đối soát concurrent/cancel | **NOT VERIFIED**. Usage product đo sau response. Cận trên và cap matched còn [OPEN](minor-adr.md#phase-42--matched-budget). Bộ kiểm matched **NOT RUN**. |
 | AC06 · Giữ deadline product 55/60 giây và chạy concurrent theo cấu hình | **PASS offline product**. Clock kiểm cả hai mốc, E3/E4 parity và overlap được đối chiếu qua transport loopback. Kiểm deadline và concurrency với ledger matched **NOT RUN**. [Bằng chứng](evidence.md#phase-42--audit-matched-budget). |
 | AC06 · Hết budget product, hủy transport, candidate rescue và fallback | **PASS offline product**. Kiểm step/model limits, đóng claim, chặn candidate muộn, cứu candidate đã xác minh và fallback khi pool rỗng. Khi qua hạn thực thi thì không publish candidate rescue. Các đường tương ứng với matched **NOT RUN**. [Test Report](test-plan-report.md#phase-42--matched-budget-audit-và-c12). |

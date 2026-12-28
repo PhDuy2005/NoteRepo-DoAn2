@@ -1,5 +1,12 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Phase 4.3 · Product Budget Benchmark
+
+- [Ledger 120 ô](p43-product/run-ledger.jsonl) ghi run/revision, verdict và vector oracle, chỉ số chất lượng, timeline, cấu hình, outcome, resource counters và evidence C12. [Summary M1–M6](p43-product/summary.json) · [120 chênh lệch ghép cặp](p43-product/paired-deltas.jsonl) · [Môi trường](p43-product/environment.json) · [SHA-256](p43-product/SHA256SUMS)
+- [Manifest gốc](t06-t07/comparative-manifest.json) có SHA-256 `a4b03d5ddbfac40b3dd76d58923df30a5b16d100e145c00a63a92bfcf15fae81`, khớp byte với manifest runner tạo trước benchmark. Manifest ghi nhận 240 ô kế hoạch, gồm 120 matched giữ **NOT RUN**. Kết quả product nằm trong ledger của lần chạy Phase 4.3.
+- Cặp so sánh gồm 96 cặp E1–E4 với E0 và 24 cặp E4 với E3. Snapshot khóa theo deadline/importance/thứ tự task, phút cutoff, cap, busy và protected shape. Mỗi run kiểm logical ID protected thực trước khi chuẩn hóa ID giữa owner trong phép ghép cặp.
+- Raw MySQL/API/oracle/trace, SHA từng snapshot, log Gradle và JUnit XML nằm tại `.tmp/evidence/w11/p43-product-final/`. Ledger chỉ lưu dữ liệu fixture đã lọc. SHA của hồ sơ commit tính trên LF. Mốc server persisted đo từ MySQL. Thời gian worker trả về cho cận trên commit trong harness. C12 dùng timestamp riêng từ Chromium.
+
 ## Phase 4.2 · Audit matched budget
 
 Audit trên base `c463379`, theo [W11-02 A](../../dev-plan/W11-e2e-evaluation/minor-adr.md#quyết-định-w11-đã-duyệt).

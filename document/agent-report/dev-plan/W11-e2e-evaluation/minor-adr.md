@@ -1,5 +1,9 @@
 # Minor ADR
 
+## W11-02 A · Amendment Phase 4.3 · APPROVED C
+
+Owner duyệt ngày 28/12/2026 trong yêu cầu Phase 4.3, base `3c83c59`. Câu hỏi là có chạy T07 khi hợp đồng cận token theo adapter và cap matched còn bỏ ngỏ hay không. Phương án A gốc yêu cầu cùng trần calls, tổng token và deadline. Owner chọn C cho Phase 4.3, chạy product offline trước và hoãn W11-P4-01 cùng W11-P4-02. Token reservation và policy product nằm ngoài phạm vi sửa. Matched giữ **NOT VERIFIED**, 120 ô matched giữ **NOT RUN** trong manifest gốc. Live **NOT RUN**. R01 áp dụng cho 15 lượt C12 product, gồm 12 product NFR và 3 E3 experimental. [Quyết định và hệ quả](../../dev-note/W11-e2e-evaluation/minor-adr.md#phase-43--product-budget-benchmark)
+
 [Chỉ mục W11](../W11-e2e-evaluation.md)
 
 ## Quyết định đã có

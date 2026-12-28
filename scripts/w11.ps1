@@ -1,13 +1,18 @@
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,
       [Parameter(Mandatory)][string]$Bin, [int]$Port = 13411,
-      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative")][string]$Suite = "Phase1",
+      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative","Product")][string]$Suite = "Phase1",
       [ValidatePattern('^(C0[1-6]|C12|Replan25)-E[0-4]$')][string]$Probe,
-      [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ReplayOf)
+      [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ReplayOf,
+      [int]$ApiPort = 18443, [int]$UiPort = 15443)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
-if (($Probe -or $ReplayOf) -and $Suite -ne 'Comparative') { throw 'Probe and ReplayOf require Comparative' }
+if ($Probe -and $Suite -notin @('Comparative','Product')) { throw 'Probe requires Comparative or Product' }
+if ($ReplayOf -and $Suite -ne 'Comparative') { throw 'ReplayOf requires Comparative' }
 if ($Probe -and $ReplayOf) { throw 'ReplayOf compares complete comparative smoke runs' }
 $env:W11_COMPARATIVE_PROBE = $Probe
+$env:W11_PRODUCT_MATRIX = $null
+$env:W11_API_PORT = $null
+$env:W11_UI = $null
 $replayDir = if ($ReplayOf) { (Resolve-Path ".tmp/evidence/w11/$ReplayOf/app_test").Path }
 $Bin = (Resolve-Path $Bin).Path
 $out = (New-Item -ItemType Directory ".tmp/evidence/w11/$Run").FullName
@@ -25,6 +30,7 @@ $env:E30_CAPTURE = $null
 $env:BOOTSTRAP_ADMIN_USERNAME = 'w11_admin_disabled'
 $env:BOOTSTRAP_ADMIN_PASSWORD = $env:DB_PASSWORD
 $env:W11_ROOT = $out
+$viteProcess = $null
 $backend = 'BE/EduMate/EduMate'
 $source = "$backend/src/main"
 $tree = git status --porcelain -uall
@@ -33,9 +39,14 @@ Get-ChildItem $source,"$backend/src/test/java","$backend/build.gradle.kts",$PSCo
     Sort-Object FullName | ForEach-Object {
         $hashes[$_.FullName.Substring($PWD.Path.Length+1)] = (Get-FileHash $_.FullName).Hash
     }
-@{base=(git rev-parse HEAD); changes=@($tree); sources=$hashes; cpu=$env:PROCESSOR_IDENTIFIER
+if ($Suite -eq 'Product') {
+    foreach ($file in (Get-ChildItem FE/scripts -Filter 'w11-*.cjs')) {
+        $hashes["FE/scripts/$($file.Name)"] = (Get-FileHash $file.FullName).Hash
+    }
+}
+@{base=(git rev-parse HEAD); feTree=(git rev-parse HEAD:FE); changes=@($tree); sources=$hashes; cpu=$env:PROCESSOR_IDENTIFIER
   os=[Environment]::OSVersion.VersionString; mysql=(& "$Bin/mysqld.exe" --no-defaults --version)
-  network='loopback only'; browser='NOT RUN'; suite=$Suite; strategy=$env:PLANNING_STRATEGY; model='none / scripted offline'
+  network='loopback only'; browser=$(if ($Suite -eq 'Product') { 'Chromium C12' } else { 'NOT RUN' }); suite=$Suite; strategy=$env:PLANNING_STRATEGY; model='none / scripted offline'
   policy=(git rev-parse "HEAD:$source/java/com/uit/se/doan2/edumate/planning")
   computeSeconds=55; totalSeconds=60; matched='NOT VERIFIED'; live='NOT RUN'
 } | ConvertTo-Json -Depth 4 | Set-Content "$out/environment.json" -Encoding UTF8
@@ -59,6 +70,27 @@ $server = Start-Process "$Bin/mysqld.exe" -WindowStyle Hidden -PassThru -Argumen
     "--port=$Port",'--bind-address=127.0.0.1','--mysqlx=OFF',"--init-file=$tmp/init.sql","--log-error=$tmp/server.log"))
 try {
     $verified = $false
+    if ($Suite -eq 'Product') {
+        $env:W11_PRODUCT_MATRIX = '1'
+        $env:W11_API_PORT = "$ApiPort"
+        $env:W11_UI = "http://127.0.0.1:$UiPort"
+        $env:W6_API_PROXY_TARGET = "http://127.0.0.1:$ApiPort"
+        $env:VITE_STUDYFLOW_MODE = 'api'
+        $env:VITE_API_BASE_URL = '/api/v1'
+        $env:REFRESH_COOKIE_SECURE = 'false'
+        $vite = "$PWD/FE/node_modules/vite/dist/node/index.js".Replace('\','/')
+        $viteCache = "$tmp/vite-cache".Replace('\','/')
+        @"
+import { createServer } from 'file:///$vite';
+const server = await createServer({
+  configLoader: 'runner', cacheDir: '$viteCache',
+  server: { host: '127.0.0.1', port: $UiPort, strictPort: true }
+});
+await server.listen();
+"@ | Set-Content "$tmp/vite.mjs" -Encoding UTF8
+        $viteProcess = Start-Process node -WorkingDirectory "$PWD/FE" -WindowStyle Hidden -PassThru `
+            -ArgumentList "$tmp/vite.mjs" -RedirectStandardOutput "$out/vite.log" -RedirectStandardError "$out/vite.err"
+    }
     $env:MYSQL_PWD = $root
     for ($i=0; $i -lt 60; $i++) {
         Start-Sleep -Milliseconds 500
@@ -100,7 +132,7 @@ allprojects {
                 $filters = @('--tests','*ProgressMigrationIntegrationTest')
             } elseif ($Suite -eq 'Phase2') {
                 $filters = @('--tests','*W11Phase2*')
-            } elseif ($Suite -eq 'Comparative') {
+            } elseif ($Suite -in @('Comparative','Product')) {
                 $filters = @('--tests','*W11ComparativeTest','--tests','*W11OracleTest',
                     '--tests','*MultiAgentToolIsolationTest','--tests','*MultiAgentTransportCancellationTest',
                     '--tests','*MultiAgentExecutorRejectionTest',
@@ -138,7 +170,14 @@ allprojects {
             }
             $checks | Export-Csv "$env:W11_DIR/results.csv" -NoTypeInformation -Encoding UTF8
             if (@($checks | Where-Object status -eq 'NOT RUN').Count) { $failed += "skipped-$schema" }
-            if ($Suite -eq 'Comparative') {
+            if ($Suite -eq 'Product' -and !$Probe) {
+                $cells = @($checks | Where-Object { $_.suite -like '*W11ComparativeTest' -and $_.status -eq 'PASS' })
+                if ($cells.Count -ne 120) { $failed += "incomplete-product-$schema" }
+                $reportScript = Join-Path (Split-Path $PSScriptRoot) 'FE/scripts/w11-product-report.cjs'
+                & node $reportScript "$env:W11_DIR" "$out/report"
+                if ($LASTEXITCODE) { $failed += "product-report-$schema" }
+            }
+            if ($Suite -eq 'Comparative' -or ($Suite -eq 'Product' -and $Probe)) {
                 $probeCount = if ($Probe) { 1 } else { 12 }
                 $passed = @($checks | Where-Object { $_.suite -like '*W11ComparativeTest' -and $_.status -eq 'PASS' })
                 if ($passed.Count -ne $probeCount) { throw "Incomplete comparative probes $schema" }
@@ -175,6 +214,10 @@ allprojects {
     }
     if ($failed) { throw "Failed checks $failed" }
 } finally {
+    if ($viteProcess -and !$viteProcess.HasExited) {
+        Stop-Process -Id $viteProcess.Id
+        $null = $viteProcess.WaitForExit(5000)
+    }
     if (!$server.HasExited -and $verified) {
         $env:MYSQL_PWD = $root
         & "$Bin/mysqladmin.exe" --no-defaults --host=127.0.0.1 "--port=$Port" --user=root shutdown
