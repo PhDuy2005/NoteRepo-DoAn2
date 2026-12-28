@@ -1,5 +1,39 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Phase 5.3.1 · T00 offline preflight
+
+### Route và hợp đồng tính phí
+
+- Tệp `BE/EduMate/EduMate/.env` local khai báo provider `openai`, request model `cx/gpt-6.2-sol` và base URL hợp lệ theo kiểm tra tĩnh. SHA-256 của base đã lọc là `52626807554664341ac245ed80e335779e9763ecc39c7cd24f184e2144ee925c`. Đây là cấu hình trên đĩa. Spring có thể override bằng `edumate.planning.endpoint` và `edumate.planning.model`. Code chuẩn hóa và hash URL khi lập policy, sau đó so policy khi worker thực thi. Cần đối chiếu endpoint upstream và account của runner trước live. [Cấu hình provider][p531-provider] · [Chuẩn hóa URL][p531-config]
+- Đọc lại capture W6.5 Sol local `.tmp/w65-multi-io/2026-12-22T06-31-19-169Z/provider-io.jsonl`, SHA-256 `c384cc4e56e0439971042080b951bd8d9a2736eb89a0fb670f32cd3d63eaa1f4`. Request model `cx/gpt-6.2-sol` ở 60/60 request, với `max_tokens=4096`, `n=1`, `parallel_tool_calls=false`, `tool_choice=auto`. Response trả `gpt-6.2-sol` và usage ở 60/60 HTTP 200. Capture qua loopback ghi body và status, thiếu định danh route/account upstream để đối chiếu với cấu hình hiện tại. [Evidence W6.5](../W6.5-initial-evaluation/evidence.md#chạy-lại-với-gpt-62-sol)
+- Kiểm kê hồ sơ W6.5, ADR L02, cấu hình và adapter chưa có rate card được owner xác nhận cho route/account, biểu phí bắt buộc hay tài liệu xác nhận cận token. Giá 5/20 USD mỗi triệu token trong L02 là giả định dự toán. Native kiểm độ dài body theo byte và gửi `max_tokens=4096`. Cần cận input trên request đã serialize, gồm framing và tool/schema/history, cùng bảo đảm cận output tính phí bao gồm reasoning nếu áp dụng. WORKFLOW dùng options chung và không đặt `max_tokens` tại đường gọi này. M5 chi phí **UNAVAILABLE**. [L02](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-l02--trần-tài-nguyên-và-điều-kiện-dừng--approved-a) · [Native][p531-native] · [WORKFLOW][p531-config]
+
+### HTTP dispatch và budget
+
+| Kiểm kê | Cơ chế tại `f39a5e7` | Khoảng trống L02 |
+|---|---|---|
+| Atomic reservation | E0 chạy deterministic. E1 kiểm attempt trước model call, E2/E3/E4 lấy step grant trước model call. Native interceptor kiểm body/deadline, đăng ký call và gọi `chain.proceed`. WORKFLOW đăng ký call qua interceptor riêng. | Thiếu reservation calls/token/USD nguyên tử, dùng chung cấp attempt/phase/campaign tại từng HTTP dispatch. |
+| Concurrent dispatch | E3/E4 dùng cùng budget từng run và quy tắc delegation. E4 quản lý permit và tối đa hai child theo policy đã kiểm. | Permit quản lý concurrency. Hai child chưa cạnh tranh trên cùng số dư campaign. |
+| Cancel và timeout | Context hủy OkHttp call theo invocation và khi đóng context, từ chối đăng ký muộn. Loopback xác nhận peer nhận EOF sau deadline. | Không có reserve để giữ sau cancel/timeout. EOF chỉ quan sát được ở phía client. |
+| Retry | Options dùng `maxRetries(0)`. Probe loopback mỗi đường WORKFLOW, SINGLE_AGENT và MULTI_AGENT ghi một dispatch cho 429, hai dispatch cho 503 khi response đầu trả `Retry-After: 0`. | Một lượt logic có thể phát nhiều HTTP request. Rào đặt ở application interceptor chỉ quanh `chain.proceed` sẽ bỏ lọt follow-up bên dưới. |
+| Missing usage | Tracer cập nhật `PlanningTokenUsage` sau response. Bộ đếm đánh dấu thiếu metadata bằng usage không đầy đủ. | Thiếu ledger giữ reserve, ghép billing và hoàn phần dư sau đối soát. |
+| Quota exhaustion | Unit tests kiểm cap theo strategy và từng run. E0/E1/E2/E3/E4 có cap mặc định 0/4/12/20/20. | Thiếu kiểm spent cộng reserved và stop trước HTTP cho từng chiều calls, token và USD trên toàn campaign. |
+
+[Native transport][p531-native] · [WORKFLOW][p531-provider] · [Execution context][p531-context] · [Budget limits][p531-limits] · [Usage tracer][p531-tracer] · [Kết quả loopback](test-plan-report.md#phase-531--t00-offline-preflight)
+
+### Manifest, parity và oracle
+
+- [Manifest T06 Sol](t00/canary-manifest.json) khóa 15 attempt và fingerprint nguồn trên `f39a5e7`, SHA-256 `97ac369a1970575435878225546ba94179d511ece671e0534a4a9b01428c4f7b`. Route/account binding, effective prompt/tool/schema và policy hash của cấu hình sẽ chạy cần đối chiếu lại trong môi trường runner trước live.
+- So byte các artifact C01 E3/E4 trên cùng snapshot, allocation shape và policy. SHA-256 chung lần lượt là `6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a`, `bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad` và `2024053110e6cf40c30bf322c6b909abc71768bd1b1949269d788c210115de04`. Mỗi cấu hình có một cặp eligible. Overlap HTTP E3 là 0 ns, E4 là 1.282.500 ns. Oracle C01 xác nhận vector `[60]` và suite oracle **PASS 18/18**. Provider loopback dùng `fixture-model`.
+- Đối chiếu thứ tự 120 ô Product từ manifest gốc với manifest sinh lại, seed `19377`, 24 ô mỗi cấu hình. C12 có 12 ô PERF-01 và 3 ô E3 experimental. Kiểm cap Product `24 × (0+4+12+20+20) = 1.344`. T07 live cần manifest thực thi riêng sau gate L03 và quyền owner. [Manifest tham chiếu](t06-t07/comparative-manifest.json)
+
+[p531-provider]: ../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningProvider.java
+[p531-config]: ../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningProviderConfiguration.java
+[p531-native]: ../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningNativeTransport.java
+[p531-context]: ../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningExecutionContext.java
+[p531-limits]: ../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningBudgetLimits.java
+[p531-tracer]: ../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningModelTracer.java
+
 ## Phase 5.2 · Full Regression và Static Analysis offline
 
 Nguồn chạy là `599c1a20ec8007c1a82bbfb9c09c976e11621ddf`, cây làm việc sạch lúc khởi chạy. Tree BE `63b99c4018ee735424484ad42258c3f7db7aff0f` và tree FE `fe7cb64b139d282800f69b9855377e6e50dd1283`. Ba manifest backend xác minh hash của 341 tệp mỗi lượt, gồm nguồn chính, Java test, Gradle config và runner tương ứng.

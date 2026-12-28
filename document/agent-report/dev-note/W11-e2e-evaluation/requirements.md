@@ -1,5 +1,9 @@
 # Root Requirements
 
+## Phase 5.3.1 · T00 offline preflight
+
+Nguồn nghiệm thu là [W11-L01–L04 đã APPROVED](../../dev-plan/W11-e2e-evaluation/minor-adr.md#phase-531--live-evaluation-design) tại `f39a5e7`. T00 cần khóa cấu hình Sol, kiểm tra khả năng cưỡng chế calls/token/USD trước dispatch, đăng ký 15 attempt và đối chiếu parity/oracle. Owner cấp quyền preflight offline. Quyền thực thi T06 và T07 được xét riêng sau khi có bằng chứng guard. [Tiêu chí và kết quả](acceptance-criteria.md#phase-531--t00-offline-preflight)
+
 ## Phase 5.1 · T09 Final Integration offline
 
 Phạm vi owner giao ngày 28/12/2026 gồm các tích hợp bắt buộc T09, kiểm rollback, ghi trùng và toàn vẹn dữ liệu. Dừng để review nếu xác nhận lỗi production hoặc cần quyết định thiết kế. Full regression, live, matched budget và thay đổi mặc định WORKFLOW ngoài phạm vi. [T09](../../dev-plan/W11-e2e-evaluation/test-plan-report.md) · [Decision register](../../../approved-application-docs/system-design/08-decision-register.md)

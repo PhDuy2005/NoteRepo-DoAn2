@@ -1,5 +1,7 @@
 # Evidence · Mốc đối chiếu trước W11
 
+[T00 Phase 5.3.1 · Evidence offline](../../dev-note/W11-e2e-evaluation/evidence.md#phase-531--t00-offline-preflight)
+
 [Evidence Phase 5.1 · T09 Final Integration offline](../../dev-note/W11-e2e-evaluation/evidence.md#phase-51--t09-final-integration-offline)
 
 ## Phase 4.3 · Nguồn đối chiếu product

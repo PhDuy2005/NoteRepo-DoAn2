@@ -1,5 +1,17 @@
 # Acceptance Criteria
 
+## Phase 5.3.1 · T00 offline preflight
+
+| Điều kiện | Kết quả |
+|---|---|
+| L01 · Model và route | **PASS** model request trong cấu hình local và capture lịch sử. **NOT VERIFIED** liên kết route/account hiện tại với capture W6.5. |
+| L01/L02 · Rate card và cận token | **NOT VERIFIED** bảng giá và phí bắt buộc, cận input sau serialize và cận output tính phí. **UNAVAILABLE** M5 chi phí. |
+| L02 · Guard tại HTTP | **FAIL** tại revision kiểm tra vì thiếu rào campaign. Probe 503 xác nhận HTTP dispatch lặp dù SDK `maxRetries=0`. Dry-run atomic reservation, quota và đối soát campaign **NOT RUN** vì thiếu guard. |
+| L03 · Cohort Sol | **PASS** 15 ID, thứ tự và expected outcome. Runtime binding và capability live **NOT VERIFIED**, 15/15 attempt **NOT RUN**. |
+| L04 · Product và oracle | **PASS** parity C01 E3/E4 và oracle offline. Đã đối chiếu 120 ô Product và phân nhóm C12. Manifest thực thi T07 và phép đo live **NOT RUN**. Matched **DEFERRED**, Gate D **NOT VERIFIED**. |
+
+[Kết quả từng phép kiểm](test-plan-report.md#phase-531--t00-offline-preflight)
+
 ## Phase 5.2 · Full Regression và Static Analysis offline
 
 | AC | Kết quả của Phase 5.2 |

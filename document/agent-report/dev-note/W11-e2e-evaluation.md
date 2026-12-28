@@ -1,4 +1,10 @@
-# W11 · Phase 1–5.2 offline
+# W11 · Phase 1–5.3.1 offline
+
+## Phase 5.3.1 · T00 offline preflight
+
+**BLOCKED tại `f39a5e7`.** Đã khóa ID, thứ tự và expected outcome của 15 attempt Sol. Parity E3/E4 và oracle **PASS** trên loopback. T00 chặn live vì thiếu guard campaign tại HTTP dispatch, rate card và hợp đồng cận token. Probe còn quan sát HTTP follow-up dù SDK đặt `maxRetries(0)`. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
+
+[Root Requirements](W11-e2e-evaluation/requirements.md#phase-531--t00-offline-preflight) · [Detail Design](W11-e2e-evaluation/detail-design.md#phase-531--t00-offline-preflight) · [Evidence](W11-e2e-evaluation/evidence.md#phase-531--t00-offline-preflight) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-531--t00-offline-preflight) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-531--t00-offline-preflight) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#w11-t00-01--guard-campaign-tại-http-dispatch) · [Plan](../dev-plan/W11-e2e-evaluation.md)
 
 ## Phase 5.2 · Full Regression và Static Analysis offline
 

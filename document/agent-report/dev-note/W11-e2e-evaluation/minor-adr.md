@@ -1,5 +1,13 @@
 # Minor ADR
 
+## W11-T00-01 · Guard campaign tại HTTP dispatch
+
+**OPEN · 28/12/2026 · Cần owner duyệt.** Có triển khai proxy/runner campaign riêng để thực thi L02 sau khi nhận được hợp đồng cận token và rate card áp dụng cho đúng account/route?
+
+- **A · Đề xuất.** Dùng một cổng outbound cho T06/T07 có ledger bền vững và reserve nguyên tử, giữ cancel/timeout/missing usage chưa đối soát, chặn retry/follow-up. Dry-run với upstream loopback, đối chiếu số request thực nhận và snapshot ledger khi cạnh tranh phần quota cuối, khi từng chiều quota cạn độc lập, khi hủy hoặc mất usage, khi retry/follow-up và khi khởi động lại. Review tài liệu route/token/billing trước khi kích hoạt. [Thiết kế tối thiểu](detail-design.md#phase-531--t00-offline-preflight)
+- **B · Giữ live NOT RUN.** Giữ 15 attempt đã đăng ký và 120 ô Product tham chiếu trong khi chờ nguồn giá và cơ chế guard.
+- **Hệ quả.** A cần phê duyệt triển khai và review dry-run. Quyền chạy live và chi tiêu cần được cấp riêng từng giai đoạn. W11-L02 giữ **APPROVED** theo quyết định ngày 28/12/2026. Khả năng thực thi hiện **BLOCKED**. [Evidence](evidence.md#phase-531--t00-offline-preflight)
+
 ## Phase 5.1 · T09 Final Integration offline
 
 N/A cho quyết định thiết kế mới. D-06 và quy tắc owner đã có trong yêu cầu. Phạm vi owner duyệt ngày 28/12/2026 là T09 offline, tái sử dụng evidence tương đương và bổ sung ca thiếu. Đề xuất thay mặc định WORKFLOW để lại cho đánh giá cuối W11 khi có đủ evidence. [Test Report](test-plan-report.md#phase-51--t09-final-integration-offline)

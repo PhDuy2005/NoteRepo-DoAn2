@@ -1,5 +1,36 @@
 # Test Plan / Report · W11
 
+## Phase 5.3.1 · T00 offline preflight
+
+### Test Plan T00
+
+Chạy comparative và oracle trên MySQL/HTTP loopback, đếm request thực nhận khi lỗi, kiểm kê ledger tại boundary và kiểm manifest với thiết kế đã duyệt. [Kế hoạch được duyệt](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#phase-531--test-plan-live)
+
+### Test Report T00
+
+| Kiểm tra | Kết quả thực tế |
+|---|---|
+| Comparative tại `f39a5e7` | **PASS 41/41**, 0 FAIL, 0 SKIP. Gồm 12 comparative probes, 18 oracle/mutation checks và 11 checks về isolation, cancellation, executor rejection và late candidate. |
+| Budget từng run, socket deadline và probe SDK ban đầu | **PASS 20/20**, gồm 17 budget checks, 1 socket deadline và 2 probe HTTP. Case thiếu usage xác nhận cờ completeness ở cấp run. |
+| Probe HTTP qua ba đường provider | Probe **PASS 6/6** khi tái hiện số dispatch. Rào no-retry L02 **FAIL**. Mỗi đường ghi `429 → 1`, `503 + Retry-After: 0 → 2`. Lượt đầu của phép kiểm ba đường **FAIL** khi compile do gọi `close()` package-private. Rerun sửa probe scratch và chạy đủ sáu ca. |
+| Atomic reservation và quota exhaustion tại campaign boundary | Audit **FAIL** vì thiếu cơ chế. Dry-run đồng thời, từng chiều quota, cancel/missing usage giữ reserve, retry giữ đủ reservation và phục hồi ledger **NOT RUN**. |
+| L03/L04 manifest | **PASS** xác thực SHA-256 và 15 attempt Sol. **PASS** đối chiếu thứ tự 120 ô Product, C12 12+3 và cap 1.344. |
+| Route/account binding, rate card và hợp đồng cận token | **NOT RUN** xác nhận provider. Audit local xác minh cấu hình và capture lịch sử. Các hợp đồng áp dụng cho lần chạy vẫn **NOT VERIFIED**. |
+| T06/T07 live | **NOT RUN**, 0 dispatch live, 0 USD. Matched **DEFERRED**, Gate D **NOT VERIFIED**. |
+
+Chạy từ root, trừ lệnh Gradle chạy trong `BE/EduMate/EduMate` với `PLANNING_PROVIDER=disabled` và `W11_T00_ROOT` trỏ tới thư mục tương ứng.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p531-t00-f39a5e7 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13547 -Suite Comparative
+.\gradlew.bat --offline --no-daemon --console=plain --init-script "$env:W11_T00_ROOT/offline.gradle" test --tests '*W11T00RetryProbe' --tests '*PlanningBudgetPlannerTest' --tests '*PlanningProviderTransportDeadlineTest'
+.\gradlew.bat --offline --no-daemon --console=plain --init-script "$env:W11_T00_ROOT/offline.gradle" test --tests '*W11T00RetryProbe'
+python .tmp/evidence/w11/p531-t00-f39a5e7/verify-t00.py
+python .tmp/evidence/w11/p531-t00-f39a5e7/verify-route.py
+rg -n 'maxRetries|maxTokens|chain\.proceed|registerTransport|recordTokens|tryStart|modelCalls' BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning
+```
+
+Evidence local dưới `.tmp/evidence/w11/` gồm `p531-t00-f39a5e7/app_test/{results.csv,xml/,C01-E3-overlap.json,C01-E4-overlap.json}`, `p531-t00-f39a5e7/{verify-t00.log,verify-route.log}`, `p531-t00-transport/{src/,xml/,gradle.log}`, `p531-t00-transport-paths/gradle.log` và `p531-t00-transport-paths-r2/{src/,xml/,gradle.log}`. [Evidence và nguồn code](evidence.md#phase-531--t00-offline-preflight)
+
 ## Phase 5.2 · Full Regression và Static Analysis offline
 
 ### Test Plan

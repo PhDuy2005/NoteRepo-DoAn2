@@ -10,6 +10,8 @@
 
 ### Phase 5.3.1 · Test Report
 
+[Kết quả T00 offline và blocker](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-531--t00-offline-preflight)
+
 T06/T07 live **NOT RUN**. Phase 5.3.1 ghi thiết kế và kiểm kê local, Gate D **NOT VERIFIED**. [T06/T07 offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline) · [Product offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark)
 
 ## Phase 4.3 · Test Plan

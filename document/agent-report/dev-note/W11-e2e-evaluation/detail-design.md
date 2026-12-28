@@ -1,5 +1,11 @@
 # Detail Design
 
+## Phase 5.3.1 · T00 offline preflight
+
+- **Manifest đã khóa.** Chạy theo thứ tự bảng L03, repetition 1–3 trong mỗi probe. C01 Generate dùng oracle độc lập và vector `[60]`. E3/E4 topology dùng cùng candidate đã verify và cùng lệnh Supervisor có kiểm soát. Probe timeout stall Planner đầu tiên sau khi proxy gửi upstream, trước khi có candidate đã verify, với expected terminal `FALLBACK`. E2 giữ 12 dispatch/attempt, E3/E4 giữ 20. Tổng cap của 15 attempt là 252, đồng thời chịu trần cấp T06 và campaign. [Manifest](t00/canary-manifest.json)
+- **Đề xuất W11-T00-01, chờ owner.** Dùng proxy/runner riêng cho campaign làm cổng outbound duy nhất. Cô lập egress của app để mọi đường E1–E4 đi qua proxy. Pin route/model/account. Kiểm tra từng physical dispatch và tắt SDK retry, transport retry, redirect và HTTP follow-up. Khi proxy sửa response cho canary, ledger ghi usage gốc trước khi sửa.
+- **Giao dịch đề xuất.** Tạo một reservation bền vững theo ID dispatch trước khi gửi. Kiểm calls, cận input+output và chi phí tối đa trong cùng giao dịch, đồng thời ở cấp attempt, phase và campaign. Tính tiền theo đơn vị nguyên, làm tròn lên theo rate card. Giữ nguyên reserve nếu trạng thái gửi chưa rõ, cancel, timeout hoặc thiếu usage/billing. Đối soát idempotent, chỉ trả phần token/USD dư sau khi có căn cứ, giữ call đã gửi. Nếu ledger lỗi, bound thiếu, request vượt cap hoặc route lệch, từ chối trước upstream và ghi các lượt còn lại theo L02. Nếu usage/charge vượt reserve, đóng campaign và đối soát in-flight. Sau restart, khôi phục stop state và mọi reserve chưa đối soát.
+
 ## Phase 5.1 · T09 Final Integration offline
 
 `FinalIntegration` dùng harness MySQL cô lập của W11. Hai ca D-06 đi qua enqueue, worker, oracle độc lập, Apply và đối soát DB. Ca owner gọi trực tiếp `PlanningCommandService` và so receipt của cả hai owner với snapshot trước lệnh. Các ca hiện có giữ cấu hình strategy và fixture của lượt gốc khi đối soát được tính tương đương. [Ma trận](test-plan-report.md#phase-51--t09-final-integration-offline)
