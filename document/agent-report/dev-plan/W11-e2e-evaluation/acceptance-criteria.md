@@ -1,5 +1,18 @@
 # AC · Điều kiện nghiệm thu đề xuất
 
+## Amendment W11-L02 C
+
+| ID | Điều kiện nghiệm thu đề xuất |
+|---|---|
+| L02-C1 · Admission | Upstream loopback quan sát count ≤ cap chịu hiệu lực ở attempt, phase và campaign. E4 tranh cùng lượt cuối chỉ một child được gửi. Counter tăng đồng thời ở ba cấp, lượt đã debit được giữ sau lỗi/cancel. E0 gửi 0 request. |
+| L02-C2 · Follow-up | Mỗi lượt model hợp lệ phát tối đa một physical dispatch tại upstream. Probe 503 có `Retry-After: 0`, 429, redirect, auth challenge, disconnect và ID lặp đều có số request thực nhận theo contract. Egress trực tiếp bị chặn. Repair/delegation hợp lệ dùng ID mới. |
+| L02-C3 · Monitoring | Usage/chi phí hợp lệ được cộng một lần, guard khóa dispatch mới khi đạt hoặc vượt ngưỡng phase/campaign. Các phép đo tại thời điểm dừng và sau drain cho biết overshoot và usage/billing chưa đối soát. Ollama chỉ áp 0 USD trên route local đã xác minh. |
+| L02-C4 · Thiếu dữ liệu | Missing/invalid usage hoặc cancel/timeout thiếu usage sau dispatch kích hoạt stop. Số chưa biết không bị tính 0, usage đến muộn không mở lại cổng. Thiếu rate card áp dụng làm cost **UNAVAILABLE** và cổng live giữ đóng khi thiếu quyết định owner riêng. |
+| L02-C5 · Fail closed | Route/model lệch, lỗi counter/trace và mất tiến trình khiến cổng đóng. Chuyển phase giữ tổng campaign. Restart không tiếp tục campaign cũ. Lượt đã chạy giữ outcome thực, lượt còn lại **NOT RUN**. |
+| L02-C6 · Parity và scope | E3/E4 giữ snapshot, route, policy và oracle tương đương. E3 overlap 0, E4 có overlap dương và đỉnh ≤ 2 khi eligible và đủ quota. Fallback, cutoff 55 s, terminal 60 s, WORKFLOW mặc định và phạm vi L01/L03/L04 được kiểm lại. |
+
+[Nguồn yêu cầu](minor-adr.md#amendment-w11-l02-c) · [Phép kiểm](test-plan-report.md#targeted-test-plan-w11-l02-c)
+
 ## Phase 4.3 · Phạm vi phương án C
 
 - **AC06** kiểm 120 ô product offline theo manifest, gồm 8 workload × 5 cấu hình × 3 lượt. Đối chiếu policy tại enqueue, M1–M6, oracle và run/revision theo từng ô. Phần trần chung matched tiếp tục **NOT VERIFIED**.

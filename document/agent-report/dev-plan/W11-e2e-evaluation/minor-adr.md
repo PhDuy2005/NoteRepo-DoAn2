@@ -14,6 +14,8 @@ Owner duyệt phương án A cho cả bốn ADR ngày 28/12/2026, sau khi xem th
 
 ### W11-L02 · Trần tài nguyên và điều kiện dừng · APPROVED A
 
+**Lịch sử tại `f39a5e7`.** Phần A bên dưới là baseline của T00. [Amendment W11-L02 C](#amendment-w11-l02-c) có hiệu lực cho các lần đánh giá tiếp theo và thay thế phần cưỡng chế tài nguyên của A.
+
 **Câu hỏi.** Khóa bao nhiêu lời gọi, token và USD cho toàn chiến dịch T06 hai họ và T07 Product một nhóm?
 
 **Đề xuất A.** Áp dụng đồng thời mọi trần ở bảng. Token là tổng input và output qua mọi request, kể cả retry nếu xảy ra và usage phải giữ theo cận trên. USD tính toàn bộ chi phí tính bởi provider cho chiến dịch, gồm mọi phí áp dụng trên route đã khóa. Ollama chỉ dùng máy cục bộ, với 0 USD phí API; điện và phần cứng được theo dõi ngoài dự toán phí API.
@@ -44,6 +46,24 @@ T06 giữ tối đa 20 dispatch/attempt và 15 attempt/họ, đồng thời tuâ
 **Dừng sau dispatch.** Dừng chiến dịch khi phát hiện usage/charge vượt reserve, mất ledger/trace kiểm cap, route/model đổi, rò rỉ marker, truy cập trái owner, draft sai, nhận candidate sau cutoff hoặc publish quá hạn. Hủy in-flight theo policy, giữ toàn bộ bằng chứng và đối soát phần đang giữ. Dừng nhóm đang chạy khi có capability fail hoặc lỗi provider bất ngờ đầu tiên như 401/403, 429, 5xx hay timeout ngoài probe; giữ attempt và yêu cầu review trước khi tiếp tục. Timeout/malformed được tiêm theo T06 vẫn phải cho đúng kết quả an toàn. Giữ đường fallback production cho run đã nhận, kiểm rào 55/60 s và ghi outcome thực.
 
 **Phương án B và hệ quả.** Owner có thể giảm trần khi chốt giá hoặc chỉ cấp T06 trước. Khi hết quota, shortfall T07 được giữ nguyên và cần quyết định riêng nếu muốn chạy phần còn lại. Trần thiết kế đã được duyệt. Bằng chứng thực thi trần và quyền chi tiêu vẫn cần xác nhận trước khi chạy.
+
+### Amendment W11-L02 C
+
+**Hard Dispatch Limit + Monitored Resource Budget · APPROVED C.** Owner duyệt W11-T00-01 phương án C ngày 28/12/2026 trên preflight tại `31069b0`. Quyết định thay cơ chế cưỡng chế của L02 cho T06 và T07 Product. A yêu cầu hard cap cả ba chiều với ledger và reservation, B giữ live chờ cơ chế A, C cưỡng chế dispatch và giám sát tài nguyên. Thiết kế triển khai, AC và test plan bên dưới chờ review. Quyền triển khai, quyền live và chi tiêu vẫn cần chỉ đạo riêng. [Quyết định W11-T00-01](../../dev-note/W11-e2e-evaluation/minor-adr.md#w11-t00-01--guard-campaign-tại-http-dispatch)
+
+| Phạm vi | Hard cap physical HTTP dispatch | Ngưỡng tổng input + output token | Ngưỡng phí API |
+|---|---:|---:|---:|
+| T06 OpenAI-compatible | 300 | 1.500.000 | 10 USD |
+| T06 Ollama local | 300 | 1.500.000 | 0 USD |
+| T07 Product, một nhóm Sol | 1.344 | 12.000.000 | 90 USD |
+| **Toàn chiến dịch** | **1.944** | **15.000.000** | **100 USD** |
+
+- **Dispatch.** Bộ đếm nguyên tử trong bộ nhớ cưỡng chế đồng thời cấp attempt, phase và campaign ngay trước physical HTTP send, kể cả khi hai child E4 cạnh tranh lượt cuối. Giữ 15 attempt mỗi họ T06, tối đa 20 dispatch mỗi attempt và áp cap strategy thấp hơn, gồm E2 là 12 trong manifest Sol. T07 giữ 0/4/12/20/20 theo E0–E4. Chặn retry, redirect và follow-up tự động qua cả app → proxy và proxy → upstream. Một dispatch đã debit vẫn được tính khi hủy, lỗi hoặc chưa xác định đã gửi. Limit dùng chung qua T06 và T07, không reset giữa các phase.
+- **Tài nguyên.** Tích lũy usage hoàn chỉnh và phí quan sát được khi response hoặc billing đến. Dừng cấp dispatch và attempt mới ngay khi tổng quan sát **đạt hoặc vượt** bất kỳ ngưỡng dương nào ở phase hiện hành hoặc toàn chiến dịch. Mức 0 USD của Ollama áp dụng cho route local đã xác minh không có phí API. Nếu route không bảo đảm local hoặc quan sát có phí, dừng. Request chạm ngưỡng, các dispatch đã được cấp đang in-flight, usage đến muộn và billing trễ đều có thể làm tổng cuối vượt ngưỡng. Báo phần vượt, phạm vi chưa đối soát và số dispatch đã cấp tại thời điểm dừng. Ngưỡng tài nguyên là điều kiện dừng theo dữ liệu quan sát.
+- **Thiếu bằng chứng hoặc mất trạng thái.** Usage thiếu, không hợp lệ hoặc chưa thu được khi dispatch kết thúc sẽ chặn dispatch mới. Ghi phần chưa biết và nhận evidence đến muộn để đối soát, giữ nguyên quyết định dừng. Thiếu rate card đúng route/account hoặc thiếu thành phần giá bắt buộc thì cost **UNAVAILABLE** và live **NOT RUN** cho đến khi có quyết định riêng của owner cho phạm vi đó. C dùng bộ đếm và số liệu quan sát trong bộ nhớ, bỏ durable ledger, token/USD reservation, hợp đồng cận token phục vụ reservation và automatic crash recovery. Mất trạng thái hoặc tính toàn vẹn bộ đếm thì fail closed, kết thúc campaign và báo shortfall. Tiến trình mới khởi động ở trạng thái đóng, không tự resume hoặc reset quota cho campaign cũ.
+- **Dừng an toàn.** Giữ điều kiện dừng về route/model, lỗi provider ngoài probe, capability fail, rò marker, truy cập trái owner, draft sai, late acceptance và publish quá hạn. Ghi các lượt chưa thực hiện **NOT RUN**, giữ attempt đã xảy ra cùng outcome thực. Xử lý in-flight và fallback theo policy hiện hành, gồm compute **55 s** và execution **60 s** từ `acceptedAt`. Giữ L01/L03/L04, mặc định **WORKFLOW**, M1–M6 v1 và matched **DEFERRED**. Một probe timeout có thể đạt outcome an toàn dù campaign phải dừng do thiếu usage.
+
+[Root Requirements](requirements.md#amendment-w11-l02-c) · [Thiết kế tối thiểu](detail-design.md#amendment-w11-l02-c) · [AC](acceptance-criteria.md#amendment-w11-l02-c) · [Test Plan](test-plan-report.md#targeted-test-plan-w11-l02-c)
 
 ### W11-L03 · Canary và capability gates · APPROVED A
 

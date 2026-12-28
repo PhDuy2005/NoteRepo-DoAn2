@@ -1,5 +1,9 @@
 # Evidence · Mốc đối chiếu trước W11
 
+## Amendment W11-L02 C
+
+Baseline `31069b0` gồm audit HTTP boundary, probe retry/follow-up, manifest 15 attempt Sol, parity E3/E4 và oracle. Dùng kết quả dựa trên số request thực nhận tại upstream loopback để xây ca hồi quy. Giữ manifest lịch sử làm nguồn ID, thứ tự và expected outcome, rồi khóa lại cấu hình thực thi theo C trước live. [Evidence T00](../../dev-note/W11-e2e-evaluation/evidence.md#phase-531--t00-offline-preflight) · [Trạng thái kiểm chứng amendment](../../dev-note/W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c)
+
 [T00 Phase 5.3.1 · Evidence offline](../../dev-note/W11-e2e-evaluation/evidence.md#phase-531--t00-offline-preflight)
 
 [Evidence Phase 5.1 · T09 Final Integration offline](../../dev-note/W11-e2e-evaluation/evidence.md#phase-51--t09-final-integration-offline)

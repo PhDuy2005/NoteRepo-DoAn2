@@ -1,5 +1,20 @@
 # Test Plan / Report · W11
 
+## Amendment W11-L02 C
+
+### Test Plan
+
+[Targeted Test Plan W11-L02 C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c) chờ review.
+
+### Test Report
+
+| Phạm vi | Trạng thái |
+|---|---|
+| C-T01–C-T06 | **NOT RUN**. Đây là amendment docs-only. Chưa triển khai guard C và chưa có lệnh hoặc runtime evidence cho các phép kiểm mới. |
+| T06/T07 live | **NOT RUN**. Quyền live và chi tiêu chờ quyết định riêng. |
+
+Kết quả T00 bên dưới đo baseline trước quyết định C. Probe hidden follow-up và parity là evidence đối chiếu cho dry-run sau này.
+
 ## Phase 5.3.1 · T00 offline preflight
 
 ### Test Plan T00

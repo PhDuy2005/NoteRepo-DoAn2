@@ -2,15 +2,30 @@
 
 ## Phase 5.3.1 · Test Plan live
 
-**Thiết kế APPROVED.** Áp dụng [W11-L01–L04](minor-adr.md#phase-531--live-evaluation-design) khi được cấp quyền chạy. Phạm vi T07 Product có 15 click C12 trong 120 ô. Dòng T07 chung bên dưới mô tả thiết kế đầy đủ cả Product và matched.
+**Thiết kế APPROVED.** Áp dụng [W11-L01/L03/L04](minor-adr.md#phase-531--live-evaluation-design) cùng [amendment W11-L02 C](minor-adr.md#amendment-w11-l02-c) khi được cấp quyền chạy. Phạm vi T07 Product có 15 click C12 trong 120 ô. Dòng T07 chung bên dưới mô tả thiết kế đầy đủ cả Product và matched.
 
-1. **T00.** Xác nhận quyền chạy riêng. Khóa route, model, bảng giá, manifest và expected outcome theo ADR đã duyệt. Chứng minh rào calls/token/chi phí bằng dry-run offline, gồm concurrent reserve, thiếu usage, cancel, retry, không đủ quota và stop trước dispatch. Đối chiếu lại parity E3/E4 và oracle với revision sẽ chạy.
+1. **T00.** Khóa route, model, manifest và expected outcome. Xác nhận bảng giá áp dụng hoặc quyết định riêng của owner khi cost **UNAVAILABLE**. Sau khi được phép triển khai, chứng minh hard dispatch limit, stop theo dữ liệu usage/chi phí và fail-closed bằng [targeted dry-run offline](#targeted-test-plan-w11-l02-c). Đối chiếu lại parity E3/E4 và oracle với revision sẽ chạy.
 2. **T06.** Thực hiện canary trên từng họ sẵn sàng và được cấp quyền. Ghi 15 attempt dự kiến/họ, outcome từng capability và trạng thái còn thiếu. Mở T07 chỉ cho nhóm Sol đạt toàn bộ gate và có quyền chạy T07.
-3. **T07.** Chạy Product theo manifest 120 ô trong hạn mức. Duy trì 12 click C12 product NFR và 3 E3 experimental. Đối soát oracle, deadline, ledger, pairing và M1–M6 v1. Lưu raw đã lọc theo run trong `.tmp/evidence/w11/<run>/`. Báo cáo calls, token, chi phí và trạng thái của từng ô, kể cả ô chưa chạy. Matched **DEFERRED**.
+3. **T07.** Chạy Product theo manifest 120 ô trong phạm vi đã duyệt. Duy trì 12 click C12 product NFR và 3 E3 experimental. Đối soát oracle, deadline, physical dispatch, budget quan sát, pairing và M1–M6 v1. Lưu raw đã lọc theo run trong `.tmp/evidence/w11/<run>/`. Báo cáo calls, token, chi phí và trạng thái từng ô, kể cả shortfall và overshoot. Matched **DEFERRED**.
+
+### Targeted Test Plan W11-L02 C
+
+Dùng app/worker bình thường trong môi trường đánh giá có egress cô lập, proxy campaign và upstream loopback có fault script. Đếm request độc lập tại hai hop và lưu snapshot counter, stop reason, usage gốc theo dispatch ID, peak overlap, timestamps và oracle. Dùng ngưỡng nhỏ trong các ca boundary để chủ động tạo cạnh tranh và overshoot. Kiểm riêng cấu hình giới hạn thật của L02 và thứ tự manifest. Tất cả là phép kiểm dự kiến.
+
+| Test | Kích thích và điều kiện pass | AC |
+|---|---|---|
+| C-T01 | Cấu hình còn một lượt ở từng cấp attempt, phase và campaign trong ba ca riêng. Dùng barrier trước admission để hai child E4 tới cùng lúc. Một request thực tới upstream, request còn lại bị từ chối. Kiểm biên 0, cap − 1, cap và cap + 1, E0, cancel trước debit và lỗi/cancel sau debit. | C1 |
+| C-T02 | Tiêm 503 kèm `Retry-After: 0` trên WORKFLOW, SINGLE_AGENT và MULTI_AGENT. Thêm 429, redirect, auth challenge, disconnect và duplicate ID ở cả hai hop. Đếm từng HTTP nhận được, gồm đích redirect canh gác, và thử gọi upstream trực tiếp. Kỳ vọng tối đa một physical dispatch của lượt đã cấp, redirect/replay/bypass tạo 0 dispatch bổ sung. Kiểm riêng một repair/delegation hợp lệ có ID mới và đi qua cap. | C2 |
+| C-T03 | Trong các ca riêng, trả đúng ngưỡng token hoặc cost rồi trả vượt ngưỡng, ở cấp phase và campaign. Có hai child in-flight, usage ngược thứ tự, usage lặp và bill đến muộn. Sau stop, upstream không nhận lượt mới. Tổng sau drain ghi overshoot, coverage và phí billed/ước tính theo dispatch. Thử route Ollama local 0 USD và cấu hình route lệch. | C3/C5 |
+| C-T04 | Trả usage thiếu, lỗi định dạng hoặc timeout/cancel có và không có usage gốc. Sau missing usage, kiểm upstream không tăng, late usage chỉ bổ sung evidence. Với rate card thiếu, sai account hoặc thiếu phí bắt buộc, cost **UNAVAILABLE** và live admission giữ đóng khi chưa có quyết định owner riêng. | C4 |
+| C-T05 | Chuyển stage trên cùng guard rồi tiêm lỗi counter/trace, route mismatch và kill tiến trình giữa hai dispatch. Sau restart, thử gửi tiếp dưới campaign cũ. Phải giữ cổng đóng và không gửi upstream. Kiểm các ID còn lại **NOT RUN** và evidence đã thu vẫn đọc được. | C5 |
+| C-T06 | Chạy C01 E3/E4 khi quota đủ, so snapshot/policy/route, artifact HTTP, lifecycle và oracle. Kiểm compute 55 s, terminal 60 s, fallback an toàn khi block/cancel và không dùng kết quả muộn. Đối chiếu 15 ID Sol, 120 ô Product theo L04, WORKFLOW mặc định và matched DEFERRED. | C6 |
 
 ### Phase 5.3.1 · Test Report
 
 [Kết quả T00 offline và blocker](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-531--t00-offline-preflight)
+
+[Trạng thái test amendment L02 C](../../dev-note/W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c)
 
 T06/T07 live **NOT RUN**. Phase 5.3.1 ghi thiết kế và kiểm kê local, Gate D **NOT VERIFIED**. [T06/T07 offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline) · [Product offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark)
 

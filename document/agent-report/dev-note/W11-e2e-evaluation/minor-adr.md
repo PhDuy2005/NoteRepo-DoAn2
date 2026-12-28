@@ -2,11 +2,12 @@
 
 ## W11-T00-01 · Guard campaign tại HTTP dispatch
 
-**OPEN · 28/12/2026 · Cần owner duyệt.** Có triển khai proxy/runner campaign riêng để thực thi L02 sau khi nhận được hợp đồng cận token và rate card áp dụng cho đúng account/route?
+**APPROVED C · 28/12/2026.** Owner chọn C trong yêu cầu soạn amendment, trên baseline T00 `31069b0`. Câu hỏi là giữ hard cap cho những đại lượng nào sau khi T00 xác định thiếu guard campaign và hợp đồng cận token, đồng thời tái hiện HTTP follow-up.
 
 - **A · Đề xuất.** Dùng một cổng outbound cho T06/T07 có ledger bền vững và reserve nguyên tử, giữ cancel/timeout/missing usage chưa đối soát, chặn retry/follow-up. Dry-run với upstream loopback, đối chiếu số request thực nhận và snapshot ledger khi cạnh tranh phần quota cuối, khi từng chiều quota cạn độc lập, khi hủy hoặc mất usage, khi retry/follow-up và khi khởi động lại. Review tài liệu route/token/billing trước khi kích hoạt. [Thiết kế tối thiểu](detail-design.md#phase-531--t00-offline-preflight)
 - **B · Giữ live NOT RUN.** Giữ 15 attempt đã đăng ký và 120 ô Product tham chiếu trong khi chờ nguồn giá và cơ chế guard.
-- **Hệ quả.** A cần phê duyệt triển khai và review dry-run. Quyền chạy live và chi tiêu cần được cấp riêng từng giai đoạn. W11-L02 giữ **APPROVED** theo quyết định ngày 28/12/2026. Khả năng thực thi hiện **BLOCKED**. [Evidence](evidence.md#phase-531--t00-offline-preflight)
+- **C · Owner chọn.** Hard cap physical HTTP dispatch tại campaign boundary, với bộ đếm nguyên tử trong bộ nhớ và fail-closed. Token/USD chuyển thành ngưỡng theo dõi. Mất trạng thái kết thúc campaign. C thay yêu cầu durable ledger và token/USD reservation của A. [Amendment W11-L02 C](../../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c)
+- **Hệ quả.** Thiết kế và dry-run theo C chờ review. Quyền triển khai, live và chi tiêu cần chỉ đạo riêng. [Trạng thái kiểm chứng](test-plan-report.md#amendment-w11-l02-c) · [Evidence T00](evidence.md#phase-531--t00-offline-preflight)
 
 ## Phase 5.1 · T09 Final Integration offline
 

@@ -1,5 +1,9 @@
 # Root Requirements
 
+## Amendment W11-L02 C
+
+Owner duyệt mô hình **Hard Dispatch Limit + Monitored Resource Budget** cho T06 và T07 Product trên baseline T00 `31069b0`. Physical HTTP dispatch có hard cap. Token và USD giữ các giá trị L02 làm ngưỡng theo dõi và dừng. Campaign mất trạng thái phải đóng. Thiếu usage chặn dispatch mới. Thiếu rate card làm cost **UNAVAILABLE** và cần quyết định riêng trước live. Scope và quyền áp dụng theo [amendment](minor-adr.md#amendment-w11-l02-c). Baseline và trạng thái dry-run nằm trong [evidence](evidence.md#amendment-w11-l02-c).
+
 [Chỉ mục W11](../W11-e2e-evaluation.md)
 
 [Phân hạng FR và 10 NFR](../../../approved-application-docs/requirements_analysis.md) quyết định phạm vi. [Roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md) xác định Gate A–D. [Chiến lược đánh giá](../../../approved-application-docs/system-design/07-evaluation-strategy.md) cung cấp oracle, bảng UC và bộ E01–E30 đề xuất. W11 đề xuất dùng đủ 30 ca, cộng kiểm thử tích hợp bắt buộc. Mã E01–E30 chỉ tình huống, E0–E4 chỉ cấu hình so sánh.

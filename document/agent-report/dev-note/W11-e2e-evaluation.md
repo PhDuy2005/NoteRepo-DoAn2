@@ -1,5 +1,9 @@
 # W11 · Phase 1–5.3.1 offline
 
+## Amendment W11-L02 C
+
+Owner **APPROVED** W11-T00-01 C trên `31069b0`. Đây là quyết định về mô hình cap. Guard mới và targeted dry-run **NOT RUN**. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**. Manifest Sol tại T00 là bản snapshot lịch sử có SHA-256. Giữ ID/thứ tự 15 attempt và khóa manifest runtime theo amendment trước live. [Amendment](../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c) · [Quyết định owner](W11-e2e-evaluation/minor-adr.md#w11-t00-01--guard-campaign-tại-http-dispatch) · [Test Report](W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c)
+
 ## Phase 5.3.1 · T00 offline preflight
 
 **BLOCKED tại `f39a5e7`.** Đã khóa ID, thứ tự và expected outcome của 15 attempt Sol. Parity E3/E4 và oracle **PASS** trên loopback. T00 chặn live vì thiếu guard campaign tại HTTP dispatch, rate card và hợp đồng cận token. Probe còn quan sát HTTP follow-up dù SDK đặt `maxRetries(0)`. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
