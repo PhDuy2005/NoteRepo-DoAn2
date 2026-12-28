@@ -4,7 +4,7 @@
 
 ### Test Plan
 
-[Targeted Test Plan W11-L02 C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c). Owner duyệt triển khai C1/C2 trên `440a9bb`, ưu tiên harness độc lập.
+[Targeted Test Plan W11-L02 C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c). Owner duyệt triển khai Amendment C tại `440a9bb`, ưu tiên harness độc lập, rồi giao kiểm C3–C6 sau lượt chạy C1/C2.
 
 ### Test Report
 
@@ -12,19 +12,26 @@
 |---|---|
 | C-T01 | **PASS** trên harness. Ba ca tranh slot cuối, biên 0/cap − 1/cap/cap + 1, chuyển phase, overlap khi đủ quota, hủy trước và sau debit, giữ debit sau lỗi và kiểm ceiling đã duyệt. |
 | C-T02 | **PASS** trên harness và probe Docker cô lập. 503 + Retry-After: 0 (E1/E2/E4), 429, redirect, auth challenge và disconnect đều có đúng một upstream dispatch cho lượt đã cấp. Replay bị chặn và repair dùng ID mới. |
-| C-T01/C-T02 qua app/worker | **NOT RUN**. Child E4, lượt E1/E2/E4 và repair chạy bằng caller fixture. Ba đường Java WORKFLOW, SINGLE_AGENT, MULTI_AGENT chưa được nối với guard. |
-| C-T03–C-T06 | **NOT RUN**. Theo dõi tài nguyên, fail-closed toàn lifecycle và parity app/worker ngoài phạm vi lượt triển khai này. |
+| C-T03 | **PASS** offline. Tám ca threshold token/cost đúng biên hoặc vượt ở phase/campaign. Hai child đồng thời về ngược thứ tự. Usage/bill trùng giữ nguyên tổng. Đối soát bill thay estimate, kể cả khi tổng giảm dưới ngưỡng sau stop. Ollama loopback giữ 0 phí API và dừng khi có bill dương. |
+| C-T04 | **PASS** offline. Usage thiếu, sai kiểu, âm và vượt miền số; hủy/timeout trước và sau khi có usage; thiếu rate card, sai account/route hoặc thiếu phí. Dữ liệu muộn bổ sung snapshot, gate vẫn đóng. |
+| C-T05 | **PASS** offline. Tổng tích lũy qua phase, route/model mismatch, counter lệch, trace lỗi và kill/restart. Worker mới vẫn đóng và controller từ chối cấp lại cùng campaign ID. Audit giữ kết quả đã hoàn tất. |
+| C-T06 · Harness và manifest | **PASS** offline. E3/E4 trên cặp ID đã khóa có overlap 0/dương tương ứng, đỉnh 1/2. Guard chặn tại đủ 55 s. Bản manifest xác minh 15 ID Sol theo thứ tự gốc, 120 ID Product, C12 12+3 và mặc định WORKFLOW. |
+| C-T06 · Java Comparative / Phase 2 | **PASS**, lần lượt 41/41 và 31/31, 0 FAIL/0 SKIP. Comparative gồm 18 oracle/mutation checks. Phase 2 gồm sáu điểm biên 55/60 s, timeout fallback và native rescue. |
+| Chuỗi app/worker → campaign proxy → upstream | **NOT RUN**. Java dùng loopback fixture của W11; proxy dùng caller fixture. C6 toàn tuyến **NOT VERIFIED**, kể cả việc áp guard với WORKFLOW/SINGLE_AGENT/MULTI_AGENT cùng route thực. |
 | T06/T07 live | **NOT RUN**. 0 dispatch live. Matched **DEFERRED**, Gate D **NOT VERIFIED**. |
 
-Lệnh chạy từ root trên Node `22.22.2` và Docker Engine `29.9.2` (Linux containers). Suite Node báo 21 PASS, 0 FAIL, 0 SKIP, gồm test cha và subtest. Probe Docker đối soát ID/counter và xác minh cách ly ở lượt riêng.
+Lệnh chạy từ root trên Node `22.22.2` và Docker Engine `29.9.2` (Linux containers). Suite Node mới báo 57 PASS, 0 FAIL, 0 SKIP, gồm test cha và subtest. Probe Docker dùng guard có monitoring. Hai lệnh Java dùng provider fixture, MySQL bind loopback và Gradle offline.
 
 ```powershell
-node --test scripts/w11-campaign/guard.test.cjs
+$env:W11_CAMPAIGN_EVIDENCE = (New-Item -ItemType Directory .tmp/evidence/w11/l02-c-resources-verified).FullName
+node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs
 $img = docker image inspect --format '{{.Id}}' node:22.22.2-alpine
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/isolation.ps1 -Image $img
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run l02-c6-comparative -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13571 -Suite Comparative
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run l02-c6-phase2 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13572 -Suite Phase2
 ```
 
-Image ID đã chạy là `sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f`. Lần thử gọi `pwsh` chưa vào probe vì máy chỉ có Windows PowerShell. Lượt chạy chính thức dùng `powershell.exe`. [Số request hai hop và hash raw](evidence.md#amendment-w11-l02-c)
+Image ID đã chạy là `sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f`. [Số request hai hop và hash raw](evidence.md#amendment-w11-l02-c) · [Runtime manifest khóa offline](l02-c/runtime-manifest.json)
 
 ## Phase 5.3.1 · T00 offline preflight
 

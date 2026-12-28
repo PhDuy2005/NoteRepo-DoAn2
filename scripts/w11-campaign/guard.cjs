@@ -3,6 +3,7 @@
 const http = require('node:http');
 const { isIPv4 } = require('node:net');
 const { randomUUID } = require('node:crypto');
+const { ResourceMonitor, LIMITS } = require('./resources.cjs');
 
 const PATH = '/v1/chat/completions';
 const STRATEGY_CAPS = Object.freeze({ E0: 0, E1: 4, E2: 12, E3: 20, E4: 20 });
@@ -29,11 +30,22 @@ class CampaignGuard {
   #campaignCount = 0;
   #seen = new Set();
   #stopped = null;
+  #stopSnapshot = null;
+  #resources;
+  #audit;
+  #clock;
+  #readCampaignCount;
 
-  constructor({ campaign, cap, model, phases, attempts }) {
+  constructor({ campaign, cap, model, phases, attempts, resources, dispatchOnly = false },
+    { audit = () => {}, clock = Date.now, readCampaignCount = count => count } = {}) {
     if (typeof campaign !== 'string' || !IDENTIFIER.test(campaign) || typeof model !== 'string' || !model) {
       throw new TypeError('Invalid campaign identity or model');
     }
+    if (!resources && !dispatchOnly) throw new TypeError('Missing monitored resource limits');
+    this.#resources = resources && new ResourceMonitor(resources, phases);
+    this.#audit = audit;
+    this.#clock = clock;
+    this.#readCampaignCount = readCampaignCount;
     this.#manifest = Object.freeze({ campaign, cap: capped(cap, CAMPAIGN_CAP), model });
     this.#phases = new Map(phases.map(({ id, cap: phaseCap }, index) => {
       if (!PHASE_CAPS.has(id)) throw new TypeError('Unknown campaign phase');
@@ -44,7 +56,7 @@ class CampaignGuard {
         || !Object.hasOwn(STRATEGY_CAPS, strategy) || !Number.isSafeInteger(deadline)) {
         throw new TypeError('Invalid attempt binding');
       }
-      return [id, { phase, cap: capped(attemptCap, STRATEGY_CAPS[strategy]), deadline, count: 0 }];
+      return [id, { phase, cap: capped(attemptCap, STRATEGY_CAPS[strategy]), deadline, count: 0, outcome: null }];
     }));
     if (this.#phases.size === 0 || this.#phases.size !== phases.length
       || this.#attempts.size !== attempts.length) throw new TypeError('Invalid campaign manifest');
@@ -54,14 +66,56 @@ class CampaignGuard {
     if (this.#stopped || this.#phases.get(id)?.index !== this.#phase + 1) {
       throw new Error('Campaign phase is unavailable');
     }
+    const blocked = this.#resources?.open(id);
+    if (blocked) {
+      this.stop(blocked);
+      throw new Error(blocked);
+    }
+    this.#record('phase', { phase: id });
     this.#phase += 1;
   }
 
   stop(reason) {
-    this.#stopped ??= reason;
+    if (this.#stopped) return;
+    this.#stopped = reason;
+    this.#stopSnapshot = {
+      at: this.#clock(), reason, dispatches: this.#campaignCount, resources: this.#resources?.snapshot(),
+    };
+    try {
+      this.#audit({ event: 'stop', ...this.#stopSnapshot });
+    } catch {
+      // A failed audit sink cannot reopen the gate.
+    }
   }
 
-  admit({ campaign, phase, attempt, id, model }, cancelled, send) {
+  #record(event, fields) {
+    try {
+      this.#audit({ event, at: this.#clock(), ...fields });
+    } catch (error) {
+      this.stop('TRACE_FAILURE');
+      throw error;
+    }
+  }
+
+  #checkCounters() {
+    const sum = rows => [...rows.values()].reduce((total, row) => {
+      if (!Number.isSafeInteger(row.count) || row.count < 0 || row.count > row.cap) {
+        throw new Error('Invalid dispatch counter');
+      }
+      return total + row.count;
+    }, 0);
+    try {
+      const count = this.#readCampaignCount(this.#campaignCount);
+      if (count !== this.#seen.size || count !== sum(this.#phases) || count !== sum(this.#attempts)) {
+        throw new Error('Inconsistent dispatch counters');
+      }
+    } catch (error) {
+      this.stop('COUNTER_FAILURE');
+      throw error;
+    }
+  }
+
+  admit({ campaign, phase, attempt, id, model, upstream }, cancelled, send) {
     // Node's event loop serializes this block, including the one-shot handoff.
     // No await or previously granted request can intervene between debit and send.
     if (cancelled()) return 'CANCELLED';
@@ -74,21 +128,67 @@ class CampaignGuard {
     const binding = this.#attempts.get(attempt);
     const stage = this.#phases.get(phase);
     if (!binding || binding.phase !== phase || stage.index !== this.#phase) return 'ATTEMPT_NOT_OPEN';
-    if (model !== this.#manifest.model) {
+    const route = this.#resources?.route(phase);
+    if (route && (upstream.host !== route.host || upstream.port !== route.port)) {
+      this.stop('ROUTE_MISMATCH');
+      return 'ROUTE_MISMATCH';
+    }
+    if (model !== (route?.model ?? this.#manifest.model)) {
       this.stop('MODEL_MISMATCH');
       return 'MODEL_MISMATCH';
     }
-    if (Date.now() >= binding.deadline) return 'DEADLINE';
+    if (this.#clock() >= binding.deadline) return 'DEADLINE';
+    this.#checkCounters();
     if (this.#campaignCount >= this.#manifest.cap) return 'CAMPAIGN_CAP';
     if (stage.count >= stage.cap) return 'PHASE_CAP';
     if (binding.count >= binding.cap) return 'ATTEMPT_CAP';
 
+    this.#record('admission', { id, attempt, phase, nextCount: this.#campaignCount + 1 });
     this.#seen.add(id);
     this.#campaignCount += 1;
     stage.count += 1;
     binding.count += 1;
+    this.#resources?.dispatched(id, phase);
     send(binding.deadline);
     return null;
+  }
+
+  observe(id, payload) {
+    if (!this.#resources) return;
+    const reason = this.#resources.complete(id, payload);
+    if (reason) this.stop(reason);
+    this.#record('completion', { id, reason, usage: this.#resources.usage(id) });
+  }
+
+  bill(id, account, picoUsd) {
+    if (!this.#resources) throw new Error('Resource monitoring is unavailable');
+    try {
+      const reason = this.#resources.bill(id, account, picoUsd);
+      if (reason) this.stop(reason);
+      this.#record('billing', { id, reason, picoUsd });
+    } catch (error) {
+      this.stop('BILLING_FAILURE');
+      throw error;
+    }
+  }
+
+  recordOutcome(attempt, outcome) {
+    const binding = this.#attempts.get(attempt);
+    if (!binding || binding.outcome !== null || typeof outcome !== 'string' || !outcome) {
+      throw new Error('Invalid attempt outcome');
+    }
+    binding.outcome = outcome;
+    this.#record('outcome', { attempt, outcome });
+  }
+
+  resourceReport() {
+    if (!this.#resources) throw new Error('Resource monitoring is unavailable');
+    return {
+      stop: this.#stopSnapshot && structuredClone(this.#stopSnapshot),
+      current: this.#resources.snapshot(),
+      outcomes: Object.fromEntries([...this.#attempts].map(([id, row]) =>
+        [id, row.outcome ?? (row.count > 0 ? 'OUTCOME UNKNOWN' : 'NOT RUN')])),
+    };
   }
 
   snapshot() {
@@ -148,7 +248,8 @@ function reject(response, status, reason) {
   reply(response, status, Buffer.from(JSON.stringify({ reason })));
 }
 
-function createCampaignProxy(guard, upstreamPort, { beforeAdmission = async () => {} } = {}) {
+function createCampaignProxy(guard, upstreamPort, { beforeAdmission = async () => {},
+  afterObservation = async () => {} } = {}) {
   const upstream = { host: '127.0.0.1', port: capped(upstreamPort, 65535) };
   if (upstream.port === 0) throw new RangeError('Invalid upstream port');
   return http.createServer({ headersTimeout: 5000, requestTimeout: 5000 }, async (request, response) => {
@@ -171,20 +272,30 @@ function createCampaignProxy(guard, upstreamPort, { beforeAdmission = async () =
     try {
       await beforeAdmission(controller.signal);
       let result;
-      const denial = guard.admit({ campaign, phase, attempt, id, model },
+      const denial = guard.admit({ campaign, phase, attempt, id, model, upstream },
         () => response.destroyed || request.socket.destroyed || controller.signal.aborted,
         deadline => {
           result = oneShot(upstream, { 'x-dispatch-id': id }, body,
             Math.max(1, deadline - Date.now()), controller.signal);
         });
       if (denial) return reject(response, 409, denial);
-      try {
-        const upstreamResponse = await result;
-        // Relay the status/body only. Do not relay Location, Retry-After or auth challenges.
-        reply(response, upstreamResponse.status, upstreamResponse.body);
-      } catch {
-        reject(response, 502, 'UPSTREAM_FAILURE');
+      const upstreamResponse = await result.catch(() => null);
+      let payload;
+      if (upstreamResponse) {
+        try {
+          payload = JSON.parse(upstreamResponse.body);
+        } catch {
+          // The monitor records unknown usage for a non-JSON completion.
+        }
       }
+      guard.observe(id, payload);
+      if (!upstreamResponse) {
+        reject(response, 502, 'UPSTREAM_FAILURE');
+        return;
+      }
+      await afterObservation(controller.signal);
+      // Relay the status/body only. Do not relay Location, Retry-After or auth challenges.
+      reply(response, upstreamResponse.status, upstreamResponse.body);
     } catch {
       guard.stop('GUARD_FAILURE');
       reject(response, 500, 'GUARD_FAILURE');
@@ -212,4 +323,4 @@ function createCaller({ host, port, campaign, phase, attempt, deadline }) {
   };
 }
 
-module.exports = { CampaignGuard, createCampaignProxy, createCaller, PATH };
+module.exports = { CampaignGuard, createCampaignProxy, createCaller, PATH, STRATEGY_CAPS, PHASE_CAPS, CAMPAIGN_CAP, LIMITS };

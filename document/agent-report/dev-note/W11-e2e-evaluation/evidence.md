@@ -2,6 +2,24 @@
 
 ## Amendment W11-L02 C
 
+### C-T03–C-T06
+
+- Ca hai child về ngược thứ tự dừng ở phase token 5 khi đã debit 2 dispatch. Tại stop có 1 dispatch in-flight và cost quan sát 7 pico-USD. Sau drain có 9 token, vượt phase 4 token. Billing tới muộn thay estimate của cùng ID, tổng 8 pico-USD gồm 2 billed và 6 estimated, còn 1 ID chưa đối soát. Mọi giá trị USD trong ca đều là fixture tổng hợp.
+- Ca ngưỡng cost dừng tại 4 pico-USD. Bill tới muộn hạ tổng quan sát còn 1 pico-USD và lượt mới vẫn bị chặn. Ca local Ollama giữ 0 phí API khi đã xác minh loopback, rồi khóa khi nhận bill tổng hợp dương.
+- Ca kill ghi được một admission, một completion và outcome `SUCCESS`. Attempt còn lại `NOT RUN`. Controller từ chối cấp lại campaign, worker mới báo `CLOSED` và gọi tiếp cổng cũ trả `ECONNREFUSED`. Số upstream giữ 1.
+- Comparative C01 chạy E3/E4 với snapshot và normalized policy cùng hash, cùng fixture/model và giao thức loopback. Hai run thành công, mỗi run 6 HTTP, oracle `broken=[]`, vector `[60]`. E3 overlap 0 ns, đỉnh 1. E4 overlap 2.730.800 ns, đỉnh 2. Phase 2 kiểm thực thi tại 54.999/55.000/55.001 và 59.999/60.000/60.001 ms, gồm veto candidate lúc đủ 55 s, veto publish lúc đủ 60 s, timeout fallback và native rescue.
+- Manifest giữ nguyên 15 ID và thứ tự Sol, tổng cap 252. Product giữ seed 19377 và 120 ID theo ledger, tổng cap 1.344, gồm C12 12 NFR + 3 experimental. Route/account và rate card thực chưa xác minh.
+
+| Artifact | SHA-256 hoặc dữ liệu đối chiếu |
+|---|---|
+| `.tmp/evidence/w11/l02-c-resources-verified/tests.tap` | `e543e917426ce9eaf92f964dd045f378577d1d3cfebba03be909a4c03c09d496` |
+| `.tmp/evidence/w11/l02-c-resources-verified/restart-audit.jsonl` | `3f11a747ce78b1d29b1d1cb849057483ceaeb07eece1f664d7c44c2ebb9d08b6` |
+| `.tmp/evidence/w11/l02-c-isolation-final/isolation.log` | `22494815ecf11af65e6790e1bba3bc431527ff09d2845985423662bbf1223b95`, 1 ingress / 1 upstream, 2 bypass TCP bị từ chối. |
+| `.tmp/evidence/w11/l02-c6-comparative/app_test/` | `xml/`, `comparative-parity.json`, `C01-E3/E4-{snapshot,policy,overlap,oracle}.json` theo từng cấu hình. |
+| `.tmp/evidence/w11/l02-c6-phase2/app_test/` | `xml/`, fixture `E13-timeout/` và `E29-native/`. |
+
+### Baseline C-T01/C-T02
+
 Hai bộ quan sát HTTP đếm request tại ingress và upstream loopback độc lập với counter của guard.
 
 | Probe | Ingress | Upstream | Kết quả |

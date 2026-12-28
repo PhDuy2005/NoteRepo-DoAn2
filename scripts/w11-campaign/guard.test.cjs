@@ -28,7 +28,8 @@ async function fixture(t, {
   const upstream = [];
   const deadline = Date.now() + 10_000;
   const guard = new CampaignGuard({
-    campaign: CAMPAIGN, cap, model: MODEL, phases, attempts: attempts.map(row => ({ ...row, deadline })),
+    campaign: CAMPAIGN, cap, model: MODEL, phases, dispatchOnly: true,
+    attempts: attempts.map(row => ({ ...row, deadline })),
   });
   const observed = http.createServer((request, response) => {
     upstream.push({ id: request.headers['x-dispatch-id'], route: request.url });
@@ -200,7 +201,7 @@ test('C-T01: approved cap ceilings reject out-of-range manifests', () => {
   const attempts = [0, 4, 12, 20, 20].map((cap, index) => ({
     ...attempt('sample-' + index, cap, 'E' + index), deadline,
   }));
-  const manifest = { campaign: CAMPAIGN, cap: 1944, model: MODEL, phases, attempts };
+  const manifest = { campaign: CAMPAIGN, cap: 1944, model: MODEL, phases, attempts, dispatchOnly: true };
   assert.doesNotThrow(() => new CampaignGuard(manifest));
   assert.throws(() => new CampaignGuard({ ...manifest, cap: 1945 }), RangeError);
   for (const [index, phase] of phases.entries()) {

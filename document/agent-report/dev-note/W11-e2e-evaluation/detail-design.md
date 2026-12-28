@@ -8,6 +8,10 @@ Caller cấp UUID khi tạo lượt model. Proxy ghi nhớ ID đã debit và kh�
 
 Trong [probe Docker](../../../../scripts/w11-campaign/isolation.ps1), caller và proxy dùng bridge nội bộ cô lập. Upstream chỉ bind loopback trong namespace của proxy. Caller kết nối được tới cổng proxy trên bridge. Harness chỉ hỗ trợ route loopback offline. Việc nối app/worker, xác minh route/account của provider và thực thi T06/T07 cần được kiểm chứng riêng. [Kết quả](test-plan-report.md#amendment-w11-l02-c)
 
+[Resource monitor](../../../../scripts/w11-campaign/resources.cjs) đọc usage gốc trước khi trả response hoặc stall caller. Nó ghép usage và billing theo dispatch ID, giữ input/output và các tổng USD theo phase/campaign bằng số nguyên. Billed thay estimate của cùng ID. Snapshot tại stop giữ bộ đếm và danh sách các ID đang xử lý, thiếu usage hoặc chưa đối soát. Snapshot sau drain phản ánh số liệu bổ sung và phần vượt ngưỡng. Rate card ràng theo route/account/model, có khai báo phí bắt buộc. Ollama áp 0 USD cho binding còn hiệu lực tới upstream loopback đã xác minh.
+
+[Controller](../../../../scripts/w11-campaign/campaign-process.cjs) cấp quyền offline một lần qua IPC. Khi worker mất, audit JSONL giữ dữ liệu đã ghi và worker khởi động mới ở trạng thái đóng. Controller từ chối cấp lại cùng campaign ID trong cùng tiến trình. [Runtime manifest](l02-c/runtime-manifest.json) khóa ID/thứ tự, cap, ngưỡng, deadline, options và fingerprint nguồn. Binding offline dùng `acceptedAt` từng attempt và route loopback đã khai báo. Template hiện có `executionReady: false` và `liveAuthorized: false`.
+
 ## Phase 5.3.1 · T00 offline preflight
 
 Phần durable ledger/reservation bên dưới ghi phương án A đề xuất tại T00. Owner đã chọn C. [Thiết kế áp dụng theo amendment](../../dev-plan/W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c)

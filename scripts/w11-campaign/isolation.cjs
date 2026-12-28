@@ -19,8 +19,15 @@ function observation(event, fields) {
 }
 
 async function serve() {
+  const resources = { tokenLimit: 100, costLimitPicoUsd: '1000' };
+  const route = {
+    id: 'isolation-fixture', host: '127.0.0.1', port: UPSTREAM, account: 'fixture', model: MODEL,
+    family: 'openai-compatible',
+    rateCard: { route: 'isolation-fixture', account: 'fixture', model: MODEL, allFeesIncluded: true,
+      inputMicroUsdPerMillion: 1, outputMicroUsdPerMillion: 1, fixedFeePicoUsd: '0' },
+  };
   const guard = new CampaignGuard({
-    campaign: CAMPAIGN, cap: 1, model: MODEL, phases: [{ id: PHASE, cap: 1 }],
+    campaign: CAMPAIGN, cap: 1, model: MODEL, resources, phases: [{ id: PHASE, cap: 1, resources, route }],
     attempts: [{ id: ATTEMPT, phase: PHASE, strategy: 'E1', cap: 1, deadline: Date.now() + 60_000 }],
   });
   const upstream = http.createServer((request, response) => {

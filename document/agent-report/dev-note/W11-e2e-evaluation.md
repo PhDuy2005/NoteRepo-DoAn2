@@ -2,7 +2,7 @@
 
 ## Amendment W11-L02 C
 
-Owner duyệt triển khai **L02-C1/C2** theo Amendment C tại `440a9bb`. Guard và proxy đã chạy trong harness độc lập. C-T01/C-T02 **PASS** trong phạm vi loopback của harness. App/worker và T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
+Owner duyệt triển khai theo Amendment C tại `440a9bb`. C-T01–C-T05 **PASS** trong harness loopback, gồm probe Docker cô lập và kill/restart. C-T06 **PASS** cho các phép đối chiếu offline ở harness và các suite Java Comparative/Phase 2. C6 toàn tuyến qua cùng campaign proxy **NOT VERIFIED**. [Runtime manifest offline](W11-e2e-evaluation/l02-c/runtime-manifest.json) giữ nguyên 15 canary Sol và 120 ô Product. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
 
 [Root Requirements](../dev-plan/W11-e2e-evaluation/requirements.md#amendment-w11-l02-c) · [Detail Design](W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c) · [Evidence](W11-e2e-evaluation/evidence.md#amendment-w11-l02-c) · [AC](W11-e2e-evaluation/acceptance-criteria.md#amendment-w11-l02-c) · [Test Plan/Report](W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c) · [Minor ADR](../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c)
 
