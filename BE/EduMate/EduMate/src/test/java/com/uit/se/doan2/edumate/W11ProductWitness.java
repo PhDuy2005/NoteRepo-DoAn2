@@ -19,8 +19,11 @@ import com.uit.se.doan2.edumate.W11Oracle.Input;
 import com.uit.se.doan2.edumate.W11Oracle.Row;
 import com.uit.se.doan2.edumate.W11Oracle.Verdict;
 import com.uit.se.doan2.edumate.planning.domain.PlanningRunTerminal;
+import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 
 final class W11ProductWitness {
+    private static final String EVENT_TYPE = "type";
+
     record Run(long id, long draft, int calls, PlanningRunTerminal terminal, Path traceDirectory,
             Instant workerReturnedAt) {}
 
@@ -93,10 +96,10 @@ final class W11ProductWitness {
         assertThat(files).hasSize(1);
         var events = Files.readAllLines(files.getFirst()).stream().map(W11Harness.JSON::readTree).toList();
         assertThat(events).allMatch(event -> correlation.equals(event.path("correlation_id").asString()));
-        var models = events.stream().filter(event -> event.path("type").asString().equals("model_call")).toList();
+        var models = events.stream().filter(event -> event.path(EVENT_TYPE).asString().equals("model_call")).toList();
         assertThat(models).hasSize(calls)
                 .allMatch(model -> model.path("input").isNull() && model.path("output").isNull());
-        var completed = events.stream().filter(event -> event.path("type").asString().equals("lifecycle")
+        var completed = events.stream().filter(event -> event.path(EVENT_TYPE).asString().equals("lifecycle")
                 && event.path("status").asString().equals("completed")).toList();
         assertThat(completed).hasSize(1);
         var end = completed.getFirst();
@@ -114,26 +117,40 @@ final class W11ProductWitness {
         assertThat(output).isEqualTo(calls * 3);
         assertThat(end.path("tokens_in").asInt(0)).isEqualTo(input);
         assertThat(end.path("tokens_out").asInt(0)).isEqualTo(output);
-        long invalidArgs = events.stream().filter(event -> event.path("type").asString().equals("tool_call")
+        long invalidArgs = events.stream().filter(event -> event.path(EVENT_TYPE).asString().equals("tool_call")
                 && event.path("error").asString().equals("INVALID_ARGUMENTS")).count();
         return Map.of("verdict", "PASS", "completed", end, "httpCalls", calls, "usageResponses", models.size(),
                 "inputTokens", input, "outputTokens", output, "invalidToolArguments", invalidArgs,
-                "firstCandidate", firstCandidate(events, receipt));
+                "firstCandidateFromTrace", firstCandidate(events, receipt.actualStrategy()));
     }
 
-    private static String firstCandidate(List<JsonNode> events, PlanningRunTerminal receipt) {
-        return switch (receipt.actualStrategy()) {
+    static String firstCandidate(List<JsonNode> events, PlanningStrategyType strategy) {
+        return switch (strategy) {
             case DETERMINISTIC -> "N/A";
-            case WORKFLOW -> events.stream().filter(event -> event.path("type").asString().equals("verifier"))
+            case WORKFLOW -> events.stream().filter(event -> event.path(EVENT_TYPE).asString().equals("verifier"))
                     .findFirst().map(event -> event.path("status").asString().equals("success") ? "VALID" : "INVALID")
                     .orElse("UNAVAILABLE");
-            case SINGLE_AGENT -> events.stream().filter(event -> event.path("tool").asString().equals("validate_plan")
-                            && !event.path("error").asString().equals("INVALID_ARGUMENTS"))
-                    .findFirst().map(event -> event.path("status").asString().equals("success") ? "VALID" : "INVALID")
+            case SINGLE_AGENT, MULTI_AGENT -> events.stream()
+                    .filter(event -> event.path(EVENT_TYPE).asString().equals("tool_call")
+                            && event.path("tool").asString().equals("validate_plan")
+                            && !event.path("error").asString().equals("INVALID_ARGUMENTS")
+                            && (strategy == PlanningStrategyType.SINGLE_AGENT
+                                || event.path("role").asString().equals("planner")))
+                    .findFirst().map(W11ProductWitness::validationVerdict)
                     .orElse("UNAVAILABLE");
-            // The second Supervisor response binds its batch to the verified ref returned by the first Planner.
-            case MULTI_AGENT -> "VALID";
         };
+    }
+
+    private static String validationVerdict(JsonNode event) {
+        String status = event.path("status").asString();
+        if (status.equals("success")) {
+            return "VALID";
+        }
+        if (status.equals("failed") && event.path("error").asString().equals("VALIDATION_FAILED")) {
+            return "INVALID";
+        }
+        // An admitted call, operational failure, or later verified candidate cannot establish first-pass validity.
+        return "UNAVAILABLE";
     }
 
     private static int zero(Integer count) {

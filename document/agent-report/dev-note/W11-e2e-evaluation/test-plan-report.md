@@ -48,6 +48,40 @@ Pop-Location
 - **M4/M6.** 120/120 receipt/trace khớp và 120/120 run có bằng chứng deadline trong harness. Không thấy duplicate Active, stale publication hoặc vi phạm các cap đếm product đã đối chiếu. Có 240 lượt GET trái owner bị từ chối về run/revision trong MockMvc. Timeout recovery, kiểm write trái owner và kiểm leak marker đầy đủ chưa chạy trong ma trận product. C12 đi qua Chromium và HTTP thật trên loopback. Harness gọi worker sau admission, nên queue latency thuộc phương pháp điều phối của lần chạy. Điểm đồng bộ trong script thêm thời gian chờ cho E3. Giữ nguyên cả các mẫu lạnh theo thứ tự manifest. Số đo chỉ mô tả các mẫu này. Cột `postComputeMs` là elapsed trừ queue và compute, gồm cả phần chuẩn bị ngoài compute. Finalization thuần chưa có timestamp tách riêng.
 - Chẩn đoán trước lượt cuối giữ tại `.tmp/evidence/w11/`. `p43-product-a` dừng sau lỗi đăng nhập trước click C12, `p43-product-b` lỗi compile, `p43-diagnostic-c12` gặp lỗi JVM, `p43-diagnostic-c12b` đo được click và draft nhưng lỗi thiết lập owner đối chứng. Các lượt này nằm ngoài 120 ô của lần chạy cuối.
 
+### Test Report F01
+
+Đối soát lại [M1 v1](../../dev-plan/W6.5-initial-evaluation/metrics-specification.md#m1--correctness) từ lần đo Product gốc. Mẫu số chỉ gồm verdict `VALID` và `INVALID` của candidate đầu. Lượt `UNAVAILABLE` được đếm ở `missingFirstCandidate` trên số lượt AI đã hoàn tất.
+
+| Cấu hình | First-pass hợp lệ / có verdict | Thiếu verdict / số lượt AI |
+|---|---:|---:|
+| E0 | N/A | N/A |
+| E1 | 24/24 | 0/24 |
+| E2 | 24/24 | 0/24 |
+| E3 | 0/0 · **NOT VERIFIED** | 24/24 |
+| E4 | 0/0 · **NOT VERIFIED** | 24/24 |
+
+```powershell
+$run = (Resolve-Path .tmp/evidence/w11/p43-f01-final).Path
+$env:GRADLE_USER_HOME = (Resolve-Path .tmp/p42-gradle).Path
+$env:W11_DIR = $run
+$env:W11_ROOT = $run
+$env:JAVA_TOOL_OPTIONS = '-Xshare:off'
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --max-workers=2 --console=plain --init-script "$run/w11.gradle" test --tests "*W11ProductWitnessTest" checkstyleTest pmdTest
+Pop-Location
+$replay = '.tmp/evidence/w11/p43-f01-replay-final'
+node --check FE/scripts/w11-product-report.cjs
+node FE/scripts/w11-product-report.cjs .tmp/evidence/w11/p43-product-final/app_test "$replay/report"
+python "$replay/verify_replay.py"
+```
+
+| Kiểm tra | Trạng thái | Bằng chứng |
+|---|---|---|
+| `W11ProductWitnessTest` | **PASS** | 6/6, 0 skip. XML và `gradle.log` tại `.tmp/evidence/w11/p43-f01-final/`. |
+| `checkstyleTest`, `pmdTest` | **PASS** | Cùng log Gradle. Lượt `.tmp/evidence/w11/p43-f01-offline/` **FAIL** do khoảng trắng nhóm import và literal lặp, đã sửa trước lượt cuối. |
+| Syntax, tái tổng hợp, đối soát raw và SHA-256 | **PASS** | 120 trace, 5 checksum theo LF. `paired-deltas.jsonl` và các trường số liệu ngoài F01 khớp lần đo gốc. Log tại `.tmp/evidence/w11/p43-f01-replay-final/replay-verification.log`. [Artifact Product](p43-product/SHA256SUMS) |
+| Chạy lại Product benchmark, matched, live và canary | **NOT RUN** | Ma trận Product dùng raw bundle gốc. 120 ô matched giữ **NOT RUN** theo manifest. |
+
 ## Phase 4.2 · Matched budget audit và C12
 
 ### Test Plan

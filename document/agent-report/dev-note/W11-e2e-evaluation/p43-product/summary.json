@@ -460,10 +460,10 @@
           "denominator": 9
         },
         "firstCandidate": {
-          "numerator": 24,
-          "denominator": 24
+          "numerator": 0,
+          "denominator": 0
         },
-        "missingFirstCandidate": 0,
+        "missingFirstCandidate": 24,
         "repairSuccess": {
           "numerator": 0,
           "denominator": 0
@@ -614,10 +614,10 @@
           "denominator": 9
         },
         "firstCandidate": {
-          "numerator": 24,
-          "denominator": 24
+          "numerator": 0,
+          "denominator": 0
         },
-        "missingFirstCandidate": 0,
+        "missingFirstCandidate": 24,
         "repairSuccess": {
           "numerator": 0,
           "denominator": 0

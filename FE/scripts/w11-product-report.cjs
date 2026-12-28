@@ -20,6 +20,7 @@ function ledgerRow(cell) {
   const { id } = cell;
   const metrics = optional(id + '-metrics.json');
   const result = optional(id + '-result.json');
+  const trace = metrics?.trace;
   const capture = optional(id + '-captured.json');
   const browser = optional(id + '-browser.json');
   const overlap = optional(id + '-overlap.json');
@@ -42,7 +43,9 @@ function ledgerRow(cell) {
       outputTokens: metrics.trace.outputTokens, responsesWithUsage: metrics.trace.usageResponses },
     policy,
     reliability: metrics?.reliability && { ...metrics.reliability, budgetViolation: budgetViolation(policy, terminal) },
-    firstCandidate: metrics?.trace?.firstCandidate,
+    // Legacy Multi-Agent metrics contained a scripted verdict without a recorded validation result.
+    firstCandidate: trace && (trace.firstCandidateFromTrace
+      ?? (cell.requestedStrategy === 'MULTI_AGENT' ? 'UNAVAILABLE' : trace.firstCandidate ?? 'UNAVAILABLE')),
     invalidToolArguments: metrics?.trace?.invalidToolArguments,
     deadline,
     acceptedToWorkerReturnMs: persisted?.acceptedToWorkerReturnMs,

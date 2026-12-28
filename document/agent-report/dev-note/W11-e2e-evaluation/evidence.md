@@ -6,6 +6,7 @@
 - [Manifest gốc](t06-t07/comparative-manifest.json) có SHA-256 `a4b03d5ddbfac40b3dd76d58923df30a5b16d100e145c00a63a92bfcf15fae81`, khớp byte với manifest runner tạo trước benchmark. Manifest ghi nhận 240 ô kế hoạch, gồm 120 matched giữ **NOT RUN**. Kết quả product nằm trong ledger của lần chạy Phase 4.3.
 - Cặp so sánh gồm 96 cặp E1–E4 với E0 và 24 cặp E4 với E3. Snapshot khóa theo deadline/importance/thứ tự task, phút cutoff, cap, busy và protected shape. Mỗi run kiểm logical ID protected thực trước khi chuẩn hóa ID giữa owner trong phép ghép cặp.
 - Raw MySQL/API/oracle/trace, SHA từng snapshot, log Gradle và JUnit XML nằm tại `.tmp/evidence/w11/p43-product-final/`. Ledger chỉ lưu dữ liệu fixture đã lọc. SHA của hồ sơ commit tính trên LF. Mốc server persisted đo từ MySQL. Thời gian worker trả về cho cận trên commit trong harness. C12 dùng timestamp riêng từ Chromium.
+- **F01.** Đối soát `correlation_id` giữa trace của cả 120 lượt và metadata đã lưu. 48 trace E3/E4 ghi Planner gọi `validate_plan` với trạng thái `started`. Verifier ở cuối trace kiểm draft, và raw bundle thiếu kết quả validation gắn với candidate đầu. Witness ghi `firstCandidateFromTrace` cho lượt mới. Reporter đánh dấu `UNAVAILABLE` cho giá trị Multi-Agent legacy thiếu trường này. Ledger và summary được tạo lại từ raw bundle gốc. `SHA256SUMS` dùng LF cho cả năm artifact, sửa cả hash của `environment.json` vốn được tính trên CRLF. Nội dung `environment.json` giữ provenance lần đo gốc. [Kết quả kiểm chứng F01](test-plan-report.md#test-report-f01)
 
 ## Phase 4.2 · Audit matched budget
 

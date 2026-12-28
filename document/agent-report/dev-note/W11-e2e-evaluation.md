@@ -4,6 +4,8 @@
 
 Owner duyệt phương án C trên base `3c83c59`. Product offline **PASS 120/120**. C12 ghi nhận 12/12 và 3/3 lượt hiển thị draft đúng hạn theo hai cohort R01. Oracle **PASS 120/120**. Matched **NOT VERIFIED**, 120 ô matched và live **NOT RUN**. Kết quả chất lượng chỉ mô tả fixture scripted.
 
+F01 của `06ac844` đã được sửa và tái tổng hợp từ raw trace. M1 v1 first-pass validity của E3 và E4 đều **NOT VERIFIED** (0/0, thiếu verdict đầu ở 24/24 lượt mỗi cấu hình). [Kết quả kiểm chứng F01](W11-e2e-evaluation/test-plan-report.md#test-report-f01)
+
 [Root Requirements](W11-e2e-evaluation/requirements.md#phase-43--product-budget-benchmark) · [Detail Design](W11-e2e-evaluation/detail-design.md#phase-43--product-budget-benchmark) · [Evidence](W11-e2e-evaluation/evidence.md#phase-43--product-budget-benchmark) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-43--product-budget-benchmark) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#phase-43--product-budget-benchmark) · [Plan](../dev-plan/W11-e2e-evaluation.md)
 
 ## Phase 4.2 · Matched budget audit và C12 · Chờ review
