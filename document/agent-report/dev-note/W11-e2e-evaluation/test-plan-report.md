@@ -2,6 +2,39 @@
 
 ## Amendment W11-L02 C
 
+### F04 · Kiểm tra thứ tự import và regression transport
+
+Ngày 28/12/2026, tái hiện trên `d90daf6`, rồi chuyển import `org.springframework.ai` lên trước `org.springframework.beans` trong `PlanningProvider.java`. Diff Java chỉ đổi thứ tự import. Regression dùng HTTP loopback và suite Campaign dùng MySQL fixture riêng.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `checkstyleMain` trên `d90daf6` | **FAIL**, đúng một lỗi `CustomImportOrder` tại `PlanningProvider.java:14`. |
+| `checkstyleMain` sau sửa | **PASS**, 0 vi phạm. |
+| `checkstyleTest` sau sửa | **FAIL**, hai lỗi `LineLength` đã có tại `d90daf6`. `W11CampaignIsolationProbe.java:36` dài 126 ký tự và `W11ComparativeTransport.java:72` dài 121 ký tự, giới hạn 120. |
+| `pmdMain` và `pmdTest` | **PASS** cả hai, 0 vi phạm. |
+| Regression transport | **PASS** 42 ca offline, 0 FAIL. Workflow, Single-Agent native và Multi-Agent native đi qua HTTP loopback. Ca opt-in `realProviderSpikeWhenConfigured` **NOT RUN**. |
+| Suite Campaign | **PASS** 41/41. C01 E0–E4 ghi 0/1/3/6/6 dispatch. Tập ID tại Java, proxy và upstream khớp ở từng ca. |
+| Provider live | **NOT RUN**. |
+
+Chạy baseline và regression từ `BE/EduMate/EduMate`. Init script chuyển build và báo cáo vào các thư mục riêng của từng lượt.
+
+```powershell
+$before = (Resolve-Path ../../../.tmp/evidence/w11/f04-d90daf6-before).Path
+.\gradlew.bat --offline --no-daemon --console=plain --init-script "$before/init.gradle" --project-cache-dir "$before/cache" checkstyleMain
+
+$scratch = (Resolve-Path ../../../.tmp/w11-f04-static-regression).Path
+$env:W6_SPIKE_URL = $null
+.\gradlew.bat --offline --no-daemon --max-workers=2 --console=plain --continue --init-script "$scratch/init.gradle" --project-cache-dir "$scratch/cache" checkstyleMain checkstyleTest pmdMain pmdTest test --tests '*PlanningProviderTest' --tests '*PlanningProviderTraceTest' --tests '*PlanningProviderTransportDeadlineTest' --tests '*SingleAgentNativeRoundTripTest' --tests '*SingleAgentLimitsTest' --tests '*MultiAgentPlanningStrategyTest' --tests '*MultiAgentTransportCancellationTest'
+```
+
+Chạy Campaign từ gốc checkout.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run f04-d90daf6-campaign -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13584 -Suite Campaign
+```
+
+Bằng chứng cục bộ dưới `.tmp/evidence/w11/` gồm `f04-d90daf6-before/gradle.log`, `f04-d90daf6-verified/{gradle.log,checkstyle*.xml,pmd*.xml,xml/}` và `f04-d90daf6-campaign/app_test/{gradle.log,results.csv,xml/,*-campaign.json}`.
+
 ### F01–F03 · Targeted integration
 
 Review `54d8b92` ghi **CONDITIONAL PASS**. Các phép kiểm dưới đây chạy offline với upstream loopback.
