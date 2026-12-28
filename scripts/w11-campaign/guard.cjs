@@ -51,12 +51,15 @@ class CampaignGuard {
       if (!PHASE_CAPS.has(id)) throw new TypeError('Unknown campaign phase');
       return [id, { index, cap: capped(phaseCap, PHASE_CAPS.get(id)), count: 0 }];
     }));
-    this.#attempts = new Map(attempts.map(({ id, phase, strategy, cap: attemptCap, deadline }) => {
+    this.#attempts = new Map(attempts.map(({ id, phase, strategy, cap: attemptCap, deadline, expectedProbeStatus }) => {
       if (typeof id !== 'string' || !IDENTIFIER.test(id) || !this.#phases.has(phase)
-        || !Object.hasOwn(STRATEGY_CAPS, strategy) || !Number.isSafeInteger(deadline)) {
+        || !Object.hasOwn(STRATEGY_CAPS, strategy) || !Number.isSafeInteger(deadline)
+        || (expectedProbeStatus !== undefined && (!Number.isInteger(expectedProbeStatus)
+          || expectedProbeStatus < 300 || expectedProbeStatus > 599))) {
         throw new TypeError('Invalid attempt binding');
       }
-      return [id, { phase, cap: capped(attemptCap, STRATEGY_CAPS[strategy]), deadline, count: 0, outcome: null }];
+      return [id, { phase, cap: capped(attemptCap, STRATEGY_CAPS[strategy]), deadline,
+        count: 0, outcome: null, expectedProbeStatus }];
     }));
     if (this.#phases.size === 0 || this.#phases.size !== phases.length
       || this.#attempts.size !== attempts.length) throw new TypeError('Invalid campaign manifest');
@@ -153,11 +156,17 @@ class CampaignGuard {
     return null;
   }
 
-  observe(id, payload) {
+  observe(id, payload, { attempt, status } = {}) {
     if (!this.#resources) return;
     const reason = this.#resources.complete(id, payload);
     if (reason) this.stop(reason);
-    this.#record('completion', { id, reason, usage: this.#resources.usage(id) });
+    const expectedStatus = this.#attempts.get(attempt)?.expectedProbeStatus;
+    const unexpected = (status !== undefined && (status < 200 || status >= 300) && status !== expectedStatus)
+      || (payload?.error != null && (status === undefined || status !== expectedStatus));
+    if (unexpected) this.stop('UNEXPECTED_PROVIDER_ERROR');
+    this.#record('completion', {
+      id, reason: unexpected ? 'UNEXPECTED_PROVIDER_ERROR' : reason, status, usage: this.#resources.usage(id),
+    });
   }
 
   bill(id, account, picoUsd) {
@@ -288,7 +297,7 @@ function createCampaignProxy(guard, upstreamPort, { beforeAdmission = async () =
           // The monitor records unknown usage for a non-JSON completion.
         }
       }
-      guard.observe(id, payload);
+      guard.observe(id, payload, { attempt, status: upstreamResponse?.status });
       if (!upstreamResponse) {
         reject(response, 502, 'UPSTREAM_FAILURE');
         return;

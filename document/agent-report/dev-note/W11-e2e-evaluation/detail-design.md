@@ -12,6 +12,10 @@ Trong [probe Docker](../../../../scripts/w11-campaign/isolation.ps1), caller và
 
 [Controller](../../../../scripts/w11-campaign/campaign-process.cjs) cấp quyền offline một lần qua IPC. Khi worker mất, audit JSONL giữ dữ liệu đã ghi và worker khởi động mới ở trạng thái đóng. Controller từ chối cấp lại cùng campaign ID trong cùng tiến trình. [Runtime manifest](l02-c/runtime-manifest.json) khóa ID/thứ tự, cap, ngưỡng, deadline, options và fingerprint nguồn. Binding offline dùng `acceptedAt` từng attempt và route loopback đã khai báo. Template hiện có `executionReady: false` và `liveAuthorized: false`.
 
+Suite `Campaign` cấp binding HTTP riêng cho từng lượt Java ở WORKFLOW và native transport. Binding kiểm method và URL proxy, cấp UUID mới ở mỗi lượt model, gắn UUID xuyên qua hai hop và dùng request body one-shot. Ba bộ quan sát đối chiếu độc lập ID Java, ingress và upstream. Call Java vẫn đăng ký với execution context để giữ cancellation hiện hành. Binding dùng trong suite offline và phép thử SDK trong Docker.
+
+Controller khởi động với session mới. Grant của controller cũ không khớp session và bị từ chối, kể cả sau khi mất bộ nhớ. Khi nhận lỗi ngoài probe, proxy ghi usage gốc trước khi khóa campaign. Ngoại lệ status fault phải được khai báo theo attempt trong manifest. Audit JSONL ghi bằng chứng và không tham gia cấp lại grant.
+
 ## Phase 5.3.1 · T00 offline preflight
 
 Phần durable ledger/reservation bên dưới ghi phương án A đề xuất tại T00. Owner đã chọn C. [Thiết kế áp dụng theo amendment](../../dev-plan/W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c)

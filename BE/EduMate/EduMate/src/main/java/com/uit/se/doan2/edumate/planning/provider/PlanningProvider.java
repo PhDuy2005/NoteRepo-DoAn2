@@ -8,8 +8,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -98,6 +100,7 @@ public class PlanningProvider {
     private final String routeIdentity;
     private final PlanningNativeTransport nativeTransport;
     private final boolean nativeConfigured;
+    private final Supplier<OpenAiHttpClientBuilderCustomizer> turnHttp;
     @Value("${edumate.planning.multi-agent.max-model-calls:20}")
     private int multiModelCalls = 20;
     @Value("${edumate.planning.multi-agent.max-tool-calls:20}")
@@ -134,6 +137,12 @@ public class PlanningProvider {
             @Value("${OLLAMA_BASE_URL:}") String ollamaEndpoint,
             @Value("${OLLAMA_MODEL:}") String ollamaModel,
             @Value("${edumate.planning.max-repairs:${PLANNING_MAX_REPAIRS:3}}") int maxRepairs) {
+        this(provider, endpoint, model, key, ollamaEndpoint, ollamaModel, maxRepairs, () -> builder -> { });
+    }
+
+    PlanningProvider(String provider, String endpoint, String model, String key,
+            String ollamaEndpoint, String ollamaModel, int maxRepairs,
+            Supplier<OpenAiHttpClientBuilderCustomizer> turnHttp) {
         boolean ollama = PROVIDER_OLLAMA.equals(provider);
         String effectiveEndpoint = PlanningProviderConfiguration.resolveEndpoint(provider,
                 ollama && !ollamaEndpoint.isBlank() ? ollamaEndpoint : endpoint);
@@ -142,7 +151,9 @@ public class PlanningProvider {
         this.maxRepairs = Math.clamp(maxRepairs, 0, 3);
         this.modelName = ollama && !ollamaModel.isBlank() ? ollamaModel : model;
         this.nativeConfigured = PlanningProviderConfiguration.validProvider(provider, effectiveEndpoint, modelName);
-        this.nativeTransport = new PlanningNativeTransport(provider, effectiveEndpoint, modelName, ollama ? "" : key);
+        this.turnHttp = turnHttp;
+        this.nativeTransport = new PlanningNativeTransport(provider, effectiveEndpoint, modelName,
+                ollama ? "" : key, turnHttp);
         this.transport = (role, input, deadline, context) -> request(effectiveEndpoint, ollama ? "" : key,
                 role, input, deadline, context);
     }
@@ -158,6 +169,7 @@ public class PlanningProvider {
         this.routeIdentity = "test";
         this.nativeTransport = null;
         this.nativeConfigured = false;
+        this.turnHttp = () -> builder -> { };
     }
 
     public PlanningRunPolicy currentPolicy(PlanningStrategyType strategy,
@@ -405,7 +417,7 @@ public class PlanningProvider {
         var active = new java.util.concurrent.atomic.AtomicReference<okhttp3.Call>();
         var execution = context.execution();
         var chat = PlanningProviderConfiguration.chat(providerName, endpoint, modelName, key, deadline,
-                execution, invocation, active);
+                execution, invocation, active, turnHttp.get());
         try {
             startAttempt(context);
             return PlanningModelTracer.call(chat, instruction() + "\n" + input, role,

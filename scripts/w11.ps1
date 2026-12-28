@@ -1,6 +1,6 @@
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,
       [Parameter(Mandatory)][string]$Bin, [int]$Port = 13411,
-      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative","Product","FinalIntegration")][string]$Suite = "Phase1",
+      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative","Campaign","Product","FinalIntegration")][string]$Suite = "Phase1",
       [ValidatePattern('^(C0[1-6]|C12|Replan25)-E[0-4]$')][string]$Probe,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ReplayOf,
       [int]$ApiPort = 18443, [int]$UiPort = 15443)
@@ -10,6 +10,7 @@ if ($Probe -and $Suite -notin @('Comparative','Product')) { throw 'Probe require
 if ($ReplayOf -and $Suite -ne 'Comparative') { throw 'ReplayOf requires Comparative' }
 if ($Probe -and $ReplayOf) { throw 'ReplayOf compares complete comparative smoke runs' }
 $env:W11_COMPARATIVE_PROBE = $Probe
+$env:W11_CAMPAIGN_ROOT = if ($Suite -eq 'Campaign') { $PWD.Path }
 $env:W11_PRODUCT_MATRIX = $null
 $env:W11_API_PORT = $null
 $env:W11_UI = $null
@@ -134,7 +135,7 @@ allprojects {
                 $filters = @('--tests','*W11Phase2*')
             } elseif ($Suite -eq 'FinalIntegration') {
                 $filters = @('--tests','*W11FinalIntegrationTest')
-            } elseif ($Suite -in @('Comparative','Product')) {
+            } elseif ($Suite -in @('Comparative','Campaign','Product')) {
                 $filters = @('--tests','*W11ComparativeTest','--tests','*W11OracleTest',
                     '--tests','*MultiAgentToolIsolationTest','--tests','*MultiAgentTransportCancellationTest',
                     '--tests','*MultiAgentExecutorRejectionTest',
@@ -179,7 +180,7 @@ allprojects {
                 & node $reportScript "$env:W11_DIR" "$out/report"
                 if ($LASTEXITCODE) { $failed += "product-report-$schema" }
             }
-            if ($Suite -eq 'Comparative' -or ($Suite -eq 'Product' -and $Probe)) {
+            if ($Suite -in @('Comparative','Campaign') -or ($Suite -eq 'Product' -and $Probe)) {
                 $probeCount = if ($Probe) { 1 } else { 12 }
                 $passed = @($checks | Where-Object { $_.suite -like '*W11ComparativeTest' -and $_.status -eq 'PASS' })
                 if ($passed.Count -ne $probeCount) { throw "Incomplete comparative probes $schema" }

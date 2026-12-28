@@ -45,6 +45,9 @@ public final class W11ComparativeTransport implements AutoCloseable {
     private final PlanningStrategyType type;
     private volatile String candidate;
     private volatile String allocations;
+    private final java.util.concurrent.ConcurrentLinkedQueue<String> dispatches =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private W11CampaignProxyFixture campaign;
 
     public W11ComparativeTransport(PlanningStrategyType type) throws IOException {
         this.type = type;
@@ -57,6 +60,17 @@ public final class W11ComparativeTransport implements AutoCloseable {
     public PlanningProvider provider(TraceRecorder trace) {
         var provider = new PlanningProvider("openai", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1",
                 MODEL, "scripted-fixture-key");
+        provider.setTraceRecorder(trace);
+        return provider;
+    }
+
+    public PlanningProvider provider(TraceRecorder trace, String attempt, int configuration) throws IOException {
+        String root = System.getenv("W11_CAMPAIGN_ROOT");
+        if (root == null || root.isBlank()) {
+            return provider(trace);
+        }
+        campaign = new W11CampaignProxyFixture(root, attempt, "E" + configuration, server.getAddress().getPort(), MODEL);
+        var provider = campaign.provider(MODEL);
         provider.setTraceRecorder(trace);
         return provider;
     }
@@ -82,9 +96,12 @@ public final class W11ComparativeTransport implements AutoCloseable {
         allocations = json(Map.of("allocations", editable));
     }
 
-    public void verify(int expected) {
+    public void verify(int expected) throws IOException {
         assertThat(failure.get()).isNull();
         assertThat(calls.get()).isEqualTo(expected);
+        if (campaign != null) {
+            campaign.verify(expected, List.copyOf(dispatches));
+        }
     }
 
     private void answer(HttpExchange exchange) throws IOException {
@@ -92,6 +109,9 @@ public final class W11ComparativeTransport implements AutoCloseable {
             try {
                 var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
                 int call = calls.incrementAndGet();
+                if (campaign != null) {
+                    dispatches.add(exchange.getRequestHeaders().getFirst("x-dispatch-id"));
+                }
                 assertThat(allocations).isNotNull();
                 var response = switch (type) {
                     case WORKFLOW -> completion("stop", Map.of("role", "assistant", "content", allocations));
@@ -197,6 +217,9 @@ public final class W11ComparativeTransport implements AutoCloseable {
 
     @Override
     public void close() {
+        if (campaign != null) {
+            campaign.close();
+        }
         server.stop(0);
         threads.close();
     }

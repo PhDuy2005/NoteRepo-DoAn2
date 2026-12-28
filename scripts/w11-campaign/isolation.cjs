@@ -29,11 +29,16 @@ async function serve() {
   const guard = new CampaignGuard({
     campaign: CAMPAIGN, cap: 1, model: MODEL, resources, phases: [{ id: PHASE, cap: 1, resources, route }],
     attempts: [{ id: ATTEMPT, phase: PHASE, strategy: 'E1', cap: 1, deadline: Date.now() + 60_000 }],
-  });
+  }, { audit: event => {
+    if (event.event === 'stop') observation('stop', event);
+  } });
   const upstream = http.createServer((request, response) => {
     observation('upstream', { id: request.headers['x-dispatch-id'], path: request.url, counters: guard.snapshot() });
     request.resume();
-    response.writeHead(503, { 'Retry-After': '0' }).end('{}');
+    response.writeHead(503, { 'Retry-After': '0' }).end(JSON.stringify({
+      model: MODEL, usage: { prompt_tokens: 2, completion_tokens: 1 },
+      error: { code: 'fixture', message: 'unexpected offline fault' },
+    }));
   });
   upstream.listen(UPSTREAM, '127.0.0.1');
   await once(upstream, 'listening');

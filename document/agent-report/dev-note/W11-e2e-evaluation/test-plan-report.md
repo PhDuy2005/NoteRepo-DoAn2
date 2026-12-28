@@ -2,11 +2,39 @@
 
 ## Amendment W11-L02 C
 
-### Test Plan
+### F01–F03 · Targeted integration
+
+Review `54d8b92` ghi **CONDITIONAL PASS**. Các phép kiểm dưới đây chạy offline với upstream loopback.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| F01 · Java app/worker qua proxy | **PASS**, suite Campaign 41/41, gồm 12 comparative probes và 18 oracle/mutation checks. C01 E0/E1/E2/E3/E4 có 0/1/3/6/6 physical dispatch. UUID duy nhất theo lượt, tập ID tại Java, proxy ingress và upstream trùng khớp. |
+| F01 · Egress Java SDK cô lập | **PASS**. Một probe JVM riêng dùng cùng HTTP binding. Bridge nội bộ có 0 default route, hai đường gọi thẳng upstream đều trả `ECONNREFUSED`. Gửi lại cùng lượt bị từ chối tại Java. Một HTTP tới ingress và một HTTP tới upstream. |
+| F02 · Controller restart | **PASS**. Sau kill controller và khởi động tiến trình thay thế, old grant bị từ chối, worker của controller cũ đóng listener, audit giữ nguyên và upstream giữ 1 dispatch. |
+| F03 · Provider stop có usage | **PASS**. 401/429/503 và HTTP 200 có error envelope đều giữ usage hợp lệ rồi khóa dispatch. Probe 503 có Retry-After: 0 đi qua một lần. Ngoại lệ fault chỉ có hiệu lực với attempt/status đã đăng ký. |
+| Deadline và fallback Java | **PASS**, Phase 2 31/31. Regression 55/60 s, timeout fallback và native rescue đi qua fixture Phase 2. |
+| L02 Node | **PASS** 64 checks, 0 FAIL/0 SKIP, gồm test cha và subtest C-T01–C-T06 cùng F02/F03. |
+| T06/T07 live | **NOT RUN**. Matched **DEFERRED**. |
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run l02-f01-java-final -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13574 -Suite Campaign
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run l02-f01-phase2 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13575 -Suite Phase2
+$env:W11_CAMPAIGN_EVIDENCE = (New-Item -ItemType Directory .tmp/evidence/w11/l02-f02-f03-final).FullName
+node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs
+$nodeImage = docker image inspect --format '{{.Id}}' node:22.22.2-alpine
+$javaImage = docker image inspect --format '{{.Id}}' nhom06-backend:latest
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/isolation.ps1 -Image $nodeImage -JavaImage $javaImage -JavaRunRoot .tmp/evidence/w11/l02-f01-java-final
+```
+
+[AC C1–C6](acceptance-criteria.md#amendment-w11-l02-c) · [Evidence](evidence.md#f01f03--integration-offline)
+
+### Baseline trước F01–F03
+
+#### Test Plan
 
 [Targeted Test Plan W11-L02 C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c). Owner duyệt triển khai Amendment C tại `440a9bb`, ưu tiên harness độc lập, rồi giao kiểm C3–C6 sau lượt chạy C1/C2.
 
-### Test Report
+#### Test Report
 
 | Phạm vi | Trạng thái |
 |---|---|

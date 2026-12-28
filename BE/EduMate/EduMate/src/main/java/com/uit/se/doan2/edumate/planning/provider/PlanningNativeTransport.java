@@ -3,6 +3,7 @@ package com.uit.se.doan2.edumate.planning.provider;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Supplier;
 
 import okhttp3.Interceptor;
 import okhttp3.Response;
@@ -10,6 +11,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 import org.springframework.ai.tool.ToolCallback;
 import tools.jackson.databind.JsonNode;
 
@@ -29,12 +31,15 @@ final class PlanningNativeTransport {
     private final String endpoint;
     private final String model;
     private final String key;
+    private final Supplier<OpenAiHttpClientBuilderCustomizer> turnHttp;
 
-    PlanningNativeTransport(String provider, String endpoint, String model, String key) {
+    PlanningNativeTransport(String provider, String endpoint, String model, String key,
+            Supplier<OpenAiHttpClientBuilderCustomizer> turnHttp) {
         this.provider = provider;
         this.endpoint = endpoint;
         this.model = model;
         this.key = key;
+        this.turnHttp = turnHttp;
     }
 
     Turn call(List<Message> history, List<ToolCallback> tools,
@@ -76,9 +81,11 @@ final class PlanningNativeTransport {
                 .n(1).toolChoice("auto").parallelToolCalls(false).replayReasoningContent(false)
                 .maxTokens(policy.maxOutputTokens()).toolCallbacks(tools).build();
         return OpenAiChatModel.builder().options(options)
-                .httpClientBuilderCustomizer(builder -> builder.maxIdleConnections(0)
-                        .keepAliveDuration(Duration.ofSeconds(1))
-                        .interceptor(chain -> exchange(chain, context, policy, trace, role, invocation, parent)))
+                .httpClientBuilderCustomizer(builder -> {
+                    turnHttp.get().customize(builder);
+                    builder.maxIdleConnections(0).keepAliveDuration(Duration.ofSeconds(1))
+                            .interceptor(chain -> exchange(chain, context, policy, trace, role, invocation, parent));
+                })
                 .build();
     }
 

@@ -5,8 +5,10 @@ const { fork } = require('node:child_process');
 const { once } = require('node:events');
 const { mkdirSync, readFileSync } = require('node:fs');
 const http = require('node:http');
+const { connect } = require('node:net');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
 const { CampaignGuard, createCampaignProxy, createCaller } = require('./guard.cjs');
 const { startOfflineCampaign } = require('./campaign-process.cjs');
 const { attemptDeadlines, bindOfflinePhase, prepareManifest, serializedManifest } = require('./manifest.cjs');
@@ -328,6 +330,101 @@ test('C-T05: killed proxy retains audit and restart begins with no lease or list
   assert.deepEqual(prior.map(row => row.event), ['phase', 'admission', 'completion', 'outcome']);
   assert.equal(prior[2].id, call.id);
   assert.equal(prior[3].outcome, 'SUCCESS');
+});
+
+test('F02: controller process replacement rejects the old grant and its worker closes', { timeout: 10_000 }, async t => {
+  const dir = process.env.W11_CAMPAIGN_EVIDENCE;
+  assert.ok(dir);
+  mkdirSync(dir, { recursive: true });
+  const auditPath = resolve(dir, 'controller-restart-audit.jsonl');
+  const upstream = await witness(t);
+  function launch() {
+    const child = fork(resolve(__dirname, 'campaign-process.cjs'));
+    t.after(() => { if (child.connected) child.disconnect(); });
+    return child;
+  }
+  async function request(child, message) {
+    const answer = once(child, 'message');
+    child.send(message);
+    return (await answer)[0];
+  }
+  const first = launch();
+  const hello = await request(first, { type: 'status' });
+  assert.equal(hello.state, 'CLOSED');
+  const oldGrant = { type: 'grant', session: hello.session, grant: {
+    mode: 'OFFLINE_ONLY', phase: FIRST, manifest: manifest(upstream.port), upstreamPort: upstream.port, auditPath,
+  } };
+  const started = await request(first, oldGrant);
+  assert.equal(started.state, 'OPEN');
+  assert.equal((await turn(started.port).send()).status, 200);
+  const prior = readFileSync(auditPath, 'utf8');
+  const exited = once(first, 'exit');
+  first.kill('SIGKILL');
+  await exited;
+  let refused = false;
+  for (let retry = 0; retry < 40 && !refused; retry += 1) {
+    refused = await new Promise((done, reject) => {
+      const socket = connect(started.port, '127.0.0.1');
+      socket.once('connect', () => { socket.destroy(); done(false); });
+      socket.once('error', error => error.code === 'ECONNREFUSED' ? done(true) : reject(error));
+    });
+    if (!refused) await delay(50);
+  }
+  assert.ok(refused, 'Worker listener must close when its controller dies');
+  const replacement = launch();
+  const restarted = await request(replacement, { type: 'status' });
+  assert.equal(restarted.state, 'CLOSED');
+  assert.notEqual(restarted.session, hello.session);
+  assert.deepEqual(await request(replacement, oldGrant), restarted);
+  assert.deepEqual(await request(replacement, { type: 'status' }), restarted);
+  await assert.rejects(turn(started.port, FIRST, 'future').send(), { code: 'ECONNREFUSED' });
+  assert.equal(readFileSync(auditPath, 'utf8'), prior);
+  assert.equal(upstream.counts.length, 1);
+  t.diagnostic(JSON.stringify({ replacement: restarted.state, oldGrant: 'REJECTED', oldListener: 'ECONNREFUSED',
+    upstream: upstream.counts.length }));
+});
+
+test('F03: unexpected provider errors stop even when valid usage was received', async t => {
+  for (const status of [200, 401, 429, 503]) {
+    await t.test(String(status), async t => {
+      const f = await fixture(t, {
+        fault: (_id, response) => {
+          response.writeHead(status, status === 503 ? { 'Retry-After': '0' } : {});
+          wire(response, { ...usage(2), error: { code: 'scripted', message: 'offline fault' } });
+        },
+      });
+      f.guard.openPhase(FIRST);
+      const failing = f.turn();
+      assert.equal((await failing.send()).status, status);
+      const { stop, current } = f.guard.resourceReport();
+      assert.equal(stop.reason, 'UNEXPECTED_PROVIDER_ERROR');
+      assert.equal(stop.dispatches, 1);
+      assert.deepEqual(current.dispatches[failing.id].usage, { input: 2, output: 1 });
+      assert.deepEqual(current.campaign.usageUnknown, []);
+      await denied(f.turn(FIRST, 'future'), 'CAMPAIGN_STOPPED');
+      assert.deepEqual(f.upstream.counts, [failing.id]);
+    });
+  }
+});
+
+test('F03: expected HTTP fault canary exemption is bound to attempt and status', async t => {
+  const deadline = Date.now() + 10_000;
+  const f = await fixture(t, {
+    attempts: [
+      { id: 'sample', phase: FIRST, strategy: 'E4', cap: 2, deadline, expectedProbeStatus: 503 },
+      { id: 'future', phase: FIRST, strategy: 'E4', cap: 2, deadline },
+    ],
+    fault: (_id, response) => {
+      response.writeHead(503);
+      wire(response, usage(2));
+    },
+  });
+  f.guard.openPhase(FIRST);
+  assert.equal((await f.turn().send()).status, 503);
+  assert.equal(f.guard.snapshot().stopped, null);
+  assert.equal((await f.turn(FIRST, 'future').send()).status, 503);
+  assert.equal(f.guard.snapshot().stopped, 'UNEXPECTED_PROVIDER_ERROR');
+  assert.equal(f.upstream.counts.length, 2);
 });
 
 test('C-T06: frozen manifest order, cohort and relative deadlines', () => {

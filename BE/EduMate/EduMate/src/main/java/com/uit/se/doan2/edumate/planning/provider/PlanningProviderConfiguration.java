@@ -10,6 +10,7 @@ import java.util.HexFormat;
 
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 
 final class PlanningProviderConfiguration {
     private PlanningProviderConfiguration() { }
@@ -59,20 +60,28 @@ final class PlanningProviderConfiguration {
     static OpenAiChatModel chat(String provider, String endpoint, String model, String key, Instant deadline,
             com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext context, String invocation,
             java.util.concurrent.atomic.AtomicReference<okhttp3.Call> active) {
-        if (context == null) {
-            return chat(provider, endpoint, model, key, deadline);
-        }
+        return chat(provider, endpoint, model, key, deadline, context, invocation, active, builder -> { });
+    }
+
+    static OpenAiChatModel chat(String provider, String endpoint, String model, String key, Instant deadline,
+            com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext context, String invocation,
+            java.util.concurrent.atomic.AtomicReference<okhttp3.Call> active,
+            OpenAiHttpClientBuilderCustomizer turnHttp) {
         Duration remaining = Duration.between(Instant.now(), deadline);
         var options = options(provider, endpoint, model, key, remaining).build();
-        return OpenAiChatModel.builder().options(options).httpClientBuilderCustomizer(builder -> builder
-                .maxIdleConnections(0).keepAliveDuration(Duration.ofSeconds(1)).interceptor(chain -> {
-                    var call = chain.call();
-                    if (!context.registerTransport(invocation, call)) {
-                        throw new java.io.IOException("Planning compute deadline reached");
-                    }
-                    active.set(call);
-                    return chain.proceed(chain.request());
-                })).build();
+        return OpenAiChatModel.builder().options(options).httpClientBuilderCustomizer(builder -> {
+            turnHttp.customize(builder);
+            if (context != null) {
+                builder.maxIdleConnections(0).keepAliveDuration(Duration.ofSeconds(1)).interceptor(chain -> {
+                        var call = chain.call();
+                        if (!context.registerTransport(invocation, call)) {
+                            throw new java.io.IOException("Planning compute deadline reached");
+                        }
+                        active.set(call);
+                        return chain.proceed(chain.request());
+                    });
+            }
+        }).build();
     }
 
     static OpenAiChatOptions.Builder options(String provider, String endpoint, String model, String key,

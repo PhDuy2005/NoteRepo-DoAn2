@@ -2,6 +2,23 @@
 
 ## Amendment W11-L02 C
 
+### F01–F03 · Integration offline
+
+- Suite Campaign chạy luồng enqueue → Java worker → campaign proxy → scripted upstream → verifier/publication. C01 E0/E1/E2/E3/E4 có lần lượt 0/1/3/6/6 physical dispatch. Với mỗi cấu hình, UUID do Java cấp khớp ingress và upstream, cùng counter ba cấp. E3/E4 cùng snapshot và normalized policy, oracle `broken=[]`, vector `[60]`. E3 overlap 0 ns, E4 5.485.900 ns với đỉnh 2 child. Các lượt E3/E4 dùng cùng cấu hình route/model fixture và proxy riêng theo lượt.
+- Probe egress chạy binding SDK trên JVM Linux riêng trong Docker. Cả loopback của caller lẫn IP bridge của proxy đều từ chối kết nối trực tiếp tới cổng upstream. 503 + Retry-After: 0 ghi ID `38a7c919-747e-4ffa-94cf-5c209469a465` đúng một lần ở mỗi hop. Lần gọi lại cùng lượt bị chặn tại Java. Stop snapshot có 2 input, 1 output, 0 ID thiếu usage và lý do `UNEXPECTED_PROVIDER_ERROR`.
+- Controller bị kill ở cấp tiến trình. Tiến trình mới trả session mới, trạng thái CLOSED và từ chối replay chính grant cũ. Cổng cũ trả `ECONNREFUSED`. Audit byte-for-byte giữ nguyên và upstream chỉ có request đã cấp trước kill. Probe kiểm riêng việc worker bị kill khi controller còn sống cũng đạt.
+- C-T03–C-T05 chạy lại cùng F03. Proxy tiếp nhận usage hợp lệ trên 401/429/503 và HTTP 200 có error envelope. Các request hợp lệ tiếp theo bị chặn trước upstream. Usage và chi phí quan sát trong phép kiểm là số liệu fixture.
+
+| Artifact | SHA-256 |
+|---|---|
+| `.tmp/evidence/w11/l02-f01-java-final/app_test/results.csv` | `cbfde58853b017d6bd7ee0dbf779aa98c9003be10abc306cbf5e476adea978e3` |
+| `.tmp/evidence/w11/l02-f01-phase2/app_test/results.csv` | `0da8f2022cc48824cd0142fbae80a1668fa55f76f73e91621e04643db608433b` |
+| `.tmp/evidence/w11/l02-f01-docker-r1/isolation.log` | `1f566bc549773da4a12ac101671bc6a2ab802ff5863f82afe76902792a78ec0c` |
+| `.tmp/evidence/w11/l02-f02-f03-final/tests.tap` | `2d7611881663f1ae6cac634c4064062d06b419251f8a121372dd67d451ddaa78` |
+| `.tmp/evidence/w11/l02-f02-f03-final/controller-restart-audit.jsonl` | `af2c1fb6038aec1ec72004e20748c5af51dbca8200321856caf60d5f1eef2025` |
+
+Suite Campaign lưu ID và counter của từng probe vào `C01-E0-campaign.json` đến `C01-E4-campaign.json` trong `.tmp/evidence/w11/l02-f01-java-final/app_test/`. JVM Docker dùng image ID `sha256:66dceb27e72436291ccd1e78716de3b567383298e610d7870963821e18add23f`. [Lệnh test và giới hạn](test-plan-report.md#f01f03--targeted-integration)
+
 ### C-T03–C-T06
 
 - Ca hai child về ngược thứ tự dừng ở phase token 5 khi đã debit 2 dispatch. Tại stop có 1 dispatch in-flight và cost quan sát 7 pico-USD. Sau drain có 9 token, vượt phase 4 token. Billing tới muộn thay estimate của cùng ID, tổng 8 pico-USD gồm 2 billed và 6 estimated, còn 1 ID chưa đối soát. Mọi giá trị USD trong ca đều là fixture tổng hợp.

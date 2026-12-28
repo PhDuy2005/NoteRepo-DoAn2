@@ -4,14 +4,14 @@
 
 | AC | Trạng thái |
 |---|---|
-| L02-C1 · Admission | **PASS** trên harness. Counter ba cấp khớp số upstream qua các ca tranh slot cuối, cap 0, cancel và chuyển phase. App/worker qua proxy **NOT RUN**. |
-| L02-C2 · Follow-up | **PASS** trên harness. One-shot ở cả hai hop, ID replay bị chặn, hai probe bypass Docker đều bị từ chối. Ba đường Java provider tích hợp guard **NOT RUN**. |
+| L02-C1 · Admission | **PASS** offline. Counter ba cấp khớp upstream qua cap, tranh slot cuối và cancel của harness. Java app/worker qua proxy ghi 0/1/3/6/6 dispatch ở E0–E4. |
+| L02-C2 · Follow-up | **PASS** offline. Các đường WORKFLOW, SINGLE_AGENT và MULTI_AGENT giữ UUID qua hai hop. SDK Java trong mạng Docker cô lập gửi 1 request khi nhận 503 + Retry-After: 0 và từ chối gửi lại lượt cũ. Bypass trực tiếp upstream bị chặn. |
 | L02-C3 · Monitoring | **PASS** offline với rate card tổng hợp. Equality/overshoot token và USD ở cả hai cấp, completion ngược thứ tự, usage trùng, billing thay ước tính và Ollama loopback 0 USD đều đạt. Bảng giá và hóa đơn provider thực **NOT VERIFIED**. |
 | L02-C4 · Thiếu dữ liệu | **PASS** offline. Usage thiếu hoặc sai khóa dispatch. Cancel/timeout sau khi proxy nhận usage giữ dữ liệu. Usage/billing đến muộn giữ nguyên quyết định stop. Rate card thiếu/sai làm cost **UNAVAILABLE** và phase giữ đóng. |
-| L02-C5 · Fail closed | **PASS** offline. Route/model sai, counter lệch và lỗi ghi audit khóa dispatch. Sau kill, controller từ chối cấp lại cùng campaign, tiến trình mới đóng và audit cũ còn đọc được. |
-| L02-C6 · Parity và scope | **PASS** các phép đối chiếu offline. Harness ghi overlap E3 bằng 0 và E4 dương. Comparative Java xác nhận snapshot/policy, oracle và overlap đỉnh ≤ 2. Phase 2 xác nhận cutoff/terminal và fallback. Manifest giữ 15 canary Sol, 120 ô Product, mặc định WORKFLOW và matched **DEFERRED**. C6 toàn tuyến qua cùng campaign proxy **NOT VERIFIED**. |
+| L02-C5 · Fail closed | **PASS** offline. Route/model sai, counter lệch, lỗi trace và lỗi provider ngoài probe khóa dispatch. Khi controller bị kill, worker đóng listener. Controller mới báo CLOSED, từ chối grant gắn session cũ và giữ audit. |
+| L02-C6 · Parity và scope | **PASS** offline. C01 E3/E4 chạy Java app/worker qua proxy, cùng fixture, snapshot, normalized policy và oracle. E3 overlap 0, E4 overlap dương, đỉnh 2. Phase 2 kiểm lại cutoff/terminal 55/60 s và fallback trên đường Java hiện hành. Manifest giữ 15 canary Sol, 120 ô Product, mặc định WORKFLOW và matched **DEFERRED**. |
 
-Các blocker trước live gồm nối app/worker vào guard, định danh route/account/model của provider thực và rate card áp dụng, cấu hình/capability Ollama, gate canary L03 và quyền live riêng của owner. [Báo cáo](test-plan-report.md#amendment-w11-l02-c)
+Các blocker trước live gồm binding production của Java với proxy, định danh route/account/model của provider, rate card áp dụng, cấu hình/capability Ollama, gate canary L03 và quyền live riêng của owner. [Báo cáo](test-plan-report.md#f01f03--targeted-integration)
 
 ## Phase 5.3.1 · T00 offline preflight
 

@@ -209,7 +209,7 @@ class W11ComparativeTest extends W11Phase2Harness {
         var traceDir = Files.createDirectory(Path.of(System.getenv("W11_DIR"), prefix + "-trace"));
         var trace = new TraceRecorder(true, traceDir.toString(), Duration.ofDays(1));
         try (var transport = new W11ComparativeTransport(requested)) {
-            var provider = transport.provider(trace);
+            var provider = transport.provider(trace, prefix, probe.index());
             long run;
             worker.setTraceRecorder(trace);
             try {

@@ -2,7 +2,7 @@
 
 ## Amendment W11-L02 C
 
-Owner duyệt triển khai theo Amendment C tại `440a9bb`. C-T01–C-T05 **PASS** trong harness loopback, gồm probe Docker cô lập và kill/restart. C-T06 **PASS** cho các phép đối chiếu offline ở harness và các suite Java Comparative/Phase 2. C6 toàn tuyến qua cùng campaign proxy **NOT VERIFIED**. [Runtime manifest offline](W11-e2e-evaluation/l02-c/runtime-manifest.json) giữ nguyên 15 canary Sol và 120 ô Product. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
+Review `54d8b92` ghi **CONDITIONAL PASS** và yêu cầu F01–F03. Suite Campaign nối đường Java E1–E4 với proxy loopback. F02 kiểm kill/restart controller và replay grant cũ. F03 kiểm lỗi provider có usage hợp lệ. [Báo cáo F01–F03](W11-e2e-evaluation/test-plan-report.md#f01f03--targeted-integration) · [Runtime manifest offline](W11-e2e-evaluation/l02-c/runtime-manifest.json) giữ nguyên 15 canary Sol và 120 ô Product. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
 
 [Root Requirements](../dev-plan/W11-e2e-evaluation/requirements.md#amendment-w11-l02-c) · [Detail Design](W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c) · [Evidence](W11-e2e-evaluation/evidence.md#amendment-w11-l02-c) · [AC](W11-e2e-evaluation/acceptance-criteria.md#amendment-w11-l02-c) · [Test Plan/Report](W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c) · [Minor ADR](../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c)
 
