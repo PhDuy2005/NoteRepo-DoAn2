@@ -1,5 +1,25 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Amendment W11-L02 C
+
+Hai bộ quan sát HTTP đếm request tại ingress và upstream loopback độc lập với counter của guard.
+
+| Probe | Ingress | Upstream | Kết quả |
+|---|---:|---:|---|
+| Slot cuối cấp attempt, phase, campaign | 4/ca | 2/ca | Mỗi ca gồm 1 lượt khởi tạo và đúng 1 child được gửi. Ca campaign chuyển phase, tổng 2 gồm 1 ở T06 và 1 ở T07. |
+| Cap 0 từng cấp, gồm E0 | 2/ca | 0 | Counter ở cả ba cấp bằng 0. Harness thử trước và sau khi mở phase. |
+| Hủy trước/sau debit | 1 / 2 | 0 / 1 | Hủy trước giữ counter 0. Hủy sau giữ 1 ở cả ba cấp và lượt kế bị chặn. |
+| Hai child có đủ quota | 3 | 2 | Hai ID khác nhau cùng in-flight ở upstream, lượt kế bị chặn. |
+| 503 E1/E2/E4, 429, 307, 401 | 1/ca | 1/ca | Mỗi ID được debit một lần. Đích redirect nhận 0 request. |
+| Upstream disconnect | 2 | 1 | Lượt kế dùng ID mới sau lỗi bị cap chặn. |
+| Repair và replay ID | 4 | 2 | Repair dùng ID mới. Replay khóa campaign, probe sau đó bị từ chối tại ingress. |
+| Docker bridge cô lập, 503 + Retry-After: 0 | 1 | 1 | ID `ab2fb082-6cc1-43e6-9555-f49ac8d55cdd` ở cả hai hop. Caller có 0 default route. Gọi trực tiếp cổng upstream qua loopback của caller và địa chỉ bridge của proxy đều trả `ECONNREFUSED`. |
+
+- `.tmp/evidence/w11/l02-c-final/guard.tap` có SHA-256 `b1927dd96e5f02330387f13eb77e606c266ffc349ad68dc29e0adddf1a8b38dc`.
+- `.tmp/evidence/w11/l02-c-final-isolation/isolation.log` có SHA-256 `509ba1fa4137a42374793c1ff1170eb03bd71b6c507f6edd161db0a1d7675ba3`.
+
+[Lệnh và phạm vi kiểm chứng](test-plan-report.md#amendment-w11-l02-c)
+
 ## Phase 5.3.1 · T00 offline preflight
 
 ### Route và hợp đồng tính phí

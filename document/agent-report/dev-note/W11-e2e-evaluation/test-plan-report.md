@@ -4,16 +4,27 @@
 
 ### Test Plan
 
-[Targeted Test Plan W11-L02 C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c) chờ review.
+[Targeted Test Plan W11-L02 C](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c). Owner duyệt triển khai C1/C2 trên `440a9bb`, ưu tiên harness độc lập.
 
 ### Test Report
 
 | Phạm vi | Trạng thái |
 |---|---|
-| C-T01–C-T06 | **NOT RUN**. Đây là amendment docs-only. Chưa triển khai guard C và chưa có lệnh hoặc runtime evidence cho các phép kiểm mới. |
-| T06/T07 live | **NOT RUN**. Quyền live và chi tiêu chờ quyết định riêng. |
+| C-T01 | **PASS** trên harness. Ba ca tranh slot cuối, biên 0/cap − 1/cap/cap + 1, chuyển phase, overlap khi đủ quota, hủy trước và sau debit, giữ debit sau lỗi và kiểm ceiling đã duyệt. |
+| C-T02 | **PASS** trên harness và probe Docker cô lập. 503 + Retry-After: 0 (E1/E2/E4), 429, redirect, auth challenge và disconnect đều có đúng một upstream dispatch cho lượt đã cấp. Replay bị chặn và repair dùng ID mới. |
+| C-T01/C-T02 qua app/worker | **NOT RUN**. Child E4, lượt E1/E2/E4 và repair chạy bằng caller fixture. Ba đường Java WORKFLOW, SINGLE_AGENT, MULTI_AGENT chưa được nối với guard. |
+| C-T03–C-T06 | **NOT RUN**. Theo dõi tài nguyên, fail-closed toàn lifecycle và parity app/worker ngoài phạm vi lượt triển khai này. |
+| T06/T07 live | **NOT RUN**. 0 dispatch live. Matched **DEFERRED**, Gate D **NOT VERIFIED**. |
 
-Kết quả T00 bên dưới đo baseline trước quyết định C. Probe hidden follow-up và parity là evidence đối chiếu cho dry-run sau này.
+Lệnh chạy từ root trên Node `22.22.2` và Docker Engine `29.9.2` (Linux containers). Suite Node báo 21 PASS, 0 FAIL, 0 SKIP, gồm test cha và subtest. Probe Docker đối soát ID/counter và xác minh cách ly ở lượt riêng.
+
+```powershell
+node --test scripts/w11-campaign/guard.test.cjs
+$img = docker image inspect --format '{{.Id}}' node:22.22.2-alpine
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/isolation.ps1 -Image $img
+```
+
+Image ID đã chạy là `sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f`. Lần thử gọi `pwsh` chưa vào probe vì máy chỉ có Windows PowerShell. Lượt chạy chính thức dùng `powershell.exe`. [Số request hai hop và hash raw](evidence.md#amendment-w11-l02-c)
 
 ## Phase 5.3.1 · T00 offline preflight
 

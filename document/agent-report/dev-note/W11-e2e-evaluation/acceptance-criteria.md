@@ -1,5 +1,15 @@
 # Acceptance Criteria
 
+## Amendment W11-L02 C
+
+| AC | Trạng thái |
+|---|---|
+| L02-C1 | **PASS** trên harness. Counter khớp số dispatch ở attempt, phase và campaign qua các ca boundary và cancel. App/worker **NOT RUN**. |
+| L02-C2 | **PASS** trên harness. Không ghi nhận follow-up tự động ở hai hop. Replay ID bị chặn tại ingress và hai probe bypass Docker đều bị từ chối. Ba đường Java provider tích hợp guard **NOT RUN**. |
+| L02-C3–C6 | **NOT RUN** trong lượt này. |
+
+[Báo cáo](test-plan-report.md#amendment-w11-l02-c)
+
 ## Phase 5.3.1 · T00 offline preflight
 
 | Điều kiện | Kết quả |

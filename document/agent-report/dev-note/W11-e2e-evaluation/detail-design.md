@@ -1,5 +1,13 @@
 # Detail Design
 
+## Amendment W11-L02 C
+
+[Harness Node](../../../../scripts/w11-campaign/guard.cjs) giữ một campaign đã khóa trong một tiến trình. Manifest xác định model, phase, attempt, deadline và cap. Guard tuần tự hóa bước kiểm ID, hủy, deadline và quota với việc tăng cả ba counter và chuyển request sang HTTP trong cùng lượt event loop. Phase mở theo thứ tự manifest, giữ nguyên tổng campaign. Fixture có barrier riêng trước admission để tạo tranh chấp có kiểm soát.
+
+Caller cấp UUID khi tạo lượt model. Proxy ghi nhớ ID đã debit và khóa campaign nếu nhận lại ID đó. Mỗi hop dùng một kết nối HTTP/1.1 riêng, với hostname cố định và response proxy chỉ chuyển status/body. Caller hủy kết nối có thể hủy request upstream, còn debit đã ghi được giữ.
+
+Trong [probe Docker](../../../../scripts/w11-campaign/isolation.ps1), caller và proxy dùng bridge nội bộ cô lập. Upstream chỉ bind loopback trong namespace của proxy. Caller kết nối được tới cổng proxy trên bridge. Harness chỉ hỗ trợ route loopback offline. Việc nối app/worker, xác minh route/account của provider và thực thi T06/T07 cần được kiểm chứng riêng. [Kết quả](test-plan-report.md#amendment-w11-l02-c)
+
 ## Phase 5.3.1 · T00 offline preflight
 
 Phần durable ledger/reservation bên dưới ghi phương án A đề xuất tại T00. Owner đã chọn C. [Thiết kế áp dụng theo amendment](../../dev-plan/W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c)

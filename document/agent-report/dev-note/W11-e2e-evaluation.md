@@ -2,7 +2,9 @@
 
 ## Amendment W11-L02 C
 
-Owner **APPROVED** W11-T00-01 C trên `31069b0`. Đây là quyết định về mô hình cap. Guard mới và targeted dry-run **NOT RUN**. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**. Manifest Sol tại T00 là bản snapshot lịch sử có SHA-256. Giữ ID/thứ tự 15 attempt và khóa manifest runtime theo amendment trước live. [Amendment](../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c) · [Quyết định owner](W11-e2e-evaluation/minor-adr.md#w11-t00-01--guard-campaign-tại-http-dispatch) · [Test Report](W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c)
+Owner duyệt triển khai **L02-C1/C2** theo Amendment C tại `440a9bb`. Guard và proxy đã chạy trong harness độc lập. C-T01/C-T02 **PASS** trong phạm vi loopback của harness. App/worker và T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.
+
+[Root Requirements](../dev-plan/W11-e2e-evaluation/requirements.md#amendment-w11-l02-c) · [Detail Design](W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c) · [Evidence](W11-e2e-evaluation/evidence.md#amendment-w11-l02-c) · [AC](W11-e2e-evaluation/acceptance-criteria.md#amendment-w11-l02-c) · [Test Plan/Report](W11-e2e-evaluation/test-plan-report.md#amendment-w11-l02-c) · [Minor ADR](../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c)
 
 ## Phase 5.3.1 · T00 offline preflight
 
