@@ -1,5 +1,14 @@
 # Minor ADR
 
+## Phase 4.2 · Matched budget
+
+| ID và trạng thái | Câu hỏi, phương án và hệ quả |
+|---|---|
+| W11-P4-01 · OPEN | Transport nào có thể cung cấp cận trên input token cho đúng payload sau serialize, kể cả history, tool schema và phần framing của provider, cùng trần output có hiệu lực? Đề xuất chỉ cho phép adapter có hợp đồng đã kiểm chứng và từ chối dispatch matched khi không có cận trên. Ước lượng từ byte hoặc cộng usage sau phản hồi không đủ để bảo đảm hard cap. Cần xác định adapter và bằng chứng trước khi tích hợp reservation. |
+| W11-P4-02 · OPEN | Chọn bao nhiêu model calls và tổng input + output token cho mỗi run E1–E4? Đề xuất chọn một cặp cap theo model/adapter đủ điều kiện và khóa trong manifest trước khi chạy, đồng thời chốt trần chi phí theo ADR nguồn. Có thể chọn mức thấp để đo khả năng ứng phó khi cạn ngân sách, hoặc mức cao hơn để các strategy có chỗ thực thi chuỗi delegation và repair. Trong mỗi cấu hình, dùng cùng một cặp cap cho E1–E4. Chưa có giá trị được duyệt để cấu hình matched. |
+
+Nguồn ngày 28/12/2026 là yêu cầu Phase 4.2 và [W11-02 A](../../dev-plan/W11-e2e-evaluation/minor-adr.md#quyết-định-w11-đã-duyệt). Hai mục trên đang chờ quyết định hoặc bằng chứng theo [audit dispatch](evidence.md#phase-42--audit-matched-budget).
+
 ## Phase 3.3 · Quy ước đo T05
 
 - **T05-MEASUREMENT · Quyết định triển khai.** Dùng một fixture tuần, hai lượt đầu theo từng thao tác check-in để quan sát tải lạnh, hai lượt warm-up, rồi 10 lượt chính chia đều hai thao tác. “Tải lạnh” ở đây là lần đầu của từng thao tác sau đăng nhập và chuẩn bị fixture. Thời gian khởi động tiến trình nằm ngoài click latency.

@@ -1,4 +1,10 @@
-# W11 · Phase 1–4.1 offline
+# W11 · Phase 1–4.2 offline
+
+## Phase 4.2 · Matched budget audit và C12 · Chờ review
+
+Đã audit các đường dispatch E1–E4 và ghi thiết kế cho ledger experimental. Trần model calls, trần tổng token và reservation trước dispatch còn **NOT VERIFIED**. Hai ADR **OPEN** ghi cận token theo adapter và giá trị cap. Sửa `accountC12` để loại render âm khỏi số draft đúng hạn và giữ click trong mẫu số. Offline **PASS** C12 unit 6/6, Comparative product 41/41, budget product 17/17 và Regression 429/429. Live **NOT RUN**, Gate D **NOT VERIFIED**.
+
+[Root Requirements](W11-e2e-evaluation/requirements.md#phase-42--matched-budget) · [Detail Design](W11-e2e-evaluation/detail-design.md#phase-42--thiết-kế-đề-xuất-cho-matched-budget) · [Evidence](W11-e2e-evaluation/evidence.md#phase-42--audit-matched-budget) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-42--matched-budget-và-c12) · [Test Plan/Report](W11-e2e-evaluation/test-plan-report.md#phase-42--matched-budget-audit-và-c12) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#phase-42--matched-budget)
 
 ## Phase 4.1 · T06/T07 · Chờ review
 

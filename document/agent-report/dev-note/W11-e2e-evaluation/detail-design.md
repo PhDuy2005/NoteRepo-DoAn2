@@ -1,5 +1,15 @@
 # Detail Design
 
+## Phase 4.2 · Thiết kế đề xuất cho matched budget
+
+Chờ [W11-P4-01 và W11-P4-02](minor-adr.md#phase-42--matched-budget). Phạm vi triển khai của lượt này là validation C12. Negative `renderMs` được xử lý như timestamp không hợp lệ, vẫn giữ click trong mẫu và giữ các tín hiệu timeout, lỗi draft và deadline độc lập.
+
+1. Chỉ runner experimental chọn matched tường minh. Khóa cùng bộ cap và định danh adapter/model cho mỗi ô E1–E4, tạo ledger mới cho từng claim. Product tiếp tục dùng `PlanningBudgetLimits` và default `WORKFLOW`. Giữ giới hạn tool, proposal và delegation của từng kiến trúc. Tách số model grants của strategy khỏi số dispatch thực tế khi đối soát.
+2. Trước mỗi dispatch có thể đến provider, adapter xác nhận cận trên input của payload hoàn chỉnh và output cap có hiệu lực. Dưới cùng một khóa, kiểm claim còn mở, còn hạn, còn model call và đủ token cho cả cận trên. Cấp đồng thời một call và một reservation theo invocation ID, hoặc từ chối cả hai. Supervisor và các child dùng chung ledger. Cấu hình transport để mọi dispatch matched đều được hạch toán.
+3. Đối soát đúng một lần theo ID dispatch. Khi nhận input/output đầy đủ, hợp lệ và trong cận, ghi actual và chỉ giải phóng phần token chênh lệch. Giữ cả call và đủ reservation nếu request có thể đã gửi mà lỗi, hủy hoặc thiếu usage. Chỉ hoàn call và reservation khi transport chứng minh chưa dispatch. Provider báo vượt cận là vi phạm hợp đồng, đóng dispatch matched và đánh dấu lượt vi phạm. Terminal lưu actual đã biết, reservation chưa giải quyết, trạng thái usage và lý do từ chối. Usage muộn chỉ bổ sung audit theo ID dispatch.
+4. Giữ hạn gốc 55/60 giây từ lúc accept. Khi hết ngân sách, chặn dispatch tiếp theo. Hủy transport khi claim bị hủy hoặc đến cutoff. Giữ candidate đã xác minh có trước ranh giới đóng, cứu candidate theo policy hiện hành. Pool rỗng thì fallback xác định trong hạn 60 giây và giữ final verifier.
+5. Gate offline cần đếm request thực nhận cho E1–E4 và đối chiếu ledger từng invocation. Chạy hai child tranh suất cuối, chạm chính xác từng cap và cả hai cap, cận không xác định, usage thiếu/lặp/vượt cận, hủy trước và trong dispatch, usage muộn, hạn 55/60 giây, cùng hai nhánh rescue và fallback. Fixture dùng số thử biên riêng. Kiểm product và matched tách biệt trong cùng tiến trình.
+
 ## Phase 3.3 · T05 NFR measurement
 
 - T05 tái dùng runner T04 để khởi tạo MySQL, Spring Boot và Vite cô lập trên loopback. Nhánh `-Nfr` tạo hồ sơ, 10 môn và 25 task mô phỏng qua API. Browser thực hiện các click đo. [Runner](../../../../scripts/w11-browser.ps1) · [Probe T05](../../../../FE/scripts/w11-nfr-browser.cjs)

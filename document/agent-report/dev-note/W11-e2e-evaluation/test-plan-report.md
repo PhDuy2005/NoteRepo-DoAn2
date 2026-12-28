@@ -1,5 +1,19 @@
 # Test Plan / Report · Phase 1
 
+## Phase 4.2 · Matched budget audit và C12
+
+### Test Plan
+
+Chạy red/green cho C12 âm. Kiểm product offline qua các lượt E1–E4 với provider loopback, trần strategy, subagents, hủy transport, deadline, rescue và fallback. Chạy bộ kiểm atomic reservation theo [thiết kế](detail-design.md#phase-42--thiết-kế-đề-xuất-cho-matched-budget) sau khi hai [OPEN ADR](minor-adr.md#phase-42--matched-budget) được giải quyết.
+
+### Test Report
+
+- **FAIL → PASS** · `node --test FE/scripts/w11-nfr-metrics.test.cjs`. Red 5/6, ca `renderMs = -1` cho PASS sai. Green 6/6, 0 skip. Evidence `.tmp/evidence/w11/p42-c12/{red,green}.tap`. Ca lỗi dữ liệu chỉ xác minh bộ tổng hợp C12, số click product đo thực tế vẫn 0/12.
+- **PASS 41/41**, 0 skip · `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p42-comparative-offline -Suite Comparative -Port 13412 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin`. 12 probes product, 18 ca oracle, 11 ca transport/delegation. Đối soát `app_test/results.csv` SHA-256 `CBFDE58853B017D6BD7EE0DBF779AA98C9003BE10ABC306CBF5E476ADEA978E3` và `app_test/xml/` trong cùng thư mục run. E1–E4 C01 ghi lần lượt 1/3/6/6 HTTP requests, khớp model calls. Fixture trả 8 input và 3 output token mỗi response, receipts đều có usage đầy đủ cho kịch bản thành công này.
+- **PASS 17/17**, 0 skip · Từ `BE/EduMate/EduMate`, `gradlew.bat --offline --no-daemon --console=plain --init-script ../../../.tmp/w11-p42-comparative-offline/w11.gradle test --tests '*PlanningBudgetPlannerTest'`. `W11_ROOT` trỏ tới build Comparative, `W11_DIR` tới thư mục `.tmp/evidence/w11/p42-budget-product`. XML của `PlanningBudgetPlannerTest` ghi chiến lược chung mốc deadline, hết trần model product, cạnh tranh proposal, đóng claim và grant fallback một lần. SHA-256 `35EA8A2414504CEF48A1EB3A63A0B6939F0277510A9E8984C488E86544A9BF9B`.
+- **PASS 429/429**, 0 skip · `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p42-reg-offline-03 -Suite Regression -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin`. `PlanningWorkerDeadlineTest` 24/24 gồm rescue, fallback và publication deadline. `SingleAgentLimitsTest` 10/10, `MultiAgentPlanningStrategyTest` 14/14, `MultiAgentTransportCancellationTest` và `PlanningProviderTransportDeadlineTest` đều 1/1. Đối soát `app_test/results.csv` SHA-256 `C780242D81EE3B38D4AF80E3EC43FC13E5C694A9F81AA0D8D0E0E656F669B454` và `app_test/xml/` trong cùng thư mục run. Hai lần khởi chạy trước là **NOT RUN**, lần đầu không mở được lock Gradle, lần sau cache thiếu JAR. Lượt đạt dùng `GRADLE_USER_HOME` tại `.tmp/p42-gradle` với artifact sao từ cache có sẵn.
+- **NOT RUN** · Budget matched, gồm reserve đồng thời, xử lý thiếu hoặc vượt cận sau dispatch và đối soát khi hủy. Chờ [OPEN ADR](minor-adr.md#phase-42--matched-budget). Benchmark đầy đủ, canary live và C12 browser **NOT RUN**.
+
 ## Phase 4.1 · T06/T07 offline
 
 ### Test Plan

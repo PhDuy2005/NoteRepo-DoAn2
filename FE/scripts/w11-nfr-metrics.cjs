@@ -15,7 +15,7 @@ function percentiles(samples) {
 function classify(row) {
   if (!row.clicked) return 'notRun';
   if (row.invalidDraft) return 'wrongDraft';
-  if (row.validDraft && Number.isFinite(row.renderMs)) {
+  if (row.validDraft && Number.isFinite(row.renderMs) && row.renderMs >= 0) {
     return row.renderMs <= 60_000 && !row.observedTimeout ? 'onTime' : 'late';
   }
   if (row.rejected || row.terminalWithoutDraft || row.observedTimeout) return 'noDraft';

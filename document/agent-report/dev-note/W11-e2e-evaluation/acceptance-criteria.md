@@ -1,5 +1,16 @@
 # Acceptance Criteria
 
+## Phase 4.2 · Matched budget và C12
+
+| AC | Trạng thái |
+|---|---|
+| AC06 · Chung trần model calls E1–E4 | **NOT VERIFIED**. Audit xác nhận trần product theo strategy. Cap matched còn [W11-P4-02 OPEN](minor-adr.md#phase-42--matched-budget). |
+| AC06 · Chung trần tổng token, reserve trước dispatch và đối soát concurrent/cancel | **NOT VERIFIED**. Usage product đo sau response. Cận trên và cap matched còn [OPEN](minor-adr.md#phase-42--matched-budget). Bộ kiểm matched **NOT RUN**. |
+| AC06 · Giữ deadline product 55/60 giây và chạy concurrent theo cấu hình | **PASS offline product**. Clock kiểm cả hai mốc, E3/E4 parity và overlap được đối chiếu qua transport loopback. Kiểm deadline và concurrency với ledger matched **NOT RUN**. [Bằng chứng](evidence.md#phase-42--audit-matched-budget). |
+| AC06 · Hết budget product, hủy transport, candidate rescue và fallback | **PASS offline product**. Kiểm step/model limits, đóng claim, chặn candidate muộn, cứu candidate đã xác minh và fallback khi pool rỗng. Khi qua hạn thực thi thì không publish candidate rescue. Các đường tương ứng với matched **NOT RUN**. [Test Report](test-plan-report.md#phase-42--matched-budget-audit-và-c12). |
+| AC07 · C12, validation `renderMs` âm | **PASS**. Mẫu giữ click trong mẫu số, thiếu timestamp hợp lệ nên không ghi nhận draft đúng hạn hoặc fallback đúng hạn. [Red/green](test-plan-report.md#phase-42--matched-budget-audit-và-c12). PERF-01 product **NOT VERIFIED**, 0/12 click C12. |
+| AC06 · Benchmark và canary live | **NOT RUN**. Gate D **NOT VERIFIED**. |
+
 ## Phase 4.1 · T06/T07 offline
 
 | AC | Kết quả tại Phase 4.1 |

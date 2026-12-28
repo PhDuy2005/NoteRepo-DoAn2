@@ -1,5 +1,9 @@
 # Root Requirements
 
+## Phase 4.2 · Matched budget
+
+Owner yêu cầu áp dụng W11-02 A cho E1–E4, cùng trần model calls, tổng input + output token và deadline. Shared reservation phải có hiệu lực trước dispatch, kể cả nhiều subagent cùng chạy. Giữ policy product 55/60 giây và mặc định WORKFLOW. Cần ghi OPEN ADR trước khi triển khai phần thiếu cơ chế reservation đáng tin cậy hoặc giá trị cap. Phần độc lập là kiểm C12 với `renderMs` âm. Lượt này chỉ được chạy offline. [Quyết định W11](../../dev-plan/W11-e2e-evaluation/minor-adr.md#quyết-định-w11-đã-duyệt) · [AC06 và AC07](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md).
+
 ## Phase 3.3 · T05 NFR measurement
 
 Owner duyệt base `aa98a38` ngày 28/12/2026 cho T05 offline. Áp dụng ngưỡng dưới 500 ms cho từng click check-in hoàn thành hoặc lưu tiến độ. Với Generate, ghi click → đúng revision hiển thị và acceptedAt → terminal bằng hai đồng hồ độc lập. Mẫu kiểm instrumentation nằm ngoài ma trận C12. PERF-01 product theo phân bổ 12 lượt trong [AC07 đã duyệt](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md). [T05 và unit cases M4/C12](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t05--ma-trận-nfr)

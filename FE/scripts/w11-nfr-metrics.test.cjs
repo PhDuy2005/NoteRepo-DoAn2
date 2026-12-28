@@ -62,6 +62,16 @@ test('missing timestamps and empty sample stay NOT VERIFIED, deadline violations
   assert.deepEqual(failingDeadline.deadlineCompliance, { numerator: 0, denominator: 1 });
 });
 
+test('C12 keeps a negative render duration in the click denominator without crediting success', () => {
+  const result = accountC12(manifest(onTime, { ...onTime, renderMs: -1, outcome: 'FALLBACK' }));
+  assert.equal(result.status, 'NOT VERIFIED');
+  assert.equal(result.counts.missing, 1);
+  assert.equal(result.fallbackOnTime, 0);
+  assert.equal(result.observed60sViolations, 0);
+  assert.deepEqual(result.draftSuccess, { numerator: 1, denominator: 2 });
+  assert.deepEqual(result.onTimeDraft, { numerator: 1, denominator: 2 });
+});
+
 test('product gate requires the exact approved allocation and retains observed violations', () => {
   const rows = manifest(...['E0', 'E1', 'E2', 'E4'].flatMap(strategy =>
     Array.from({ length: 3 }, () => ({ ...onTime, strategy, budget: 'product' }))));
