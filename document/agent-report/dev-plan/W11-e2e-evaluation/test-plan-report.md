@@ -1,5 +1,17 @@
 # Test Plan / Report
 
+## Phase 5.3.1 · Test Plan live
+
+**Đề xuất OPEN.** Áp dụng [W11-L01–L04](minor-adr.md#phase-531--live-evaluation-design) cho lần chạy tương lai. Thiết kế T07 Product-only đề xuất 15 click C12 trong 120 ô. Dòng T07 chung bên dưới vẫn mô tả thiết kế đầy đủ cả Product và matched.
+
+1. **T00.** Chốt ADR và quyền chạy riêng. Khóa route, model, bảng giá, manifest và expected outcome. Chứng minh rào calls/token/chi phí bằng dry-run offline, gồm concurrent reserve, thiếu usage, cancel, retry, không đủ quota và stop trước dispatch. Đối chiếu lại parity E3/E4 và oracle với revision sẽ chạy.
+2. **T06.** Thực hiện canary trên từng họ sẵn sàng và được cấp quyền. Ghi 15 attempt dự kiến/họ, outcome từng capability và trạng thái còn thiếu. Mở T07 chỉ cho nhóm Sol đạt toàn bộ gate và có quyền chạy T07.
+3. **T07.** Chạy Product theo manifest 120 ô trong hạn mức. Duy trì 12 click C12 product NFR và 3 E3 experimental. Đối soát oracle, deadline, ledger, pairing và M1–M6 v1. Lưu raw đã lọc theo run trong `.tmp/evidence/w11/<run>/`. Báo cáo calls, token, chi phí và trạng thái của từng ô, kể cả ô chưa chạy. Matched **DEFERRED**.
+
+### Phase 5.3.1 · Test Report
+
+T06/T07 live **NOT RUN**. Phase 5.3.1 ghi thiết kế và kiểm kê local, Gate D **NOT VERIFIED**. [T06/T07 offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline) · [Product offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark)
+
 ## Phase 4.3 · Test Plan
 
 Chạy product T07 offline theo [amendment W11-02 A](minor-adr.md#w11-02-a--amendment-phase-43--approved-c). Giữ thứ tự theo seed 19377 và theo dõi mỗi ô đúng một lần. Chạy 15 ô C12 qua Chromium và dùng đúng run/revision phát sinh từ từng click. Mỗi workload giữ ba lượt E0 để so với E1–E4 trong cùng block. Matched, canary và live nằm ngoài lượt chạy này. [Test Report](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark)

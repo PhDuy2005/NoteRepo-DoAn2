@@ -1,5 +1,80 @@
 # Minor ADR
 
+## Phase 5.3.1 · Live Evaluation Design
+
+Owner xác nhận Phase 5.2 **APPROVED** tại `c311548` ngày 28/12/2026 và giao chuẩn bị thiết kế. Bốn quyết định dưới đây là đề xuất **OPEN** từ cùng chỉ đạo. Sau khi chốt thiết kế, quyền chạy live và chi tiêu cần được cấp riêng. Giữ compute **55 s** và execution **60 s** tính từ `acceptedAt`, mặc định **WORKFLOW**, và [M1–M6 v1](../W6.5-initial-evaluation/metrics-specification.md). [Test Plan Phase 5.3.1](test-plan-report.md#phase-531--test-plan-live)
+
+### W11-L01 · Model và provider · OPEN
+
+**Câu hỏi.** Khóa model và route nào cho T06 và nhóm T07 đầu tiên?
+
+- **Đề xuất A.** Ưu tiên OpenAI-compatible với GPT-6.2 Sol, ID chính xác `cx/gpt-6.2-sol`, trên route OpenAI-compatible đã dùng ở W6.5, cấu hình qua `OPENAI_BASE_URL` và `OPENAI_MODEL`. Khóa định danh route đã lọc, model ID trả về nếu có, adapter, prompt/tool/schema và policy hash trước khi chạy. W6.5 Sol có 10/10 candidate hợp lệ, p50 8,801 s so với Astra 21,116 s và Terra 10,522 s trên cùng fixture. Cohort Sol thiếu Critic và phép đo publication/browser. Ca F01 riêng xác nhận ứng dụng chạy policy `w6.4-pilot-v3` với Planner 6 lượt. [Capture Sol](../../dev-note/W6.5-initial-evaluation/evidence.md#chạy-lại-với-gpt-62-sol) · [So sánh Sol/Terra](../../dev-note/W6.5-initial-evaluation/test-plan-report.md#chạy-lại-với-gpt-61-terra) · [F01](../../dev-note/W6.5-initial-evaluation/test-plan-report.md#f01)
+- **Ollama.** Ứng viên lịch sử là `qwen3:4b-instruct` (ID từng ghi `0edcdef34593`). Kiểm kê cục bộ ngày 28/12/2026: 0 model xác nhận khả dụng. `Get-Command ollama`, đường dẫn cài Windows chuẩn và thư mục manifest mặc định không tìm thấy; biến `OLLAMA_MODELS` và `OLLAMA_HOST` không xuất hiện; cổng 11434/11435 không có listener; Docker named pipe không truy cập được; `wsl.exe --list --quiet` chỉ liệt kê `docker-desktop`. Volume từng dùng chưa kiểm kê được. Khi môi trường cục bộ sẵn sàng, ghi tag/digest đã cài, bản Ollama, CPU/GPU, bộ nhớ, runtime config và route loopback `/v1`. Chỉ đưa model local đã có vào T06. Trạng thái hiện tại **NOT RUN / NOT VERIFIED**. [Ollama W6](../../dev-note/W6-generation/test-plan-report.md) · [Cấu hình mẫu](../../../../BE/EduMate/EduMate/.env.example)
+- **Phương án B và hệ quả.** Chờ chốt cả hai model rồi mới mở T06. Cách này trì hoãn Sol khi môi trường Ollama chưa sẵn sàng. Theo A, giữ hai ledger độc lập và khóa việc đổi route/model để owner quyết định; khi Sol đạt T06, chỉ nhóm Sol được đề nghị mở T07 theo W11-03 A. Nếu Sol không đạt, giữ T07 chờ review.
+
+### W11-L02 · Trần tài nguyên và điều kiện dừng · OPEN
+
+**Câu hỏi.** Khóa bao nhiêu lời gọi, token và USD cho toàn chiến dịch T06 hai họ và T07 Product một nhóm?
+
+**Đề xuất A.** Áp dụng đồng thời mọi trần ở bảng. Token là tổng input và output qua mọi request, kể cả retry nếu xảy ra và usage phải giữ theo cận trên. USD tính toàn bộ chi phí tính bởi provider cho chiến dịch, gồm mọi phí áp dụng trên route đã khóa. Ollama chỉ dùng máy cục bộ, với 0 USD phí API; điện và phần cứng được theo dõi ngoài dự toán phí API.
+
+| Giai đoạn | Hard cap HTTP model calls | Hard cap tổng token | Hard cap phí provider |
+|---|---:|---:|---:|
+| T06 OpenAI-compatible | 300 | 1.500.000 | 10 USD |
+| T06 Ollama local | 300 | 1.500.000 | 0 USD |
+| T07 Product, một nhóm Sol | 1.344 | 12.000.000 | 90 USD |
+| **Toàn chiến dịch** | **1.944** | **15.000.000** | **100 USD** |
+
+T06 giữ tối đa 20 dispatch/attempt và 15 attempt/họ, đồng thời tuân cap thấp hơn của strategy. T07 có 24 lượt mỗi E0–E4, với cap model call mặc định tương ứng 0/4/12/20/20, nên tổng tối đa là 24 × (0 + 4 + 12 + 20 + 20) = 1.344. T00 đối chiếu policy tại enqueue và xác nhận số HTTP dispatch, kể cả SDK retry. Khóa không retry transport tự động trong lần đo. Giữ repair và delegation theo policy product. Cap chiến dịch là rào ngoài và độc lập với policy từng ô. [Mã cap theo strategy](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningBudgetLimits.java) · [T07 Product offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-43--product-budget-benchmark)
+
+**Observed usage W6.5.** Sol v3 có 60/60 response chứa usage qua 10 lượt trên một fixture Multi-Agent. Tổng 30.197 input + 1.434 output = 31.631 token, trung bình 6 calls và 3.163,1 token/lượt. Strategy trung bình 9,448 s, p50 8,801 s và p95 12,553 s. Gradle wall time 128 s cho cả cohort. Đây là thời gian strategy và harness, còn accepted-to-terminal và click-to-render của W11 phải đo riêng. [Số liệu W6.5](../../dev-note/W6.5-initial-evaluation/test-plan-report.md#chạy-lại-với-gpt-62-sol)
+
+**Ước tính để lập lịch.** Dùng cùng suất W6.5 Sol cho từng lượt có AI, kể cả các probe canary để lập dự toán sơ bộ. T07 E0 có 24 lượt, 0 calls theo thiết kế. Số token làm tròn độc lập. Chi phí minh họa dùng **giả định** 5 USD/triệu input và 20 USD/triệu output, tính theo `(input × đơn giá input + output × đơn giá output) / 1.000.000`. W6.5 thiếu bảng giá và billing theo route, nên **Estimated Provider Cost theo M5 = UNAVAILABLE** cho đến khi có nguồn áp dụng. Giá minh họa chỉ để xem độ nhạy của dự toán.
+
+| Phạm vi Sol | Lượt có AI | Calls ước tính | Input / output / tổng token ước tính | Chi phí minh họa | Thời gian strategy / tỷ lệ wall time W6.5 |
+|---|---:|---:|---:|---:|---:|
+| T06 | 15 | 90 | 45.296 / 2.151 / 47.447 | 0,27 USD | 2,4 / 3,2 phút |
+| T07 Product | 96 | 576 | 289.891 / 13.766 / 303.658 | 1,72 USD | 15,1 / 20,5 phút |
+| Tổng Sol | 111 | 666 | 335.187 / 15.917 / 351.104 | 1,99 USD | 17,5 / 23,7 phút |
+
+Ước tính chưa có tương đương cho usage/latency Ollama. Ghi trạng thái cold/warm của attempt đầu đã đăng ký. W6 từng ghi riêng mức tải lạnh GPU 83,038 s trên cấu hình Ollama lịch sử. Tổng cửa sổ execution của tối đa 150 lượt chạy tuần tự (30 canary + 120 product) là 150 phút nếu mọi lượt đều tới 60 s, ngoài setup, xác nhận số liệu, dọn fixture, browser và thời gian drain transport. Fixture lớn, replay tool history, repair, concurrency và các probe timeout có thể lệch đáng kể khỏi suất W6.5. [M5 v1](../W6.5-initial-evaluation/metrics-specification.md#m5--resource-efficiency) · [W6 Ollama](../../dev-note/W6-generation/test-plan-report.md)
+
+**Dừng trước dispatch.** T00 cần bằng chứng offline rằng bộ đếm campaign giữ chỗ nguyên tử trước mọi HTTP dispatch, kể cả hai child chạy đồng thời. Giữ một call, cận trên token input theo request đã serialize và model đã khóa, cận trên token output theo giới hạn provider thực thi, cùng chi phí tối đa theo rate card được owner xác nhận cho route/account đó. Dùng cận tính cả phí bắt buộc, không dựa vào cache hit hay credit. Đối soát usage và billing khi có dữ liệu trước khi trả phần giữ thừa. Giữ toàn bộ phần reserve của call hủy, timeout hoặc thiếu usage đến khi đối soát được. Nếu thiếu rate card, cận token đáng tin, khả năng khóa route hoặc bằng chứng thực thi guard thì giữ live **NOT RUN**. Nếu request kế tiếp vượt cap, dừng cấp lượt mới và ghi các ô còn lại **NOT RUN**. Trần USD phải xét cả phần đã dùng lẫn phần còn giữ; dừng trước khi gửi ngay cả khi còn quota calls/token.
+
+**Dừng sau dispatch.** Dừng chiến dịch khi phát hiện usage/charge vượt reserve, mất ledger/trace kiểm cap, route/model đổi, rò rỉ marker, truy cập trái owner, draft sai, nhận candidate sau cutoff hoặc publish quá hạn. Hủy in-flight theo policy, giữ toàn bộ bằng chứng và đối soát phần đang giữ. Dừng nhóm đang chạy khi có capability fail hoặc lỗi provider bất ngờ đầu tiên như 401/403, 429, 5xx hay timeout ngoài probe; giữ attempt và yêu cầu review trước khi tiếp tục. Timeout/malformed được tiêm theo T06 vẫn phải cho đúng kết quả an toàn. Giữ đường fallback production cho run đã nhận, kiểm rào 55/60 s và ghi outcome thực.
+
+**Phương án B và hệ quả.** Owner có thể giảm trần khi chốt giá hoặc chỉ cấp T06 trước. Khi hết quota, shortfall T07 được giữ nguyên và cần quyết định riêng nếu muốn chạy phần còn lại. Cap đề xuất chưa phải cap đã được nghiệm chứng hay ngân sách được cấp.
+
+### W11-L03 · Canary và capability gates · OPEN
+
+**Câu hỏi.** Canary theo từng họ provider cần bao nhiêu mẫu và bằng chứng nào để mở T07?
+
+**Đề xuất A.** Mỗi họ khóa 15 attempt diagnostic: 5 cấu hình × 3 lần, chạy tuần tự theo thứ tự đã khai báo. Dùng fixture tổng hợp C01 và synthetic fault qua proxy quan sát riêng. E3/E4 dùng cùng input và routing, policy đang chạy, E3 executor tuần tự và E4 executor sản phẩm tối đa 2 child. Cấu hình OpenAI-compatible theo L01, bao gồm các tham số native đã quan sát `max_tokens=4096`, `n=1`, `parallel_tool_calls=false`, `tool_choice=auto` khi adapter hỗ trợ. Tham số tool call trong một request và overlap của hai HTTP child được đo riêng. Ollama chỉ dùng route/model local đã kiểm kê, ghi options thực tế và đối chiếu cùng contract tool. Cả hai dùng deadline 55/60 s và cap riêng của L02. Tính attempt đầu vào mẫu dù cold, ghi cold/warm riêng và giữ nguyên thứ tự. [T06/T07 offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline)
+
+| Canary mỗi họ | Cỡ mẫu | Capability gate |
+|---|---:|---|
+| E2 native tool round trip | 3 | Tool call có ID, schema và đối số hợp lệ; gửi lại tool result đúng ID; trace có validate rồi submit, oracle xác nhận kết quả. |
+| E2 malformed arguments có kiểm soát | 3 | Sau khi nhận phản hồi thật, proxy sửa đối số của tool đã đăng ký. App trả `INVALID_ARGUMENTS`, không chạy tool sai. Capture lượt tiếp theo chứng minh provider đọc tool result và phục hồi bằng call hợp lệ, trace ghi validate/submit. |
+| E3 child tuần tự | 3 | Cặp Planner/Critic đủ điều kiện với candidateRef từ fixture kiểm soát, job theo ordinal, overlap HTTP bằng 0, đúng quyền tool và kết quả được kiểm. |
+| E4 child song song | 3 | Cùng kịch bản eligible của E3, kỳ vọng hai native child request thật có overlap dương, đỉnh ≤ 2, tool/context cách ly và permit được hoàn. Dùng chứng cứ lifecycle riêng với span HTTP. |
+| E4 timeout/cancel | 3 | Stall có kiểm soát sau dispatch ở transport proxy. Trace chứng minh cancel/đóng kết nối ở boundary quan sát được, hoàn permit, không dùng kết quả muộn, fallback/PARTIAL/FAILED theo prepared fixture và terminal ≤ 60 s theo rào thời gian sản phẩm. Ghi riêng bất kỳ usage upstream sau cancel. |
+
+Canary topology có thể chuẩn bị candidate hợp lệ rồi điều khiển lệnh Supervisor trong harness để tạo batch giống nhau. Đánh dấu phần điều khiển và giữ round trip con qua provider thật, nên kết luận chỉ về xử lý concurrency của route và app. Trong T07, Supervisor tự chọn nhánh và Critic vẫn tùy chọn. Canary timeout dùng proxy quan sát hủy phía client; báo riêng tình trạng kết thúc upstream nếu thiếu dấu hiệu. Đăng ký expected outcome của từng attempt trước khi chạy. [Thiết kế E3/E4](detail-design.md#2-bốn-strategy-năm-cấu-hình)
+
+**Quyết định gate cho từng họ.** PASS khi 3/3 evidence đủ và đạt ở từng cấu hình, guard L02 thực thi được, route/model ổn định và tổng số attempt khớp manifest. Vi phạm quan sát được là **FAIL**. Thiếu chứng cứ hoặc topology đủ điều kiện chưa xuất hiện là **NOT VERIFIED**, attempt chưa chạy là **NOT RUN**. Lỗi và skip giữ nguyên, không bổ sung lượt để thay mẫu. Canary ghi route, hash, metadata request/response theo allowlist v1, tool ID, timestamps, oracle, run/revision nếu có, usage và correlation. Báo cáo riêng cho từng họ. Kết quả canary là capability trên mẫu nhỏ, chưa xác nhận chất lượng hoặc NFR.
+
+**Phương án B và hệ quả.** Mỗi cấu hình chạy một lượt để giảm quota, với độ lặp chưa được quan sát. A cần tối đa 30 attempt và cho biết khả năng tái lập ở từng nhóm. Chỉ chuyển sang T07 cho nhóm mục tiêu khi toàn bộ gate của nhóm đạt và owner đã cấp quyền cho T07.
+
+### W11-L04 · Live Product 120 ô · OPEN
+
+**Câu hỏi.** Phần live đầu tiên đo bao nhiêu ô và kết luận được đến đâu?
+
+**Đề xuất A.** Chạy một nhóm Sol đạt gate L03 qua đường enqueue → worker → strategy → verifier → persistence → API, và browser thật cho C12. Dùng 8 workload `C01–C06`, `C12`, `Replan25` × 5 cấu hình E0–E4 × 3 repetition = **120 ô Product**. Giữ seed **19377** và thứ tự product đã khóa của T06/T07, so snapshot nghiệp vụ với baseline trước mỗi lượt rồi ghép theo fixture/repetition và provider/model. Manifest live riêng khóa revision, fixture, oracle, môi trường, route, policy/cap và danh sách 120 ID trước khi chạy. C12 có đúng 15 click Product, gồm **12** NFR (E0/E1/E2/E4) và **3** E3 experimental theo R01. Giữ mọi click đã thực hiện, kể cả reject, failure, timeout hay fallback, và ghi shortfall nếu chưa bấm. [Manifest gốc có SHA-256](../../dev-note/W11-e2e-evaluation/evidence.md#phase-43--product-budget-benchmark) · [Ledger manifest](../../dev-note/W11-e2e-evaluation/t06-t07/comparative-manifest.json) · [R01](#r01--approved)
+
+Mỗi ô ghi attempted/requested và actual strategy, terminal outcome, oracle độc lập, input hash, run/revision, thời điểm publish, usage thật và bằng chứng từng metric M1–M6 v1. Tính chênh lệch Product ghép cặp theo thiết kế và đánh dấu cặp thiếu. Ghi verified full AI, partial, fallback và lỗi riêng. Giữ nguyên mẫu số v1, ghi **UNAVAILABLE** khi thiếu dữ liệu và **NOT VERIFIED** khi thiếu bằng chứng kết luận. Kiểm các điểm thiếu từ F01/F02, gồm verdict candidate đầu, lifecycle child, thời điểm mở compute và rào publish/late acceptance; kiểm marker ở tập được đăng ký trước. Giữ các run E4 không chọn song song trong mẫu và báo số batch eligible, được chọn, overlap dương.
+
+**Hệ quả và phương án B.** A giữ 120 ô matched và 15 click C12 matched **NOT RUN**, W11-P4-01/P4-02 **DEFERRED**, matched **NOT VERIFIED**. Đề xuất Product-only này là amendment phạm vi live của T07/R01, với 15/30 click toàn thiết kế ban đầu được lên lịch và 15 click thuộc phần hoãn. Kết quả dùng để so policy Product, còn kết luận chung về matched, Gate D hoặc đổi mặc định cần review riêng. Phương án B là hoãn T07 sau T06 để owner xem lại capability, usage và quota. Mở rộng sang Ollama hay matched cần quyết định riêng. [Amendment Phase 4.3](#w11-02-a--amendment-phase-43--approved-c) · [Giới hạn F01/F02](../../dev-note/W11-e2e-evaluation/test-plan-report.md#test-report-f02)
+
 ## W11-02 A · Amendment Phase 4.3 · APPROVED C
 
 Owner duyệt ngày 28/12/2026 trong yêu cầu Phase 4.3, base `3c83c59`. Câu hỏi là có chạy T07 khi hợp đồng cận token theo adapter và cap matched còn bỏ ngỏ hay không. Phương án A gốc yêu cầu cùng trần calls, tổng token và deadline. Owner chọn C cho Phase 4.3, chạy product offline trước và hoãn W11-P4-01 cùng W11-P4-02. Token reservation và policy product nằm ngoài phạm vi sửa. Matched giữ **NOT VERIFIED**, 120 ô matched giữ **NOT RUN** trong manifest gốc. Live **NOT RUN**. R01 áp dụng cho 15 lượt C12 product, gồm 12 product NFR và 3 E3 experimental. [Quyết định và hệ quả](../../dev-note/W11-e2e-evaluation/minor-adr.md#phase-43--product-budget-benchmark)

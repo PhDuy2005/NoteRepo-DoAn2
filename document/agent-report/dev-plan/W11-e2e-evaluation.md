@@ -1,5 +1,7 @@
 # W11 · Hành trình người dùng và đánh giá so sánh
 
+**Phase 5.3.1 · Live Evaluation Design · OPEN.** Owner xác nhận Phase 5.2 **APPROVED** tại `c311548` ngày 28/12/2026. Phạm vi hiện tại là thiết kế T06/T07 live. [W11-L01–L04](W11-e2e-evaluation/minor-adr.md#phase-531--live-evaluation-design) chờ owner duyệt. T06 live và T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**. Quyền chạy và chi tiêu cần chỉ đạo riêng. [Báo cáo Phase 5.2](../dev-note/W11-e2e-evaluation.md#phase-52--full-regression-và-static-analysis-offline)
+
 **APPROVED · Owner duyệt kế hoạch W11 ngày 27/12/2026.** [W11-PLAN và W11-01–03 đã duyệt](W11-e2e-evaluation/minor-adr.md). Model cụ thể, cap tài nguyên và trần chi phí còn mở. Owner cho phép T00–T01 offline và [R01](W11-e2e-evaluation/minor-adr.md). Xem [trạng thái kiểm thử và giới hạn](../dev-note/W11-e2e-evaluation.md). Các bước tiếp theo chờ chỉ đạo riêng.
 
 **Phase 4.3 · Owner APPROVED C ngày 28/12/2026.** Phạm vi là 120 ô product offline trên base `3c83c59`. Matched hoãn theo [amendment W11-02 A](W11-e2e-evaluation/minor-adr.md#w11-02-a--amendment-phase-43--approved-c). [Trạng thái kiểm chứng và hồ sơ review](../dev-note/W11-e2e-evaluation.md#phase-43--product-budget-benchmark).
