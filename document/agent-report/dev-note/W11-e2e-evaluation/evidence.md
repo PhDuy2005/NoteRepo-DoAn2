@@ -2,6 +2,7 @@
 
 ## Phase 4.1 · Comparative harness offline
 
+- [Hồi quy CI của `d60b8f6`](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52257511867/job/161603095176) ghi `W11ComparativeTest > initializationError` với `NullPointerException` khi thiếu `W11_DIR`. Bản sửa áp dụng điều kiện môi trường cấp lớp giống `W11Phase2Test`. Xem [lệnh tái kiểm và kết quả](test-plan-report.md#w11-phase-41-ci-fix) và [các lượt chạy backend-ci](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/workflows/backend-ci.yml).
 - [Fixture C01–C06, C12 và Replan25](t06-t07/comparative-fixtures.json) khóa deadline, importance, thứ tự task, capacity, khoảng bận, kỳ vọng oracle và trạng thái ban đầu. C05 giữ pin khi Replan. Replan25 giữ history đã check-in, pin và 60 phút reservation tuần khác. C12 Generate dùng 10 môn, 25 task và lịch bận định kỳ.
 - [Manifest](t06-t07/comparative-manifest.json) đăng ký 240 ô duy nhất cho một nhóm provider/model sẽ chọn, theo seed 19377 và ba lượt mỗi block. C12 giữ 12 ô PERF-01 và 18 ô experimental theo R01. Toàn bộ ô benchmark có trạng thái **NOT RUN**.
 - [Run ledger](t06-t07/run-ledger.json) gắn probe với run ID, draft revision ID và các run dựng baseline trong schema của từng lượt. Ledger giữ riêng requested strategy, actual strategy, requested/actual budget và execution outcome. C01–E3/E4 cùng ghi actual strategy MULTI_AGENT và outcome SUCCESS. E3/E4 là cấu hình thực thi của harness.

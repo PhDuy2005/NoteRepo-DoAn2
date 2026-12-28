@@ -36,6 +36,31 @@ Dùng run ID, cổng và thư mục static mới khi chạy lại. Gradle log, X
 
 Các lượt chẩn đoán `p41-probe1`, `p41-probe2` và `p41-probe3` có lỗi ở thiết lập fixture, ghi artifact trùng và giả định parent ID khác nhau giữa hai lượt Supervisor. Log và XML giữ tại thư mục từng run. Hai lượt smoke trên mã cuối và kiểm static ở bảng trên đều khép lại các lỗi này.
 
+<a id="w11-phase-41-ci-fix"></a>
+
+#### Hồi quy CI khi thiếu `W11_DIR`
+
+| Kiểm tra | Trạng thái | Kết quả |
+|---|---|---|
+| Backend CI tại `d60b8f6` | **FAIL** | `./gradlew --no-daemon clean check bootJar` báo 828 tests, 1 failure, 25 skip. `W11ComparativeTest > initializationError` phát sinh `NullPointerException`. [Job gốc](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52257511867/job/161603095176) |
+| Local thiếu `W11_DIR`, chỉ lọc Comparative | **FAIL** | XML ghi 1 mục skip, 0 lỗi. Gradle trả `No tests found for given includes` vì filter chỉ chọn lớp bị vô hiệu hóa. Log và XML tại `.tmp/evidence/w11/p41-ci-fix-unset/`. |
+| Local thiếu `W11_DIR`, lọc Comparative và Oracle | **PASS** | Gradle `BUILD SUCCESSFUL`. XML của Comparative ghi 1 mục skip, 0 failure/error. Oracle chạy 18/18, 0 skip. Log và XML tại `.tmp/evidence/w11/p41-ci-fix-unset-with-oracle/`. |
+| Local có `W11_DIR`, suite Comparative | **PASS** | 41/41, 0 skip. Gồm 12 probe Comparative, 18 kiểm oracle và 11 kiểm protocol/isolation/cancellation/rejection. Tên và trạng thái của cả 41 invocation khớp với `p41-final-a`. Log, XML và CSV tại `.tmp/evidence/w11/p41-ci-fix-enabled/app_test/`. |
+
+```powershell
+Remove-Item Env:W11_DIR -ErrorAction SilentlyContinue
+$env:W11_CI_EVIDENCE = (New-Item -ItemType Directory .tmp/evidence/w11/p41-ci-fix-unset-with-oracle).FullName
+'allprojects { layout.buildDirectory.set(file(System.getenv("W11_CI_EVIDENCE") + "/build")) }' |
+    Set-Content "$env:W11_CI_EVIDENCE/verify.gradle" -Encoding ASCII
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --console=plain --init-script "$env:W11_CI_EVIDENCE/verify.gradle" test --tests '*W11ComparativeTest' --tests '*W11OracleTest'
+Pop-Location
+$bin = '.tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p41-ci-fix-enabled $bin -Port 13467 -Suite Comparative
+```
+
+Lượt chỉ lọc Comparative dùng lệnh Gradle tương tự với riêng `--tests '*W11ComparativeTest'` và thư mục `p41-ci-fix-unset`. Dùng tên thư mục mới mỗi lần chạy lại. [Backend CI theo commit](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/workflows/backend-ci.yml)
+
 [Chỉ mục](../W11-e2e-evaluation.md) · [Thiết kế harness](detail-design.md) · [Gate A–C](evidence.md)
 
 ## Test Plan

@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -45,6 +46,7 @@ import com.uit.se.doan2.edumate.planning.service.PlanningWorkerTransactions.Clai
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.profile.domain.dto.request.UpdateProfileRequest;
 
+@EnabledIfEnvironmentVariable(named = "W11_DIR", matches = ".+")
 class W11ComparativeTest extends W11Phase2Harness {
     private static final int SEED = 19377;
     private static final String PRODUCT = "product";
