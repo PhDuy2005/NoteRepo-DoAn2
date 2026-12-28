@@ -2,9 +2,9 @@
 
 ## Phase 5.3.1 · Test Plan live
 
-**Đề xuất OPEN.** Áp dụng [W11-L01–L04](minor-adr.md#phase-531--live-evaluation-design) cho lần chạy tương lai. Thiết kế T07 Product-only đề xuất 15 click C12 trong 120 ô. Dòng T07 chung bên dưới vẫn mô tả thiết kế đầy đủ cả Product và matched.
+**Thiết kế APPROVED.** Áp dụng [W11-L01–L04](minor-adr.md#phase-531--live-evaluation-design) khi được cấp quyền chạy. Phạm vi T07 Product có 15 click C12 trong 120 ô. Dòng T07 chung bên dưới mô tả thiết kế đầy đủ cả Product và matched.
 
-1. **T00.** Chốt ADR và quyền chạy riêng. Khóa route, model, bảng giá, manifest và expected outcome. Chứng minh rào calls/token/chi phí bằng dry-run offline, gồm concurrent reserve, thiếu usage, cancel, retry, không đủ quota và stop trước dispatch. Đối chiếu lại parity E3/E4 và oracle với revision sẽ chạy.
+1. **T00.** Xác nhận quyền chạy riêng. Khóa route, model, bảng giá, manifest và expected outcome theo ADR đã duyệt. Chứng minh rào calls/token/chi phí bằng dry-run offline, gồm concurrent reserve, thiếu usage, cancel, retry, không đủ quota và stop trước dispatch. Đối chiếu lại parity E3/E4 và oracle với revision sẽ chạy.
 2. **T06.** Thực hiện canary trên từng họ sẵn sàng và được cấp quyền. Ghi 15 attempt dự kiến/họ, outcome từng capability và trạng thái còn thiếu. Mở T07 chỉ cho nhóm Sol đạt toàn bộ gate và có quyền chạy T07.
 3. **T07.** Chạy Product theo manifest 120 ô trong hạn mức. Duy trì 12 click C12 product NFR và 3 E3 experimental. Đối soát oracle, deadline, ledger, pairing và M1–M6 v1. Lưu raw đã lọc theo run trong `.tmp/evidence/w11/<run>/`. Báo cáo calls, token, chi phí và trạng thái của từng ô, kể cả ô chưa chạy. Matched **DEFERRED**.
 

@@ -2,9 +2,9 @@
 
 ## Phase 5.3.1 · Live Evaluation Design
 
-Owner xác nhận Phase 5.2 **APPROVED** tại `c311548` ngày 28/12/2026 và giao chuẩn bị thiết kế. Bốn quyết định dưới đây là đề xuất **OPEN** từ cùng chỉ đạo. Sau khi chốt thiết kế, quyền chạy live và chi tiêu cần được cấp riêng. Giữ compute **55 s** và execution **60 s** tính từ `acceptedAt`, mặc định **WORKFLOW**, và [M1–M6 v1](../W6.5-initial-evaluation/metrics-specification.md). [Test Plan Phase 5.3.1](test-plan-report.md#phase-531--test-plan-live)
+Owner duyệt phương án A cho cả bốn ADR ngày 28/12/2026, sau khi xem thiết kế tại `2bcbd4c`, với phản hồi “W11-L01: oke” và “còn lại: cũng oke luôn”. Phase 5.2 đã **APPROVED** tại `c311548`. Quyền chạy live và chi tiêu cần được cấp riêng. Giữ compute **55 s** và execution **60 s** tính từ `acceptedAt`, mặc định **WORKFLOW**, và [M1–M6 v1](../W6.5-initial-evaluation/metrics-specification.md). [Test Plan Phase 5.3.1](test-plan-report.md#phase-531--test-plan-live)
 
-### W11-L01 · Model và provider · OPEN
+### W11-L01 · Model và provider · APPROVED A
 
 **Câu hỏi.** Khóa model và route nào cho T06 và nhóm T07 đầu tiên?
 
@@ -12,7 +12,7 @@ Owner xác nhận Phase 5.2 **APPROVED** tại `c311548` ngày 28/12/2026 và gi
 - **Ollama.** Ứng viên lịch sử là `qwen3:4b-instruct` (ID từng ghi `0edcdef34593`). Kiểm kê cục bộ ngày 28/12/2026: 0 model xác nhận khả dụng. `Get-Command ollama`, đường dẫn cài Windows chuẩn và thư mục manifest mặc định không tìm thấy; biến `OLLAMA_MODELS` và `OLLAMA_HOST` không xuất hiện; cổng 11434/11435 không có listener; Docker named pipe không truy cập được; `wsl.exe --list --quiet` chỉ liệt kê `docker-desktop`. Volume từng dùng chưa kiểm kê được. Khi môi trường cục bộ sẵn sàng, ghi tag/digest đã cài, bản Ollama, CPU/GPU, bộ nhớ, runtime config và route loopback `/v1`. Chỉ đưa model local đã có vào T06. Trạng thái hiện tại **NOT RUN / NOT VERIFIED**. [Ollama W6](../../dev-note/W6-generation/test-plan-report.md) · [Cấu hình mẫu](../../../../BE/EduMate/EduMate/.env.example)
 - **Phương án B và hệ quả.** Chờ chốt cả hai model rồi mới mở T06. Cách này trì hoãn Sol khi môi trường Ollama chưa sẵn sàng. Theo A, giữ hai ledger độc lập và khóa việc đổi route/model để owner quyết định; khi Sol đạt T06, chỉ nhóm Sol được đề nghị mở T07 theo W11-03 A. Nếu Sol không đạt, giữ T07 chờ review.
 
-### W11-L02 · Trần tài nguyên và điều kiện dừng · OPEN
+### W11-L02 · Trần tài nguyên và điều kiện dừng · APPROVED A
 
 **Câu hỏi.** Khóa bao nhiêu lời gọi, token và USD cho toàn chiến dịch T06 hai họ và T07 Product một nhóm?
 
@@ -43,9 +43,9 @@ T06 giữ tối đa 20 dispatch/attempt và 15 attempt/họ, đồng thời tuâ
 
 **Dừng sau dispatch.** Dừng chiến dịch khi phát hiện usage/charge vượt reserve, mất ledger/trace kiểm cap, route/model đổi, rò rỉ marker, truy cập trái owner, draft sai, nhận candidate sau cutoff hoặc publish quá hạn. Hủy in-flight theo policy, giữ toàn bộ bằng chứng và đối soát phần đang giữ. Dừng nhóm đang chạy khi có capability fail hoặc lỗi provider bất ngờ đầu tiên như 401/403, 429, 5xx hay timeout ngoài probe; giữ attempt và yêu cầu review trước khi tiếp tục. Timeout/malformed được tiêm theo T06 vẫn phải cho đúng kết quả an toàn. Giữ đường fallback production cho run đã nhận, kiểm rào 55/60 s và ghi outcome thực.
 
-**Phương án B và hệ quả.** Owner có thể giảm trần khi chốt giá hoặc chỉ cấp T06 trước. Khi hết quota, shortfall T07 được giữ nguyên và cần quyết định riêng nếu muốn chạy phần còn lại. Cap đề xuất chưa phải cap đã được nghiệm chứng hay ngân sách được cấp.
+**Phương án B và hệ quả.** Owner có thể giảm trần khi chốt giá hoặc chỉ cấp T06 trước. Khi hết quota, shortfall T07 được giữ nguyên và cần quyết định riêng nếu muốn chạy phần còn lại. Trần thiết kế đã được duyệt. Bằng chứng thực thi trần và quyền chi tiêu vẫn cần xác nhận trước khi chạy.
 
-### W11-L03 · Canary và capability gates · OPEN
+### W11-L03 · Canary và capability gates · APPROVED A
 
 **Câu hỏi.** Canary theo từng họ provider cần bao nhiêu mẫu và bằng chứng nào để mở T07?
 
@@ -65,7 +65,7 @@ Canary topology có thể chuẩn bị candidate hợp lệ rồi điều khiể
 
 **Phương án B và hệ quả.** Mỗi cấu hình chạy một lượt để giảm quota, với độ lặp chưa được quan sát. A cần tối đa 30 attempt và cho biết khả năng tái lập ở từng nhóm. Chỉ chuyển sang T07 cho nhóm mục tiêu khi toàn bộ gate của nhóm đạt và owner đã cấp quyền cho T07.
 
-### W11-L04 · Live Product 120 ô · OPEN
+### W11-L04 · Live Product 120 ô · APPROVED A
 
 **Câu hỏi.** Phần live đầu tiên đo bao nhiêu ô và kết luận được đến đâu?
 
@@ -73,7 +73,7 @@ Canary topology có thể chuẩn bị candidate hợp lệ rồi điều khiể
 
 Mỗi ô ghi attempted/requested và actual strategy, terminal outcome, oracle độc lập, input hash, run/revision, thời điểm publish, usage thật và bằng chứng từng metric M1–M6 v1. Tính chênh lệch Product ghép cặp theo thiết kế và đánh dấu cặp thiếu. Ghi verified full AI, partial, fallback và lỗi riêng. Giữ nguyên mẫu số v1, ghi **UNAVAILABLE** khi thiếu dữ liệu và **NOT VERIFIED** khi thiếu bằng chứng kết luận. Kiểm các điểm thiếu từ F01/F02, gồm verdict candidate đầu, lifecycle child, thời điểm mở compute và rào publish/late acceptance; kiểm marker ở tập được đăng ký trước. Giữ các run E4 không chọn song song trong mẫu và báo số batch eligible, được chọn, overlap dương.
 
-**Hệ quả và phương án B.** A giữ 120 ô matched và 15 click C12 matched **NOT RUN**, W11-P4-01/P4-02 **DEFERRED**, matched **NOT VERIFIED**. Đề xuất Product-only này là amendment phạm vi live của T07/R01, với 15/30 click toàn thiết kế ban đầu được lên lịch và 15 click thuộc phần hoãn. Kết quả dùng để so policy Product, còn kết luận chung về matched, Gate D hoặc đổi mặc định cần review riêng. Phương án B là hoãn T07 sau T06 để owner xem lại capability, usage và quota. Mở rộng sang Ollama hay matched cần quyết định riêng. [Amendment Phase 4.3](#w11-02-a--amendment-phase-43--approved-c) · [Giới hạn F01/F02](../../dev-note/W11-e2e-evaluation/test-plan-report.md#test-report-f02)
+**Hệ quả và phương án B.** A giữ 120 ô matched và 15 click C12 matched **NOT RUN**, W11-P4-01/P4-02 **DEFERRED**, matched **NOT VERIFIED**. Phạm vi live T07/R01 đã duyệt cho đợt này gồm 15/30 click trong thiết kế ban đầu, với 15 click thuộc phần hoãn. Kết quả dùng để so policy Product, còn kết luận chung về matched, Gate D hoặc đổi mặc định cần review riêng. Phương án B là hoãn T07 sau T06 để owner xem lại capability, usage và quota. Mở rộng sang Ollama hay matched cần quyết định riêng. [Amendment Phase 4.3](#w11-02-a--amendment-phase-43--approved-c) · [Giới hạn F01/F02](../../dev-note/W11-e2e-evaluation/test-plan-report.md#test-report-f02)
 
 ## W11-02 A · Amendment Phase 4.3 · APPROVED C
 
@@ -104,4 +104,4 @@ Nguồn chung cho ba quyết định dưới đây là chỉ đạo của owner 
 
 Owner, yêu cầu W11 Phase 1 ngày 27/12/2026. Phạm vi PERF-01 là cả 30 click hay chỉ bốn strategy product? Chọn 12 click product E0/E1/E2/E4. Giữ 3 E3 product và 15 matched trong nhóm experimental riêng. Cả 30 vẫn bắt buộc cho so sánh. Xem [AC07](acceptance-criteria.md) và [T05/T07](test-plan-report.md).
 
-**Còn mở trước khi chạy live, kể cả canary T06.** Owner cần chốt model cụ thể, cap tài nguyên (gồm số lần gọi và tổng token) và trần chi phí. Phê duyệt thiết kế không cấp quyền thực thi hay chi tiêu.
+**Điều kiện trước khi chạy live, kể cả canary T06.** Áp dụng W11-L01–L04 đã duyệt, xác nhận các điều kiện T00 và ghi nhận quyền thực thi, chi tiêu theo từng giai đoạn.
