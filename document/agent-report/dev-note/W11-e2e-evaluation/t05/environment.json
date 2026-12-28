@@ -1,0 +1,44 @@
+﻿{
+    "initialClock":  "2026-12-27T23:55:00Z, advancing with wall time; security uses system UTC",
+    "samples":  "See cohort manifest.json",
+    "suite":  "T05",
+    "strategy":  "DETERMINISTIC",
+    "changedFe":  {
+                      "FE/src/views/PlannerView.vue":  "9504A63929058962C3830364A99D87D848E1D9C8D3103EBBA4F1283E5E3DBA16",
+                      "FE/scripts/w11-browser.cjs":  "077DCD36C299A424B892FA03B3B2B94BFB7BFA68353E63BBEB365A1C874F2873"
+                  },
+    "localhostPorts":  [
+                           13473,
+                           18473,
+                           15473
+                       ],
+    "feTree":  "d9a130290c1262178598817c669e6cc1d1c1239f",
+    "provider":  "disabled",
+    "java":  "openjdk 21.0.12 2026-07-21 LTS",
+    "viewport":  "1366x1000",
+    "live":  "NOT RUN",
+    "mysql":  "D:\\w10-portable-8413\\mysql-8.4.13.1-winx64\\bin\\mysqld.exe  Ver 8.4.13 for Win64 on x86_64 (MySQL Community Server - GPL)",
+    "changes":  [
+                    " M FE/scripts/w11-browser.cjs",
+                    " M FE/src/views/PlannerView.vue",
+                    " M scripts/w11-browser.ps1",
+                    "?? FE/scripts/w11-nfr-browser.cjs",
+                    "?? FE/scripts/w11-nfr-metrics.cjs",
+                    "?? FE/scripts/w11-nfr-metrics.test.cjs"
+                ],
+    "harness":  {
+                    "scripts/w11-browser/BrowserClock.java":  "05CBF8F1DF8F16E0CF187667D2099C0BC8F79901B23186DA1C2F11944B01DD4F",
+                    "FE/scripts/w11-browser.cjs":  "077DCD36C299A424B892FA03B3B2B94BFB7BFA68353E63BBEB365A1C874F2873",
+                    "FE/scripts/w11-nfr-browser.cjs":  "6FE2ACFCA5F3C7346C8AC5F55AD26D7FB660C2E476BA5CF75EDDF645DEAF3166",
+                    "FE/scripts/w11-nfr-metrics.cjs":  "248BE89235BE58A56BDEFDEF973CBA248E8875958FF69DB5BC468185723AD0E7",
+                    "scripts/w11-browser.ps1":  "9CF5790C2095C6E7899A08AE922E6E97736E57D02DD48FBC6E4EADCEF1941867"
+                },
+    "node":  "v22.22.2",
+    "backendJar":  "09551EE7AFF550634401120723AF9C2A3336947D74EA1EF605D5E89A4EC01913",
+    "base":  "aa98a38de601af946ff0554d09fcb2426a8d4d0e",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "cpu":  "Intel(R) Core(TM) i7-14700HX",
+    "timezone":  "Asia/Ho_Chi_Minh",
+    "network":  "loopback",
+    "memoryBytes":  16944848896
+}

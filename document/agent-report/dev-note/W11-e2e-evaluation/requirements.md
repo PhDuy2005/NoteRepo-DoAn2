@@ -1,5 +1,11 @@
 # Root Requirements
 
+## Phase 3.3 · T05 NFR measurement
+
+Owner duyệt base `aa98a38` ngày 28/12/2026 cho T05 offline. Áp dụng ngưỡng dưới 500 ms cho từng click check-in hoàn thành hoặc lưu tiến độ. Với Generate, ghi click → đúng revision hiển thị và acceptedAt → terminal bằng hai đồng hồ độc lập. Mẫu kiểm instrumentation nằm ngoài ma trận C12. PERF-01 product theo phân bổ 12 lượt trong [AC07 đã duyệt](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md). [T05 và unit cases M4/C12](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t05--ma-trận-nfr)
+
+Đối chiếu REL-01, AI-01, AI-02 và PRIV-01 trên evidence hiện có. Giữ USAB-01 và EXPL-01 **NOT VERIFIED**, USAB-02 **FAIL** theo W11-P3-01 B, MAINT-01 tại T09. [AC và phạm vi evidence](acceptance-criteria.md#phase-33--t05-nfr-measurement)
+
 ## Phase 3.1 · T04
 
 Owner duyệt base `52f822c` cho T04 offline ngày 28/12/2026. Phạm vi là hành trình UI trên FE, BE và MySQL, kiểm tra revision qua API và dữ liệu lưu, cùng hai nhánh pin xung đột và bỏ draft. [T04 đã duyệt](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#các-bước-và-kết-quả-mong-đợi) · [AC03 và EXPL-01](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md).

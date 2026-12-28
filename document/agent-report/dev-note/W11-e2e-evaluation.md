@@ -1,4 +1,6 @@
-# W11 · Phase 1–3.2 offline
+# W11 · Phase 1–3.3 offline
+
+**Phase 3.3 · T05 NFR measurement · chờ review.** Base `aa98a38` được owner duyệt. PERF-02 **PASS** trên môi trường local, 10/10 lượt chính dưới 500 ms, max 55 ms. Instrumentation PERF-01 **PASS** 3/3 lượt offline. PERF-01 product **NOT VERIFIED**, 0/12 lượt C12 bắt buộc. USAB-02 **FAIL** theo ADR B. USAB-01 và EXPL-01 **NOT VERIFIED**. Live **NOT RUN**, Gate D còn mở. [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-33--t05-nfr-measurement) · [Evidence](W11-e2e-evaluation/evidence.md#phase-33--t05-nfr-measurement) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-33--t05-nfr-measurement)
 
 **Phase 3.2 · E30 Explanation Verification · chờ review.** Trên base `aeda131`, đối chứng offline xác nhận 4 mẫu factual, 5 lượt đọc API và 4 bản hiển thị từ T04 sau UI fixes. **EXPL-01 tổng thể NOT VERIFIED** vì thiếu bằng chứng người đọc tương đương. Giữ M10 chỉ báo cáo và T11 **COMPLETED_WITH_LIMITATIONS**. Live **NOT RUN**, Gate D còn mở. [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-32--e30-explanation-verification) · [Evidence](W11-e2e-evaluation/evidence.md#phase-32--e30-explanation-verification) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-32--e30-explanation-verification)
 

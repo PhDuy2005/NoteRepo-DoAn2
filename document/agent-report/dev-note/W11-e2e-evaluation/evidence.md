@@ -1,5 +1,12 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Phase 3.3 · T05 NFR measurement
+
+- Lượt ghi nhận `t05-03`. [Môi trường và hash mã](t05/environment.json) · [Chrome và Flyway](t05/browser.json) · [Manifest](t05/manifest.json) · [Fixture](t05/fixture.json)
+- Raw capture lưu browser timestamp của từng click và frame, receipt, ledger, queue, terminal, revision và oracle. [Check-in](t05/check-in-raw.json) · [Generate](t05/generate-raw.json) · [Tổng hợp](t05/summary.json)
+- Bản local `.tmp/evidence/w11/t05-03/` có thêm hai screenshot và `SHA256SUMS`. Đã xác minh 9/9 digest tại nguồn và đối chiếu 7/7 bản JSON đưa vào repo. Quét JSON theo marker authorization, bearer, password, idempotency-key, JWT, cookie không có match.
+- Lượt thiết lập lỗi được giữ tại `.tmp/evidence/w11/t05-01/`, `.tmp/evidence/w11/t05-02/` và log runner bên dưới `.tmp/w11-t05-build/`. Log unit tại `.tmp/evidence/w11/t05-unit-02/node-test.log`. Log FE tại `.tmp/evidence/w11/t05-fe-01/`. [Lệnh và kết quả](test-plan-report.md#phase-33--t05-nfr-measurement)
+
 [Chỉ mục](../W11-e2e-evaluation.md) · [Roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md) · [Artifact của Phase 1](test-plan-report.md)
 
 Các SHA ghi rõ mốc tài liệu khi thiếu SHA chạy. Kiểm kê từ note trong Git, chưa chứng minh tương đương dữ liệu, môi trường và source ở W11. Không tìm thấy xác nhận owner cho toàn bộ từng gate trong các nguồn này.

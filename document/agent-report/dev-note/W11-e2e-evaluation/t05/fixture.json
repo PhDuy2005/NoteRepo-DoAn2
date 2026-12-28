@@ -1,0 +1,42 @@
+{
+  "courses": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "tasks": {
+    "1": "Bài thực hành mô phỏng 01",
+    "2": "Bài thực hành mô phỏng 02",
+    "3": "Bài thực hành mô phỏng 03",
+    "4": "Bài thực hành mô phỏng 04",
+    "5": "Bài thực hành mô phỏng 05",
+    "6": "Bài thực hành mô phỏng 06",
+    "7": "Bài thực hành mô phỏng 07",
+    "8": "Bài thực hành mô phỏng 08",
+    "9": "Bài thực hành mô phỏng 09",
+    "10": "Bài thực hành mô phỏng 10",
+    "11": "Bài thực hành mô phỏng 11",
+    "12": "Bài thực hành mô phỏng 12",
+    "13": "Bài thực hành mô phỏng 13",
+    "14": "Bài thực hành mô phỏng 14",
+    "15": "Bài thực hành mô phỏng 15",
+    "16": "Bài thực hành mô phỏng 16",
+    "17": "Bài thực hành mô phỏng 17",
+    "18": "Bài thực hành mô phỏng 18",
+    "19": "Bài thực hành mô phỏng 19",
+    "20": "Bài thực hành mô phỏng 20",
+    "21": "Bài thực hành mô phỏng 21",
+    "22": "Bài thực hành mô phỏng 22",
+    "23": "Bài thực hành mô phỏng 23",
+    "24": "Bài thực hành mô phỏng 24",
+    "25": "Bài thực hành mô phỏng 25"
+  },
+  "inputVersion": 35
+}

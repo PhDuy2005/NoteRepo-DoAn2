@@ -1,0 +1,176 @@
+{
+  "fixture": {
+    "courseCount": 10,
+    "taskCount": 25,
+    "minutesPerTask": 60,
+    "dailyCap": 180,
+    "deadline": "2027-01-03T15:00:00Z",
+    "week": "2026-12-28"
+  },
+  "generate": [
+    {
+      "id": 1,
+      "cohort": "cold"
+    },
+    {
+      "id": 2,
+      "cohort": "warm-up"
+    },
+    {
+      "id": 3,
+      "cohort": "instrumentation"
+    }
+  ],
+  "checkIns": [
+    {
+      "id": 1,
+      "cohort": "cold",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 2,
+      "cohort": "cold",
+      "outcome": "PARTIALLY_COMPLETED"
+    },
+    {
+      "id": 3,
+      "cohort": "warm-up",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 4,
+      "cohort": "warm-up",
+      "outcome": "PARTIALLY_COMPLETED"
+    },
+    {
+      "id": 5,
+      "cohort": "measured",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 6,
+      "cohort": "measured",
+      "outcome": "PARTIALLY_COMPLETED"
+    },
+    {
+      "id": 7,
+      "cohort": "measured",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 8,
+      "cohort": "measured",
+      "outcome": "PARTIALLY_COMPLETED"
+    },
+    {
+      "id": 9,
+      "cohort": "measured",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 10,
+      "cohort": "measured",
+      "outcome": "PARTIALLY_COMPLETED"
+    },
+    {
+      "id": 11,
+      "cohort": "measured",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 12,
+      "cohort": "measured",
+      "outcome": "PARTIALLY_COMPLETED"
+    },
+    {
+      "id": 13,
+      "cohort": "measured",
+      "outcome": "COMPLETED"
+    },
+    {
+      "id": 14,
+      "cohort": "measured",
+      "outcome": "PARTIALLY_COMPLETED"
+    }
+  ],
+  "observationMs": 70000,
+  "provider": "disabled",
+  "productSlots": [
+    {
+      "id": "E0-1",
+      "strategy": "E0",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E0-2",
+      "strategy": "E0",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E0-3",
+      "strategy": "E0",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E1-1",
+      "strategy": "E1",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E1-2",
+      "strategy": "E1",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E1-3",
+      "strategy": "E1",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E2-1",
+      "strategy": "E2",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E2-2",
+      "strategy": "E2",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E2-3",
+      "strategy": "E2",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E4-1",
+      "strategy": "E4",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E4-2",
+      "strategy": "E4",
+      "budget": "product",
+      "clicked": false
+    },
+    {
+      "id": "E4-3",
+      "strategy": "E4",
+      "budget": "product",
+      "clicked": false
+    }
+  ],
+  "experimentalC12": {
+    "required": 18,
+    "collected": 0
+  }
+}

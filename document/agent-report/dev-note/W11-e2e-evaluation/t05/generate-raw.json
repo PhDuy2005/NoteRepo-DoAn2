@@ -1,0 +1,2678 @@
+[
+  {
+    "id": 1,
+    "cohort": "cold",
+    "httpStatus": 202,
+    "receipt": {
+      "runId": 1,
+      "status": "QUEUED",
+      "weekStart": "2026-12-28"
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 4116,
+          "revisionId": 1,
+          "covered": true,
+          "cards": [
+            {
+              "title": "Bài thực hành mô phỏng 01",
+              "time": "Thứ 2 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 02",
+              "time": "Thứ 2 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 03",
+              "time": "Thứ 2 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 04",
+              "time": "Thứ 3 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 05",
+              "time": "Thứ 3 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 06",
+              "time": "Thứ 3 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 07",
+              "time": "Thứ 4 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 08",
+              "time": "Thứ 4 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 09",
+              "time": "Thứ 4 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 10",
+              "time": "Thứ 5 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 11",
+              "time": "Thứ 5 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 12",
+              "time": "Thứ 5 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 13",
+              "time": "Thứ 6 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 14",
+              "time": "Thứ 6 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 15",
+              "time": "Thứ 6 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 16",
+              "time": "Thứ 7 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 17",
+              "time": "Thứ 7 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 18",
+              "time": "Thứ 7 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 19",
+              "time": "Chủ Nhật · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 20",
+              "time": "Chủ Nhật · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 21",
+              "time": "Chủ Nhật · 09:30 – 10:30 (60 phút)"
+            }
+          ]
+        },
+        {
+          "at": 4166,
+          "revisionId": 1,
+          "covered": false,
+          "cards": [
+            {
+              "title": "Bài thực hành mô phỏng 01",
+              "time": "Thứ 2 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 02",
+              "time": "Thứ 2 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 03",
+              "time": "Thứ 2 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 04",
+              "time": "Thứ 3 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 05",
+              "time": "Thứ 3 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 06",
+              "time": "Thứ 3 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 07",
+              "time": "Thứ 4 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 08",
+              "time": "Thứ 4 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 09",
+              "time": "Thứ 4 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 10",
+              "time": "Thứ 5 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 11",
+              "time": "Thứ 5 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 12",
+              "time": "Thứ 5 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 13",
+              "time": "Thứ 6 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 14",
+              "time": "Thứ 6 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 15",
+              "time": "Thứ 6 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 16",
+              "time": "Thứ 7 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 17",
+              "time": "Thứ 7 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 18",
+              "time": "Thứ 7 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 19",
+              "time": "Chủ Nhật · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 20",
+              "time": "Chủ Nhật · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 21",
+              "time": "Chủ Nhật · 09:30 – 10:30 (60 phút)"
+            }
+          ]
+        }
+      ],
+      "clickAt": 3501,
+      "done": true
+    },
+    "sse": [
+      {
+        "runId": "1",
+        "status": 200,
+        "type": "text/event-stream"
+      }
+    ],
+    "poll": {
+      "runId": 1,
+      "status": "SUCCEEDED",
+      "revisionId": 1,
+      "errorCode": null
+    },
+    "server": {
+      "status": "SUCCEEDED",
+      "queueMs": 316.587,
+      "computeMs": 63,
+      "acceptedAt": "1798415727.3418064",
+      "revisionId": 1,
+      "claimedAtUtc": "2026-12-27T23:55:27.658393Z",
+      "createdAtUtc": "2026-12-27T23:55:27.341806Z",
+      "terminalAtUtc": "2026-12-27T23:55:27.782691Z",
+      "computeDeadline": "1798415782.3418064",
+      "executionLimitMs": 60000,
+      "terminalElapsedMs": 440,
+      "acceptedToTerminalMs": 440.885
+    },
+    "renderMs": 665,
+    "renderBehindModalMs": 615,
+    "oracle": {
+      "revisionId": 1,
+      "sessions": [
+        {
+          "allocationId": 1,
+          "logicalSessionId": 1,
+          "taskId": 1,
+          "startAt": "2026-12-28T00:00:00Z",
+          "endAt": "2026-12-28T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 1,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9480,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 2,
+          "logicalSessionId": 2,
+          "taskId": 2,
+          "startAt": "2026-12-28T01:15:00Z",
+          "endAt": "2026-12-28T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 2,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 2,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9405,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 3,
+          "logicalSessionId": 3,
+          "taskId": 3,
+          "startAt": "2026-12-28T02:30:00Z",
+          "endAt": "2026-12-28T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 3,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 3,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 9330,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 4,
+          "logicalSessionId": 4,
+          "taskId": 4,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 4,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 4,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 8040,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 5,
+          "logicalSessionId": 5,
+          "taskId": 5,
+          "startAt": "2026-12-29T01:15:00Z",
+          "endAt": "2026-12-29T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 5,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 5,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 7965,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 6,
+          "logicalSessionId": 6,
+          "taskId": 6,
+          "startAt": "2026-12-29T02:30:00Z",
+          "endAt": "2026-12-29T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 6,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 6,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 7890,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 7,
+          "logicalSessionId": 7,
+          "taskId": 7,
+          "startAt": "2026-12-30T00:00:00Z",
+          "endAt": "2026-12-30T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 7,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 7,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 6600,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 8,
+          "logicalSessionId": 8,
+          "taskId": 8,
+          "startAt": "2026-12-30T01:15:00Z",
+          "endAt": "2026-12-30T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 8,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 8,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 6525,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 9,
+          "logicalSessionId": 9,
+          "taskId": 9,
+          "startAt": "2026-12-30T02:30:00Z",
+          "endAt": "2026-12-30T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 9,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 9,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 6450,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 10,
+          "logicalSessionId": 10,
+          "taskId": 10,
+          "startAt": "2026-12-31T00:00:00Z",
+          "endAt": "2026-12-31T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 10,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 10,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 5160,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 11,
+          "logicalSessionId": 11,
+          "taskId": 11,
+          "startAt": "2026-12-31T01:15:00Z",
+          "endAt": "2026-12-31T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 11,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 11,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 5085,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 12,
+          "logicalSessionId": 12,
+          "taskId": 12,
+          "startAt": "2026-12-31T02:30:00Z",
+          "endAt": "2026-12-31T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 12,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 12,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 5010,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 13,
+          "logicalSessionId": 13,
+          "taskId": 13,
+          "startAt": "2027-01-01T00:00:00Z",
+          "endAt": "2027-01-01T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 13,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 13,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 3720,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 14,
+          "logicalSessionId": 14,
+          "taskId": 14,
+          "startAt": "2027-01-01T01:15:00Z",
+          "endAt": "2027-01-01T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 14,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 14,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 3645,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 15,
+          "logicalSessionId": 15,
+          "taskId": 15,
+          "startAt": "2027-01-01T02:30:00Z",
+          "endAt": "2027-01-01T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 15,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 15,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 3570,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 16,
+          "logicalSessionId": 16,
+          "taskId": 16,
+          "startAt": "2027-01-02T00:00:00Z",
+          "endAt": "2027-01-02T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 16,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 16,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 2280,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 17,
+          "logicalSessionId": 17,
+          "taskId": 17,
+          "startAt": "2027-01-02T01:15:00Z",
+          "endAt": "2027-01-02T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 17,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 17,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 2205,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 18,
+          "logicalSessionId": 18,
+          "taskId": 18,
+          "startAt": "2027-01-02T02:30:00Z",
+          "endAt": "2027-01-02T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 18,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 18,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 2130,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 19,
+          "logicalSessionId": 19,
+          "taskId": 19,
+          "startAt": "2027-01-03T00:00:00Z",
+          "endAt": "2027-01-03T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 19,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 19,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 840,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 20,
+          "logicalSessionId": 20,
+          "taskId": 20,
+          "startAt": "2027-01-03T01:15:00Z",
+          "endAt": "2027-01-03T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 20,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 20,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 765,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 21,
+          "logicalSessionId": 21,
+          "taskId": 21,
+          "startAt": "2027-01-03T02:30:00Z",
+          "endAt": "2027-01-03T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 21,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 21,
+            "originRevisionId": 1,
+            "minutesBeforeDeadline": 690,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "dailyMinutes": {
+        "2026-12-28": 180,
+        "2026-12-29": 180,
+        "2026-12-30": 180,
+        "2026-12-31": 180,
+        "2027-01-01": 180,
+        "2027-01-02": 180,
+        "2027-01-03": 180
+      }
+    }
+  },
+  {
+    "id": 2,
+    "cohort": "warm-up",
+    "httpStatus": 202,
+    "receipt": {
+      "runId": 2,
+      "status": "QUEUED",
+      "weekStart": "2026-12-28"
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 5191,
+          "revisionId": 2,
+          "covered": true,
+          "cards": [
+            {
+              "title": "Bài thực hành mô phỏng 01",
+              "time": "Thứ 2 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 02",
+              "time": "Thứ 2 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 03",
+              "time": "Thứ 2 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 04",
+              "time": "Thứ 3 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 05",
+              "time": "Thứ 3 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 06",
+              "time": "Thứ 3 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 07",
+              "time": "Thứ 4 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 08",
+              "time": "Thứ 4 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 09",
+              "time": "Thứ 4 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 10",
+              "time": "Thứ 5 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 11",
+              "time": "Thứ 5 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 12",
+              "time": "Thứ 5 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 13",
+              "time": "Thứ 6 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 14",
+              "time": "Thứ 6 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 15",
+              "time": "Thứ 6 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 16",
+              "time": "Thứ 7 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 17",
+              "time": "Thứ 7 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 18",
+              "time": "Thứ 7 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 19",
+              "time": "Chủ Nhật · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 20",
+              "time": "Chủ Nhật · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 21",
+              "time": "Chủ Nhật · 09:30 – 10:30 (60 phút)"
+            }
+          ]
+        },
+        {
+          "at": 5700,
+          "revisionId": 2,
+          "covered": false,
+          "cards": [
+            {
+              "title": "Bài thực hành mô phỏng 01",
+              "time": "Thứ 2 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 02",
+              "time": "Thứ 2 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 03",
+              "time": "Thứ 2 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 04",
+              "time": "Thứ 3 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 05",
+              "time": "Thứ 3 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 06",
+              "time": "Thứ 3 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 07",
+              "time": "Thứ 4 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 08",
+              "time": "Thứ 4 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 09",
+              "time": "Thứ 4 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 10",
+              "time": "Thứ 5 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 11",
+              "time": "Thứ 5 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 12",
+              "time": "Thứ 5 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 13",
+              "time": "Thứ 6 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 14",
+              "time": "Thứ 6 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 15",
+              "time": "Thứ 6 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 16",
+              "time": "Thứ 7 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 17",
+              "time": "Thứ 7 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 18",
+              "time": "Thứ 7 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 19",
+              "time": "Chủ Nhật · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 20",
+              "time": "Chủ Nhật · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 21",
+              "time": "Chủ Nhật · 09:30 – 10:30 (60 phút)"
+            }
+          ]
+        }
+      ],
+      "clickAt": 4817,
+      "done": true
+    },
+    "sse": [
+      {
+        "runId": "2",
+        "status": 200,
+        "type": "text/event-stream"
+      }
+    ],
+    "poll": {
+      "runId": 2,
+      "status": "SUCCEEDED",
+      "revisionId": 2,
+      "errorCode": null
+    },
+    "server": {
+      "status": "SUCCEEDED",
+      "queueMs": 183.262,
+      "computeMs": 25,
+      "acceptedAt": "1798415728.641597",
+      "revisionId": 2,
+      "claimedAtUtc": "2026-12-27T23:55:28.824859Z",
+      "createdAtUtc": "2026-12-27T23:55:28.641597Z",
+      "terminalAtUtc": "2026-12-27T23:55:28.924862Z",
+      "computeDeadline": "1798415783.641597",
+      "executionLimitMs": 60000,
+      "terminalElapsedMs": 283,
+      "acceptedToTerminalMs": 283.265
+    },
+    "renderMs": 883,
+    "renderBehindModalMs": 374,
+    "oracle": {
+      "revisionId": 2,
+      "sessions": [
+        {
+          "allocationId": 22,
+          "logicalSessionId": 22,
+          "taskId": 1,
+          "startAt": "2026-12-28T00:00:00Z",
+          "endAt": "2026-12-28T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 22,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 9480,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 23,
+          "logicalSessionId": 23,
+          "taskId": 2,
+          "startAt": "2026-12-28T01:15:00Z",
+          "endAt": "2026-12-28T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 2,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 23,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 9405,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 24,
+          "logicalSessionId": 24,
+          "taskId": 3,
+          "startAt": "2026-12-28T02:30:00Z",
+          "endAt": "2026-12-28T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 3,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 24,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 9330,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 25,
+          "logicalSessionId": 25,
+          "taskId": 4,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 4,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 25,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 8040,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 26,
+          "logicalSessionId": 26,
+          "taskId": 5,
+          "startAt": "2026-12-29T01:15:00Z",
+          "endAt": "2026-12-29T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 5,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 26,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 7965,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 27,
+          "logicalSessionId": 27,
+          "taskId": 6,
+          "startAt": "2026-12-29T02:30:00Z",
+          "endAt": "2026-12-29T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 6,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 27,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 7890,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 28,
+          "logicalSessionId": 28,
+          "taskId": 7,
+          "startAt": "2026-12-30T00:00:00Z",
+          "endAt": "2026-12-30T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 7,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 28,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 6600,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 29,
+          "logicalSessionId": 29,
+          "taskId": 8,
+          "startAt": "2026-12-30T01:15:00Z",
+          "endAt": "2026-12-30T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 8,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 29,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 6525,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 30,
+          "logicalSessionId": 30,
+          "taskId": 9,
+          "startAt": "2026-12-30T02:30:00Z",
+          "endAt": "2026-12-30T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 9,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 30,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 6450,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 31,
+          "logicalSessionId": 31,
+          "taskId": 10,
+          "startAt": "2026-12-31T00:00:00Z",
+          "endAt": "2026-12-31T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 10,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 31,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 5160,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 32,
+          "logicalSessionId": 32,
+          "taskId": 11,
+          "startAt": "2026-12-31T01:15:00Z",
+          "endAt": "2026-12-31T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 11,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 32,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 5085,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 33,
+          "logicalSessionId": 33,
+          "taskId": 12,
+          "startAt": "2026-12-31T02:30:00Z",
+          "endAt": "2026-12-31T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 12,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 33,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 5010,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 34,
+          "logicalSessionId": 34,
+          "taskId": 13,
+          "startAt": "2027-01-01T00:00:00Z",
+          "endAt": "2027-01-01T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 13,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 34,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 3720,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 35,
+          "logicalSessionId": 35,
+          "taskId": 14,
+          "startAt": "2027-01-01T01:15:00Z",
+          "endAt": "2027-01-01T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 14,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 35,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 3645,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 36,
+          "logicalSessionId": 36,
+          "taskId": 15,
+          "startAt": "2027-01-01T02:30:00Z",
+          "endAt": "2027-01-01T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 15,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 36,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 3570,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 37,
+          "logicalSessionId": 37,
+          "taskId": 16,
+          "startAt": "2027-01-02T00:00:00Z",
+          "endAt": "2027-01-02T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 16,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 37,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 2280,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 38,
+          "logicalSessionId": 38,
+          "taskId": 17,
+          "startAt": "2027-01-02T01:15:00Z",
+          "endAt": "2027-01-02T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 17,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 38,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 2205,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 39,
+          "logicalSessionId": 39,
+          "taskId": 18,
+          "startAt": "2027-01-02T02:30:00Z",
+          "endAt": "2027-01-02T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 18,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 39,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 2130,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 40,
+          "logicalSessionId": 40,
+          "taskId": 19,
+          "startAt": "2027-01-03T00:00:00Z",
+          "endAt": "2027-01-03T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 19,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 40,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 840,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 41,
+          "logicalSessionId": 41,
+          "taskId": 20,
+          "startAt": "2027-01-03T01:15:00Z",
+          "endAt": "2027-01-03T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 20,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 41,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 765,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 42,
+          "logicalSessionId": 42,
+          "taskId": 21,
+          "startAt": "2027-01-03T02:30:00Z",
+          "endAt": "2027-01-03T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 21,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 42,
+            "originRevisionId": 2,
+            "minutesBeforeDeadline": 690,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "dailyMinutes": {
+        "2026-12-28": 180,
+        "2026-12-29": 180,
+        "2026-12-30": 180,
+        "2026-12-31": 180,
+        "2027-01-01": 180,
+        "2027-01-02": 180,
+        "2027-01-03": 180
+      }
+    }
+  },
+  {
+    "id": 3,
+    "cohort": "instrumentation",
+    "httpStatus": 202,
+    "receipt": {
+      "runId": 3,
+      "status": "QUEUED",
+      "weekStart": "2026-12-28"
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 6796,
+          "revisionId": 3,
+          "covered": true,
+          "cards": [
+            {
+              "title": "Bài thực hành mô phỏng 01",
+              "time": "Thứ 2 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 02",
+              "time": "Thứ 2 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 03",
+              "time": "Thứ 2 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 04",
+              "time": "Thứ 3 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 05",
+              "time": "Thứ 3 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 06",
+              "time": "Thứ 3 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 07",
+              "time": "Thứ 4 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 08",
+              "time": "Thứ 4 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 09",
+              "time": "Thứ 4 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 10",
+              "time": "Thứ 5 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 11",
+              "time": "Thứ 5 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 12",
+              "time": "Thứ 5 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 13",
+              "time": "Thứ 6 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 14",
+              "time": "Thứ 6 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 15",
+              "time": "Thứ 6 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 16",
+              "time": "Thứ 7 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 17",
+              "time": "Thứ 7 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 18",
+              "time": "Thứ 7 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 19",
+              "time": "Chủ Nhật · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 20",
+              "time": "Chủ Nhật · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 21",
+              "time": "Chủ Nhật · 09:30 – 10:30 (60 phút)"
+            }
+          ]
+        },
+        {
+          "at": 7199,
+          "revisionId": 3,
+          "covered": false,
+          "cards": [
+            {
+              "title": "Bài thực hành mô phỏng 01",
+              "time": "Thứ 2 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 02",
+              "time": "Thứ 2 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 03",
+              "time": "Thứ 2 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 04",
+              "time": "Thứ 3 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 05",
+              "time": "Thứ 3 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 06",
+              "time": "Thứ 3 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 07",
+              "time": "Thứ 4 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 08",
+              "time": "Thứ 4 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 09",
+              "time": "Thứ 4 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 10",
+              "time": "Thứ 5 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 11",
+              "time": "Thứ 5 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 12",
+              "time": "Thứ 5 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 13",
+              "time": "Thứ 6 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 14",
+              "time": "Thứ 6 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 15",
+              "time": "Thứ 6 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 16",
+              "time": "Thứ 7 · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 17",
+              "time": "Thứ 7 · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 18",
+              "time": "Thứ 7 · 09:30 – 10:30 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 19",
+              "time": "Chủ Nhật · 07:00 – 08:00 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 20",
+              "time": "Chủ Nhật · 08:15 – 09:15 (60 phút)"
+            },
+            {
+              "title": "Bài thực hành mô phỏng 21",
+              "time": "Chủ Nhật · 09:30 – 10:30 (60 phút)"
+            }
+          ]
+        }
+      ],
+      "clickAt": 6302,
+      "done": true
+    },
+    "sse": [
+      {
+        "runId": "3",
+        "status": 200,
+        "type": "text/event-stream"
+      }
+    ],
+    "poll": {
+      "runId": 3,
+      "status": "SUCCEEDED",
+      "revisionId": 3,
+      "errorCode": null
+    },
+    "server": {
+      "status": "SUCCEEDED",
+      "queueMs": 339.838,
+      "computeMs": 22,
+      "acceptedAt": "1798415730.12564",
+      "revisionId": 3,
+      "claimedAtUtc": "2026-12-27T23:55:30.465478Z",
+      "createdAtUtc": "2026-12-27T23:55:30.125640Z",
+      "terminalAtUtc": "2026-12-27T23:55:30.530184Z",
+      "computeDeadline": "1798415785.12564",
+      "executionLimitMs": 60000,
+      "terminalElapsedMs": 404,
+      "acceptedToTerminalMs": 404.544
+    },
+    "renderMs": 897,
+    "renderBehindModalMs": 494,
+    "oracle": {
+      "revisionId": 3,
+      "sessions": [
+        {
+          "allocationId": 43,
+          "logicalSessionId": 43,
+          "taskId": 1,
+          "startAt": "2026-12-28T00:00:00Z",
+          "endAt": "2026-12-28T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 1,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 43,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 9480,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 44,
+          "logicalSessionId": 44,
+          "taskId": 2,
+          "startAt": "2026-12-28T01:15:00Z",
+          "endAt": "2026-12-28T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 2,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 44,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 9405,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 45,
+          "logicalSessionId": 45,
+          "taskId": 3,
+          "startAt": "2026-12-28T02:30:00Z",
+          "endAt": "2026-12-28T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-28T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 3,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-28T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 45,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 9330,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 46,
+          "logicalSessionId": 46,
+          "taskId": 4,
+          "startAt": "2026-12-29T00:00:00Z",
+          "endAt": "2026-12-29T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 4,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 46,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 8040,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 47,
+          "logicalSessionId": 47,
+          "taskId": 5,
+          "startAt": "2026-12-29T01:15:00Z",
+          "endAt": "2026-12-29T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 5,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 47,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 7965,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 48,
+          "logicalSessionId": 48,
+          "taskId": 6,
+          "startAt": "2026-12-29T02:30:00Z",
+          "endAt": "2026-12-29T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-29T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 6,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-29T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 48,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 7890,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 49,
+          "logicalSessionId": 49,
+          "taskId": 7,
+          "startAt": "2026-12-30T00:00:00Z",
+          "endAt": "2026-12-30T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 7,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 49,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 6600,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 50,
+          "logicalSessionId": 50,
+          "taskId": 8,
+          "startAt": "2026-12-30T01:15:00Z",
+          "endAt": "2026-12-30T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 8,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 50,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 6525,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 51,
+          "logicalSessionId": 51,
+          "taskId": 9,
+          "startAt": "2026-12-30T02:30:00Z",
+          "endAt": "2026-12-30T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-30T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 9,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-30T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 51,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 6450,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 52,
+          "logicalSessionId": 52,
+          "taskId": 10,
+          "startAt": "2026-12-31T00:00:00Z",
+          "endAt": "2026-12-31T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 10,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 52,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 5160,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 53,
+          "logicalSessionId": 53,
+          "taskId": 11,
+          "startAt": "2026-12-31T01:15:00Z",
+          "endAt": "2026-12-31T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 11,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 53,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 5085,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 54,
+          "logicalSessionId": 54,
+          "taskId": 12,
+          "startAt": "2026-12-31T02:30:00Z",
+          "endAt": "2026-12-31T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2026-12-31T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 12,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2026-12-31T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 54,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 5010,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 55,
+          "logicalSessionId": 55,
+          "taskId": 13,
+          "startAt": "2027-01-01T00:00:00Z",
+          "endAt": "2027-01-01T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 13,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 55,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 3720,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 56,
+          "logicalSessionId": 56,
+          "taskId": 14,
+          "startAt": "2027-01-01T01:15:00Z",
+          "endAt": "2027-01-01T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 14,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 56,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 3645,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 57,
+          "logicalSessionId": 57,
+          "taskId": 15,
+          "startAt": "2027-01-01T02:30:00Z",
+          "endAt": "2027-01-01T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-01T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 15,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-01T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 57,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 3570,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 58,
+          "logicalSessionId": 58,
+          "taskId": 16,
+          "startAt": "2027-01-02T00:00:00Z",
+          "endAt": "2027-01-02T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 16,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 58,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 2280,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 59,
+          "logicalSessionId": 59,
+          "taskId": 17,
+          "startAt": "2027-01-02T01:15:00Z",
+          "endAt": "2027-01-02T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 17,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 59,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 2205,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 60,
+          "logicalSessionId": 60,
+          "taskId": 18,
+          "startAt": "2027-01-02T02:30:00Z",
+          "endAt": "2027-01-02T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-02T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 18,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-02T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 60,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 2130,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 61,
+          "logicalSessionId": 61,
+          "taskId": 19,
+          "startAt": "2027-01-03T00:00:00Z",
+          "endAt": "2027-01-03T01:00:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T01:00:00Z",
+            "source": "RULE_BASED",
+            "taskId": 19,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T00:00:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 61,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 840,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 62,
+          "logicalSessionId": 62,
+          "taskId": 20,
+          "startAt": "2027-01-03T01:15:00Z",
+          "endAt": "2027-01-03T02:15:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T02:15:00Z",
+            "source": "RULE_BASED",
+            "taskId": 20,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T01:15:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 62,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 765,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        },
+        {
+          "allocationId": 63,
+          "logicalSessionId": 63,
+          "taskId": 21,
+          "startAt": "2027-01-03T02:30:00Z",
+          "endAt": "2027-01-03T03:30:00Z",
+          "pinned": false,
+          "source": "RULE_BASED",
+          "reasonFacts": {
+            "endAt": "2027-01-03T03:30:00Z",
+            "source": "RULE_BASED",
+            "taskId": 21,
+            "zoneId": "Asia/Ho_Chi_Minh",
+            "startAt": "2027-01-03T02:30:00Z",
+            "deadlineAt": "2027-01-03T15:00:00Z",
+            "reasonCodes": [
+              "DEADLINE_DISTANCE",
+              "PREFERRED_START"
+            ],
+            "decisionType": "GENERATE",
+            "schemaVersion": 1,
+            "durationMinutes": 60,
+            "preferredPeriod": "MORNING",
+            "logicalSessionId": 63,
+            "originRevisionId": 3,
+            "minutesBeforeDeadline": 690,
+            "preferredPeriodMatched": true
+          },
+          "overrideOriginAllocationId": null,
+          "checkInEligible": false
+        }
+      ],
+      "dailyMinutes": {
+        "2026-12-28": 180,
+        "2026-12-29": 180,
+        "2026-12-30": 180,
+        "2026-12-31": 180,
+        "2027-01-01": 180,
+        "2027-01-02": 180,
+        "2027-01-03": 180
+      }
+    }
+  }
+]

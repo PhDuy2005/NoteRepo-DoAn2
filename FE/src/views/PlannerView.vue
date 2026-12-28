@@ -638,7 +638,7 @@ function handleRetry() { if (isMockMode) void handleGenerate(); else void loadRe
         <p v-for="session in activeSessions.filter(s => draftRevision?.diff.removed.includes(Number(s.id)))" :key="`removed-${session.id}`">Bỏ: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
         <p v-for="session in reviewSessions.filter(s => draftRevision?.diff.added.includes(Number(s.id)))" :key="`added-${session.id}`">Thêm: {{ session.taskTitle }} · {{ formatLocalDate(session.date) }} · {{ session.startTime }}–{{ session.endTime }}</p>
       </section>
-      <div class="sf-planner__review-grid">
+      <div class="sf-planner__review-grid" :data-revision-id="draftRevision?.revisionId">
         <section class="sf-card sf-card-body sf-stack">
           <FeedbackBanner v-if="draftRevision?.stale" variant="warning" title="Bản nháp đã cũ" description="Dữ liệu đầu vào đã thay đổi sau khi tạo bản nháp. Bản này không thể áp dụng hoặc hủy. Hãy tạo bản nháp mới để kiểm tra dữ liệu hiện tại; kế hoạch đang áp dụng vẫn được giữ nguyên." />
           <FeedbackBanner v-if="draftRevision?.warnings.some(warning => warning.code === 'MANUAL_SHORT_BREAK')"

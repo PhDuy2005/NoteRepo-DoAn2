@@ -1,5 +1,12 @@
 # Detail Design
 
+## Phase 3.3 · T05 NFR measurement
+
+- T05 tái dùng runner T04 để khởi tạo MySQL, Spring Boot và Vite cô lập trên loopback. Nhánh `-Nfr` tạo hồ sơ, 10 môn và 25 task mô phỏng qua API. Browser thực hiện các click đo. [Runner](../../../../scripts/w11-browser.ps1) · [Probe T05](../../../../FE/scripts/w11-nfr-browser.cjs)
+- Probe ghi `event.timeStamp` trên click thực, rồi đọc DOM tại `requestAnimationFrame`. PERF-02 đối chiếu nội dung thông báo với receipt HTTP 201 của đúng phiên và truy vấn ledger riêng. Lượt đo dùng hồ sơ và các phiên độc lập trong cùng tuần, một check-in mỗi phiên. Hai outcome luân phiên qua cả ba nhóm.
+- PERF-01 gắn `data-revision-id` lên cụm Draft. Capture ghi frame khi draft còn sau modal và frame khi đã mở bằng “Xem bản nháp”. Frame sau khi mở là mốc click → render của probe. Đối chiếu POST 202, SSE, GET run, con trỏ Draft, nội dung danh sách phiên và oracle fixture. Lượt GET run xác nhận terminal đã lưu qua API polling. Thời gian acceptedAt → terminal lấy từ timestamp backend và được ghi cùng queue, compute và deadline. [Planner](../../../../FE/src/views/PlannerView.vue) · [Kho run](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/repository/PlanningRunRepository.java)
+- M4 v1 và C12 tách khỏi Playwright để chạy unit độc lập. Các ô C12 product có manifest riêng và trạng thái chưa click. [Metrics](../../../../FE/scripts/w11-nfr-metrics.cjs) · [Unit](../../../../FE/scripts/w11-nfr-metrics.test.cjs)
+
 [Chỉ mục](../W11-e2e-evaluation.md) · [Runner](../../../../scripts/w11.ps1) · [Test Java](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/)
 
 - Runner tạo datadir riêng và hai schema MySQL mới, kiểm `@@datadir` trước Gradle. Flyway chạy từ đầu. Dùng JDK 21 UTC, giờ nghiệp vụ 07:00 ngày 14/12/2026 tại Asia/Ho_Chi_Minh. Thời lượng transport parity dùng clock thật. Mỗi case rollback riêng. Khôi phục bằng replay toàn bộ theo thứ tự cố định, gồm ID vật lý và thứ tự task, không đặt lại bộ đếm trong một schema đã dùng.

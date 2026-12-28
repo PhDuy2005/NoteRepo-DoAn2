@@ -326,6 +326,14 @@ async function main() {
     });
     await registerAndLogin(page, 'w11_simulated_student');
 
+    if (process.env.W11_BROWSER_NFR === '1') {
+      await require('./w11-nfr-browser.cjs').measure({
+        page, context, origin, week, query, button, write, picture, local,
+        authorization: () => authorization,
+      });
+      return;
+    }
+
     await step('Profile', async () => {
       await goto('/profile');
       await page.getByLabel('Họ và tên').fill('Trần An Nhiên (mô phỏng)');
@@ -621,11 +629,13 @@ async function main() {
     if (current) await picture('failure').catch(() => {});
     throw error;
   } finally {
-    write('report.json', report);
-    write('api.json', apiCapture);
-    write('oracle.json', oracle);
-    write('mysql.json', checkpoints);
-    write('browser-writes.json', mutations);
+    if (process.env.W11_BROWSER_NFR !== '1') {
+      write('report.json', report);
+      write('api.json', apiCapture);
+      write('oracle.json', oracle);
+      write('mysql.json', checkpoints);
+      write('browser-writes.json', mutations);
+    }
     await browser.close();
   }
 }

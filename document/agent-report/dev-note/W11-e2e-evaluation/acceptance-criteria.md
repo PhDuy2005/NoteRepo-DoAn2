@@ -1,5 +1,23 @@
 # Acceptance Criteria
 
+## Phase 3.3 · T05 NFR measurement
+
+Đối chiếu [AC07](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md) và [T05](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t05--ma-trận-nfr).
+
+| NFR | Kết quả và giới hạn |
+|---|---|
+| PERF-02 | **PASS** trên Chrome local với backend và MySQL thật. 10/10 lượt chính, gồm 5 hoàn thành và 5 lưu một phần, đạt dưới 500 ms. Hai lượt đầu và hai warm-up cũng đạt. Mỗi lượt khớp xác nhận, receipt HTTP 201 và ledger. [Raw samples](t05/check-in-raw.json) |
+| PERF-01 | Instrumentation offline **PASS** 3/3. POST 202, SSE, terminal GET, revision hiển thị và oracle khớp. Product **NOT VERIFIED**, 0/12 lượt C12 product. Experimental **NOT RUN**, 0/18. [Raw Generate](t05/generate-raw.json) · [Manifest](t05/manifest.json) |
+| REL-01 | **PASS** trên evidence offline của reload, ledger, retry, Apply đồng thời, check-in xen Replan và worker kill/restart. Toàn bộ NFR **NOT VERIFIED** đến khi đối chiếu đủ ma trận T09 trên SHA cuối. [Đối chiếu](test-plan-report.md#đối-chiếu-nfr-từ-evidence-hiện-có) |
+| AI-01 | **PASS** trong tập draft oracle và audit override đã kiểm. Toàn bộ strategy **NOT VERIFIED**. E15 tích hợp giữ **PARTIALLY VERIFIED** theo W11-P2-01 A. [Đối chiếu](test-plan-report.md#đối-chiếu-nfr-từ-evidence-hiện-có) |
+| AI-02 | **PASS** cho các ca fault và biên thời hạn đã kiểm offline. NFR tổng thể **NOT VERIFIED** vì thiếu canary/provider và demo T08. [Đối chiếu](test-plan-report.md#đối-chiếu-nfr-từ-evidence-hiện-có) |
+| PRIV-01 | **PASS** các assertion E28/E29 và quét marker trên kênh offline đã capture. NFR tổng thể **NOT VERIFIED** đối với các kênh provider và fault chưa quan sát. [Đối chiếu](test-plan-report.md#đối-chiếu-nfr-từ-evidence-hiện-có) |
+| USAB-01 / EXPL-01 | **NOT VERIFIED**. Thiếu thời gian trực tiếp của sinh viên và đánh giá người đọc tương đương. [EXPL-01 Phase 3.2](#phase-32--e30-explanation-verification) |
+| USAB-02 | **FAIL**. Lớp và việc làm dùng chung màu khung bận theo [ADR B](minor-adr.md#w11-p3-01--phân-loại-lịch-bận-để-áp-dụng-mã-màu). |
+| MAINT-01 | **NOT RUN**. Nghiệm thu tại T09. |
+
+AC07 còn **FAIL** do USAB-02 và còn các NFR **NOT VERIFIED** trong bảng. Dừng Phase 3.3 để review. [M4 v1, C12 và Test Report](test-plan-report.md#phase-33--t05-nfr-measurement)
+
 [Chỉ mục](../W11-e2e-evaluation.md) · [AC nguồn](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md) · [Test Report](test-plan-report.md)
 
 | AC | Kết luận Phase 1 |

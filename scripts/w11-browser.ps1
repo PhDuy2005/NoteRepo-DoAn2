@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Jar,
     [int]$DbPort = 13421,
     [int]$ApiPort = 18421,
-    [int]$UiPort = 15421
+    [int]$UiPort = 15421,
+    [switch]$Nfr
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -15,6 +16,7 @@ $out = (New-Item -ItemType Directory ".tmp/evidence/w11/$Run").FullName
 $scratch = (New-Item -ItemType Directory ".tmp/w11-$Run").FullName
 $processes = @()
 $env:W11_EVIDENCE = $out
+$env:W11_BROWSER_NFR = if ($Nfr) { '1' } else { $null }
 $env:W11_MYSQL = Join-Path $Bin 'mysql.exe'
 $env:W11_DB_PORT = "$DbPort"
 $env:W11_UI = "http://127.0.0.1:$UiPort"
@@ -52,6 +54,7 @@ function Wait-Http([string]$Url, $Process) {
 
 try {
     $fixtureFiles = @('scripts/w11-browser.ps1','scripts/w11-browser/BrowserClock.java','FE/scripts/w11-browser.cjs')
+    if ($Nfr) { $fixtureFiles += @('FE/scripts/w11-nfr-browser.cjs', 'FE/scripts/w11-nfr-metrics.cjs') }
     $hashes = @{}
     foreach ($file in $fixtureFiles) { $hashes[$file] = (Get-FileHash $file).Hash }
     $changedFe = @{}
@@ -65,7 +68,13 @@ try {
         provider = 'disabled'; strategy = 'DETERMINISTIC'; timezone = 'Asia/Ho_Chi_Minh'
         initialClock = '2026-12-27T23:55:00Z, advancing with wall time; security uses system UTC'
         network = 'loopback'; live = 'NOT RUN'
-        samples = @('generated first session','generated second session before edit','manual second session','replan first new session')
+        suite = if ($Nfr) { 'T05' } else { 'T04' }
+        samples = if ($Nfr) { @('See cohort manifest.json') } else { @('generated first session','generated second session before edit','manual second session','replan first new session') }
+        cpu = (Get-CimInstance Win32_Processor | Select-Object -ExpandProperty Name)
+        memoryBytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+        java = (& java --version | Select-Object -First 1)
+        node = (& node --version)
+        localhostPorts = @($DbPort, $ApiPort, $UiPort)
         viewport = '1366x1000'; os = [Environment]::OSVersion.VersionString
     } | ConvertTo-Json -Depth 4 | Set-Content "$out/environment.json" -Encoding UTF8
     $target = [DateTimeOffset]::Parse('2026-12-27T23:55:00Z').ToUnixTimeMilliseconds()
@@ -126,7 +135,7 @@ server.printUrls();
     Wait-Http "$env:W6_API_PROXY_TARGET/actuator/health" $be
     Wait-Http "$env:W11_UI/actuator/health" $fe
     & node FE/scripts/w11-browser.cjs
-    if ($LASTEXITCODE) { throw 'T04 scenario checks failed; see report.json' }
+    if ($LASTEXITCODE) { throw 'W11 browser checks failed; see evidence directory' }
 } finally {
     foreach ($process in $processes) {
         if (!$process.HasExited) { Stop-Process -Id $process.Id }

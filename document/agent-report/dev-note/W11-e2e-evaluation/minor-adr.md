@@ -1,5 +1,11 @@
 # Minor ADR
 
+## Phase 3.3 · Quy ước đo T05
+
+- **T05-MEASUREMENT · Quyết định triển khai.** Dùng một fixture tuần, hai lượt đầu theo từng thao tác check-in để quan sát tải lạnh, hai lượt warm-up, rồi 10 lượt chính chia đều hai thao tác. “Tải lạnh” ở đây là lần đầu của từng thao tác sau đăng nhập và chuẩn bị fixture. Thời gian khởi động tiến trình nằm ngoài click latency.
+- Dùng frame đầu có thông báo sau receipt cho PERF-02. Với PERF-01, ghi cả frame sau modal và frame chưa mở modal. Giữ độ trễ thao tác “Xem bản nháp” trong mẫu click → draft hiển thị của probe. Cỡ mẫu nhỏ và loopback giới hạn khả năng suy rộng.
+- Owner giữ W11-P3-01 B. T05 áp dụng chuẩn PERF-01 product theo quyết định gốc. [Thiết kế](detail-design.md#phase-33--t05-nfr-measurement) · [Test Report](test-plan-report.md#phase-33--t05-nfr-measurement)
+
 ## Phase 3.1 · Môi trường kiểm T04
 
 - **Quyết định thực thi** ngày 28/12/2026. Dùng chiến lược `DETERMINISTIC` và provider tắt trong một runtime cô lập, với dữ liệu tổng hợp tuần 28/12. Đây là cấu hình của lượt thử offline theo phạm vi owner giao.

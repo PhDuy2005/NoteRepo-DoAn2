@@ -578,3 +578,73 @@ Get-FileHash "$run/verification.json", "$run/ui-transcriptions.json"
 ```
 
 **EXPL-01 tổng thể NOT VERIFIED.** M10 chỉ báo cáo và giữ **NOT VERIFIED**. T11 giữ **COMPLETED_WITH_LIMITATIONS**. Gate D còn mở. [Evidence theo mẫu](evidence.md#phase-32--e30-explanation-verification) · [AC07 theo năm tiêu chí](acceptance-criteria.md#phase-32--e30-explanation-verification)
+
+## Phase 3.3 · T05 NFR measurement
+
+### Test Plan
+
+Theo [T05](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t05--ma-trận-nfr), đo riêng hai thao tác check-in trên Chrome và kiểm cùng receipt, ledger. Khóa cohort trước click. Chạy ba lượt Generate để kiểm đường đo trên fixture 10 môn/25 task deterministic. Dùng dấu revision trong DOM và kiểm nội dung theo oracle fixture. Kiểm riêng M4 v1 và C12 với dữ liệu tổng hợp. Tái dùng evidence Phase 2 và T04 cho bốn NFR cần đối chiếu.
+
+### Test Report
+
+Base được duyệt `aa98a38de601af946ff0554d09fcb2426a8d4d0e` cộng mã instrumentation T05. Windows 10.0.26300, Intel i7-14700HX, RAM 16.94 GB theo hệ điều hành, Chrome headless 159.0.8154.113, 1366×1000, Node 22.22.2, JDK 21.0.12, MySQL portable 8.4.13.1. Vite API, backend, MySQL chạy trên loopback. Fixture dùng giờ Asia/Ho_Chi_Minh và DB UTC. Browser giữ đồng hồ nghiệp vụ ở ngày test, đo bằng clock đơn điệu. Backend dùng clock có offset cố định trong từng Generate. Khởi động Spring mất 12.535 s trong log, tách khỏi toàn bộ latency bên dưới. [Môi trường](t05/environment.json) · [Evidence](evidence.md#phase-33--t05-nfr-measurement)
+
+| PERF-02 · Cohort | Click xác nhận dưới 500 ms | p50 / p95 / max (ms) | Lỗi / thiếu |
+|---|---:|---:|---:|
+| Lần đầu từng thao tác | 2/2 | 36.5 / 47.75 / 49 | 0 / 0 |
+| Warm-up | 2/2 | 32.5 / 34.75 / 35 | 0 / 0 |
+| Chính | 10/10 | 32.5 / 47.8 / 55 | 0 / 0 |
+
+**PASS** PERF-02 trong môi trường đo. 14/14 xác nhận trùng HTTP 201 và đúng một dòng ledger mỗi phiên. Lượt chính gồm 5 hoàn thành 60 phút và 5 ghi nhận một phần 25 phút. Phân vị mô tả mẫu nhỏ. [Từng click](t05/check-in-raw.json) · [Tổng hợp](t05/summary.json)
+
+| PERF-01 · Probe offline | Run / revision | Click → draft phía sau modal (ms) | Click → draft hiển thị (ms) | Queue (ms) | Accepted → terminal (ms) |
+|---|---|---:|---:|---:|---:|
+| Lạnh | 1 / 1 | 615 | 665 | 316.587 | 440.885 |
+| Warm-up | 2 / 2 | 374 | 883 | 183.262 | 283.265 |
+| Kiểm instrumentation | 3 / 3 | 494 | 897 | 339.838 | 404.544 |
+
+**PASS** instrumentation. Cả ba lượt quan sát POST 202 QUEUED, SSE 200, HTTP GET terminal SUCCEEDED và con trỏ Draft đúng. Nội dung 21 phiên mỗi lượt khớp title và giờ từ đúng revision. Oracle kiểm task duy nhất, phiên 60 phút, cách tối thiểu 15 phút, tối đa 180 phút/ngày và deadline. Policy lưu mốc 55/60 s và thời điểm terminal trước 60 s trong cả ba lượt. Probe chỉ quan sát trường hợp thành công sớm. Biên 55/60 s và xử lý late result dùng evidence Phase 2. Không mô phỏng mất SSE trong mẫu đo. Độ trễ “Xem bản nháp” do automation tạo thành một phần của cột hiển thị. [Raw Generate](t05/generate-raw.json)
+
+**PERF-01 product NOT VERIFIED.** 12 ô bắt buộc chưa click, shortfall 12, mẫu số 0. Mẫu experimental 18 ô **NOT RUN**. Ba probe deterministic dùng fixture T05 và nằm ngoài C12. [Manifest](t05/manifest.json)
+
+| Kiểm tra | Kết quả | Evidence |
+|---|---|---|
+| M4 v1 và C12 | **PASS** 5/5, 0 skip. Kỳ vọng 10/20/30/40 → p50 25, p95 38.5, max 40. Case C12 đạt 3/6 valid, 2/6 on-time và verdict FAIL, giữ mẫu số khi thêm ô chưa click. Unit còn kiểm lỗi và thiếu evidence riêng. | `.tmp/evidence/w11/t05-unit-02/node-test.log` |
+| Browser `t05-01` | **FAIL** thiết lập. Chưa có request xác thực để seed fixture sau login. Lượt này dừng trước mọi click đo. | Capture local `t05-01` và stdout runner |
+| Browser `t05-02` | **FAIL** probe sau một click Generate ngoài C12. SQL JSON trả acceptedAt theo epoch giây có phần lẻ, trong khi phép đối chiếu ban đầu đọc như ISO. API terminal và frame render đều có capture, PERF-02 chưa chạy. | `t05-02/generate-raw.json` và log runner |
+| Browser `t05-03` | **PASS** probe và các mẫu check-in sau khi sửa lấy xác thực và chuyển đổi epoch. | [Tóm tắt](t05/summary.json) |
+| FE Vitest và production build | **PASS** 346/346, 37 file. Build đạt. | `.tmp/evidence/w11/t05-fe-01/test.log` và `build.log` |
+| T04 giữ đường chạy mặc định | **PASS** 17/17, gồm Generate, Apply, check-in, Replan và reload. | `.tmp/evidence/w11/t05-t04-regression/report.json` |
+| T06–T09 và live | **NOT RUN** trong Phase 3.3. | Dừng để review. |
+
+Lệnh chạy từ root. `init.gradle` chỉ đổi build directory sang `.tmp/w11-t05-build/build`. Dùng run ID và cổng mới khi lặp lại.
+
+```powershell
+$build = (Resolve-Path .tmp/w11-t05-build).Path
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --max-workers=2 --init-script "$build/init.gradle" --project-cache-dir "$build/cache" bootJar --console=plain
+Pop-Location
+$env:NODE_PATH = 'C:/Users/Admin/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'
+$bin = 'D:/w10-portable-8413/mysql-8.4.13.1-winx64/bin'
+$jar = '.tmp/w11-t05-build/build/libs/EduMate-0.0.1-SNAPSHOT.jar'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Nfr -Run t05-01 -DbPort 13471 -ApiPort 18471 -UiPort 15471 -Bin $bin -Jar $jar
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Nfr -Run t05-02 -DbPort 13472 -ApiPort 18472 -UiPort 15472 -Bin $bin -Jar $jar
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Nfr -Run t05-03 -DbPort 13473 -ApiPort 18473 -UiPort 15473 -Bin $bin -Jar $jar
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Run t05-t04-regression -DbPort 13474 -ApiPort 18474 -UiPort 15474 -Bin $bin -Jar $jar
+node --test FE/scripts/w11-nfr-metrics.test.cjs
+Push-Location FE
+npm.cmd test
+npm.cmd run build
+Pop-Location
+```
+
+### Đối chiếu NFR từ evidence hiện có
+
+| NFR | Evidence đạt trong phạm vi đã kiểm | Còn thiếu |
+|---|---|---|
+| REL-01 | T04 refresh/reload giữ Active và ledger. E20 cùng key trả cùng receipt và một Active. E23/E24 đối chiếu idempotency và ledger. `checkInDuringReplan` chặn ghi candidate stale. `killedWorker` kiểm claim bị kill rồi expire qua worker mới. | Nghiệm thu bộ tích hợp T09 và ma trận bảo toàn dữ liệu trên SHA cuối. Ca kill là JVM worker test. |
+| AI-01 | Oracle Phase 2 có 30 bộ candidate/draft/input liên kết theo run, 0 vi phạm được ghi trong tập. E15 kiểm validator và publication veto. E21/E22 xác nhận audit manual gắn actor, allocation, revision và fingerprint. | Ma trận strategy đầy đủ T07. Chuỗi E15 tích hợp còn **PARTIALLY VERIFIED** theo W11-P2-01 A. |
+| AI-02 | E13 timeout/429 fallback, E14 repair, E16 cạn repair, native rescue và sáu biên 54 999/55 000/55 001 và 59 999/60 000/60 001 ms đều PASS Phase 2. Ca late/restart giữ terminal. | Canary theo provider T06, quan sát production budget T07 và demo fallback trên UI T08. |
+| PRIV-01 | E28 từ chối truy cập owner khác với lỗi chung, trạng thái DB giữ nguyên. E29/E29-native kiểm kênh payload, lịch sử tool, context/candidate reference, tool allowlist, log/trace/export đã lọc. Quét lại marker trên XML, log, JSONL và export trong `p2rrb-phase2/app_test` có 0 match. | Kênh transport provider thật và những tổ hợp lỗi/chuyển strategy chưa capture. Quét marker chỉ kiểm các giá trị đã chọn. |
+
+Nguồn cho từng kết quả gồm `.tmp/evidence/w11/p2rrb-phase2/app_test/results.csv`, XML theo test, oracle Phase 2 và artifact T04. [Kết quả Phase 2 theo case](#phase-2) · [Re-review Phase 2](#phase-2--re-review-r01r04) · [T04](#phase-31--re-review-ui) · [AC07](acceptance-criteria.md#phase-33--t05-nfr-measurement)

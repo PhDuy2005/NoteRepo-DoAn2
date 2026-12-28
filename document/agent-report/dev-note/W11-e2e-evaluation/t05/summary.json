@@ -1,0 +1,72 @@
+{
+  "perf01Product": {
+    "clicks": 0,
+    "counts": {
+      "onTime": 0,
+      "late": 0,
+      "wrongDraft": 0,
+      "noDraft": 0,
+      "missing": 0,
+      "notRun": 12
+    },
+    "shortfall": 12,
+    "fallbackOnTime": 0,
+    "observed60sViolations": 0,
+    "deadline": {
+      "pass": 0,
+      "fail": 0,
+      "missing": 0
+    },
+    "draftSuccess": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "onTimeDraft": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "deadlineCompliance": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "status": "NOT VERIFIED"
+  },
+  "perf01Instrumentation": "PASS",
+  "perf02Measured": "PASS",
+  "perf02": "PASS",
+  "cohorts": {
+    "cold": {
+      "planned": 2,
+      "errors": 0,
+      "violations": 0,
+      "confirmedUiMs": {
+        "n": 2,
+        "p50": 36.5,
+        "p95": 47.75,
+        "max": 49
+      }
+    },
+    "warm-up": {
+      "planned": 2,
+      "errors": 0,
+      "violations": 0,
+      "confirmedUiMs": {
+        "n": 2,
+        "p50": 32.5,
+        "p95": 34.75,
+        "max": 35
+      }
+    },
+    "measured": {
+      "planned": 10,
+      "errors": 0,
+      "violations": 0,
+      "confirmedUiMs": {
+        "n": 10,
+        "p50": 32.5,
+        "p95": 47.79999999999998,
+        "max": 55
+      }
+    }
+  }
+}

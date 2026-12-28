@@ -1,0 +1,492 @@
+[
+  {
+    "id": 1,
+    "cohort": "cold",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 43,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 43,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 8049,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 8000,
+      "done": true
+    },
+    "confirmedUiMs": 49,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 2,
+    "cohort": "cold",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 44,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 44,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 8576,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 8552,
+      "done": true
+    },
+    "confirmedUiMs": 24,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 3,
+    "cohort": "warm-up",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 45,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 45,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 9152,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 9117,
+      "done": true
+    },
+    "confirmedUiMs": 35,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 4,
+    "cohort": "warm-up",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 46,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 46,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 9666,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 9636,
+      "done": true
+    },
+    "confirmedUiMs": 30,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 5,
+    "cohort": "measured",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 47,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 47,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 10257,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 10202,
+      "done": true
+    },
+    "confirmedUiMs": 55,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 6,
+    "cohort": "measured",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 48,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 48,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 10850,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 10818,
+      "done": true
+    },
+    "confirmedUiMs": 32,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 7,
+    "cohort": "measured",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 49,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 49,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 11300,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 11267,
+      "done": true
+    },
+    "confirmedUiMs": 33,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 8,
+    "cohort": "measured",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 50,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 50,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 11776,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 11751,
+      "done": true
+    },
+    "confirmedUiMs": 25,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 9,
+    "cohort": "measured",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 51,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 51,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 12258,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 12219,
+      "done": true
+    },
+    "confirmedUiMs": 39,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 10,
+    "cohort": "measured",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 52,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 52,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 12784,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 12752,
+      "done": true
+    },
+    "confirmedUiMs": 32,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 11,
+    "cohort": "measured",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 53,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 53,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 13394,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 13363,
+      "done": true
+    },
+    "confirmedUiMs": 31,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 12,
+    "cohort": "measured",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 54,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 54,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 14017,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 13984,
+      "done": true
+    },
+    "confirmedUiMs": 33,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 13,
+    "cohort": "measured",
+    "outcome": "COMPLETED",
+    "logicalSessionId": 55,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 55,
+      "outcome": "COMPLETED",
+      "actualMinutes": 60,
+      "creditedMinutes": 60,
+      "remainingAfter": 0
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 14577,
+          "text": "Đã ghi nhận 60 phút học. Công việc còn 0 phút."
+        }
+      ],
+      "clickAt": 14550,
+      "done": true
+    },
+    "confirmedUiMs": 27,
+    "ledger": [
+      [
+        "COMPLETED",
+        60,
+        60,
+        0
+      ]
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": 14,
+    "cohort": "measured",
+    "outcome": "PARTIALLY_COMPLETED",
+    "logicalSessionId": 56,
+    "revisionId": 3,
+    "httpStatus": 201,
+    "receipt": {
+      "logicalSessionId": 56,
+      "outcome": "PARTIALLY_COMPLETED",
+      "actualMinutes": 25,
+      "creditedMinutes": 25,
+      "remainingAfter": 35
+    },
+    "probe": {
+      "frames": [
+        {
+          "at": 15142,
+          "text": "Đã ghi nhận 25 phút học. Công việc còn 35 phút."
+        }
+      ],
+      "clickAt": 15103,
+      "done": true
+    },
+    "confirmedUiMs": 39,
+    "ledger": [
+      [
+        "PARTIALLY_COMPLETED",
+        25,
+        25,
+        35
+      ]
+    ],
+    "status": "PASS"
+  }
+]
