@@ -1,4 +1,6 @@
-# W11 · Phase 1–3.1 offline
+# W11 · Phase 1–3.2 offline
+
+**Phase 3.2 · E30 Explanation Verification · chờ review.** Trên base `aeda131`, đối chứng offline xác nhận 4 mẫu factual, 5 lượt đọc API và 4 bản hiển thị từ T04 sau UI fixes. **EXPL-01 tổng thể NOT VERIFIED** vì thiếu bằng chứng người đọc tương đương. Giữ M10 chỉ báo cáo và T11 **COMPLETED_WITH_LIMITATIONS**. Live **NOT RUN**, Gate D còn mở. [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-32--e30-explanation-verification) · [Evidence](W11-e2e-evaluation/evidence.md#phase-32--e30-explanation-verification) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-32--e30-explanation-verification)
 
 **Phase 3.1 · T04 Browser E2E · chờ review.** Re-review UI từ `3e595bc` xử lý P3-F01, P3-F02, P3-F03 và P3-F05. T04 offline đạt **17/17**, FE đạt **346/346** và build PASS. Lưới tuần đã hiện khung bận thật. Owner chọn B cho W11-P3-01. Tiêu chí mã màu lớp/việc làm trong USAB-02 vẫn **FAIL** và Gate D còn mở. T05 trở đi và live **NOT RUN**. [ADR](W11-e2e-evaluation/minor-adr.md#w11-p3-01--phân-loại-lịch-bận-để-áp-dụng-mã-màu) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-31--re-review-ui) · [AC](W11-e2e-evaluation/acceptance-criteria.md#re-review-ui-trên-base-3e595bc) · [Evidence](W11-e2e-evaluation/evidence.md#phase-31--evidence-re-review-ui)
 

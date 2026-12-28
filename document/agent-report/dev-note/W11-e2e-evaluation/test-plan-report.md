@@ -550,3 +550,31 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 
 Vite phục vụ FE đã sửa trên base `3e595bc`. JAR được tái sử dụng từ lượt T04 trước vì cây BE giống nhau. Các assertion browser kiểm trực tiếp tên và giờ của khối đã render. Khung `ONE_OFF` chỉ xuất hiện trong tuần 28/12. Owner thứ hai tải thành công lưới trống, sau đó owner ban đầu vẫn thấy đầy đủ ba khung. Kiểm tra ảnh ở viewport đã ghi nhận tên dài có ellipsis trong ô lịch và có giờ bên dưới.
 
 [AC re-review](acceptance-criteria.md#re-review-ui-trên-base-3e595bc) · [Capture và đối chiếu](evidence.md#phase-31--evidence-re-review-ui)
+
+## Phase 3.2 · E30 Explanation Verification
+
+### Test Plan
+
+Áp dụng [rubric T04/T09 đã duyệt](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t04t09--rubric-nfr-expl-01) trên base `aeda131`. Dùng 4 mẫu và 5 lượt đã khóa tại T04 khi chứng minh tương đương sau UI fixes. Đối chiếu W10 T11 theo từng mẫu và từng tiêu chí.
+
+### Test Report
+
+| Kiểm tra | Kết quả | Căn cứ |
+|---|---|---|
+| Điều kiện tái sử dụng | **PASS** | 75/75 digest hai lượt capture, 9/9 hash nguồn và blob, cùng cây BE và JAR. 5/5 payload và allocation/facts tương ứng khớp giữa hai lượt. |
+| Manual edit, pin và đổi preference | **PASS** phạm vi capture | R1/S2 trước và sau thay đổi trả cùng payload. Cửa sổ R2/S2 dịch một ngày. R3 giữ facts R2 trong khi hồ sơ đã chuyển sang AFTERNOON. R4/S5 có facts mới khớp AFTERNOON. |
+| M01/M06 trên tập 4 mẫu | **PASS** phạm vi capture | 4/4 mẫu có căn cứ, 5/5 lần đọc API đúng revision. Mỗi mẫu kiểm bốn nhóm mệnh đề gồm nguồn dữ liệu đã ghi, thời lượng hoặc thao tác đổi, khoảng cách tới hạn và buổi ưu tiên. Không phát hiện mệnh đề sai hay sai số đổi đơn vị. |
+| Độ dài và số câu | **PASS** | Đếm theo token cách trắng trên phần giải thích, bỏ heading và caption. G1 35/37, G2 35/39, M 36/40, R 35/37 từ theo thứ tự API/UI. Mỗi bản có 2 câu. Lượt API lịch sử G2 có 35 từ và 2 câu. |
+| Bản trình bày thực tế | **PASS** 4/4 modal đã lưu | Đọc trực tiếp bốn ảnh và đối chiếu nguyên văn với payload sau khi quy đơn vị về phút. Modal lịch sử G2 sau chỉnh tay và đổi preference **NOT RUN** trong T04. |
+| Ánh xạ human evaluation | **PASS** phép đối chiếu. Tiêu chí người đọc **NOT VERIFIED**. | 10/10 nội dung phiếu A khớp mapping W10. Không có mẫu W10 đủ điều kiện tái dùng điểm hoặc diễn giải cho W11. Độ tự nhiên và mức dễ hiểu chưa xác nhận theo rubric, xem AC07. |
+| Bản dump snapshot nguyên trạng, GET riêng trên R2 trước pin, T09 và live | **NOT RUN** | Dùng các trường liên quan từ checkpoint/fixture để đối chứng. Phần đọc sau manual edit là R3 với facts gốc R2. Phase 3.2 thực hiện bằng artifact đã lưu. |
+
+Lệnh đã chạy từ root, với `$run = '.tmp/evidence/w11/p32-e30-01'`.
+
+```powershell
+python "$run/verify.py" $run
+python "$run/compare-t11.py" $run
+Get-FileHash "$run/verification.json", "$run/ui-transcriptions.json"
+```
+
+**EXPL-01 tổng thể NOT VERIFIED.** M10 chỉ báo cáo và giữ **NOT VERIFIED**. T11 giữ **COMPLETED_WITH_LIMITATIONS**. Gate D còn mở. [Evidence theo mẫu](evidence.md#phase-32--e30-explanation-verification) · [AC07 theo năm tiêu chí](acceptance-criteria.md#phase-32--e30-explanation-verification)

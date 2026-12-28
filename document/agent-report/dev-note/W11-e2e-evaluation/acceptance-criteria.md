@@ -88,3 +88,18 @@ Kết quả mới trên base `43f1be8`. Bảng trên giữ kết quả lịch s�
 | Mã màu lớp học và việc làm | AC07 / USAB-02 | **FAIL** tiêu chí phân biệt hai loại hoạt động bằng màu. Cả hai xuất hiện trên lưới dưới dạng khung bận, riêng với phiên học. Owner chọn giữ hợp đồng khung bận hiện tại. [W11-P3-01 · APPROVED B](minor-adr.md#w11-p3-01--phân-loại-lịch-bận-để-áp-dụng-mã-màu) |
 
 [Test Report re-review](test-plan-report.md#phase-31--re-review-ui) · [Evidence re-review](evidence.md#phase-31--evidence-re-review-ui)
+
+## Phase 3.2 · E30 Explanation Verification
+
+Base `aeda131`. [Nguồn, nguyên văn và revision](evidence.md#phase-32--e30-explanation-verification) · [Lệnh và kết quả](test-plan-report.md#phase-32--e30-explanation-verification) · [Rubric đã duyệt](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#t04t09--rubric-nfr-expl-01).
+
+| Phạm vi AC07 | Kết quả |
+|---|---|
+| Đúng revision trước/sau chỉnh tay và đổi sở thích | **PASS** trong 5 lượt API. Phiên 2 của R1 giữ nguyên khi đọc lại. Phiên 2 của R3 dùng facts chỉnh giờ ở R2, giữ buổi sáng. Phiên mới ở R4 dùng buổi chiều. |
+| Tiếng Việt 20–60 từ, 1–2 câu | **PASS** cho 4/4 mẫu API (5/5 lượt) và 4/4 mẫu UI (4/4 lượt có modal). Đọc lại R1 là probe API. |
+| 1. Tiếng Việt tự nhiên | Kiểm văn bản 4/4 API và 4/4 UI thấy câu hoàn chỉnh, không lộ mã. Các mẫu dùng lời dẫn dài và lặp cấu trúc. Mức tự nhiên theo rubric **NOT VERIFIED**, thiếu nhận xét người đọc tương đương ở cả 4 mẫu. |
+| 2. Dễ hiểu | **NOT VERIFIED** 4/4. UI giữ đúng mốc deadline sau đổi đơn vị. Modal R3 vẫn dùng “buổi sáng bạn ưu tiên” theo lần lưu trong khi hồ sơ đã đổi sang buổi chiều. Thiếu diễn giải từ người đọc trên văn bản tương đương để biết họ có nhận ra mốc tham chiếu. |
+| 3. Có ý nghĩa | **PASS** kiểm nội dung 4/4 API và 4/4 UI. Mỗi mẫu nêu được kết thúc cách deadline bao lâu và giờ bắt đầu có khớp buổi ưu tiên đã lưu. R3 còn nêu thao tác đổi giờ. Phản hồi hữu ích tương đương có 0/4 mẫu. |
+| 4. Đúng trọng tâm | **PASS** kiểm nội dung 4/4 API và 4/4 UI. Các căn cứ đều liên quan thời gian, deadline hoặc buổi ưu tiên. Tóm tắt tuần được loại khỏi tập này. |
+| 5. Factual grounding | **PASS** trên 4/4 mẫu API, 5/5 lượt API và 4/4 bản hiển thị. Đã kiểm riêng nguồn dữ liệu lưu, thời lượng hoặc thao tác sửa, khoảng cách đến hạn và buổi ưu tiên. [Đối chứng theo mẫu](evidence.md#phase-32--e30-explanation-verification) |
+| **AC07 · EXPL-01 tổng thể** | **NOT VERIFIED**. Thiếu bằng chứng người đọc tương đương cho hai tiêu chí ngôn ngữ và toàn bộ phạm vi T09. M10 giữ **NOT VERIFIED** theo phạm vi chỉ báo cáo. T11 giữ **COMPLETED_WITH_LIMITATIONS**. |
