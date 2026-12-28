@@ -1,5 +1,11 @@
 # W11 · Phase 1–5.3.1 offline
 
+## Sol T06 · Live preflight
+
+**BLOCKED.** Owner duyệt offline preflight tại `719bf25` và đóng F01–F04. Backend CI **SUCCESS** trên đúng revision. Đã khóa phần xác định được của 15 attempt Sol. Còn thiếu binding qua campaign guard của runner, định danh route upstream/account/model hiệu lực, rate card áp dụng, kiểm chứng egress trên topology sẽ chạy và quyền chạy/chi tiêu T06 của owner. T06 live **NOT RUN**, 0/15 attempt. [CI](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52323292541) · [Manifest Sol](W11-e2e-evaluation/l02-c/sol-t06-runtime-lock.json) · [Test Report](W11-e2e-evaluation/test-plan-report.md#sol-t06--live-preflight)
+
+Ngày 29/12/2026, owner duyệt hard cap tại guard → gateway cho riêng Sol T06. Manifest ghi riêng phép đếm tại guard và trạng thái upstream **NOT VERIFIED**. [Quyết định owner](../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-l02-c--đề-xuất-ranh-giới-đếm-dispatch-cho-sol-t06)
+
 ## Amendment W11-L02 C
 
 Review `54d8b92` ghi **CONDITIONAL PASS** và yêu cầu F01–F03. Suite Campaign nối đường Java E1–E4 với proxy loopback. F02 kiểm kill/restart controller và replay grant cũ. F03 kiểm lỗi provider có usage hợp lệ. [Báo cáo F01–F03](W11-e2e-evaluation/test-plan-report.md#f01f03--targeted-integration) · [Runtime manifest offline](W11-e2e-evaluation/l02-c/runtime-manifest.json) giữ nguyên 15 canary Sol và 120 ô Product. T06/T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**.

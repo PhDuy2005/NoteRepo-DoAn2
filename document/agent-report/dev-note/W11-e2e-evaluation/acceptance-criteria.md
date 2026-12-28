@@ -11,7 +11,7 @@
 | L02-C5 · Fail closed | **PASS** offline. Route/model sai, counter lệch, lỗi trace và lỗi provider ngoài probe khóa dispatch. Khi controller bị kill, worker đóng listener. Controller mới báo CLOSED, từ chối grant gắn session cũ và giữ audit. |
 | L02-C6 · Parity và scope | **PASS** offline. C01 E3/E4 chạy Java app/worker qua proxy, cùng fixture, snapshot, normalized policy và oracle. E3 overlap 0, E4 overlap dương, đỉnh 2. Phase 2 kiểm lại cutoff/terminal 55/60 s và fallback trên đường Java hiện hành. Manifest giữ 15 canary Sol, 120 ô Product, mặc định WORKFLOW và matched **DEFERRED**. |
 
-Các blocker trước live gồm binding production của Java với proxy, định danh route/account/model của provider, rate card áp dụng, cấu hình/capability Ollama, gate canary L03 và quyền live riêng của owner. [Báo cáo](test-plan-report.md#f01f03--targeted-integration)
+Sol T06 hiện **BLOCKED**. Cần xác nhận route/account/model hiệu lực và rate card, hoàn tất binding Java qua campaign guard trên runner Sol, kiểm chứng egress và fail-closed của topology đó, rồi ghi nhận quyền live và chi tiêu của owner. Gate L03 được đánh giá từ kết quả T06 để xét T07 Sol. Ollama có ledger riêng theo L01. [Báo cáo Sol T06](test-plan-report.md#sol-t06--live-preflight)
 
 ## Phase 5.3.1 · T00 offline preflight
 

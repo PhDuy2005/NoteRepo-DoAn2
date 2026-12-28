@@ -65,6 +65,18 @@ T06 giữ tối đa 20 dispatch/attempt và 15 attempt/họ, đồng thời tuâ
 
 [Root Requirements](requirements.md#amendment-w11-l02-c) · [Thiết kế tối thiểu](detail-design.md#amendment-w11-l02-c) · [AC](acceptance-criteria.md#amendment-w11-l02-c) · [Test Plan](test-plan-report.md#targeted-test-plan-w11-l02-c)
 
+### W11-L02 C · Đề xuất ranh giới đếm dispatch cho Sol T06
+
+**APPROVED cho Sol T06.** Owner trả lời “approved” ngày 29/12/2026. Owner xác nhận đã tắt Round Robin và chỉ giữ connection #1 active. Audit chỉ đọc xác định nhánh refresh rồi gửi lại sau 401/403. [Bằng chứng preflight](../../dev-note/W11-e2e-evaluation/evidence.md#sol-t06--live-preflight)
+
+**Quyết định.** Áp hard cap tại ranh giới HTTP giữa campaign guard và gateway cho riêng Sol T06. Quyết định giải quyết việc gateway có thể OAuth replay ngoài ranh giới kiểm soát của guard. Bảng giá hoặc ngoại lệ chi phí, quyền chạy và chi tiêu có quyết định riêng.
+
+1. **Cưỡng chế tại guard → gateway.** Debit nguyên tử ở attempt, phase và campaign ngay trước từng HTTP send do guard thực hiện tới gateway. Mỗi dispatch ID được debit một lần. Tắt retry, redirect và auth/status follow-up ở các hop do runner kiểm soát. Giữ 15 attempt và các cap đã khóa, gồm 12/20/20 theo E2/E3/E4, 300 cấp phase và 1.944 cấp campaign. Tính cả send đã debit có kết quả chưa rõ và dừng khi mất counter, audit hoặc khả năng cưỡng chế.
+2. **Báo upstream riêng.** Báo `guard_to_gateway_dispatch_count` từ ledger guard và `upstream_physical_request_count` từ nguồn quan sát độc lập hiện có nếu bao phủ đầy đủ model HTTP request và đối soát được với campaign. Báo upstream **NOT VERIFIED** khi thiếu độ bao phủ hoặc không đối soát được. Nếu quan sát được một phần, ghi số đã quan sát và phạm vi. Số lượt tại guard không làm căn cứ suy ra số HTTP request upstream.
+3. **Công bố giới hạn đánh giá.** Gateway có thể refresh OAuth và replay cùng model request trên connection #1 sau 401/403, kể cả khi Round Robin đã tắt. Replay có thể tăng số lần gọi, latency và usage hoặc phí ngoài phần hiện trong response mà guard nhận được. Báo rõ phạm vi usage và billing quan sát được. Giữ ngưỡng tài nguyên, điều kiện dừng, egress isolation và capability gates L03. Vẫn cần rate card áp dụng hoặc ngoại lệ riêng theo C, cùng quyền chạy và chi tiêu riêng. Áp dụng đề xuất cho T07 cần owner quyết định riêng.
+
+**Kiểm chứng preflight.** Trên runner Sol, dùng upstream fixture để đối chiếu độc lập HTTP send tại ranh giới mới theo dispatch ID, gồm 401/403, 503 với `Retry-After`, ngắt kết nối, hai child tranh lượt cuối, replay từ caller và restart. Xác nhận app/worker chỉ tới guard, guard chỉ được tới route gateway đã khóa, và mất trạng thái thì cổng đóng. Khóa route/account/model, revision, policy và prompt/tool/schema trong runtime manifest. Ghi độ bao phủ của phép đếm upstream trước khi kết luận.
+
 ### W11-L03 · Canary và capability gates · APPROVED A
 
 **Câu hỏi.** Canary theo từng họ provider cần bao nhiêu mẫu và bằng chứng nào để mở T07?

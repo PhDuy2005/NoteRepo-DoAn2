@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "phase": "T06-OPENAI",
+  "family": "openai-compatible",
+  "runtimeRevision": "719bf25306b9660e8d907d8500db915deb8a3312",
+  "executionReady": false,
+  "liveAuthorized": false,
+  "requestModel": "cx/gpt-6.2-sol",
+  "historicalResponseModel": "gpt-6.2-sol",
+  "route": {
+    "localConfiguredBaseSha256": "52626807554664341ac245ed80e335779e9763ecc39c7cd24f184e2144ee925c",
+    "transport": "HTTP_LOOPBACK",
+    "effectiveUpstream": null,
+    "account": null,
+    "responseModel": null,
+    "verifiedRateCard": null,
+    "estimatedRateCard": {
+      "source": "Owner-supplied OpenAI pricing screenshot",
+      "selectedOn": "2026-12-29",
+      "scope": "T06-OPENAI only, configured connection #1",
+      "model": "gpt-6.2-sol",
+      "currency": "USD",
+      "tokenUnit": 1000000,
+      "tokenUnitSource": "USD per million tokens assumed from pricing convention; not visible in crop",
+      "inputMicroUsdPerMillion": 2000000,
+      "outputMicroUsdPerMillion": 10000000,
+      "cachedInputMicroUsdPerMillion": 100000,
+      "cacheWrite30mMicroUsdPerMillion": 2500000,
+      "cacheWrite12hMicroUsdPerMillion": 5000000,
+      "accountBillingVerified": false,
+      "runtimeApplied": false
+    },
+    "cost": "UNAVAILABLE"
+  },
+  "binding": {
+    "campaignId": null,
+    "effectivePolicySha256": null,
+    "effectivePromptToolSchemaSha256": null,
+    "liveEgressIsolation": "NOT VERIFIED"
+  },
+  "fixture": "C01",
+  "mode": "GENERATE",
+  "oracle": "W11Oracle, required coverage vector [60]",
+  "defaultStrategy": "WORKFLOW",
+  "nativeOptions": {
+    "max_tokens": 4096,
+    "n": 1,
+    "parallel_tool_calls": false,
+    "tool_choice": "auto"
+  },
+  "deadlineSecondsFromAcceptedAt": {
+    "compute": 55,
+    "execution": 60
+  },
+  "scheduling": "Sequential in ordinal order. Record cold or warm for each attempt, including ordinal 1. Preserve errors and shortfalls. No replacement attempts.",
+  "dispatchCounting": {
+    "boundary": "GUARD_TO_GATEWAY_HTTP",
+    "ownerDecisionDate": "2026-12-29",
+    "guardToGatewayDispatchCount": 0,
+    "upstreamPhysicalRequestCount": null,
+    "upstreamPhysicalRequestCountStatus": "NOT VERIFIED",
+    "environmentLimitation": "Gateway can refresh OAuth and replay the model request after HTTP 401/403. A guard dispatch does not establish the number of upstream sends."
+  },
+  "transportRetry": "Disable and verify retry, redirect and follow-up on runner-controlled hops before execution",
+  "maxDispatchesAcrossAttempts": 252,
+  "campaign": {
+    "cap": 1944,
+    "resources": {
+      "tokenLimit": 15000000,
+      "costLimitPicoUsd": "100000000000000"
+    }
+  },
+  "phaseLimits": {
+    "id": "T06-OPENAI",
+    "cap": 300,
+    "resources": {
+      "tokenLimit": 1500000,
+      "costLimitPicoUsd": "10000000000000"
+    }
+  },
+  "sourceSha256Lf": {
+    "document/agent-report/dev-note/W11-e2e-evaluation/t00/canary-manifest.json": "97ac369a1970575435878225546ba94179d511ece671e0534a4a9b01428c4f7b",
+    "BE/EduMate/EduMate/build.gradle.kts": "bc381d358f73b81bf2c762d6285f6d20d3154dcbc2eeb8712210421b54a7a70f",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeFixtures.java": "714e60f852ea78d2ecfb8874517f5f92e7715b8c198cec670a16102395525b5f",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Oracle.java": "132542bf5c6b5d43f46fede9fc731ec91bc6d6c830ca196f71d9070b93126c1c",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/domain/PlanningRunPolicy.java": "aa2da37c7672ce2c70ccfcf815b75eb991d38f716c4329bb65355bed47612b70",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningProvider.java": "4b8a049ae2a289e61f06709c70b2271722a1dac38a055d2cf5127a446b7c1b14",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningProviderConfiguration.java": "82dd6af0417d95b56136c42411e31e8b78e43a65ea8c00d6b4571d71fdd618f5",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningNativeTransport.java": "54eecedc9faad795acb17967e91585aeaef595b377bd8d9ddc0fe19448d80f36",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/SingleAgentPlanningStrategy.java": "b9fc85c68bd71e1e8fcd4f635dd2806868bdcdb77f36870b7c3a817021fb0f32",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/SingleAgentTools.java": "03485c4b1c202f20d2ef37730d08d47bf6a36fd89b2a060df9bba214a44ec332",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentPlanningStrategy.java": "da5c4e26600dca37926ab27046430e17a904e5a26e76a1010441a4c3944d9fbc",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentDelegationParser.java": "1e0b525d9ed93f6b20f4a42c07df72064f607798227056bddbb0e3ef61b6e328",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeTest.java": "3bc9daa8d6a0acc97c34833ac332697525ebd4a8c41427afa073027576f1713d",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2FaultTest.java": "5e1f9ccf3ddf6ba9bf314ad6e63c85220be624c9cd1a75a9510826d3b1706f7a",
+    "BE/EduMate/EduMate/src/main/resources/application.yml": "ae7e934ff6fc7875752167e5ee46f0828bfef624555bc780a0c145cd90cc2aff",
+    "scripts/w11-campaign/campaign-process.cjs": "a92de50f44a4703f519f6e7e0588c8fcaae6a8f1110112eed365d59a9c74d944",
+    "scripts/w11-campaign/guard.cjs": "6f7d4ef4aef26a6a8245a6bdb847d622364a80cdb32c3b5e0520d3a7929603bc",
+    "scripts/w11-campaign/manifest.cjs": "4d42a655de9b3e4dc5afe4ac7bb927a526f62647aef72b195b70e914d5c2c7a1",
+    "scripts/w11-campaign/offline-proxy.cjs": "775885c8da077dbce2b942896555daab8f2d415201921b27baf150193621e149",
+    "scripts/w11-campaign/resources.cjs": "3a0aaf15b8c851e4b65dfd76083081afc5809c720a86f7704ce808f4c3cfb574",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11CampaignCaller.java": "42f2b699e8048bd96440c5304c9b5fc3e268f7323466e8a146a3bf510dfb656c",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11CampaignIsolationProbe.java": "26e2353346eedf6208af7d0323e44f8005fe70251b07bbc7800ed297a125e3ed",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11ComparativeTransport.java": "d9303434e0c246c4f296d5071f7bc8a70bb6c9f461873636aa52686816139324",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11Executor.java": "f9eb63628c6445af0e61e49c431213590d9e53a4844ade5ed4ec3e019c3f3207"
+  },
+  "attempts": [
+    {"ordinal":1,"id":"T06-SOL-01","configuration":"E2","probe":"native-tool-round-trip","repetition":1,"executor":"product","maxHttpDispatches":12,"expectedTerminal":"SUCCESS","expectedEvidence":["Call a registered native tool with valid ID, schema and arguments.","Return its tool result using the same ID. Observe validate before submit. Oracle passes for C01."],"status":"NOT RUN"},
+    {"ordinal":2,"id":"T06-SOL-02","configuration":"E2","probe":"native-tool-round-trip","repetition":2,"executor":"product","maxHttpDispatches":12,"expectedTerminal":"SUCCESS","expectedEvidence":["Call a registered native tool with valid ID, schema and arguments.","Return its tool result using the same ID. Observe validate before submit. Oracle passes for C01."],"status":"NOT RUN"},
+    {"ordinal":3,"id":"T06-SOL-03","configuration":"E2","probe":"native-tool-round-trip","repetition":3,"executor":"product","maxHttpDispatches":12,"expectedTerminal":"SUCCESS","expectedEvidence":["Call a registered native tool with valid ID, schema and arguments.","Return its tool result using the same ID. Observe validate before submit. Oracle passes for C01."],"status":"NOT RUN"},
+    {"ordinal":4,"id":"T06-SOL-04","configuration":"E2","probe":"malformed-arguments","repetition":1,"executor":"product","maxHttpDispatches":12,"expectedTerminal":"SUCCESS","expectedEvidence":["Proxy alters arguments of the first registered native tool call after the upstream response.","Return INVALID_ARGUMENTS on the original tool ID without executing the invalid call.","Next upstream turn reads the error and recovers with a valid call. Observe validate before submit. Oracle passes for C01."],"status":"NOT RUN"},
+    {"ordinal":5,"id":"T06-SOL-05","configuration":"E2","probe":"malformed-arguments","repetition":2,"executor":"product","maxHttpDispatches":12,"expectedTerminal":"SUCCESS","expectedEvidence":["Proxy alters arguments of the first registered native tool call after the upstream response.","Return INVALID_ARGUMENTS on the original tool ID without executing the invalid call.","Next upstream turn reads the error and recovers with a valid call. Observe validate before submit. Oracle passes for C01."],"status":"NOT RUN"},
+    {"ordinal":6,"id":"T06-SOL-06","configuration":"E2","probe":"malformed-arguments","repetition":3,"executor":"product","maxHttpDispatches":12,"expectedTerminal":"SUCCESS","expectedEvidence":["Proxy alters arguments of the first registered native tool call after the upstream response.","Return INVALID_ARGUMENTS on the original tool ID without executing the invalid call.","Next upstream turn reads the error and recovers with a valid call. Observe validate before submit. Oracle passes for C01."],"status":"NOT RUN"},
+    {"ordinal":7,"id":"T06-SOL-07","configuration":"E3","probe":"eligible-pair-serial","repetition":1,"executor":"serial","maxHttpDispatches":20,"expectedTerminal":"SUCCESS","expectedEvidence":["Prepare a verified C01 candidate and script the Supervisor to request Planner then Critic in one eligible batch with the same candidateRef.","Use native child requests, ordinal execution and zero HTTP overlap. Verify tool and context isolation, results and C01 oracle."],"status":"NOT RUN"},
+    {"ordinal":8,"id":"T06-SOL-08","configuration":"E3","probe":"eligible-pair-serial","repetition":2,"executor":"serial","maxHttpDispatches":20,"expectedTerminal":"SUCCESS","expectedEvidence":["Prepare a verified C01 candidate and script the Supervisor to request Planner then Critic in one eligible batch with the same candidateRef.","Use native child requests, ordinal execution and zero HTTP overlap. Verify tool and context isolation, results and C01 oracle."],"status":"NOT RUN"},
+    {"ordinal":9,"id":"T06-SOL-09","configuration":"E3","probe":"eligible-pair-serial","repetition":3,"executor":"serial","maxHttpDispatches":20,"expectedTerminal":"SUCCESS","expectedEvidence":["Prepare a verified C01 candidate and script the Supervisor to request Planner then Critic in one eligible batch with the same candidateRef.","Use native child requests, ordinal execution and zero HTTP overlap. Verify tool and context isolation, results and C01 oracle."],"status":"NOT RUN"},
+    {"ordinal":10,"id":"T06-SOL-10","configuration":"E4","probe":"eligible-pair-parallel","repetition":1,"executor":"product","maxHttpDispatches":20,"expectedTerminal":"SUCCESS","expectedEvidence":["Use the same C01 input, route, policy, candidate preparation and Supervisor batch as E3.","Observe two native child requests with positive HTTP overlap and peak at most two; verify tool and context isolation, permit release and C01 oracle."],"status":"NOT RUN"},
+    {"ordinal":11,"id":"T06-SOL-11","configuration":"E4","probe":"eligible-pair-parallel","repetition":2,"executor":"product","maxHttpDispatches":20,"expectedTerminal":"SUCCESS","expectedEvidence":["Use the same C01 input, route, policy, candidate preparation and Supervisor batch as E3.","Observe two native child requests with positive HTTP overlap and peak at most two; verify tool and context isolation, permit release and C01 oracle."],"status":"NOT RUN"},
+    {"ordinal":12,"id":"T06-SOL-12","configuration":"E4","probe":"eligible-pair-parallel","repetition":3,"executor":"product","maxHttpDispatches":20,"expectedTerminal":"SUCCESS","expectedEvidence":["Use the same C01 input, route, policy, candidate preparation and Supervisor batch as E3.","Observe two native child requests with positive HTTP overlap and peak at most two; verify tool and context isolation, permit release and C01 oracle."],"status":"NOT RUN"},
+    {"ordinal":13,"id":"T06-SOL-13","configuration":"E4","probe":"timeout-cancel","repetition":1,"executor":"product","maxHttpDispatches":20,"expectedTerminal":"FALLBACK","expectedEvidence":["Use C01 and stall the initial native Planner request at the observation proxy after forward, before any candidate is verified.","Observe cancellation or client connection closure and permit release; reject any late result, verify deterministic fallback with the C01 oracle and terminal by acceptedAt + 60 s.","Record upstream completion and usage separately. Close the campaign if dispatch completes without valid usage. Keep late evidence and unreconciled billing without reopening admission."],"status":"NOT RUN"},
+    {"ordinal":14,"id":"T06-SOL-14","configuration":"E4","probe":"timeout-cancel","repetition":2,"executor":"product","maxHttpDispatches":20,"expectedTerminal":"FALLBACK","expectedEvidence":["Use C01 and stall the initial native Planner request at the observation proxy after forward, before any candidate is verified.","Observe cancellation or client connection closure and permit release; reject any late result, verify deterministic fallback with the C01 oracle and terminal by acceptedAt + 60 s.","Record upstream completion and usage separately. Close the campaign if dispatch completes without valid usage. Keep late evidence and unreconciled billing without reopening admission."],"status":"NOT RUN"},
+    {"ordinal":15,"id":"T06-SOL-15","configuration":"E4","probe":"timeout-cancel","repetition":3,"executor":"product","maxHttpDispatches":20,"expectedTerminal":"FALLBACK","expectedEvidence":["Use C01 and stall the initial native Planner request at the observation proxy after forward, before any candidate is verified.","Observe cancellation or client connection closure and permit release; reject any late result, verify deterministic fallback with the C01 oracle and terminal by acceptedAt + 60 s.","Record upstream completion and usage separately. Close the campaign if dispatch completes without valid usage. Keep late evidence and unreconciled billing without reopening admission."],"status":"NOT RUN"}
+  ]
+}

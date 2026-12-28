@@ -2,6 +2,8 @@
 
 [Kết quả T00 offline Phase 5.3.1](../dev-note/W11-e2e-evaluation.md#phase-531--t00-offline-preflight)
 
+**Sol T06 · APPROVED.** Owner duyệt [ranh giới đếm dispatch guard → gateway](W11-e2e-evaluation/minor-adr.md#w11-l02-c--đề-xuất-ranh-giới-đếm-dispatch-cho-sol-t06) ngày 29/12/2026. Xem [trạng thái triển khai và kiểm chứng](../dev-note/W11-e2e-evaluation/test-plan-report.md#sol-t06--live-preflight).
+
 **Phase 5.3.1 · W11-L02 amended · APPROVED C.** Owner duyệt W11-T00-01 C trên `31069b0`. Thiết kế tối thiểu và tiêu chí triển khai chờ review. [Requirements](W11-e2e-evaluation/requirements.md#amendment-w11-l02-c) · [Detail Design](W11-e2e-evaluation/detail-design.md#amendment-w11-l02-c) · [Evidence](W11-e2e-evaluation/evidence.md#amendment-w11-l02-c) · [AC](W11-e2e-evaluation/acceptance-criteria.md#amendment-w11-l02-c) · [Test Plan](W11-e2e-evaluation/test-plan-report.md#targeted-test-plan-w11-l02-c) · [Minor ADR](W11-e2e-evaluation/minor-adr.md#amendment-w11-l02-c) · [Trạng thái kiểm chứng](../dev-note/W11-e2e-evaluation.md#amendment-w11-l02-c)
 
 **Baseline Phase 5.3.1 · Live Evaluation Design.** Owner duyệt phương án A cho [W11-L01–L04](W11-e2e-evaluation/minor-adr.md#phase-531--live-evaluation-design) ngày 28/12/2026 trên thiết kế tại `2bcbd4c`. Phase 5.2 đã được duyệt tại `c311548`. T06 live và T07 live **NOT RUN**, matched **DEFERRED**, Gate D **NOT VERIFIED**. Quyền chạy và chi tiêu cần chỉ đạo riêng. [Báo cáo Phase 5.2](../dev-note/W11-e2e-evaluation.md#phase-52--full-regression-và-static-analysis-offline)

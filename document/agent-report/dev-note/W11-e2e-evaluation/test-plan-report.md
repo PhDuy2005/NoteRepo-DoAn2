@@ -1,5 +1,69 @@
 # Test Plan / Report · W11
 
+## Sol T06 · Live preflight
+
+**BLOCKED** tại baseline `719bf25306b9660e8d907d8500db915deb8a3312`. Owner duyệt offline preflight và đóng F01–F04. [CI `verify` SUCCESS](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52323292541)
+
+| Kiểm tra | Kết quả và phạm vi |
+|---|---|
+| Route/model cấu hình local | **PASS** kiểm tra tĩnh. SHA-256 của base local trùng hồ sơ L01. Có một listener trên cổng cấu hình HTTP loopback. Model yêu cầu đúng `cx/gpt-6.2-sol`. |
+| Pin account cho route hiện tại | **PASS** kiểm cấu hình ngày 29/12/2026. Selector `fill-first`, #1 là connection active duy nhất và đủ điều kiện theo bộ lọc model. #2–#6 disabled. Credential local vẫn không giới hạn truy cập. Account và model upstream thực tế của T06 **NOT VERIFIED**. |
+| Gửi lại sau auth refresh | **NOT RUN** trên runner Sol. Kiểm tĩnh xác nhận giới hạn môi trường: bản cài `0.6.3` có thể refresh rồi replay sau 401/403. Owner đã duyệt [hard cap tại guard → gateway](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-l02-c--đề-xuất-ranh-giới-đếm-dispatch-cho-sol-t06) ngày 29/12/2026. Số HTTP request vật lý upstream **NOT VERIFIED**. |
+| Route/account/model hiệu lực và rate card | **NOT RUN** kiểm chứng provider. Owner đã chọn bảng giá ước tính Sol từ ảnh. Guard hiện tính input/output tổng và phí cố định, chưa phân biệt cached input với cache write 30m/12h. Bảng giá áp dụng cho account #1, đơn vị trên nguồn đầy đủ và cách áp giá cache trong runtime còn chờ xác minh. Cost runtime **UNAVAILABLE**. |
+| Manifest Sol | **PASS** cho 15 attempt đã khóa, đúng thứ tự và 252 dispatch cộng theo cap từng attempt. T06 có hard cap 300, ngưỡng 1.500.000 token và 10 USD. Các mục campaign ID, effective policy và prompt/tool/schema hash còn trống cho lần bind runtime. |
+| Guard và fail-closed offline | **PASS** 64/64, 0 skip. Kiểm thiếu usage/rate card, route/model lệch, counter/trace lỗi và controller restart từ chối grant cũ. Lần gọi đầu **FAIL** 3/64 do thiếu biến đường dẫn evidence và fingerprint cũ của `PlanningProvider.java` sau lần đổi import. Lượt có đường dẫn evidence riêng và fingerprint đồng bộ **PASS**. |
+| Java Campaign | **PASS** 41/41, 0 skip. App/worker chạy với MySQL fixture riêng và upstream loopback. |
+| Egress offline với Node và JVM | **PASS** cả hai. Mỗi lượt có 0 default route, 2 bypass TCP bị từ chối, một ingress và một upstream cùng dispatch ID. Guard ghi usage rồi dừng sau 503 ngoài probe. Lượt JVM đầu dùng build cũ trả 409 thay vì 503. Lượt dùng build mới của Campaign **PASS**. |
+| Live binding, egress và fail-closed trên runner Sol | **NOT RUN**. Hai entry point controller/proxy hiện nhận grant `OFFLINE_ONLY`. Java binding đã kiểm dùng proxy fixture. Cần nối chính runner vào proxy với route/account đã xác nhận, bảo đảm app/worker chỉ tới proxy, và kiểm lại guard trên topology này trước khi mở live. |
+| T06 live | **NOT RUN**, 0/15. Cần quyền thực thi và chi tiêu T06 riêng của owner. Khi chưa có rate card áp dụng, Amendment C yêu cầu quyết định riêng của owner cho phạm vi thiếu dữ liệu. |
+| Smoke một lượt qua JVM và guard | **PASS** offline ngày 29/12/2026. Một ingress và một upstream fixture cùng dispatch ID, 0 default route, hai kết nối bypass bị từ chối. Sau HTTP 503, guard ghi usage rồi đóng campaign. Rate card của fixture là dữ liệu tổng hợp. Sol live **NOT RUN**. |
+
+Chạy từ gốc checkout. Evidence guard và isolation nằm trong `.tmp/evidence/w11/sol-preflight-153980a4/`.
+
+Audit route sau khi tắt RR dùng script đã lưu trong `.tmp/evidence/w11/sol-route-audit-74c898c8/`. Script đọc cấu hình và bundle cài đặt, lưu kết quả đã lọc vào thư mục evidence mới. Chạy từ gốc checkout với `W11_ROUTE_PACKAGE` trỏ tới thư mục gói đã cài và `W11_ROUTE_EVIDENCE` trỏ tới thư mục evidence mới đã tạo.
+
+```powershell
+Get-Content -Raw -Encoding utf8 .tmp/evidence/w11/sol-route-audit-74c898c8/route-audit.cjs | node --disable-warning=ExperimentalWarning
+Get-FileHash .tmp/evidence/w11/sol-route-audit-74c898c8/route-account-rate-audit.json
+```
+
+Kiểm cấu hình model và nhánh auth retry dùng cùng hai biến môi trường với một thư mục evidence mới.
+
+```powershell
+Get-Content -Raw -Encoding utf8 .tmp/evidence/w11/sol-route-auth-a388efa7/chat-auth-audit.cjs | node --disable-warning=ExperimentalWarning
+Get-FileHash .tmp/evidence/w11/sol-route-auth-a388efa7/chat-auth-audit.json
+```
+
+Audit ngày 29/12/2026 chạy lại hai script trên với cùng thư mục evidence mới `.tmp/evidence/w11/sol-route-audit-3175f99b/`.
+
+Audit xác nhận connection #1 dùng probe sau, với cùng hai biến môi trường trỏ tới gói cài đặt và thư mục evidence mới. Lượt xác minh listener đọc danh sách socket bằng `Get-NetTCPConnection -State Listen -LocalPort` tại cổng lấy từ base URL đã parse, không tạo request HTTP.
+
+```powershell
+Get-Content -Raw -Encoding utf8 .tmp/evidence/w11/sol-owner-config-6798552f/binding-static.cjs | node --disable-warning=ExperimentalWarning
+Get-FileHash .tmp/evidence/w11/sol-owner-config-6798552f/*.json
+```
+
+Kiểm lại fail-closed bằng upstream fixture trong cùng ngày **PASS 7/7**. Thiếu rate card giữ phase đóng. Sau khi thay controller, grant cũ bị từ chối, listener cũ trả `ECONNREFUSED` và upstream chỉ nhận request đã cấp trước khi thay controller. HTTP 401/429/503 và error envelope 200 đều khóa dispatch mới. Egress trên topology Sol live **NOT RUN**.
+
+```powershell
+$env:W11_CAMPAIGN_EVIDENCE = (Resolve-Path .tmp/evidence/w11/sol-closed-check-9978495a).Path
+node --test --test-name-pattern 'incomplete or unbound price evidence|controller process replacement|unexpected provider errors' scripts/w11-campaign/resources.test.cjs
+```
+
+```powershell
+gh run view 52323292541 --json headSha,conclusion,jobs
+$env:W11_CAMPAIGN_EVIDENCE = (Resolve-Path .tmp/evidence/w11/sol-preflight-153980a4/guard-rerun).Path
+node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/isolation.ps1 -Image node:22.22.2-alpine
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run sol-preflight-153980a4-campaign -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13591 -Suite Campaign
+$javaImage = 'sha256:66dceb27e72436291ccd1e78716de3b567383298e610d7870963821e18add23f'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/isolation.ps1 -Image node:22.22.2-alpine -JavaImage $javaImage -JavaRunRoot .tmp/evidence/w11/sol-preflight-153980a4-campaign
+```
+
+Smoke một lượt ngày 29/12/2026 chạy lại riêng lệnh JVM isolation ở cuối khối trên. Log mới nằm trong `.tmp/evidence/w11/sol-single-smoke-5dca0536/java-isolation.log`.
+
+[Manifest Sol T06](l02-c/sol-t06-runtime-lock.json) · [Evidence](evidence.md#sol-t06--live-preflight)
+
 ## Amendment W11-L02 C
 
 ### F04 · Kiểm tra thứ tự import và regression transport

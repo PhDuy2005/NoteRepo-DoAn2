@@ -1,5 +1,41 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Sol T06 · Live preflight
+
+Ngày 29/12/2026 owner chọn bảng ước tính OpenAI trong ảnh đính kèm cho Sol T06. Dòng `gpt-6.2-sol` ghi input $2, output $10, cached input $0,10, cache write 30m $2,50 và 12h $5. Manifest lưu theo USD mỗi triệu token, đơn vị giả định do ảnh cắt không hiện đơn vị. Giá đã ghi nhận cho ước tính, billing áp dụng cho account #1 chưa xác minh.
+
+Kiểm tra local đọc `OPENAI_BASE_URL` và `OPENAI_MODEL` từ `.env`, parse URL, đối chiếu SHA-256 và model với manifest T00, rồi kiểm listener bằng `Get-NetTCPConnection -State Listen`. Snapshot chỉ giữ kết quả đối chiếu và số listener. Route HTTP loopback có listener, còn upstream/account/model hiệu lực và rate card chưa có bằng chứng.
+
+Lượt kiểm tiếp mở cơ sở dữ liệu của route local bằng `node:sqlite` với `readOnly: true` và đọc catalog giá local. Cấu hình ghi `round-robin` với 6 kết nối upstream active. Credential local khớp một bản ghi active có `accessRestricted=0`. 185 bản ghi Sol lịch sử đi qua 3 connection ID và có ước tính local dương. Catalog có 0 mục giá cho alias yêu cầu và 0 mục cho cặp upstream/model quan sát. Các ước tính lịch sử thiếu xác nhận billing áp dụng. Snapshot chỉ lưu số đếm và trạng thái đã lọc. Không phát request tới provider.
+
+| Bằng chứng | SHA-256 |
+|---|---|
+| [Manifest Sol T06](l02-c/sol-t06-runtime-lock.json), chuẩn hóa LF | `e8bfe5d2d374e92ec1a6cff33b2952bc2387b6120d53502e397e6350a2ed3166` |
+| `sol-preflight-153980a4/local-route.json` | `fd6218fd9db97767aae455021a17a0a649fe5d514fd14b11e432a4585aec6252` |
+| `sol-preflight-153980a4/guard-rerun/tests.tap` | `5aa1ad21af7922869a3c8b0473074d28b3d5947aa05426a274833b10cc9d2dae` |
+| `sol-preflight-153980a4/node-isolation.log` | `647a1db07a7a4eb247234b5a0b6d0f68e64320fa0d3d2bfce65b930fd88764e6` |
+| `sol-preflight-153980a4/java-isolation-current.log` | `124809231e20efec3ee1af4ef2525f9b183ccac0a721f30144e7f6ac47d40a10` |
+| `sol-preflight-153980a4-campaign/app_test/results.csv` | `cbfde58853b017d6bd7ee0dbf779aa98c9003be10abc306cbf5e476adea978e3` |
+| `sol-route-audit-917e5875/route-account-rate-audit.json` | `a32d08b7b2dd6fe7ed220f403f47d7ce05134d206e5f9b40c267d7fe357a47b7` |
+| `sol-route-audit-74c898c8/route-account-rate-audit.json` | `5a2e80a464e7fe9c7bce87a7d545ac770f654f20ef745db8f1efde86fe6ae200` |
+| `sol-route-auth-a388efa7/chat-auth-audit.json` | `424fa48eb80f0f9361a8e49221162e0f24cb0be0bd6fb2e02083d46dd6e8a10f` |
+| `sol-route-audit-3175f99b/route-account-rate-audit.json` | `e09f0ade90e3de3fb1d20abc1367606d29095431b03404a0a3bb203798d8b163` |
+| `sol-route-audit-3175f99b/chat-auth-audit.json` | `cf0ef1214afe7d1776b6ba12004bb7be01733fad7711f1eaa79dcc5215c30b03` |
+| `sol-closed-check-9978495a/focused.tap` | `b8f87d1c35087ed04c9730f37c99c883d8334cebb4520d5fae93b229ad90d086` |
+| `sol-owner-config-6798552f/binding-static.json` | `7d7f63ca3283d68d401ddad45f95bd780d5380911eacd1b3f5cebceabfc0d535` |
+| `sol-owner-config-6798552f/listener.json` | `794646ddf34b44714509152cfbcd3f3269feb13e1414d09b45399377e1a58a98` |
+| `sol-single-smoke-5dca0536/java-isolation.log` | `f4b0435be1b55d0cfed4f9b82f0245b77e7bf28cb252e832953681affe628f31` |
+
+Audit `sol-route-audit-74c898c8` sau khi owner tắt RR đọc lại cấu hình riêng của Sol và cấu hình global. Cả hai đều bỏ trống, nên bộ chọn account của bản cài `0.6.3` dùng mặc định `fill-first`. Kiểm mã của handler chat cho thấy nhánh fallback loại account vừa lỗi và tiếp tục chọn account khác cho cùng request. Vẫn có 6 kết nối upstream active, credential vẫn không giới hạn và catalog local vẫn có 0 mục giá phù hợp. Kết quả là kiểm tĩnh cấu hình và mã cài đặt. Không phát request provider.
+
+Audit `sol-route-auth-a388efa7` xác nhận cả 6 kết nối active đều dùng OAuth và đều qua được bộ lọc model cấu hình trước khi xét cooldown. Handler chat gọi bộ chọn account mà thiếu account pin. Sau HTTP 401/403, executor có thể refresh credential rồi thực hiện lại cùng request trên account đó. Vì vậy, giới hạn model còn một account chỉ xử lý khả năng đổi account. Route vẫn cần vô hiệu hóa hoặc loại bỏ nhánh gửi lại sau auth refresh để đáp ứng giới hạn một dispatch. Audit chỉ đọc, 0 dispatch live.
+
+Audit ngày 29/12/2026 (`sol-route-audit-3175f99b`) xác nhận còn 1/6 kết nối active. Kết nối duy nhất dùng OAuth và đủ điều kiện theo bộ lọc model cấu hình. Base local và model yêu cầu khớp hồ sơ, nhưng handler vẫn thiếu account pin trong runtime và vẫn có thể gửi lại sau auth refresh. Catalog local chưa có mục giá áp dụng. Kiểm tĩnh, 0 dispatch live.
+
+Audit `sol-owner-config-6798552f` xác nhận priority #1 active và #2–#6 disabled, với selector mặc định `fill-first`. Base loopback khớp fingerprint L01, có một listener và một credential local active khớp cấu hình. Registry của bản cài `0.6.3` khai báo `cx/gpt-6.2-sol` qua OpenAI Responses với model upstream kỳ vọng `gpt-6.2-sol`. Account và model upstream thực tế của T06 **NOT VERIFIED**. Nhánh refresh/replay của executor chạy khi gặp 401/403, dùng auth và refresh thành công. Nhánh này thiếu điều kiện cấu hình tắt và độc lập với chiến lược chọn connection. Bản cài có bảng ước tính Sol đi kèm. Rate card áp dụng cho account #1 **NOT VERIFIED**. Snapshot chỉ giữ kết quả đã lọc, 0 dispatch live.
+
+Artifact cục bộ nằm dưới `.tmp/evidence/w11/`. Manifest giữ ordinal, ID, repetition, executor, expected terminal, cap và 24 fingerprint nguồn. Evidence timeout/cancel áp dụng Amendment C, ghi usage và billing chưa đối soát, giữ quyết định dừng nếu usage thiếu. [Test Report](test-plan-report.md#sol-t06--live-preflight)
+
 ## Amendment W11-L02 C
 
 ### F01–F03 · Integration offline
