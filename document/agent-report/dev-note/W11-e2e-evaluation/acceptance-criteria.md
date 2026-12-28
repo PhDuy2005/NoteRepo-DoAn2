@@ -1,5 +1,17 @@
 # Acceptance Criteria
 
+## Phase 4.1 · T06/T07 offline
+
+| AC | Kết quả tại Phase 4.1 |
+|---|---|
+| AC01 | **PASS** trong phạm vi harness. Ma trận khóa 8 workload và 240 ô dự kiến. Fixture, snapshot chuẩn hóa, kết quả oracle, allocation và policy có SHA-256. Run/revision ID được đối soát trên schema mới. |
+| AC02 | **PASS** trên các draft chẩn đoán đã chạy. Oracle độc lập kiểm timeline, demand, protected rows và cấp phát theo thứ tự ưu tiên. Bao phủ toàn bộ E01–E30 trên mọi strategy vẫn **NOT VERIFIED**. |
+| AC05 | **PASS** đối chứng offline về lỗi tool arguments, cách ly tool/reference, reject, hủy transport và kịch bản child trả muộn cho E3/E4. Canary T06 cho OpenAI-compatible và Ollama đều **NOT RUN**. |
+| AC06 | **PASS** parity offline E3/E4 cùng snapshot, policy, kịch bản và draft. E3 overlap bằng 0. E4 có overlap dương giữa Planner repair và Critic. AC06 tổng thể và matched budget vẫn **NOT VERIFIED**. Benchmark đầy đủ **NOT RUN**. |
+| AC07 | **NOT VERIFIED**. R01 giữ 12 ô product PERF-01 và 18 ô experimental. Có 0/12 và 0/18 lượt click browser benchmark. |
+
+[Evidence và run ledger](evidence.md#phase-41--comparative-harness-offline) · [Test Report](test-plan-report.md#phase-41--t06t07-offline)
+
 ## Phase 3.4 · Kết luận offline Phase 3
 
 | AC | Kết quả trên phạm vi Phase 3 |

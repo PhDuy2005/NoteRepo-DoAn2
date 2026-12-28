@@ -1,5 +1,13 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Phase 4.1 · Comparative harness offline
+
+- [Fixture C01–C06, C12 và Replan25](t06-t07/comparative-fixtures.json) khóa deadline, importance, thứ tự task, capacity, khoảng bận, kỳ vọng oracle và trạng thái ban đầu. C05 giữ pin khi Replan. Replan25 giữ history đã check-in, pin và 60 phút reservation tuần khác. C12 Generate dùng 10 môn, 25 task và lịch bận định kỳ.
+- [Manifest](t06-t07/comparative-manifest.json) đăng ký 240 ô duy nhất cho một nhóm provider/model sẽ chọn, theo seed 19377 và ba lượt mỗi block. C12 giữ 12 ô PERF-01 và 18 ô experimental theo R01. Toàn bộ ô benchmark có trạng thái **NOT RUN**.
+- [Run ledger](t06-t07/run-ledger.json) gắn probe với run ID, draft revision ID và các run dựng baseline trong schema của từng lượt. Ledger giữ riêng requested strategy, actual strategy, requested/actual budget và execution outcome. C01–E3/E4 cùng ghi actual strategy MULTI_AGENT và outcome SUCCESS. E3/E4 là cấu hình thực thi của harness.
+- [Oracle và snapshot](t06-t07/witnesses.json) lưu input chuẩn hóa, policy đã đóng băng và draft đối soát qua API/DB. Hai lượt smoke khớp 50 SHA-256, gồm fixture, manifest, snapshot, policy, oracle có run/revision ID và hình dạng allocation. Snapshot bỏ định danh tenant và ngày chạy tuyệt đối khi so sánh, giữ thứ tự task và thời gian tương đối trong tuần. Đối chiếu policy bỏ timestamp tuyệt đối và fingerprint cổng loopback cấp động. Worker kiểm policy đầy đủ khi thực thi. [Replay và mã nguồn](t06-t07/reproducibility.json) · [SHA-256](t06-t07/SHA256SUMS)
+- [Transport spans](t06-t07/overlap.json) gắn với đúng run và cặp Planner repair/Critic của lượt Supervisor thứ hai. Cả E3 và E4 dùng điểm chờ scripted giống nhau để quan sát lịch thực thi. Kết quả mô tả overlap trong kịch bản này. [Danh sách kiểm tra](t06-t07/checks.csv)
+
 ## Phase 3.3 · T05 NFR measurement
 
 - Lượt ghi nhận `t05-03`. [Môi trường và hash mã](t05/environment.json) · [Chrome và Flyway](t05/browser.json) · [Manifest](t05/manifest.json) · [Fixture](t05/fixture.json)

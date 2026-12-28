@@ -1,8 +1,14 @@
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,
       [Parameter(Mandatory)][string]$Bin, [int]$Port = 13411,
-      [ValidateSet("Phase1","Phase2","Regression","Upgrade")][string]$Suite = "Phase1")
+      [ValidateSet("Phase1","Phase2","Regression","Upgrade","Comparative")][string]$Suite = "Phase1",
+      [ValidatePattern('^(C0[1-6]|C12|Replan25)-E[0-4]$')][string]$Probe,
+      [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ReplayOf)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
+if (($Probe -or $ReplayOf) -and $Suite -ne 'Comparative') { throw 'Probe and ReplayOf require Comparative' }
+if ($Probe -and $ReplayOf) { throw 'ReplayOf compares complete comparative smoke runs' }
+$env:W11_COMPARATIVE_PROBE = $Probe
+$replayDir = if ($ReplayOf) { (Resolve-Path ".tmp/evidence/w11/$ReplayOf/app_test").Path }
 $Bin = (Resolve-Path $Bin).Path
 $out = (New-Item -ItemType Directory ".tmp/evidence/w11/$Run").FullName
 $tmp = (New-Item -ItemType Directory ".tmp/w11-$Run").FullName
@@ -94,6 +100,12 @@ allprojects {
                 $filters = @('--tests','*ProgressMigrationIntegrationTest')
             } elseif ($Suite -eq 'Phase2') {
                 $filters = @('--tests','*W11Phase2*')
+            } elseif ($Suite -eq 'Comparative') {
+                $filters = @('--tests','*W11ComparativeTest','--tests','*W11OracleTest',
+                    '--tests','*MultiAgentToolIsolationTest','--tests','*MultiAgentTransportCancellationTest',
+                    '--tests','*MultiAgentExecutorRejectionTest',
+                    '--tests','*MultiAgentPlanningStrategyTest.shutdownDuringChildRequestCannotRegisterLateCandidate*',
+                    '--tests','*MultiAgentPlanningStrategyTest.rejectsMalformedNativeBatchBeforeAnyDelegation')
             } elseif ($Suite -eq 'Regression') {
                 $filters = @()
                 foreach ($name in @('PlanningApplyConcurrencyIntegrationTest','PlanningWorkerIntegrationTest',
@@ -126,6 +138,30 @@ allprojects {
             }
             $checks | Export-Csv "$env:W11_DIR/results.csv" -NoTypeInformation -Encoding UTF8
             if (@($checks | Where-Object status -eq 'NOT RUN').Count) { $failed += "skipped-$schema" }
+            if ($Suite -eq 'Comparative') {
+                $probeCount = if ($Probe) { 1 } else { 12 }
+                $passed = @($checks | Where-Object { $_.suite -like '*W11ComparativeTest' -and $_.status -eq 'PASS' })
+                if ($passed.Count -ne $probeCount) { throw "Incomplete comparative probes $schema" }
+                if ($ReplayOf) {
+                    $current = @(Get-ChildItem "$env:W11_DIR/*.sha256" | Sort-Object Name)
+                    $baseline = @(Get-ChildItem "$replayDir/*.sha256" | Sort-Object Name)
+                    if ($current.Count -ne 50 -or (Compare-Object $current.Name $baseline.Name)) {
+                        throw 'Different comparative lock inventory'
+                    }
+                    foreach ($file in $current) {
+                        $artifact = $file.FullName -replace '\.sha256$', '.json'
+                        $hash = (Get-FileHash $artifact).Hash
+                        $baselineArtifact = Join-Path $replayDir (Split-Path $artifact -Leaf)
+                        if ($hash -ne (Get-Content $file.FullName) -or
+                            $hash -ne (Get-Content (Join-Path $replayDir $file.Name)) -or
+                            $hash -ne (Get-FileHash $baselineArtifact).Hash) {
+                            throw "Comparative replay mismatch $($file.Name)"
+                        }
+                    }
+                    @{baseline=$ReplayOf; replay=$Run; locks=$current.Count; status='PASS'} |
+                        ConvertTo-Json | Set-Content "$env:W11_DIR/comparative-replay.json" -Encoding UTF8
+                }
+            }
             if ($Suite -eq 'Phase2' -and @($checks | Where-Object suite -like '*W11Phase2*Test').Count -ne 31) {
                 throw "Incomplete Phase 2 $schema"
             }

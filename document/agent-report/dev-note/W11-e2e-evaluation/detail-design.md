@@ -27,3 +27,8 @@
 - [Runner PowerShell](../../../../scripts/w11-browser.ps1) khởi động JAR của base đã duyệt, Vite ở chế độ API và MySQL mới trên loopback. Vite proxy qua backend thật. Tắt provider và trace, chọn `DETERMINISTIC`. Flyway tạo schema từ đầu. Playwright chặn request của trang đến origin bên ngoài.
 - [BrowserClock](../../../../scripts/w11-browser/BrowserClock.java) gắn clock điều khiển vào runtime thử nghiệm. Các dependency xác thực dùng UTC hệ thống. Clock nghiệp vụ tiến theo thời gian thực và được đẩy qua cuối phiên cần check-in. Cấu hình này chỉ được nạp qua classpath kiểm thử.
 - [Kịch bản Playwright](../../../../FE/scripts/w11-browser.cjs) thao tác bằng UI và dùng GET để đối chiếu biên nhận, ledger và revision. Oracle dùng giờ, deadline, lịch bận và effort khai báo trong fixture. MySQL CLI thực hiện truy vấn SELECT để đối chiếu độc lập. Kết quả được ghi theo từng bước và các bước phụ thuộc chưa đến lượt giữ **NOT RUN**.
+
+## Phase 4.1 · Comparative harness offline
+
+- C01 chạy cả năm cấu hình qua API admission, Worker và publication. Tám fixture có probe W5. `-Probe <fixture>-E<n>` cho phép dựng riêng một cấu hình product trong schema mới. Script HTTP loopback phát lại allocation từ baseline W5 trên snapshot đã capture. Oracle độc lập đối chiếu với workload đã khóa và draft đọc qua API lẫn DB.
+- E3 thay child executor ở instance test. E4 dùng executor sản phẩm. Cả hai chạy cùng script, gồm Planner ban đầu, batch Planner repair và Critic trên cùng candidate reference, rồi Supervisor submit. Điểm chờ có timeout dùng chung cho hai chế độ. Cặp transport span phải cùng Supervisor và nằm giữa lượt Supervisor mở batch và lượt kế tiếp.

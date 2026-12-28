@@ -13,3 +13,5 @@ Kiểm tra tĩnh trên main tại `a6098ee` ngày 27/12/2026. Các liên kết s
 | [W10](../../dev-note/W10-explanation.md) và [T11](../../dev-note/W10-explanation/t11/ket-qua.md) | Note ghi READY FOR FINAL REVIEW. Giữ M10 report-only NOT VERIFIED, T11 COMPLETED_WITH_LIMITATIONS, một người nội bộ và một độc lập, bộ B chưa chạy. Giữ nguyên M11. Điểm đánh giá giải thích W10 không đo thời gian hoàn thành USAB-01. |
 
 Theo [roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md), T00 cần lập danh sách bằng chứng Gate A, B v2, C theo commit, dữ liệu, môi trường, owner acceptance và phạm vi thực sự đã đo. Chỉ tái sử dụng khi chứng minh tương đương, nếu có thay đổi liên quan thì chạy lại. Merge không tự xác nhận gate. [Kế hoạch kiểm tra](test-plan-report.md).
+
+[Evidence Phase 4.1 · T06/T07 offline](../../dev-note/W11-e2e-evaluation/evidence.md#phase-41--comparative-harness-offline)

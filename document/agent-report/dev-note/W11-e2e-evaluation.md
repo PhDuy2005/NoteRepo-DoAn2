@@ -1,4 +1,8 @@
-# W11 · Phase 1–3.4 offline
+# W11 · Phase 1–4.1 offline
+
+## Phase 4.1 · T06/T07 · Chờ review
+
+Owner duyệt triển khai trên base `e27cc87` theo W11-01 A, W11-02 A, W11-03 A và R01. Hai lượt smoke **PASS 41/41** mỗi lượt, trùng 50 SHA-256. Probe Replan25–E4 và các kiểm tra đi kèm **PASS 30/30**. E3 overlap 0 ns cả hai lượt. E4 overlap 2.139.400 ns và 1.360.100 ns trên C01. Benchmark đầy đủ và canary live **NOT RUN**. Matched budget, PERF-01 và Gate D còn **NOT VERIFIED**. [Evidence](W11-e2e-evaluation/evidence.md#phase-41--comparative-harness-offline) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-41--t06t07-offline) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline)
 
 ## Tổng hợp Phase 3 · Chờ final review
 
@@ -9,7 +13,7 @@
 | 3.3 · T05 | **PASS** PERF-02 local, 10/10 lượt chính dưới 500 ms, tối đa 55 ms. **PASS** instrumentation PERF-01 3/3 lượt offline. PERF-01 product **NOT VERIFIED**, 0/12 lượt C12. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-33--t05-nfr-measurement) |
 | 3.4 · T08 | **PASS** demo offline trên base `e0c02ed` đã được owner duyệt. WORKFLOW gặp HTTP 429 trên loopback trước candidate xác minh. W5 tạo Draft hợp lệ, UI hiển thị cảnh báo dự phòng, Apply tường minh, reload giữ Active. W5 từ chối đầu vào được tiêm lỗi và không publish revision. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-34--t08-offline-fallback-demo) · [Evidence](W11-e2e-evaluation/evidence.md#phase-34--t08-offline-fallback-demo) |
 
-T06, T07, T09 và live vẫn **NOT RUN**. USAB-01 **NOT VERIFIED**. Gate D còn mở. [AC tổng hợp](W11-e2e-evaluation/acceptance-criteria.md#phase-34--kết-luận-offline-phase-3)
+Tại mốc Phase 3.4, T06, T07, T09 và live là **NOT RUN**. USAB-01 **NOT VERIFIED**. Gate D còn mở. [AC tổng hợp Phase 3](W11-e2e-evaluation/acceptance-criteria.md#phase-34--kết-luận-offline-phase-3)
 
 ## Lịch sử Phase 3
 

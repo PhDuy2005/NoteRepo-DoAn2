@@ -1,0 +1,247 @@
+{
+  "p41-final-a/C01-E3": {
+    "overlapNs": 0,
+    "runId": 14,
+    "pairedBatches": 1,
+    "spans": [
+      {
+        "role": "supervisor",
+        "invocation": "26cb5945-dd7d-4956-a004-01a4a136d63f",
+        "parent": "",
+        "startNs": 604875358597400,
+        "endNs": 604875362457600
+      },
+      {
+        "role": "planner",
+        "invocation": "aec7fe63-7592-4c46-81e5-d6d0a0aad5ad",
+        "parent": "26cb5945-dd7d-4956-a004-01a4a136d63f",
+        "startNs": 604875381831100,
+        "endNs": 604875384480700
+      },
+      {
+        "role": "supervisor",
+        "invocation": "26cb5945-dd7d-4956-a004-01a4a136d63f",
+        "parent": "",
+        "startNs": 604875396302400,
+        "endNs": 604875399415100
+      },
+      {
+        "role": "planner",
+        "invocation": "009f9d26-c362-4b19-8377-1fcfcde2c180",
+        "parent": "26cb5945-dd7d-4956-a004-01a4a136d63f",
+        "startNs": 604875411036600,
+        "endNs": 604877419396000
+      },
+      {
+        "role": "critic",
+        "invocation": "cc2be495-0183-43d5-a08d-718d2d0d11fd",
+        "parent": "26cb5945-dd7d-4956-a004-01a4a136d63f",
+        "startNs": 604877427158400,
+        "endNs": 604877428677900
+      },
+      {
+        "role": "supervisor",
+        "invocation": "26cb5945-dd7d-4956-a004-01a4a136d63f",
+        "parent": "",
+        "startNs": 604877437560500,
+        "endNs": 604877439765500
+      }
+    ]
+  },
+  "p41-final-a/C01-E4": {
+    "overlapNs": 2139400,
+    "runId": 15,
+    "pairedBatches": 1,
+    "spans": [
+      {
+        "role": "supervisor",
+        "invocation": "80ab266c-e6a3-46f5-bb38-e797a7815751",
+        "parent": "",
+        "startNs": 604877730465500,
+        "endNs": 604877733915700
+      },
+      {
+        "role": "planner",
+        "invocation": "9e67c9da-3442-4457-a140-294607eca5f3",
+        "parent": "80ab266c-e6a3-46f5-bb38-e797a7815751",
+        "startNs": 604877743459500,
+        "endNs": 604877745237600
+      },
+      {
+        "role": "supervisor",
+        "invocation": "80ab266c-e6a3-46f5-bb38-e797a7815751",
+        "parent": "",
+        "startNs": 604877755759100,
+        "endNs": 604877758942700
+      },
+      {
+        "role": "planner",
+        "invocation": "68b47eb2-e1c7-4451-b705-aea60e8ee7aa",
+        "parent": "80ab266c-e6a3-46f5-bb38-e797a7815751",
+        "startNs": 604877767636000,
+        "endNs": 604877770470800
+      },
+      {
+        "role": "critic",
+        "invocation": "087e6072-5af1-4d8d-a644-39e6d35455a4",
+        "parent": "80ab266c-e6a3-46f5-bb38-e797a7815751",
+        "startNs": 604877768331400,
+        "endNs": 604877770519700
+      },
+      {
+        "role": "supervisor",
+        "invocation": "80ab266c-e6a3-46f5-bb38-e797a7815751",
+        "parent": "",
+        "startNs": 604877778414300,
+        "endNs": 604877780695900
+      }
+    ]
+  },
+  "p41-final-b/C01-E3": {
+    "spans": [
+      {
+        "role": "supervisor",
+        "invocation": "d12e689c-e561-4c73-b436-70e2c6876020",
+        "parent": "",
+        "startNs": 604925572762600,
+        "endNs": 604925575383700
+      },
+      {
+        "role": "planner",
+        "invocation": "0c2954a9-b509-4b7b-9de1-9954c40b7445",
+        "parent": "d12e689c-e561-4c73-b436-70e2c6876020",
+        "startNs": 604925588568800,
+        "endNs": 604925590385800
+      },
+      {
+        "role": "supervisor",
+        "invocation": "d12e689c-e561-4c73-b436-70e2c6876020",
+        "parent": "",
+        "startNs": 604925598226300,
+        "endNs": 604925600277200
+      },
+      {
+        "role": "planner",
+        "invocation": "b02067e5-6813-4de0-bd3c-80205811b9e9",
+        "parent": "d12e689c-e561-4c73-b436-70e2c6876020",
+        "startNs": 604925607318200,
+        "endNs": 604927613647500
+      },
+      {
+        "role": "critic",
+        "invocation": "83a6453c-69db-4ab4-91cc-8a3e1bfe9cf4",
+        "parent": "d12e689c-e561-4c73-b436-70e2c6876020",
+        "startNs": 604927621115800,
+        "endNs": 604927622365500
+      },
+      {
+        "role": "supervisor",
+        "invocation": "d12e689c-e561-4c73-b436-70e2c6876020",
+        "parent": "",
+        "startNs": 604927630056900,
+        "endNs": 604927632026200
+      }
+    ],
+    "overlapNs": 0,
+    "runId": 14,
+    "pairedBatches": 1
+  },
+  "p41-final-b/C01-E4": {
+    "spans": [
+      {
+        "role": "supervisor",
+        "invocation": "f03ce933-f98e-403b-96f6-e655d87b6f6c",
+        "parent": "",
+        "startNs": 604927801982500,
+        "endNs": 604927803592500
+      },
+      {
+        "role": "planner",
+        "invocation": "a5eec186-5930-4c28-8742-65134f74d252",
+        "parent": "f03ce933-f98e-403b-96f6-e655d87b6f6c",
+        "startNs": 604927812188600,
+        "endNs": 604927813540700
+      },
+      {
+        "role": "supervisor",
+        "invocation": "f03ce933-f98e-403b-96f6-e655d87b6f6c",
+        "parent": "",
+        "startNs": 604927819924800,
+        "endNs": 604927824597500
+      },
+      {
+        "role": "critic",
+        "invocation": "2eef65ab-1c1b-43e6-9b4c-cf7bc7fed855",
+        "parent": "f03ce933-f98e-403b-96f6-e655d87b6f6c",
+        "startNs": 604927832331700,
+        "endNs": 604927833898000
+      },
+      {
+        "role": "planner",
+        "invocation": "859a2552-58c5-4d78-aeb6-db645e7feb90",
+        "parent": "f03ce933-f98e-403b-96f6-e655d87b6f6c",
+        "startNs": 604927832537700,
+        "endNs": 604927833897800
+      },
+      {
+        "role": "supervisor",
+        "invocation": "f03ce933-f98e-403b-96f6-e655d87b6f6c",
+        "parent": "",
+        "startNs": 604927838777800,
+        "endNs": 604927843115300
+      }
+    ],
+    "overlapNs": 1360100,
+    "runId": 15,
+    "pairedBatches": 1
+  },
+  "p41-replan-e4/Replan25-E4": {
+    "runId": 3,
+    "pairedBatches": 1,
+    "spans": [
+      {
+        "role": "supervisor",
+        "invocation": "2210bf82-75c6-4b57-9aa6-bc16f1588acf",
+        "parent": "",
+        "startNs": 604904553485800,
+        "endNs": 604904626702200
+      },
+      {
+        "role": "planner",
+        "invocation": "44fb6f72-16c2-4810-bc05-a30a10c5b325",
+        "parent": "2210bf82-75c6-4b57-9aa6-bc16f1588acf",
+        "startNs": 604904784661800,
+        "endNs": 604904786945000
+      },
+      {
+        "role": "supervisor",
+        "invocation": "2210bf82-75c6-4b57-9aa6-bc16f1588acf",
+        "parent": "",
+        "startNs": 604904860780900,
+        "endNs": 604904864425500
+      },
+      {
+        "role": "planner",
+        "invocation": "cffc7aac-f941-4d4b-a828-83cf5ca6d002",
+        "parent": "2210bf82-75c6-4b57-9aa6-bc16f1588acf",
+        "startNs": 604904877046400,
+        "endNs": 604904882760600
+      },
+      {
+        "role": "critic",
+        "invocation": "5f0607a7-6612-4622-bebb-27088eb9b0b4",
+        "parent": "2210bf82-75c6-4b57-9aa6-bc16f1588acf",
+        "startNs": 604904879507500,
+        "endNs": 604904882591500
+      },
+      {
+        "role": "supervisor",
+        "invocation": "2210bf82-75c6-4b57-9aa6-bc16f1588acf",
+        "parent": "",
+        "startNs": 604904909207800,
+        "endNs": 604904912294900
+      }
+    ],
+    "overlapNs": 3084000
+  }
+}

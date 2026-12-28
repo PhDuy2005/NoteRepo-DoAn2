@@ -1,0 +1,1271 @@
+{
+  "p41-final-a": [
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 1,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C01-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 1,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "6ef3d305dc2fbd9246ba09ba5f1a291104e322518e0e566ec3c51588397147f7",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "requestedStrategy": "WORKFLOW",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 14,
+      "actualStrategy": "WORKFLOW",
+      "scriptCalls": 1,
+      "probeId": "C01-E1",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "WORKFLOW",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 1,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": 8,
+        "outputTokens": 3,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 1,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 12,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "de138695e8a91a5cbaf5a0ce6e0cdbbdb2c44d6b7ffffffcb7a8b5e7b13f26e1",
+        "policy": "7907563ad09c4ccad00db7c780514307d277848b3c38d583933baebf2e808f6f",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "requestedStrategy": "SINGLE_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 15,
+      "actualStrategy": "SINGLE_AGENT",
+      "scriptCalls": 3,
+      "probeId": "C01-E2",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "SINGLE_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 3,
+        "repairs": 1,
+        "verifiedCandidates": 1,
+        "inputTokens": 24,
+        "outputTokens": 9,
+        "toolCalls": 3,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 6,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 13,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "d6c6ac6c1083d9dd6c056fee179fa40ee370e7a2222d2f0f659a5de6ce879738",
+        "policy": "d38497205b1cf0f9b748c59fea9f94995d41fccdea25ad9d5f9900a2ec5611b6",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "requestedStrategy": "MULTI_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 16,
+      "actualStrategy": "MULTI_AGENT",
+      "scriptCalls": 6,
+      "probeId": "C01-E3",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "MULTI_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 6,
+        "repairs": 1,
+        "verifiedCandidates": 2,
+        "inputTokens": 48,
+        "outputTokens": 18,
+        "toolCalls": 6,
+        "delegations": 3,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 17,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 14,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "9293b6b879b2f817a2152164c8cd41206bfbf8ddd33ed85bc959e5bc453a6d41",
+        "policy": "2024053110e6cf40c30bf322c6b909abc71768bd1b1949269d788c210115de04",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "requestedStrategy": "MULTI_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 17,
+      "actualStrategy": "MULTI_AGENT",
+      "scriptCalls": 6,
+      "probeId": "C01-E4",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "MULTI_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 6,
+        "repairs": 1,
+        "verifiedCandidates": 2,
+        "inputTokens": 48,
+        "outputTokens": 18,
+        "toolCalls": 6,
+        "delegations": 3,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 17,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 15,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "fe6ab4b958f5a846f0bb6aa557254f11599f91533da4b7f5719c9d4ade68b439",
+        "policy": "2024053110e6cf40c30bf322c6b909abc71768bd1b1949269d788c210115de04",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 2,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C02-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 2,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "c5195fcc2ee0b775ba4273c7e315a162a68d21a4e93ba566020e7229191c2b1c",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "49c7f69722d98cbef8a071f2f35aa0726f8238898684e47a05353ebf11e39be3",
+        "allocation-shape": "5750314320a8146c4b09ffc1ae5e43fcf4744e54c769c4b1f10de74e37780984"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 3,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C03-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 3,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "8d36d283bb85ae339c8f7da410c73c0ff3c344b921f19a5e1c95c2adcc6f36a2",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "5b8eab214239ee4d12f4a042d5df8a1ecae064eb0b0241a1e3e6331bb0ab8122",
+        "allocation-shape": "d48bb2009507950b8bd50696c62cff5993586017ac3111b310743b2769174002"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 4,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C04-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 4,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "29dc80276df48f9d0a6706e70f60785a0efb0ab567a8e5ef05453bb3da1bc2b3",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "55fe71a9e70487564c5178b5d5b4d797a0f90cb7ccfc56fa1cec5a4748231a4d",
+        "allocation-shape": "1515fe097780da08524e4153dd39d37f12fb67fb32ad0194ada1d4988adf9707"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 7,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C05-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 6,
+      "setupRunIds": [
+        5
+      ],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "281cb55d61bae40b31a0ecc234b2307d054a114d38f5c884d1de6bd1a84bd0a5",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "3c2b90c82dffb0e9f6ed4c4476c7659f4c1cb4672b35d405cdf777a8e3399937",
+        "allocation-shape": "3925dbd4d9278772965a17dfc4190035c3e922a9d15be9ae46b5629ac5aba5f5"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 8,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C06-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 7,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "d33453b74c3172c70c8238d880492bf94170f6a6195d8004a4678bc43d06b376",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "90babba793bd4d73dab60f9b449304d6ee11da385447d8bcff6d835842e4576a",
+        "allocation-shape": "22e1fdc60d22d272222dce68a4661d0f5862b69586f18610bfaa6b797d27e668"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 9,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C12-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 8,
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "12bd3da686770fb5481f46bb9a6ba8528e4ea498169eb1849a3f871bcc756afa",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "fce93ce9e7b51e0ca718d6ca3e9bb370b256d0398a28cd1a9627cb2736091766",
+        "allocation-shape": "6ae740ac621cfcc8ab3465e11ce06b9aba96e31545f88eaea091dacb7b6086c0"
+      }
+    },
+    {
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 13,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "Replan25-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 11,
+      "setupRunIds": [
+        9,
+        10
+      ],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "hashes": {
+        "oracle": "13f3713fbc8de6b617eaaa2225deb717fceb08470e2409697fb987d0e2afbb2a",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "4d78fd78fd8e20a5876b2f21faa9f52c29235a8c5ede9dbaf8dcaccaba4f4fd5",
+        "allocation-shape": "7b05216ac36d229488d38b6994335bef7304461a617ced88bb7fc5845e992e62"
+      }
+    }
+  ],
+  "p41-final-b": [
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 1,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C01-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 1,
+      "hashes": {
+        "oracle": "6ef3d305dc2fbd9246ba09ba5f1a291104e322518e0e566ec3c51588397147f7",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "WORKFLOW",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 14,
+      "actualStrategy": "WORKFLOW",
+      "scriptCalls": 1,
+      "probeId": "C01-E1",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "WORKFLOW",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 1,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": 8,
+        "outputTokens": 3,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 1,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 12,
+      "hashes": {
+        "oracle": "de138695e8a91a5cbaf5a0ce6e0cdbbdb2c44d6b7ffffffcb7a8b5e7b13f26e1",
+        "policy": "7907563ad09c4ccad00db7c780514307d277848b3c38d583933baebf2e808f6f",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "SINGLE_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 15,
+      "actualStrategy": "SINGLE_AGENT",
+      "scriptCalls": 3,
+      "probeId": "C01-E2",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "SINGLE_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 3,
+        "repairs": 1,
+        "verifiedCandidates": 1,
+        "inputTokens": 24,
+        "outputTokens": 9,
+        "toolCalls": 3,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 6,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 13,
+      "hashes": {
+        "oracle": "d6c6ac6c1083d9dd6c056fee179fa40ee370e7a2222d2f0f659a5de6ce879738",
+        "policy": "d38497205b1cf0f9b748c59fea9f94995d41fccdea25ad9d5f9900a2ec5611b6",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "MULTI_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 16,
+      "actualStrategy": "MULTI_AGENT",
+      "scriptCalls": 6,
+      "probeId": "C01-E3",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "MULTI_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 6,
+        "repairs": 1,
+        "verifiedCandidates": 2,
+        "inputTokens": 48,
+        "outputTokens": 18,
+        "toolCalls": 6,
+        "delegations": 3,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 17,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 14,
+      "hashes": {
+        "oracle": "9293b6b879b2f817a2152164c8cd41206bfbf8ddd33ed85bc959e5bc453a6d41",
+        "policy": "2024053110e6cf40c30bf322c6b909abc71768bd1b1949269d788c210115de04",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "MULTI_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 17,
+      "actualStrategy": "MULTI_AGENT",
+      "scriptCalls": 6,
+      "probeId": "C01-E4",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "MULTI_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 6,
+        "repairs": 1,
+        "verifiedCandidates": 2,
+        "inputTokens": 48,
+        "outputTokens": 18,
+        "toolCalls": 6,
+        "delegations": 3,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 17,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 15,
+      "hashes": {
+        "oracle": "fe6ab4b958f5a846f0bb6aa557254f11599f91533da4b7f5719c9d4ade68b439",
+        "policy": "2024053110e6cf40c30bf322c6b909abc71768bd1b1949269d788c210115de04",
+        "snapshot": "6255c149552a8925e36aeaad4b340e57d64ce103cd0b80faf2e30a6cbe98149a",
+        "allocation-shape": "bd9859d83e988f693bdbf353b05405fbcdddc6dc7e48dd28746ab5f98dc626ad"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 2,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C02-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 2,
+      "hashes": {
+        "oracle": "c5195fcc2ee0b775ba4273c7e315a162a68d21a4e93ba566020e7229191c2b1c",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "49c7f69722d98cbef8a071f2f35aa0726f8238898684e47a05353ebf11e39be3",
+        "allocation-shape": "5750314320a8146c4b09ffc1ae5e43fcf4744e54c769c4b1f10de74e37780984"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 3,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C03-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 3,
+      "hashes": {
+        "oracle": "8d36d283bb85ae339c8f7da410c73c0ff3c344b921f19a5e1c95c2adcc6f36a2",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "5b8eab214239ee4d12f4a042d5df8a1ecae064eb0b0241a1e3e6331bb0ab8122",
+        "allocation-shape": "d48bb2009507950b8bd50696c62cff5993586017ac3111b310743b2769174002"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 4,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C04-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 4,
+      "hashes": {
+        "oracle": "29dc80276df48f9d0a6706e70f60785a0efb0ab567a8e5ef05453bb3da1bc2b3",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "55fe71a9e70487564c5178b5d5b4d797a0f90cb7ccfc56fa1cec5a4748231a4d",
+        "allocation-shape": "1515fe097780da08524e4153dd39d37f12fb67fb32ad0194ada1d4988adf9707"
+      }
+    },
+    {
+      "setupRunIds": [
+        5
+      ],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 7,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C05-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 6,
+      "hashes": {
+        "oracle": "281cb55d61bae40b31a0ecc234b2307d054a114d38f5c884d1de6bd1a84bd0a5",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "3c2b90c82dffb0e9f6ed4c4476c7659f4c1cb4672b35d405cdf777a8e3399937",
+        "allocation-shape": "3925dbd4d9278772965a17dfc4190035c3e922a9d15be9ae46b5629ac5aba5f5"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 8,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C06-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 7,
+      "hashes": {
+        "oracle": "d33453b74c3172c70c8238d880492bf94170f6a6195d8004a4678bc43d06b376",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "90babba793bd4d73dab60f9b449304d6ee11da385447d8bcff6d835842e4576a",
+        "allocation-shape": "22e1fdc60d22d272222dce68a4661d0f5862b69586f18610bfaa6b797d27e668"
+      }
+    },
+    {
+      "setupRunIds": [],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 9,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "C12-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 8,
+      "hashes": {
+        "oracle": "12bd3da686770fb5481f46bb9a6ba8528e4ea498169eb1849a3f871bcc756afa",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "fce93ce9e7b51e0ca718d6ca3e9bb370b256d0398a28cd1a9627cb2736091766",
+        "allocation-shape": "6ae740ac621cfcc8ab3465e11ce06b9aba96e31545f88eaea091dacb7b6086c0"
+      }
+    },
+    {
+      "setupRunIds": [
+        9,
+        10
+      ],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "DETERMINISTIC",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 13,
+      "actualStrategy": "DETERMINISTIC",
+      "scriptCalls": 0,
+      "probeId": "Replan25-E0",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "DETERMINISTIC",
+        "provenance": "RULE_BASED",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 0,
+        "repairs": 0,
+        "verifiedCandidates": 1,
+        "inputTokens": null,
+        "outputTokens": null,
+        "toolCalls": 0,
+        "delegations": 0,
+        "usageAvailable": true,
+        "generationAttempts": 0,
+        "progress": {
+          "seq": 5,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 11,
+      "hashes": {
+        "oracle": "13f3713fbc8de6b617eaaa2225deb717fceb08470e2409697fb987d0e2afbb2a",
+        "policy": "35a14b47e083849859b591299b2805f2139ff251c003372719714fd249604b93",
+        "snapshot": "4d78fd78fd8e20a5876b2f21faa9f52c29235a8c5ede9dbaf8dcaccaba4f4fd5",
+        "allocation-shape": "7b05216ac36d229488d38b6994335bef7304461a617ced88bb7fc5845e992e62"
+      }
+    }
+  ],
+  "p41-replan-e4": [
+    {
+      "scriptCalls": 6,
+      "probeId": "Replan25-E4",
+      "actualBudget": "product",
+      "terminal": {
+        "outcome": "SUCCESS",
+        "termination": "COMPLETED",
+        "actualStrategy": "MULTI_AGENT",
+        "provenance": "AI",
+        "queueMillis": 0,
+        "computeMillis": 0,
+        "elapsedMillis": 0,
+        "modelCalls": 6,
+        "repairs": 1,
+        "verifiedCandidates": 2,
+        "inputTokens": 48,
+        "outputTokens": 18,
+        "toolCalls": 6,
+        "delegations": 3,
+        "usageAvailable": true,
+        "generationAttempts": 2,
+        "progress": {
+          "seq": 17,
+          "phase": "SAVE",
+          "completed": [
+            "PREPARE",
+            "BUILD",
+            "CHECK",
+            "SAVE"
+          ],
+          "activeRoles": [],
+          "activity": null,
+          "fallback": false
+        }
+      },
+      "runId": 3,
+      "setupRunIds": [
+        1,
+        2
+      ],
+      "requestedBudget": "product",
+      "scope": "offline diagnostic",
+      "requestedStrategy": "MULTI_AGENT",
+      "executionOutcome": "SUCCESS",
+      "draftRevisionId": 4,
+      "actualStrategy": "MULTI_AGENT",
+      "hashes": {
+        "oracle": "74814b0abf13d8dc2ed970e69e649c5a6e7010a9583a762ac72576972d5b9290",
+        "policy": "2024053110e6cf40c30bf322c6b909abc71768bd1b1949269d788c210115de04",
+        "snapshot": "858f6d7c9e1dd67af90ae9a12df0d2449c758f296d5ed7b1e2c051a6979f27f6",
+        "allocation-shape": "7b05216ac36d229488d38b6994335bef7304461a617ced88bb7fc5845e992e62"
+      }
+    }
+  ]
+}

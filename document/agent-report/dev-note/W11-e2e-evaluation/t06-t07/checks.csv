@@ -1,0 +1,113 @@
+runnerId,suite,check,status
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,secondSubmissionRejectedBeforeBarrierRollsBackBothChildren(Path),PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,[1] serial = false,PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,[2] serial = true,PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,rejectsMalformedNativeBatchBeforeAnyDelegation(Path),PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,[1] serial = false,PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,[2] serial = true,PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,rolesRejectCrossRunRefsWrongTargetsExtraArgumentsAndUnauthorizedTools(),PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,previouslyAcceptedPilotPolicyCannotExecuteUnderChangedContract(),PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,feedbackIsBoundToVerifiedCandidateAndRunAndSummaryUsesVerifiedFacts(),PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,supervisorReferencesAreRunLocalAndBoundToTheirRoles(),PASS
+p41-final-a,com.uit.se.doan2.edumate.planning.service.MultiAgentTransportCancellationTest,cancelTargetsOneCallAndCloseCancelsRemainingAndRejectsLateRegistration(),PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C02-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C03-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C04-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C05-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C06-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C12-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,Replan25-E0,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E1,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E2,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E3,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E4,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[1] length = 29,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[2] length = 30,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[3] length = 31,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[4] length = 179,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[5] length = 180,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[6] length = 181,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,orderAndBoundary(),PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[1] rule = 1,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[2] rule = 2,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[3] rule = 3,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[4] rule = 4,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[5] rule = 5,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[6] rule = 6,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[7] rule = 7,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[1] cutoff = 480,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[2] cutoff = 510,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[3] cutoff = 540,PASS
+p41-final-a,com.uit.se.doan2.edumate.W11OracleTest,[4] cutoff = 555,PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,secondSubmissionRejectedBeforeBarrierRollsBackBothChildren(Path),PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,[1] serial = false,PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,[2] serial = true,PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,rejectsMalformedNativeBatchBeforeAnyDelegation(Path),PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,[1] serial = false,PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,[2] serial = true,PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,rolesRejectCrossRunRefsWrongTargetsExtraArgumentsAndUnauthorizedTools(),PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,previouslyAcceptedPilotPolicyCannotExecuteUnderChangedContract(),PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,feedbackIsBoundToVerifiedCandidateAndRunAndSummaryUsesVerifiedFacts(),PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,supervisorReferencesAreRunLocalAndBoundToTheirRoles(),PASS
+p41-final-b,com.uit.se.doan2.edumate.planning.service.MultiAgentTransportCancellationTest,cancelTargetsOneCallAndCloseCancelsRemainingAndRejectsLateRegistration(),PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C02-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C03-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C04-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C05-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C06-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C12-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,Replan25-E0,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E1,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E2,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E3,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11ComparativeTest,C01-E4,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[1] length = 29,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[2] length = 30,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[3] length = 31,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[4] length = 179,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[5] length = 180,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[6] length = 181,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,orderAndBoundary(),PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[1] rule = 1,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[2] rule = 2,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[3] rule = 3,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[4] rule = 4,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[5] rule = 5,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[6] rule = 6,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[7] rule = 7,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[1] cutoff = 480,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[2] cutoff = 510,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[3] cutoff = 540,PASS
+p41-final-b,com.uit.se.doan2.edumate.W11OracleTest,[4] cutoff = 555,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,secondSubmissionRejectedBeforeBarrierRollsBackBothChildren(Path),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,[1] serial = false,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentExecutorRejectionTest,[2] serial = true,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,rejectsMalformedNativeBatchBeforeAnyDelegation(Path),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,[1] serial = false,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentPlanningStrategyTest,[2] serial = true,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,rolesRejectCrossRunRefsWrongTargetsExtraArgumentsAndUnauthorizedTools(),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,previouslyAcceptedPilotPolicyCannotExecuteUnderChangedContract(),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,feedbackIsBoundToVerifiedCandidateAndRunAndSummaryUsesVerifiedFacts(),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.provider.MultiAgentToolIsolationTest,supervisorReferencesAreRunLocalAndBoundToTheirRoles(),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.planning.service.MultiAgentTransportCancellationTest,cancelTargetsOneCallAndCloseCancelsRemainingAndRejectsLateRegistration(),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11ComparativeTest,Replan25-E4,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[1] length = 29,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[2] length = 30,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[3] length = 31,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[4] length = 179,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[5] length = 180,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[6] length = 181,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,orderAndBoundary(),PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[1] rule = 1,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[2] rule = 2,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[3] rule = 3,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[4] rule = 4,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[5] rule = 5,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[6] rule = 6,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[7] rule = 7,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[1] cutoff = 480,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[2] cutoff = 510,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[3] cutoff = 540,PASS
+p41-replan-e4,com.uit.se.doan2.edumate.W11OracleTest,[4] cutoff = 555,PASS

@@ -1,5 +1,41 @@
 # Test Plan / Report · Phase 1
 
+## Phase 4.1 · T06/T07 offline
+
+### Test Plan
+
+Áp dụng [ma trận đã duyệt](../../dev-plan/W11-e2e-evaluation/detail-design.md) và [W11-01–03 A, R01](../../dev-plan/W11-e2e-evaluation/minor-adr.md). Dựng hai schema sạch độc lập, chạy C01 qua E0–E4 và từng workload còn lại qua E0. Chạy riêng Replan25 qua E4 để kiểm cùng script khi có protected rows, actual và reservation. So hash giữa hai lượt smoke. Đối soát admission, snapshot, oracle, publication, delegation, tool isolation, reject, cancellation và late result.
+
+### Test Report
+
+Base `e27cc87` cộng thay đổi Phase 4.1, Windows, JDK 21.0.12, Gradle 9.9.3 offline, MySQL portable 8.4.13 và scripted HTTP trên loopback. Clock nghiệp vụ cố định tại từng mốc fixture. Đo overlap bằng monotonic clock của transport. Số đo không dùng làm latency benchmark.
+
+```powershell
+$bin = '.tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p41-final-a $bin -Port 13464 -Suite Comparative
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p41-final-b $bin -Port 13465 -Suite Comparative -ReplayOf p41-final-a
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 p41-replan-e4 $bin -Port 13466 -Suite Comparative -Probe Replan25-E4
+$root = (Get-Location).Path
+$env:W11_ROOT = (New-Item -ItemType Directory .tmp/evidence/w11/p41-static-final).FullName
+Push-Location BE/EduMate/EduMate
+.\gradlew.bat --offline --no-daemon --console=plain --init-script "$root/.tmp/w11-p41-final-a/w11.gradle" checkstyleMain checkstyleTest pmdMain pmdTest
+Pop-Location
+```
+
+Dùng run ID, cổng và thư mục static mới khi chạy lại. Gradle log, XML và CSV gốc nằm trong `.tmp/evidence/w11/<run>/`. [Bản kiểm kê XML/CSV](t06-t07/checks.csv) · [Replay](t06-t07/reproducibility.json)
+
+| Kiểm tra | Trạng thái | Kết quả |
+|---|---|---|
+| Smoke và replay | **PASS** | 41/41 mỗi lượt, 0 skip. Mỗi lượt có 12 probe, 18 kiểm oracle và 11 kiểm protocol/isolation/cancellation/rejection. Hai schema trùng 50 hash và run/revision ID tương ứng. |
+| E3 tuần tự và E4 song song | **PASS** | C01 run 14/15 ở mỗi schema, cùng snapshot, policy chuẩn hóa, allocation, 6 model calls và 3 delegation mỗi run. E3 overlap 0 ns cả hai lượt. E4 lần lượt 2.139.400 ns và 1.360.100 ns. |
+| Replan25–E4 | **PASS** | 30/30, 0 skip ở schema riêng. Run 3 ghi overlap 3.084.000 ns. Draft giữ history đã check-in và pin. Snapshot ghi reservation 60 phút tuần khác. |
+| T06 chẩn đoán offline | **PASS** | Single-Agent nhận malformed arguments, xử lý `INVALID_ARGUMENTS`, rồi validate và submit. Multi-Agent kiểm tool theo role, reference khác run, reject trước dispatch, hoàn permit, cancel transport và không nhận late candidate sau shutdown ở cả hai executor. |
+| Static | **PASS** | Checkstyle main/test và PMD main/test. |
+| Benchmark T07 đầy đủ, matched enforcement, PERF-01 C12 browser và hồi quy đầy đủ | **NOT RUN** | 0/240 ô benchmark. Matched budget và PERF-01 **NOT VERIFIED**. |
+| Canary và live | **NOT RUN** | OpenAI-compatible và Ollama đều chờ bước có ủy quyền riêng theo W11-03 A. |
+
+Các lượt chẩn đoán `p41-probe1`, `p41-probe2` và `p41-probe3` có lỗi ở thiết lập fixture, ghi artifact trùng và giả định parent ID khác nhau giữa hai lượt Supervisor. Log và XML giữ tại thư mục từng run. Hai lượt smoke trên mã cuối và kiểm static ở bảng trên đều khép lại các lỗi này.
+
 [Chỉ mục](../W11-e2e-evaluation.md) · [Thiết kế harness](detail-design.md) · [Gate A–C](evidence.md)
 
 ## Test Plan

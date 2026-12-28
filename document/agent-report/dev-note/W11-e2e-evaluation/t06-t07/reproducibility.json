@@ -1,0 +1,36 @@
+{
+  "base": "e27cc875d8a13d5e57887aef442972848dd8c384",
+  "java": "21.0.12 UTC",
+  "gradle": "9.9.3 offline",
+  "mysql": "8.4.13 for Win64 on x86_64 (MySQL Community Server - GPL)",
+  "db": "fresh app_test on loopback per run",
+  "sourceSha256": {
+    "scripts/w11.ps1": "3f6fd9e3f447092ff98742eed2e1403ce85b0080c7a140295117fdad1b26fafb",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11ComparativeTransport.java": "c5cd4f6d0593aeab9e3409878741efb6948e99fb9f18ae78adc56099257ebc0d",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeTest.java": "9310e222c414dd2e3afffa0d3f61933cae5c341c70ef997ce175ebcda89a8201",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeFixtures.java": "714e60f852ea78d2ecfb8874517f5f92e7715b8c198cec670a16102395525b5f",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11Executor.java": "f9eb63628c6445af0e61e49c431213590d9e53a4844ade5ed4ec3e019c3f3207",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Oracle.java": "132542bf5c6b5d43f46fede9fc731ec91bc6d6c830ca196f71d9070b93126c1c"
+  },
+  "replay": {
+    "locks": 50,
+    "replay": "p41-final-b",
+    "status": "PASS",
+    "baseline": "p41-final-a"
+  },
+  "parity": [
+    "C01",
+    "E0-E4 same snapshots and allocation shapes",
+    "E3/E4 same normalized frozen policy",
+    "PASS"
+  ],
+  "live": "NOT RUN",
+  "fullBenchmark": "NOT RUN",
+  "matchedBudget": "NOT VERIFIED",
+  "staticChecks": {
+    "checkstyleMain": "PASS",
+    "checkstyleTest": "PASS",
+    "pmdMain": "PASS",
+    "pmdTest": "PASS"
+  }
+}
