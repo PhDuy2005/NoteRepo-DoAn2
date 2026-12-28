@@ -1,5 +1,66 @@
 # Test Plan / Report · W11
 
+## Phase 5.2 · Full Regression và Static Analysis offline
+
+### Test Plan
+
+Chạy trên SHA Phase 5.1 đã được owner duyệt. Chạy W11 Regression theo filter của runner và chạy riêng backend `clean check bootJar` không truyền filter. Mỗi lượt backend dùng MySQL loopback với datadir mới. Chạy toàn bộ Vitest, build production và E30 Python discovery. Đối soát XML, CSV, các test opt-in và phạm vi coverage. [Lệnh dự kiến trong T09](../../dev-plan/W11-e2e-evaluation/test-plan-report.md#lệnh-hồi-quy-dự-kiến)
+
+### Test Report
+
+Ngày 28/12/2026, SHA nguồn `599c1a20ec8007c1a82bbfb9c09c976e11621ddf`. Thời gian dưới đây là wall clock của từng lệnh. Ba lượt MySQL tính cả thời gian chuẩn bị và yêu cầu shutdown. [Môi trường và artifact](evidence.md#phase-52--full-regression-và-static-analysis-offline)
+
+| Kiểm tra | Trạng thái | Lượt chạy và phạm vi |
+|---|---|---|
+| W11 Regression | **PASS** | 429 PASS, 0 FAIL, 0 SKIP trên 34 XML của 30 lớp JUnit, 219,02 giây. Runner chọn 25 mẫu filter, gồm concurrency, worker/queue, Replan/Apply, progress, idempotency, archive, API, guard datasource, provider giả lập/trace và oracle. |
+| Backend mặc định, lượt đầu | **FAIL** | 285 PASS, 9 FAIL, 5 SKIP trong 299 invocation đã ghi ra 31 XML, 201,73 giây, exit 1. Dừng riêng test worker sau khi cạn CodeCache. Bốn task static và bootJar hoàn tất. JaCoCo **NOT RUN** ở lượt này. |
+| Backend mặc định, chạy lại không filter | **PASS** | 843 invocation trong 118 XML, gồm 808 PASS, 0 FAIL và 35 SKIP opt-in. Exit 0 sau 258,09 giây. |
+| Checkstyle main/test và PMD main/test | **PASS** | Bốn XML của lượt chạy lại ghi 0 vi phạm, 0 lỗi xử lý. Bốn task nằm trong cùng lệnh backend. |
+| JaCoCo và bootJar | **PASS** | JaCoCo XML/HTML và JAR được tạo trong lượt chạy lại. |
+| FE Vitest đầy đủ | **PASS** | 346 PASS, 0 FAIL, 0 SKIP trên 37 file, 55,48 giây. Bao phủ các spec `src/**/*.spec.ts` theo cấu hình Vitest/jsdom. Có cảnh báo Vue Router từ một số fixture. |
+| FE production build | **PASS** | `vue-tsc -b` và `vite build` hoàn tất, 11,32 giây. SHA-256 của cây `dist` được ghi theo từng tệp. |
+| Node W11 metrics | **PASS** | 6 PASS, 0 FAIL, 0 SKIP, 0,21 giây. V8 báo 100% line/branch/function cho riêng `w11-nfr-metrics.cjs`. |
+| E30 Python | **PASS** | 18 PASS, 0 FAIL, 0 SKIP trên 4 module test, 1,46 giây. Lượt đo lại bằng `trace` cũng PASS 18/18 trong 1,91 giây. |
+| Coverage toàn bộ FE | **NOT RUN** | Cache npm offline thiếu metadata `@ampproject/remapping` để cài Vitest coverage provider. Inventory và kết quả Vitest đầy đủ vẫn có trong XML. |
+| FE browser scripts | **NOT RUN** | `w2-availability-browser.test.cjs` dùng API/UI fixture, `w4-tasks-browser.test.cjs` dùng Chromium và mock API trên UI, `w4-tasks-live.test.cjs` cần API/UI và tài khoản test. Cả ba nằm ngoài glob Vitest. |
+| Live/canary, matched budget, benchmark 120 ô | **NOT RUN** | Ngoài phạm vi Phase 5.2. |
+
+Lệnh thực thi từ root, riêng Gradle backend chạy trong `BE/EduMate/EduMate`. `$out` là đường dẫn tuyệt đối của evidence run chung. Bản runner cục bộ của lượt backend mặc định dùng lại phần khởi tạo và xác minh datadir của `scripts/w11.ps1`. Init script chỉ chuyển build output vào thư mục evidence. Hồ sơ giữ nguyên lệnh, script và stderr.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run p52-599c1a2-reg -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13527 -Suite Regression
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/p52-599c1a2-a/full-backend.ps1 -Run p52-599c1a2-full -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13528
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/p52-599c1a2-a/full-backend-retry.ps1 -Run p52-599c1a2-full-retry -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13529
+# Lệnh Gradle bên trong runner backend mặc định
+.\gradlew.bat --offline --no-daemon --max-workers=2 --project-cache-dir "$tmp/project-cache" --console=plain --init-script "$tmp/full.gradle" --continue clean check bootJar
+npm.cmd --prefix FE test -- --maxWorkers=2 --reporter=default --reporter=junit "--outputFile.junit=$out/fe-junit.xml"
+npm.cmd --prefix FE run build
+node --test --experimental-test-coverage '--test-coverage-include=FE/scripts/w11-nfr-metrics.cjs' FE/scripts/w11-nfr-metrics.test.cjs
+python -m unittest discover -v -s BE/EduMate/EduMate/src/test/e30
+python -m trace --count --summary --missing "--coverdir=$out/e30-line-coverage" "--ignore-dir=$stdlib" --module unittest discover -v -s BE/EduMate/EduMate/src/test/e30
+```
+
+### Kiểm kê skip, opt-in và coverage
+
+35 SKIP trong 19 lớp ở lượt backend mặc định hoàn tất. Các test parameterized bị chặn ở mức lớp có thể chỉ xuất một dòng XML cho test template. Các dòng đó chỉ được đếm theo XML, không dùng làm mẫu số của ma trận.
+
+| Nhóm opt-in | SKIP | Điều kiện và lớp |
+|---|---|---|
+| Migration và replay | 7 | `TaskMigrationIntegrationTest` (`W4_UPGRADE_DB_URL`), `PlanningMigrationIntegrationTest` (`W5_UPGRADE_DB_URL`), `PlanningRunMigrationIntegrationTest` (`W6_UPGRADE_DB_URL`), `ManualSessionMigrationIntegrationTest` (`W7_UPGRADE_DB_URL`), `ProgressMigrationIntegrationTest` (`W8_UPGRADE_DB_URL`), `W9FlywayUpgradeTest` (`W9_UPGRADE_DB_URL`), `W9LegacyReplayIntegrationTest` (`W9_LEGACY_REPLAY`). Mỗi lớp 1 SKIP. |
+| Provider live và corpus | 6 | `PlanningProviderTest` 1 (`W6_SPIKE_URL`), `PlanningProviderCorpusTest` 1 (`W6_CORPUS_PROVIDER`), `PlanningNativeToolCanaryTest` 3 (`W63_NATIVE_CANARY_PROVIDER`), `MultiAgentNativeCanaryTest` 1 (`W64_NATIVE_CANARY_PROVIDER`). |
+| Audit đọc W10 | 1 | `W10ReadSideEffectIntegrationTest` yêu cầu `W10_READ_AUDIT` và cấu hình MySQL audit riêng. |
+| Harness W11 | 21 | `W11IntegrationTest` 1, `W11Phase2Test` 11, `W11Phase2FaultTest` 5, `W11ComparativeTest` 1, `W11FinalIntegrationTest` 3, cùng yêu cầu `W11_DIR`. Phase 5.1 đã ghi migration W8 và focused T09 riêng. |
+
+W11 Regression và backend mặc định trùng 429/429 invocation theo cặp tên lớp/test trong XML. Hai lượt dùng schema riêng và đóng vai trò khác nhau trong nghiệm thu. Regression chỉ chạy task `test` với filter, nên JaCoCo của lượt backend mặc định không đại diện cho riêng W11 Regression.
+
+JaCoCo backend trên lượt không filter đo 6.889/7.466 dòng (**92,27%**), 3.616/4.746 nhánh (**76,19%**) và 38.823/41.626 instruction (**93,27%**). Các số đo tính trên lớp được JaCoCo báo cáo.
+
+Line coverage Python theo `trace` ở năm module E30 đã import gồm `evaluate` 44,6%, `check_history` 15,0%, `summary_evidence` 63,3%, `side_effects` 93,9% và `coverage_gaps` 95,5%. Đây là coverage mã công cụ đánh giá trên fixture unit test. Java capture opt-in và phép chấm lại corpus E30 giữ **NOT RUN** trong lượt này. EXPL-01 giữ trạng thái đã ghi tại Phase 3.2.
+
+**Lỗi môi trường ở lượt đầu.** Runner tái sử dụng `-XX:TieredStopAtLevel=1` từ W11 Regression. JVM báo CodeCache 49.152 KiB còn 1 KiB trống trước khi `E30ManualHistoryIntegrationTest` và `ManualIdempotencyIntegrationTest` phát sinh `VirtualMachineError`. Đã lưu thread dump, dừng test worker và giữ XML một phần. Lượt chạy lại dùng CodeCache mặc định của JVM và MySQL mới. Hai lớp bị lỗi ở lượt đầu đều đạt trong lượt chạy lại. Không ghi nhận regression ứng dụng trong các suite đã chạy.
+
+[AC Phase 5.2](acceptance-criteria.md#phase-52--full-regression-và-static-analysis-offline) · [Evidence](evidence.md#phase-52--full-regression-và-static-analysis-offline)
+
 ## Phase 5.1 · T09 Final Integration offline
 
 ### Test Plan

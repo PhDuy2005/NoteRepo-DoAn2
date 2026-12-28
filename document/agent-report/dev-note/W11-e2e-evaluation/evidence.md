@@ -1,5 +1,26 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Phase 5.2 · Full Regression và Static Analysis offline
+
+Nguồn chạy là `599c1a20ec8007c1a82bbfb9c09c976e11621ddf`, cây làm việc sạch lúc khởi chạy. Tree BE `63b99c4018ee735424484ad42258c3f7db7aff0f` và tree FE `fe7cb64b139d282800f69b9855377e6e50dd1283`. Ba manifest backend xác minh hash của 341 tệp mỗi lượt, gồm nguồn chính, Java test, Gradle config và runner tương ứng.
+
+- Windows 11 Pro build 26300, Microsoft OpenJDK 21.0.12, Gradle 9.9.3, Node 22.22.2, npm 10.9.7, Vitest 3.2.7, Vite 6.4.6 và Python 3.14.8. JVM/MySQL chạy UTC. Gradle dùng cache hiện có tại `.tmp/p42-gradle` và cờ `--offline`. FE dùng dependencies đã cài.
+- MySQL Community 8.4.13 portable 8.4.13.1. W11 Regression dùng `127.0.0.1:13527/app_test`, backend mặc định lượt đầu dùng `127.0.0.1:13528/edumate_test`, lượt chạy lại dùng `127.0.0.1:13529/edumate_test`. Mỗi instance khởi tạo datadir mới, xác minh lại `@@datadir` qua đúng cổng và cấp quyền đọc lock metadata cho user fixture. Test dùng khóa JWT và mật khẩu tạm qua environment.
+- W11 Regression đặt WORKFLOW trong môi trường test. Backend mặc định dùng cấu hình WORKFLOW của ứng dụng, profile `test` và tắt opt-in W11. Cả hai dùng provider disabled hoặc fixture/mock theo từng test. [Cấu hình ứng dụng](../../../../BE/EduMate/EduMate/src/main/resources/application.yml) · [Profile test](../../../../BE/EduMate/EduMate/src/test/resources/application-test.yml) · [Runner W11](../../../../scripts/w11.ps1)
+
+Artifact thô và file `*-timing.json` ghi thời điểm bắt đầu/kết thúc UTC, wall clock và exit code, nằm cục bộ dưới `.tmp/evidence/w11/`. Datadir, log server và bản runner backend mặc định nằm dưới `.tmp/`.
+
+| Lượt | Artifact chính |
+|---|---|
+| `p52-599c1a2-reg` | `environment.json` + `environment.sha256`, `app_test/{gradle.log,results.csv,xml/}`. CSV đã đối soát từng invocation với XML. SHA-256 `C780242D81EE3B38D4AF80E3EC43FC13E5C694A9F81AA0D8D0E0E656F669B454` trùng CSV Phase 4.2. |
+| `p52-599c1a2-full` · lượt đầu | `gradle.log`, 31 XML một phần trong `build/test-results/test/`, 4 static report và JAR. Bản tổng hợp giữ `full-first-thread-dump.log`, `full-first-worker-stop.json` và snapshot `full-retry-codecache.log`. |
+| `p52-599c1a2-full-retry` · chạy lại | `environment.json` + `environment.sha256`, `gradle.log`, `build/test-results/test/`, `build/reports/{checkstyle,pmd,jacoco}/`, `build/libs/`. SHA-256 của `EduMate-0.0.1-SNAPSHOT.jar` là `09551ee7aff550634401120723af9c2a3336947d74ea1ef605d5e89a4ec01913`. |
+| `p52-599c1a2-a` · tổng hợp | `toolchain.json`, `inventory-summary.json`, `*-inventory.csv`, `*-timing.json` và log đầy đủ của các lượt chạy. |
+| `p52-599c1a2-a` · FE | `fe-test.log`, `fe-junit.xml`, `fe-build.log`, `fe-dist-sha256.txt` (36 tệp, SHA-256 manifest `B96F326C0C9BAAB390000CD306FA196A61CE653D7CA9A4FA6359CC476AABC7FE`), `fe-w11-metrics.tap` và `fe-coverage-setup.log`. |
+| `p52-599c1a2-a` · E30 | `e30-python.log`, `e30-coverage.log` và `e30-line-coverage/`. |
+
+[Test Report và kiểm kê skip](test-plan-report.md#phase-52--full-regression-và-static-analysis-offline)
+
 ## Phase 5.1 · T09 Final Integration offline
 
 Các artifact nằm ở `.tmp/evidence/w11/<run>/` trong checkout. Đối soát `environment.json` với `environment.sha256`, so từng invocation trong `app_test/results.csv` với `app_test/xml/` và so manifest hash với checkout. Production backend và build config khớp byte ở cả hai lượt tái sử dụng. P2 chỉ khác runner do thêm suite mới. P42 còn khác `W11ComparativeTest.java`, lớp ngoài các filter Regression và ngoài ma trận T09. Các fixture và test được trích dẫn tại P2/P42 đều khớp.

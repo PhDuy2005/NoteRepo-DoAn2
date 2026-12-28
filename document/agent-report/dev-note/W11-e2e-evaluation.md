@@ -1,6 +1,14 @@
-# W11 · Phase 1–5.1 offline
+# W11 · Phase 1–5.2 offline
+
+## Phase 5.2 · Full Regression và Static Analysis offline
+
+**PASS** các suite offline trong phạm vi Phase 5.2 tại `599c1a2`. W11 Regression có 429 PASS, 0 FAIL, 0 SKIP. Backend `clean check bootJar` không filter có 808 PASS, 0 FAIL, 35 SKIP ở lượt chạy lại, sau lỗi CodeCache ở lượt đầu. Checkstyle/PMD main và test đều 0 vi phạm. Vitest 346/346, build FE, Node W11 metrics 6/6, E30 Python 18/18 đều PASS. Coverage toàn bộ FE **NOT RUN** vì thiếu dependency trong cache offline. Gate D **NOT VERIFIED**.
+
+[Evidence](W11-e2e-evaluation/evidence.md#phase-52--full-regression-và-static-analysis-offline) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-52--full-regression-và-static-analysis-offline) · [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-52--full-regression-và-static-analysis-offline) · [Plan](../dev-plan/W11-e2e-evaluation.md)
 
 ## Phase 5.1 · T09 Final Integration offline
+
+Owner **APPROVED** tại `599c1a2` và xác nhận Backend CI **PASS** ngày 28/12/2026.
 
 **PASS** toàn bộ 15 dòng tích hợp bắt buộc trong ma trận. Chạy mới migration MySQL 1/1 và focused 3/3, 0 skip. Các ca còn lại dùng evidence đã đối soát tính tương đương. MAINT-01 đạt trong phạm vi T09. AC08 và Gate D còn **NOT VERIFIED** ở phạm vi nghiệm thu cuối W11.
 

@@ -1,5 +1,16 @@
 # Acceptance Criteria
 
+## Phase 5.2 · Full Regression và Static Analysis offline
+
+| AC | Kết quả của Phase 5.2 |
+|---|---|
+| AC01 · Evidence và kiểm kê | **PASS** đối soát SHA, manifest, môi trường, thời gian và invocation theo XML/CSV. W11 Regression 429/429 PASS. Backend mặc định 808 PASS, 35 SKIP, 0 FAIL ở lượt chạy lại. |
+| AC07 · Static analysis và build | **PASS** Checkstyle/PMD main và test, JaCoCo, đóng gói backend và production build FE. Vitest 346/346 PASS. Coverage toàn bộ FE **NOT RUN** vì thiếu dependency trong cache offline. |
+| AC07 · E30 | **PASS** 18/18 Python unit test của bộ công cụ đánh giá. Chấm lại corpus E30 **NOT RUN**. EXPL-01 vẫn **NOT VERIFIED** theo giới hạn bằng chứng Phase 3.2. |
+| AC08 · T09 hồi quy offline | **PASS** các gate offline đã chạy trên `599c1a2` sau khi chạy lại backend với CodeCache mặc định. Các opt-in ghi **SKIP** theo XML. Nghiệm thu cuối W11 và Gate D giữ **NOT VERIFIED**. |
+
+Live/canary, matched budget và benchmark 120 ô **NOT RUN**. [Test Report](test-plan-report.md#phase-52--full-regression-và-static-analysis-offline) · [Evidence](evidence.md#phase-52--full-regression-và-static-analysis-offline)
+
 ## Phase 5.1 · T09 Final Integration offline
 
 | AC | Kết quả của Phase 5.1 |
