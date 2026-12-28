@@ -1,5 +1,9 @@
 # Acceptance Criteria
 
+## Sol T06 · Windows native offline rehearsal
+
+Rehearsal `controller-rehearsal-07` **PASS** cho C01-E2 qua guard và upstream fixture, với outcome được ghi; đây là một phép thử offline, không phải T06 live. JVM guard chỉ có bằng chứng chặn các đường Socket/NIO được probe ở JDK 21; **NOT VERIFIED** cho cô lập egress ở mức OS và các đường native. Không có attestation containment; cổng live giữ đóng. Các kết quả Docker offline lịch sử bên dưới không chứng minh Windows native đã đạt cùng ranh giới. [Báo cáo](test-plan-report.md#sol-t06--windows-native-offline-rehearsal)
+
 ## Amendment W11-L02 C
 
 | AC | Trạng thái |
@@ -11,7 +15,7 @@
 | L02-C5 · Fail closed | **PASS** offline. Route/model sai, counter lệch, lỗi trace và lỗi provider ngoài probe khóa dispatch. Khi controller bị kill, worker đóng listener. Controller mới báo CLOSED, từ chối grant gắn session cũ và giữ audit. |
 | L02-C6 · Parity và scope | **PASS** offline. C01 E3/E4 chạy Java app/worker qua proxy, cùng fixture, snapshot, normalized policy và oracle. E3 overlap 0, E4 overlap dương, đỉnh 2. Phase 2 kiểm lại cutoff/terminal 55/60 s và fallback trên đường Java hiện hành. Manifest giữ 15 canary Sol, 120 ô Product, mặc định WORKFLOW và matched **DEFERRED**. |
 
-Sol T06 hiện **BLOCKED**. Cần xác nhận route/account/model hiệu lực và rate card, hoàn tất binding Java qua campaign guard trên runner Sol, kiểm chứng egress và fail-closed của topology đó, rồi ghi nhận quyền live và chi tiêu của owner. Gate L03 được đánh giá từ kết quả T06 để xét T07 Sol. Ollama có ledger riêng theo L01. [Báo cáo Sol T06](test-plan-report.md#sol-t06--live-preflight)
+Sol T06 hiện **BLOCKED**. Guard nạp đủ 15 attempt từ binding owner cung cấp và chấp nhận bảng giá owner chọn làm ước tính trong lần kiểm cấu hình không gửi. Còn thiếu bằng chứng runner Java đi qua guard trên topology Sol, khóa fingerprint policy và prompt/tool/schema hiệu lực, cùng quyền chạy live và chi tiêu. Account/model của response và dữ liệu billing T06 cần được ghi nhận khi có lượt được phép. Gate L03 được đánh giá từ kết quả T06 để xét T07 Sol. Ollama có ledger riêng theo L01. [Báo cáo Sol T06](test-plan-report.md#sol-t06--live-preflight)
 
 ## Phase 5.3.1 · T00 offline preflight
 

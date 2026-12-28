@@ -1,5 +1,13 @@
 # Evidence · Kiểm kê tại 19377bd
 
+## Sol T06 · Windows native offline rehearsal
+
+Ngày 29/12/2026, working tree có thay đổi chưa commit. `runtimeRevision` và `sourceSha256Lf` trong [Sol lock](l02-c/sol-t06-runtime-lock.json) giữ baseline `719bf25306b9660e8d907d8500db915deb8a3312`; đối chiếu từng hash với `git show` tại revision đó sau chuẩn hóa LF không có mục lệch hoặc thiếu. `workingTreeSourceSha256Lf` là snapshot riêng, không đại diện một commit hoặc quyền chạy live. [Script refresh và kiểm tra](../../../../scripts/w11-campaign/refresh-manifests.cjs) tính lại từ nguồn hiện tại; chạy `--check` sau khi code ổn định để phát hiện snapshot cũ.
+
+Windows token ở Medium, nhóm Administrators chỉ deny-only. WFP chưa được thiết lập hoặc xác minh. JVM guard cho rehearsal dùng SecurityManager của JDK 21, không cô lập JNI/native, socket kế thừa hoặc tiến trình khác; không có attestation OS. Xem [kết quả kiểm tra](test-plan-report.md#sol-t06--windows-native-offline-rehearsal).
+
+Rehearsal `controller-rehearsal-07` lưu kết quả test và oracle ở `.tmp/evidence/w11/controller-rehearsal-07/app_test/`, admission/usage và outcome ở `.tmp/evidence/w11/controller-rehearsal-07-controller/`. Lượt Node cuối lưu log tại `.tmp/evidence/w11/native-node-final-01/node-test.log`. Các file `.tmp` là evidence cục bộ, không phải artifact đã commit.
+
 ## Sol T06 · Live preflight
 
 Ngày 29/12/2026 owner chọn bảng ước tính OpenAI trong ảnh đính kèm cho Sol T06. Dòng `gpt-6.2-sol` ghi input $2, output $10, cached input $0,10, cache write 30m $2,50 và 12h $5. Manifest lưu theo USD mỗi triệu token, đơn vị giả định do ảnh cắt không hiện đơn vị. Giá đã ghi nhận cho ước tính, billing áp dụng cho account #1 chưa xác minh.
@@ -10,7 +18,11 @@ Lượt kiểm tiếp mở cơ sở dữ liệu của route local bằng `node:s
 
 | Bằng chứng | SHA-256 |
 |---|---|
-| [Manifest Sol T06](l02-c/sol-t06-runtime-lock.json), chuẩn hóa LF | `e8bfe5d2d374e92ec1a6cff33b2952bc2387b6120d53502e397e6350a2ed3166` |
+| Manifest Sol T06 tại lượt preflight lịch sử, chuẩn hóa LF; file hiện tại đã được cập nhật | `c2c50f7d2f4cc4c05acb216a23205bb71d024e9a653cd6356fb88e1bc0fd3e09` |
+| `sol-wire-contract-bd5c331e/wire-fingerprints.json` | `28176571563e36489e76f65e56c5dfa431300b54280ceb98d86ff7dc68c6d288` |
+| `sol-topology-677b057f/topology.json` | `5b7e3c3832ab8079b8a783f05a56b5f4e02f34c04f6eae34461b5d1866295bd6` |
+| `sol-estimate-gate-8f5a0772/configured-guard.json` | `9e043632076e08b17d33b7f9ec900c6862e043518bf356f867c9b1f5fb44d815` |
+| `sol-account-pin-6f7dee62/configured-binding.json` | `102ce8f9687e7655ff7d6c416900528a23f4a2daa7760689dbfe00171d765c62` |
 | `sol-preflight-153980a4/local-route.json` | `fd6218fd9db97767aae455021a17a0a649fe5d514fd14b11e432a4585aec6252` |
 | `sol-preflight-153980a4/guard-rerun/tests.tap` | `5aa1ad21af7922869a3c8b0473074d28b3d5947aa05426a274833b10cc9d2dae` |
 | `sol-preflight-153980a4/node-isolation.log` | `647a1db07a7a4eb247234b5a0b6d0f68e64320fa0d3d2bfce65b930fd88764e6` |
@@ -34,7 +46,9 @@ Audit ngày 29/12/2026 (`sol-route-audit-3175f99b`) xác nhận còn 1/6 kết n
 
 Audit `sol-owner-config-6798552f` xác nhận priority #1 active và #2–#6 disabled, với selector mặc định `fill-first`. Base loopback khớp fingerprint L01, có một listener và một credential local active khớp cấu hình. Registry của bản cài `0.6.3` khai báo `cx/gpt-6.2-sol` qua OpenAI Responses với model upstream kỳ vọng `gpt-6.2-sol`. Account và model upstream thực tế của T06 **NOT VERIFIED**. Nhánh refresh/replay của executor chạy khi gặp 401/403, dùng auth và refresh thành công. Nhánh này thiếu điều kiện cấu hình tắt và độc lập với chiến lược chọn connection. Bản cài có bảng ước tính Sol đi kèm. Rate card áp dụng cho account #1 **NOT VERIFIED**. Snapshot chỉ giữ kết quả đã lọc, 0 dispatch live.
 
-Artifact cục bộ nằm dưới `.tmp/evidence/w11/`. Manifest giữ ordinal, ID, repetition, executor, expected terminal, cap và 24 fingerprint nguồn. Evidence timeout/cancel áp dụng Amendment C, ghi usage và billing chưa đối soát, giữ quyết định dừng nếu usage thiếu. [Test Report](test-plan-report.md#sol-t06--live-preflight)
+Audit `sol-account-pin-6f7dee62` lưu fingerprint của ID connection #1 đã cấu hình, theo mẫu SHA-256 `w11-sol-configured-connection:<connectionId>`. Đọc cùng snapshot SQLite read-only, 54 lượt Sol lịch sử mang ID đó và có ước tính dương tại gateway. Giá input/output trong bundle khớp ảnh owner. Chưa có bằng chứng billing áp dụng, giá cache hoặc response của T06. Lưu `configuredGateway` riêng với các trường binding hiệu lực còn trống. [Test Report](test-plan-report.md#sol-t06--live-preflight)
+
+Artifact cục bộ nằm dưới `.tmp/evidence/w11/`. Manifest giữ ordinal, ID, repetition, executor, expected terminal, cap và 24 fingerprint nguồn. Evidence timeout/cancel áp dụng Amendment C, ghi usage và billing chưa đối soát, giữ quyết định dừng nếu usage thiếu.
 
 ## Amendment W11-L02 C
 

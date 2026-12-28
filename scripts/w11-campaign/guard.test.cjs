@@ -22,7 +22,7 @@ function attempt(id, cap, strategy = 'E4', phase = FIRST) {
 
 async function fixture(t, {
   cap = 10, phases = [{ id: FIRST, cap: 10 }], attempts = [attempt('sample', 4)],
-  beforeAdmission, fault = (_request, response) => response.end('{}'),
+  beforeAdmission, upstreamBearerToken, fault = (_request, response) => response.end('{}'),
 } = {}) {
   const ingress = [];
   const upstream = [];
@@ -37,7 +37,7 @@ async function fixture(t, {
     request.once('end', () => fault(request, response));
   });
   t.after(() => { observed.close(); observed.closeAllConnections(); });
-  const proxy = createCampaignProxy(guard, await listen(observed), { beforeAdmission });
+  const proxy = createCampaignProxy(guard, await listen(observed), { beforeAdmission, upstreamBearerToken });
   proxy.prependListener('request', request => ingress.push(request.headers['x-dispatch-id']));
   t.after(() => { proxy.close(); proxy.closeAllConnections(); });
   const port = await listen(proxy);
@@ -222,13 +222,16 @@ test('C-T02: no automatic follow-ups on either hop', async t => {
     ['429', 'E4', 429, { 'Retry-After': '0' }],
     ['307', 'E4', 307, { Location: '/redirect-canary' }],
     ['401', 'E4', 401, { 'WWW-Authenticate': 'Basic realm="loopback"' }],
+    ['403', 'E4', 403, { 'WWW-Authenticate': 'Bearer realm="loopback"' }],
     ['disconnect', 'E4', 502, null],
   ];
   for (const [name, strategy, status, headers] of faults) {
     await t.test(name, { timeout: 5000 }, async t => {
       const f = await fixture(t, {
         attempts: [attempt('sample', 1, strategy)],
-        fault: (_request, response) => {
+        upstreamBearerToken: 'fixture-gateway-token',
+        fault: (request, response) => {
+          assert.equal(request.headers.authorization === 'Bearer fixture-gateway-token', true);
           if (headers === null) return response.destroy();
           response.writeHead(status, headers).end('{}');
         },
@@ -244,6 +247,13 @@ test('C-T02: no automatic follow-ups on either hop', async t => {
       if (headers === null) reason(await f.turn().send(), 'ATTEMPT_CAP');
       report(t, f);
     });
+  }
+});
+
+test('C-T02: malformed gateway credentials fail before starting a proxy', () => {
+  for (const token of ['', 'Bearer value', 'value\r\n', null]) {
+    assert.throws(() => createCampaignProxy(null, 19081, { upstreamBearerToken: token }),
+      { message: 'Invalid gateway bearer token' });
   }
 });
 

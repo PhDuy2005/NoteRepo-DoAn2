@@ -110,6 +110,12 @@ allprojects {
     layout.buildDirectory.set(file(System.getenv("W11_ROOT") + "/build"))
     tasks.withType(Test).configureEach {
         outputs.upToDateWhen { false }
+        if (System.getenv('W11_OFFLINE_JVM_GUARD_DIR')) {
+            jvmArgs '-Xbootclasspath/a:' + System.getenv('W11_OFFLINE_JVM_GUARD_DIR'),
+                    '-Djava.security.manager=allow',
+                    '-Dw11.proxy.port=' + System.getenv('W11_OFFLINE_PROXY_PORT'),
+                    '-Dw11.database.port=' + System.getenv('W11_OFFLINE_DATABASE_PORT')
+        }
         doFirst {
             def argsFile = file(System.getenv("W11_DIR") + "/worker.args")
             argsFile.text = '-cp "' + classpath.asPath.replace('\\','/') + '"'
@@ -141,6 +147,9 @@ allprojects {
                     '--tests','*MultiAgentExecutorRejectionTest',
                     '--tests','*MultiAgentPlanningStrategyTest.shutdownDuringChildRequestCannotRegisterLateCandidate*',
                     '--tests','*MultiAgentPlanningStrategyTest.rejectsMalformedNativeBatchBeforeAnyDelegation')
+                if ($env:W11_INSTALL_REHEARSAL_GUARD -eq '1') {
+                    $filters = @('--tests','*W11ComparativeTest')
+                }
             } elseif ($Suite -eq 'Regression') {
                 $filters = @()
                 foreach ($name in @('PlanningApplyConcurrencyIntegrationTest','PlanningWorkerIntegrationTest',

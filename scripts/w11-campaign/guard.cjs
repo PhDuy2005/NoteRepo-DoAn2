@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { ResourceMonitor, LIMITS } = require('./resources.cjs');
 
 const PATH = '/v1/chat/completions';
+const COMPUTE_MS = 55_000;
 const STRATEGY_CAPS = Object.freeze({ E0: 0, E1: 4, E2: 12, E3: 20, E4: 20 });
 const PHASE_CAPS = new Map([
   ['T06-OPENAI', 300], ['T06-OLLAMA', 300], ['T07-PRODUCT', 1344],
@@ -35,8 +36,12 @@ class CampaignGuard {
   #audit;
   #clock;
   #readCampaignCount;
+  #sequence;
+  #nextAttempt = 0;
+  #activeAttempt;
+  #pending = new Set();
 
-  constructor({ campaign, cap, model, phases, attempts, resources, dispatchOnly = false },
+  constructor({ campaign, cap, model, phases, attempts, resources, dispatchOnly = false, sequential = false },
     { audit = () => {}, clock = Date.now, readCampaignCount = count => count } = {}) {
     if (typeof campaign !== 'string' || !IDENTIFIER.test(campaign) || typeof model !== 'string' || !model) {
       throw new TypeError('Invalid campaign identity or model');
@@ -51,18 +56,28 @@ class CampaignGuard {
       if (!PHASE_CAPS.has(id)) throw new TypeError('Unknown campaign phase');
       return [id, { index, cap: capped(phaseCap, PHASE_CAPS.get(id)), count: 0 }];
     }));
-    this.#attempts = new Map(attempts.map(({ id, phase, strategy, cap: attemptCap, deadline, expectedProbeStatus }) => {
+    this.#attempts = new Map(attempts.map(({
+      id, phase, strategy, cap: attemptCap, deadline, expectedProbeStatus, expectedTerminal,
+    }) => {
       if (typeof id !== 'string' || !IDENTIFIER.test(id) || !this.#phases.has(phase)
-        || !Object.hasOwn(STRATEGY_CAPS, strategy) || !Number.isSafeInteger(deadline)
+        || !Object.hasOwn(STRATEGY_CAPS, strategy)
+        || (sequential ? deadline !== undefined : !Number.isSafeInteger(deadline))
+        || (sequential && !['SUCCESS', 'FALLBACK'].includes(expectedTerminal))
         || (expectedProbeStatus !== undefined && (!Number.isInteger(expectedProbeStatus)
           || expectedProbeStatus < 300 || expectedProbeStatus > 599))) {
         throw new TypeError('Invalid attempt binding');
       }
       return [id, { phase, cap: capped(attemptCap, STRATEGY_CAPS[strategy]), deadline,
-        count: 0, outcome: null, expectedProbeStatus }];
+        count: 0, outcome: null, expectedProbeStatus, expectedTerminal }];
     }));
     if (this.#phases.size === 0 || this.#phases.size !== phases.length
       || this.#attempts.size !== attempts.length) throw new TypeError('Invalid campaign manifest');
+    if (sequential) {
+      if (!resources || this.#phases.size !== 1 || attempts.length === 0) {
+        throw new TypeError('Sequential admission requires one monitored phase with attempts');
+      }
+      this.#sequence = [...this.#attempts.keys()];
+    }
   }
 
   openPhase(id) {
@@ -76,6 +91,21 @@ class CampaignGuard {
     }
     this.#record('phase', { phase: id });
     this.#phase += 1;
+  }
+
+  openAttempt(id, acceptedAt) {
+    if (!Number.isSafeInteger(acceptedAt)) throw new TypeError('Invalid acceptedAt');
+    const deadline = acceptedAt + COMPUTE_MS;
+    const now = this.#clock();
+    if (this.#stopped || !this.#sequence || !this.#attempts.has(id)
+      || this.#activeAttempt !== undefined || this.#pending.size
+      || this.#sequence[this.#nextAttempt] !== id || this.#phase !== 0
+      || !Number.isSafeInteger(deadline) || acceptedAt > now || deadline <= now) {
+      throw new Error('Sequential attempt is unavailable');
+    }
+    this.#record('attempt-open', { attempt: id, acceptedAt, deadline });
+    this.#attempts.get(id).deadline = deadline;
+    this.#activeAttempt = id;
   }
 
   stop(reason) {
@@ -131,6 +161,7 @@ class CampaignGuard {
     const binding = this.#attempts.get(attempt);
     const stage = this.#phases.get(phase);
     if (!binding || binding.phase !== phase || stage.index !== this.#phase) return 'ATTEMPT_NOT_OPEN';
+    if (this.#sequence && attempt !== this.#activeAttempt) return 'ATTEMPT_NOT_OPEN';
     const route = this.#resources?.route(phase);
     if (route && (upstream.host !== route.host || upstream.port !== route.port)) {
       this.stop('ROUTE_MISMATCH');
@@ -152,6 +183,7 @@ class CampaignGuard {
     stage.count += 1;
     binding.count += 1;
     this.#resources?.dispatched(id, phase);
+    if (this.#sequence) this.#pending.add(id);
     send(binding.deadline);
     return null;
   }
@@ -159,6 +191,7 @@ class CampaignGuard {
   observe(id, payload, { attempt, status } = {}) {
     if (!this.#resources) return;
     const reason = this.#resources.complete(id, payload);
+    this.#pending.delete(id);
     if (reason) this.stop(reason);
     const expectedStatus = this.#attempts.get(attempt)?.expectedProbeStatus;
     const unexpected = (status !== undefined && (status < 200 || status >= 300) && status !== expectedStatus)
@@ -183,11 +216,17 @@ class CampaignGuard {
 
   recordOutcome(attempt, outcome) {
     const binding = this.#attempts.get(attempt);
-    if (!binding || binding.outcome !== null || typeof outcome !== 'string' || !outcome) {
+    if (!binding || binding.outcome !== null || typeof outcome !== 'string' || !outcome
+      || (this.#sequence && (attempt !== this.#activeAttempt || this.#pending.size !== 0))) {
       throw new Error('Invalid attempt outcome');
     }
     binding.outcome = outcome;
     this.#record('outcome', { attempt, outcome });
+    if (this.#sequence) {
+      this.#activeAttempt = undefined;
+      this.#nextAttempt += 1;
+      if (outcome !== binding.expectedTerminal) this.stop('CANARY_OUTCOME_MISMATCH');
+    }
   }
 
   resourceReport() {
@@ -258,9 +297,16 @@ function reject(response, status, reason) {
 }
 
 function createCampaignProxy(guard, upstreamPort, { beforeAdmission = async () => {},
-  afterObservation = async () => {} } = {}) {
+  afterObservation = async () => {}, upstreamBearerToken } = {}) {
   const upstream = { host: '127.0.0.1', port: capped(upstreamPort, 65535) };
   if (upstream.port === 0) throw new RangeError('Invalid upstream port');
+  const upstreamHeaders = {};
+  if (upstreamBearerToken !== undefined) {
+    if (typeof upstreamBearerToken !== 'string' || !/^[A-Za-z0-9._~+\/-]+=*(?![\s\S])/.test(upstreamBearerToken)) {
+      throw new TypeError('Invalid gateway bearer token');
+    }
+    upstreamHeaders.authorization = 'Bearer ' + upstreamBearerToken;
+  }
   return http.createServer({ headersTimeout: 5000, requestTimeout: 5000 }, async (request, response) => {
     if (request.method !== 'POST' || request.url !== PATH) return reject(response, 404, 'ROUTE');
     const { 'x-campaign': campaign, 'x-phase': phase, 'x-attempt': attempt,
@@ -284,7 +330,7 @@ function createCampaignProxy(guard, upstreamPort, { beforeAdmission = async () =
       const denial = guard.admit({ campaign, phase, attempt, id, model, upstream },
         () => response.destroyed || request.socket.destroyed || controller.signal.aborted,
         deadline => {
-          result = oneShot(upstream, { 'x-dispatch-id': id }, body,
+          result = oneShot(upstream, { ...upstreamHeaders, 'x-dispatch-id': id }, body,
             Math.max(1, deadline - Date.now()), controller.signal);
         });
       if (denial) return reject(response, 409, denial);
@@ -332,4 +378,5 @@ function createCaller({ host, port, campaign, phase, attempt, deadline }) {
   };
 }
 
-module.exports = { CampaignGuard, createCampaignProxy, createCaller, PATH, STRATEGY_CAPS, PHASE_CAPS, CAMPAIGN_CAP, LIMITS };
+module.exports = { CampaignGuard, createCampaignProxy, createCaller, PATH, STRATEGY_CAPS, PHASE_CAPS, CAMPAIGN_CAP,
+  LIMITS, COMPUTE_MS };

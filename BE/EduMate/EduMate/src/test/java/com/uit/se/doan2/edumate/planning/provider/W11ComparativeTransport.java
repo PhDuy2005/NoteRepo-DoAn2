@@ -13,6 +13,7 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -50,14 +51,28 @@ public final class W11ComparativeTransport implements AutoCloseable {
     private volatile String allocations;
     private final java.util.concurrent.ConcurrentLinkedQueue<String> dispatches =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final ConcurrentSkipListSet<String> wireContracts = new ConcurrentSkipListSet<>();
     private W11CampaignProxyFixture campaign;
+    private boolean external;
+    private final java.util.concurrent.ConcurrentLinkedQueue<Map<String, String>> nativeTools =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     public W11ComparativeTransport(PlanningStrategyType type) throws IOException {
         this.type = type;
+        if (System.getenv("W11_EXTERNAL_GUARD_URL") != null
+                && !"1".equals(System.getenv("W11_EXTERNAL_REHEARSAL"))) {
+            server = null;
+            return;
+        }
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(threads);
         server.createContext("/v1/chat/completions", this::answer);
         server.start();
+        if ("1".equals(System.getenv("W11_EXTERNAL_REHEARSAL"))) {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("W11_DIR"),
+                    "native-upstream-port"), Integer.toString(server.getAddress().getPort()),
+                    java.nio.file.StandardOpenOption.CREATE_NEW);
+        }
     }
 
     public PlanningProvider provider(TraceRecorder trace) {
@@ -68,6 +83,23 @@ public final class W11ComparativeTransport implements AutoCloseable {
     }
 
     public PlanningProvider provider(TraceRecorder trace, String attempt, int configuration) throws IOException {
+        String endpoint = System.getenv("W11_EXTERNAL_GUARD_URL");
+        if (endpoint != null && !endpoint.isBlank()) {
+            if (configuration != 2 || !"C01-E2".equals(attempt)
+                    || !endpoint.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}/v1")) {
+                throw new IllegalArgumentException("Invalid external guard binding");
+            }
+            String model = System.getenv("W11_EXTERNAL_MODEL");
+            String campaignId = System.getenv("W11_EXTERNAL_CAMPAIGN");
+            if (model == null || model.isBlank() || campaignId == null || campaignId.isBlank()) {
+                throw new IllegalArgumentException("Missing external guard identity");
+            }
+            external = true;
+            var caller = new W11CampaignCaller(endpoint, campaignId, "T06-SOL-01", dispatches::add, nativeTools);
+            var provider = new PlanningProvider("openai", endpoint, model, "guard-only", "", "", 3, caller);
+            provider.setTraceRecorder(trace);
+            return provider;
+        }
         String root = System.getenv("W11_CAMPAIGN_ROOT");
         if (root == null || root.isBlank()) {
             return provider(trace);
@@ -101,11 +133,50 @@ public final class W11ComparativeTransport implements AutoCloseable {
     }
 
     public void verify(int expected) throws IOException {
+        if (external) {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("W11_DIR"),
+                    "native-dispatch-ids.json"), SingleAgentTools.JSON.writeValueAsString(dispatches),
+                    java.nio.file.StandardOpenOption.CREATE_NEW);
+            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("W11_DIR"),
+                    "native-tool-ids.json"), SingleAgentTools.JSON.writeValueAsString(nativeTools),
+                    java.nio.file.StandardOpenOption.CREATE_NEW);
+            var validate = nativeTools.stream().filter(e -> "issued".equals(e.get("kind"))
+                    && "validate_plan".equals(e.get("tool"))).map(e -> e.get("id")).toList();
+            var returned = nativeTools.stream().filter(e -> "returned".equals(e.get("kind")))
+                    .map(e -> e.get("id")).toList();
+            assertThat(validate).isNotEmpty().anyMatch(returned::contains);
+            assertThat(nativeTools).anyMatch(e -> "issued".equals(e.get("kind"))
+                    && "submit_plan".equals(e.get("tool")));
+            assertThat(dispatches).isNotEmpty().hasSizeLessThanOrEqualTo(12).doesNotHaveDuplicates();
+            return;
+        }
         assertThat(failure.get()).isNull();
         assertThat(calls.get()).isEqualTo(expected);
         if (campaign != null) {
             campaign.verify(expected, List.copyOf(dispatches));
         }
+    }
+
+    public int issuedCount() {
+        return dispatches.size();
+    }
+
+    public List<String> wireContracts() {
+        return List.copyOf(wireContracts);
+    }
+
+    private void captureWireContract(JsonNode request) {
+        var prompt = request.path("messages").get(0);
+        assertThat(prompt.path("role").asString()).isIn("system", "developer");
+        var projection = SingleAgentTools.JSON.createObjectNode();
+        projection.set("prompt", prompt);
+        for (String field : List.of("tools", "max_tokens", "max_completion_tokens", "n",
+                "parallel_tool_calls", "tool_choice", "response_format")) {
+            if (request.has(field)) {
+                projection.set(field, request.get(field));
+            }
+        }
+        wireContracts.add(projection.toString());
     }
 
     private void answer(HttpExchange exchange) throws IOException {
@@ -115,6 +186,9 @@ public final class W11ComparativeTransport implements AutoCloseable {
                 int call = calls.incrementAndGet();
                 if (campaign != null) {
                     dispatches.add(exchange.getRequestHeaders().getFirst("x-dispatch-id"));
+                    if (type == PlanningStrategyType.SINGLE_AGENT || type == PlanningStrategyType.MULTI_AGENT) {
+                        captureWireContract(request);
+                    }
                 }
                 assertThat(allocations).isNotNull();
                 var response = switch (type) {
@@ -123,6 +197,11 @@ public final class W11ComparativeTransport implements AutoCloseable {
                     case MULTI_AGENT -> multi(request);
                     default -> throw new IllegalStateException("Unexpected E0 dispatch");
                 };
+                if ("1".equals(System.getenv("W11_EXTERNAL_REHEARSAL"))) {
+                    var adjusted = new java.util.HashMap<String, Object>(response);
+                    adjusted.put("model", System.getenv("W11_EXTERNAL_MODEL"));
+                    response = adjusted;
+                }
                 byte[] body = SingleAgentTools.JSON.writeValueAsBytes(response);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, body.length);
@@ -135,6 +214,19 @@ public final class W11ComparativeTransport implements AutoCloseable {
     }
 
     private Map<String, ?> single(JsonNode request, int call) {
+        if ("1".equals(System.getenv("W11_EXTERNAL_REHEARSAL"))) {
+            return switch (call) {
+                case 1 -> tool("valid", VALIDATE, allocations);
+                case 2 -> {
+                    var messages = request.path("messages");
+                    var result = messages.get(messages.size() - 1);
+                    assertThat(result.path("role").asString()).isEqualTo("tool");
+                    assertThat(result.path("tool_call_id").asString()).isEqualTo("valid");
+                    yield tool("submit", SUBMIT, json(Map.of(REF, ref(lastTool(request)))));
+                }
+                default -> throw new IllegalStateException("Unexpected rehearsal turn");
+            };
+        }
         return switch (call) {
             case 1 -> tool("bad", VALIDATE, "{");
             case 2 -> {
@@ -225,7 +317,9 @@ public final class W11ComparativeTransport implements AutoCloseable {
         if (campaign != null) {
             campaign.close();
         }
-        server.stop(0);
+        if (server != null) {
+            server.stop(0);
+        }
         threads.close();
     }
 }

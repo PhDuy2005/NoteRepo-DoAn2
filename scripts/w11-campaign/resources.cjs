@@ -28,12 +28,42 @@ function totals(id, { tokenLimit, costLimitPicoUsd }) {
     tokenLimit: BigInt(tokenLimit), costLimit: cost };
 }
 
-function usableCard(route) {
+function usableCard(route, phase) {
   const card = route.rateCard;
   return card && card.account === route.account && card.route === route.id && card.model === route.model
-    && card.allFeesIncluded === true && unsigned(card.inputMicroUsdPerMillion)
+    && (card.basis === 'OWNER_ESTIMATE' ? phase === 'T06-OPENAI'
+      && unsigned(card.cachedInputMicroUsdPerMillion) && unsigned(card.cacheWrite30mMicroUsdPerMillion)
+      && unsigned(card.cacheWrite12hMicroUsdPerMillion) : card.allFeesIncluded === true)
+    && unsigned(card.inputMicroUsdPerMillion)
     && unsigned(card.outputMicroUsdPerMillion) && typeof card.fixedFeePicoUsd === 'string'
     && /^\d{1,30}$/.test(card.fixedFeePicoUsd);
+}
+
+function usageRecord(usage, ownerEstimate) {
+  const record = { input: usage.prompt_tokens, output: usage.completion_tokens };
+  if (!ownerEstimate) return record;
+  const nestedRead = usage.prompt_tokens_details?.cached_tokens;
+  const read = usage.cached_tokens ?? nestedRead;
+  const write = usage.cache_creation_input_tokens;
+  if ((read !== undefined && !unsigned(read)) || (write !== undefined && !unsigned(write))
+    || (usage.cached_tokens !== undefined && nestedRead !== undefined && usage.cached_tokens !== nestedRead)
+    || (read ?? 0) + (write ?? 0) > record.input) return null;
+  return { ...record, cachedInput: read ?? null, cacheWrite: write ?? null };
+}
+
+function estimateCost(card, usage, ownerEstimate) {
+  let inputCost = BigInt(usage.input) * BigInt(card.inputMicroUsdPerMillion);
+  if (ownerEstimate) {
+    const read = usage.cachedInput ?? 0;
+    const write = usage.cacheWrite ?? 0;
+    const writeRate = Math.max(card.cacheWrite30mMicroUsdPerMillion, card.cacheWrite12hMicroUsdPerMillion);
+    const remainingRate = usage.cacheWrite === null
+      ? Math.max(card.inputMicroUsdPerMillion, card.cachedInputMicroUsdPerMillion, writeRate)
+      : Math.max(card.inputMicroUsdPerMillion, usage.cachedInput === null ? card.cachedInputMicroUsdPerMillion : 0);
+    inputCost = BigInt(read) * BigInt(card.cachedInputMicroUsdPerMillion) + BigInt(write) * BigInt(writeRate)
+      + BigInt(usage.input - read - write) * BigInt(remainingRate);
+  }
+  return inputCost + BigInt(usage.output) * BigInt(card.outputMicroUsdPerMillion) + money(card.fixedFeePicoUsd);
 }
 
 class ResourceMonitor {
@@ -52,7 +82,7 @@ class ResourceMonitor {
       const local = id === 'T06-OLLAMA';
       const costAvailable = local ? route.localVerified === true
         && route.family === 'ollama' && route.host === '127.0.0.1'
-        : route.family === 'openai-compatible' && usableCard(route);
+        : route.family === 'openai-compatible' && usableCard(route, id);
       return [id, {
         ...totals(id, resources), local, costAvailable: Boolean(costAvailable),
         route: Object.freeze({ ...route, rateCard: route.rateCard && Object.freeze({ ...route.rateCard }) }),
@@ -89,16 +119,18 @@ class ResourceMonitor {
     if (!unsigned(usage?.prompt_tokens) || !unsigned(usage?.completion_tokens)) {
       return dispatch.usage ? null : 'USAGE_UNKNOWN';
     }
+    const card = phase.route.rateCard;
+    const ownerEstimate = !phase.local && card?.basis === 'OWNER_ESTIMATE';
+    const observed = usageRecord(usage, ownerEstimate);
+    if (!observed) return 'USAGE_CONFLICT';
     if (dispatch.usage) {
-      return dispatch.usage.input === usage.prompt_tokens && dispatch.usage.output === usage.completion_tokens
+      return Object.entries(observed).every(([key, value]) => dispatch.usage[key] === value)
         ? null : 'USAGE_CONFLICT';
     }
     const input = BigInt(usage.prompt_tokens);
     const output = BigInt(usage.completion_tokens);
-    dispatch.usage = { input: usage.prompt_tokens, output: usage.completion_tokens };
-    const card = phase.route.rateCard;
-    const estimate = phase.local ? 0n : input * BigInt(card.inputMicroUsdPerMillion)
-      + output * BigInt(card.outputMicroUsdPerMillion) + money(card.fixedFeePicoUsd);
+    dispatch.usage = observed;
+    const estimate = phase.local ? 0n : estimateCost(card, observed, ownerEstimate);
     dispatch.estimated = estimate;
     for (const scope of [phase, this.#campaign]) {
       scope.input += input;
@@ -145,6 +177,8 @@ class ResourceMonitor {
         tokenLimit: String(scope.tokenLimit), tokenOvershoot: String(inputPlusOutput > scope.tokenLimit
           ? inputPlusOutput - scope.tokenLimit : 0n),
         costLimitPicoUsd: String(scope.costLimit),
+        ...(entries.some(([, item]) => item.usage && Object.hasOwn(item.usage, 'cachedInput'))
+          ? { includesOwnerEstimate: true } : {}),
         costStatus: entries.some(([, item]) => item.estimated === null && item.billed === null)
           || scope.costAvailable === false ? 'UNAVAILABLE' : 'OBSERVED',
         observedPicoUsd: String(scope.cost), billedPicoUsd: String(scope.billed),

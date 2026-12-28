@@ -74,8 +74,8 @@ try {
     $stops = @($observed | Where-Object event -eq 'stop')
     if ($ingress.Count -ne 1 -or $upstream.Count -ne 1 -or $ingress[0].id -ne $expected.id -or
         $upstream[0].id -ne $expected.id -or $upstream[0].path -ne $expected.expectedUpstreamPath -or
-        $upstream[0].counters.campaign -ne 1) {
-        throw 'Unexpected physical dispatch count, dispatch ID or route'
+        $upstream[0].counters.campaign -ne 1 -or $upstream[0].gatewayCredentialMatches -ne $true) {
+        throw 'Unexpected physical dispatch count, dispatch ID, route or gateway credential'
     }
     if ($stops.Count -ne 1 -or $stops[0].reason -ne 'UNEXPECTED_PROVIDER_ERROR' -or
         $stops[0].resources.campaign.input -ne '2' -or $stops[0].resources.campaign.output -ne '1' -or

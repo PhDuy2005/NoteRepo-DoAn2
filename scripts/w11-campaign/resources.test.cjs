@@ -11,7 +11,8 @@ const { test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
 const { CampaignGuard, createCampaignProxy, createCaller } = require('./guard.cjs');
 const { startOfflineCampaign } = require('./campaign-process.cjs');
-const { attemptDeadlines, bindOfflinePhase, prepareManifest, serializedManifest } = require('./manifest.cjs');
+const { attemptDeadlines, bindOfflinePhase, bindOfflineSolSequence, prepareManifest, serializedManifest } =
+  require('./manifest.cjs');
 
 const FIRST = 'T06-OPENAI';
 const LOCAL = 'T06-OLLAMA';
@@ -443,6 +444,122 @@ test('C-T06: frozen manifest order, cohort and relative deadlines', () => {
   assert.equal(prepared.liveAuthorized, false);
   assert.equal(prepared.matched, 'DEFERRED');
   assert.deepEqual(attemptDeadlines(1234), { compute: 56234, execution: 61234 });
+});
+
+test('C-T06: Sol sequence opens only the next locked attempt through the controller', { timeout: 5000 }, async t => {
+  const dir = process.env.W11_CAMPAIGN_EVIDENCE;
+  assert.ok(dir);
+  mkdirSync(dir, { recursive: true });
+  const auditPath = resolve(dir, 'sol-sequence-audit.jsonl');
+  const upstream = await witness(t);
+  const binding = bindOfflineSolSequence({ campaign: CAMPAIGN, route: route(upstream.port) });
+  assert.equal(binding.attempts.length, 15);
+  assert.equal(binding.attempts.reduce((sum, row) => sum + row.cap, 0), 252);
+
+  const controller = fork(resolve(__dirname, 'campaign-process.cjs'));
+  t.after(() => { if (controller.connected) controller.disconnect(); });
+  let session;
+  async function request(message) {
+    const result = once(controller, 'message');
+    controller.send({ session, ...message });
+    return (await result)[0];
+  }
+  ({ session } = await request({ type: 'status' }));
+  const started = await request({ type: 'grant', grant: {
+    mode: 'OFFLINE_ONLY', phase: FIRST, manifest: binding, upstreamPort: upstream.port, auditPath,
+  } });
+  assert.equal(started.state, 'OPEN');
+  const [first, second, third, fourth] = binding.attempts.map(row => row.id);
+  const call = id => turn(started.port, FIRST, id);
+  await denied(call(first), 'ATTEMPT_NOT_OPEN');
+  const accepted = [];
+  const dispatched = [];
+  for (const [current, next] of [[first, second], [second, third]]) {
+    const acceptedAt = Date.now();
+    accepted.push(acceptedAt);
+    assert.equal((await request({ type: 'open-attempt', attempt: current, acceptedAt })).state, 'ATTEMPT_OPEN');
+    await denied(call(next), 'ATTEMPT_NOT_OPEN');
+    const sent = call(current);
+    assert.equal((await sent.send()).status, 200);
+    dispatched.push(sent.id);
+    assert.equal((await request({ type: 'outcome', attempt: current, outcome: 'SUCCESS' })).state, 'RECORDED');
+    await denied(call(current), 'ATTEMPT_NOT_OPEN');
+  }
+  assert.deepEqual(upstream.counts, dispatched);
+  const { report } = await request({ type: 'status' });
+  assert.deepEqual(Object.values(report.outcomes), ['SUCCESS', 'SUCCESS', ...Array(13).fill('NOT RUN')]);
+  assert.equal((await request({ type: 'open-attempt', attempt: fourth, acceptedAt: Date.now() })).state, 'CLOSED');
+  await assert.rejects(call(third).send(), { code: 'ECONNREFUSED' });
+  assert.deepEqual(upstream.counts, dispatched);
+  const audit = readFileSync(auditPath, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(audit.filter(row => row.event === 'attempt-open').map(row =>
+    [row.attempt, row.acceptedAt, row.deadline]), [first, second].map((id, index) =>
+    [id, accepted[index], attemptDeadlines(accepted[index]).compute]));
+  assert.equal(audit.at(-1).reason, 'WORKER_FAILURE');
+});
+
+test('C-T06: Sol sequence waits for completion and stops on a failed outcome', async () => {
+  const binding = bindOfflineSolSequence({ campaign: CAMPAIGN, route: route(19081) });
+  const guard = new CampaignGuard(binding);
+  guard.openPhase(FIRST);
+  const [first, second, third] = binding.attempts.map(row => row.id);
+  guard.openAttempt(first, Date.now());
+  assert.equal(guard.admit({ campaign: CAMPAIGN, phase: FIRST, attempt: first, id: 'in-flight', model: MODEL,
+    upstream: route(19081) }, () => false, () => {}), null);
+  assert.throws(() => guard.recordOutcome(first, 'SUCCESS'), /Invalid attempt outcome/);
+  assert.throws(() => guard.openAttempt(second, Date.now()), /Sequential attempt is unavailable/);
+  guard.observe('in-flight', usage(1), { attempt: first, status: 200 });
+  guard.recordOutcome(first, 'SUCCESS');
+  guard.openAttempt(second, Date.now());
+  guard.recordOutcome(second, 'FAILED');
+  assert.throws(() => guard.openAttempt(third, Date.now()), /Sequential attempt is unavailable/);
+  assert.equal(guard.snapshot().stopped, 'CANARY_OUTCOME_MISMATCH');
+  assert.equal(guard.resourceReport().outcomes[second], 'FAILED');
+});
+
+test('C-T06: Sol owner estimate prices cache usage and separates billing', async t => {
+  const lock = require('../../document/agent-report/dev-note/W11-e2e-evaluation/l02-c/sol-t06-runtime-lock.json');
+  const upstream = await witness(t, (_id, reply) => wire(reply, {
+    model: lock.historicalResponseModel,
+    usage: { prompt_tokens: 10, completion_tokens: 2, cached_tokens: 4, cache_creation_input_tokens: 3 },
+  }));
+  const solRoute = {
+    id: lock.route.localConfiguredBaseSha256, account: lock.route.configuredGateway.connectionSha256,
+    host: '127.0.0.1', port: upstream.port, family: lock.family,
+    model: lock.requestModel, responseModel: lock.historicalResponseModel,
+  };
+  assert.throws(() => bindOfflineSolSequence({ campaign: CAMPAIGN, applyOwnerEstimate: true,
+    route: { ...solRoute, account: 'wrong-account' } }), /not bound to this route/);
+  const binding = bindOfflineSolSequence({ campaign: CAMPAIGN, route: solRoute, applyOwnerEstimate: true });
+  const guard = new CampaignGuard(binding);
+  const proxyPort = await listen(createCampaignProxy(guard, upstream.port), t);
+  guard.openPhase(FIRST);
+  const attempt = binding.attempts[0].id;
+  guard.openAttempt(attempt, Date.now());
+  const call = turn(proxyPort, FIRST, attempt, { model: solRoute.model });
+  assert.equal((await call.send()).status, 200);
+  let report = guard.resourceReport().current;
+  assert.equal(report.campaign.estimatedPicoUsd, '41400000');
+  assert.equal(report.campaign.includesOwnerEstimate, true);
+  assert.equal(report.campaign.billedPicoUsd, '0');
+  assert.deepEqual(report.dispatches[call.id].usage, { input: 10, output: 2, cachedInput: 4, cacheWrite: 3 });
+  guard.bill(call.id, solRoute.account, '12500000');
+  report = guard.resourceReport().current;
+  assert.equal(report.campaign.observedPicoUsd, '12500000');
+  assert.equal(report.campaign.estimatedPicoUsd, '0');
+
+  for (const [id, usage, expected] of [
+    ['missing-cache', { prompt_tokens: 10, completion_tokens: 2 }, '70000000'],
+    ['uncached', { prompt_tokens: 10, completion_tokens: 2, cached_tokens: 0, cache_creation_input_tokens: 0 },
+      '40000000'],
+    ['invalid', { prompt_tokens: 10, completion_tokens: 2, cached_tokens: 8, cache_creation_input_tokens: 3 }, null],
+  ]) {
+    assert.equal(guard.admit({ campaign: CAMPAIGN, phase: FIRST, attempt, id, model: solRoute.model,
+      upstream: solRoute }, () => false, () => {}), null);
+    guard.observe(id, { model: solRoute.responseModel, usage }, { attempt, status: 200 });
+    assert.equal(guard.resourceReport().current.dispatches[id].estimatedPicoUsd, expected);
+  }
+  assert.equal(guard.snapshot().stopped, 'USAGE_CONFLICT');
 });
 
 test('C-T06: paired guard transport on the locked E3/E4 offline IDs', { timeout: 5000 }, async t => {

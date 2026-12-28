@@ -3,6 +3,42 @@
   "phase": "T06-OPENAI",
   "family": "openai-compatible",
   "runtimeRevision": "719bf25306b9660e8d907d8500db915deb8a3312",
+  "workingTreeSnapshotStatus": "UNCOMMITTED_WORKING_TREE",
+  "workingTreeSourceSha256Lf": {
+    "document/agent-report/dev-note/W11-e2e-evaluation/t00/canary-manifest.json": "97ac369a1970575435878225546ba94179d511ece671e0534a4a9b01428c4f7b",
+    "document/agent-report/dev-note/W11-e2e-evaluation/t06-t07/comparative-manifest.json": "a4b03d5ddbfac40b3dd76d58923df30a5b16d100e145c00a63a92bfcf15fae81",
+    "document/agent-report/dev-note/W11-e2e-evaluation/p43-product/run-ledger.jsonl": "2248603bdf75454621a465fd01534a2f2aad96335a0fef74023e49ad50fcd542",
+    "BE/EduMate/EduMate/build.gradle.kts": "bc381d358f73b81bf2c762d6285f6d20d3154dcbc2eeb8712210421b54a7a70f",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeFixtures.java": "714e60f852ea78d2ecfb8874517f5f92e7715b8c198cec670a16102395525b5f",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Oracle.java": "132542bf5c6b5d43f46fede9fc731ec91bc6d6c830ca196f71d9070b93126c1c",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/domain/PlanningRunPolicy.java": "aa2da37c7672ce2c70ccfcf815b75eb991d38f716c4329bb65355bed47612b70",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningProvider.java": "4b8a049ae2a289e61f06709c70b2271722a1dac38a055d2cf5127a446b7c1b14",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningProviderConfiguration.java": "82dd6af0417d95b56136c42411e31e8b78e43a65ea8c00d6b4571d71fdd618f5",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/PlanningNativeTransport.java": "54eecedc9faad795acb17967e91585aeaef595b377bd8d9ddc0fe19448d80f36",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/SingleAgentPlanningStrategy.java": "b9fc85c68bd71e1e8fcd4f635dd2806868bdcdb77f36870b7c3a817021fb0f32",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/SingleAgentTools.java": "03485c4b1c202f20d2ef37730d08d47bf6a36fd89b2a060df9bba214a44ec332",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentPlanningStrategy.java": "da5c4e26600dca37926ab27046430e17a904e5a26e76a1010441a4c3944d9fbc",
+    "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentDelegationParser.java": "1e0b525d9ed93f6b20f4a42c07df72064f607798227056bddbb0e3ef61b6e328",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeTest.java": "d99e9378f0e38d91a8335820f0b19f757f49ba8193f10770ca853a6742ac9a33",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2FaultTest.java": "5e1f9ccf3ddf6ba9bf314ad6e63c85220be624c9cd1a75a9510826d3b1706f7a",
+    "BE/EduMate/EduMate/src/main/resources/application.yml": "ae7e934ff6fc7875752167e5ee46f0828bfef624555bc780a0c145cd90cc2aff",
+    "scripts/w11.ps1": "c92994b7d3161c326a1ebf7219f53b161c470bfc8de343713d0be054e754e90e",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11CampaignCaller.java": "03e6b17344666a4cb429114a2fb4089607736ab3fcb43f2ea31c2eb2fe5c3c0d",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11ComparativeTransport.java": "15257ce0182c67377edd2b6eff207150948f4c025c469d81a9b0c7723cb6fdc0",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11Executor.java": "f9eb63628c6445af0e61e49c431213590d9e53a4844ade5ed4ec3e019c3f3207",
+    "scripts/w11-campaign/campaign-process.cjs": "f2fec92254277afc6f73b5f4087bf2b971be256e1306ae0f42d1ea6b73412e39",
+    "scripts/w11-campaign/guard.cjs": "5bb1b03428b1b87766f0f33932ba965471f0520e2c00514072cff82c2af73fb1",
+    "scripts/w11-campaign/manifest.cjs": "8b39f7c9e9d5383a350156257e767eb83099c1697f74789c5fa76ea36534dc65",
+    "scripts/w11-campaign/offline-proxy.cjs": "256edbe1560f4d2dbb624cc76ef28e627daa0c0aa3f59e994b2c5e0f7b96b6a0",
+    "scripts/w11-campaign/resources.cjs": "8190cb7c480df30953319326ed1a15e874a0ab7f5de90e592ad62dd1ea518ff4",
+    "scripts/w11-campaign/live-adapter.cjs": "f57298cdc604dc3e18b8b9fba119b8247053f8025331e8211e55538842cd0a5c",
+    "scripts/w11-campaign/rehearsal-bridge.cjs": "292ec648b21d2af2916af32670f7cf4548f4c93dc9083da1aa6f6f946ea55cdc",
+    "scripts/w11-campaign/rehearse-sol.cjs": "dd715b52e649bcaa6b74334adcfbffd375b779f17ca061efacb57a2f5a29b04c",
+    "scripts/w11-campaign/refresh-manifests.cjs": "fcc9d0ad75927335be7e920039de06e56f06209334e42297cb74ef615ed7dc56",
+    "scripts/w11-campaign/native-isolation.ps1": "c59ac864ce45c18aeb9a50795a9b524b8cca8f84e18b9243987671c31135d839",
+    "scripts/w11-campaign/native-isolation/W11NetworkGuard.java": "e1629e09365a61ebbc82f48ef12e5873da13e0e5be2177f7f33c1c5449eff23d",
+    "scripts/w11-campaign/native-isolation/W11NetworkGuardProbe.java": "f9a1dfa85d13535e7d07108d4b095a5e05d90c87117b969b9d055e64639a6dca"
+  },
   "executionReady": false,
   "liveAuthorized": false,
   "requestModel": "cx/gpt-6.2-sol",
@@ -10,6 +46,18 @@
   "route": {
     "localConfiguredBaseSha256": "52626807554664341ac245ed80e335779e9763ecc39c7cd24f184e2144ee925c",
     "transport": "HTTP_LOOPBACK",
+    "configuredGateway": {
+      "status": "CONFIGURATION_VERIFIED",
+      "gatewayVersion": "0.6.3",
+      "chatPath": "/v1/chat/completions",
+      "upstreamProtocol": "OpenAI Responses",
+      "configuredUpstreamModel": "gpt-6.2-sol",
+      "selector": "fill-first",
+      "connectionPriority": 1,
+      "connectionSha256": "4291758862064ec07f8af34065d062161a36a7420fc5cb74b3fb79b520fc61a2",
+      "localCredentialAccessRestricted": false,
+      "evidenceSha256": "102ce8f9687e7655ff7d6c416900528a23f4a2daa7760689dbfe00171d765c62"
+    },
     "effectiveUpstream": null,
     "account": null,
     "responseModel": null,
@@ -28,14 +76,31 @@
       "cacheWrite30mMicroUsdPerMillion": 2500000,
       "cacheWrite12hMicroUsdPerMillion": 5000000,
       "accountBillingVerified": false,
+      "preflightApplied": true,
       "runtimeApplied": false
     },
-    "cost": "UNAVAILABLE"
+    "cost": "OWNER_ESTIMATE"
   },
   "binding": {
     "campaignId": null,
     "effectivePolicySha256": null,
     "effectivePromptToolSchemaSha256": null,
+    "offlineRuntimeReference": {
+      "fixture": "C01",
+      "evidenceSha256": "28176571563e36489e76f65e56c5dfa431300b54280ceb98d86ff7dc68c6d288",
+      "E2": {
+        "projectedSolPolicySha256": "f95108193cad9b82c2a083db879ad4d9e88f55c41686b5270f2c617bd81b132f",
+        "wireContractSha256": "017ca25902db9a6bd791a6061c98df3849928926f96759f32a97e5668a36708e"
+      },
+      "E3": {
+        "projectedSolPolicySha256": "71f69988339fc88036c97134d27c7817707ce2f391ddede8956686ec3e2eb9bb",
+        "wireContractSha256": "4681f817306ea572d80e9202a7d11677133da1ecd159921228cb8f7a20eb93a1"
+      },
+      "E4": {
+        "projectedSolPolicySha256": "71f69988339fc88036c97134d27c7817707ce2f391ddede8956686ec3e2eb9bb",
+        "wireContractSha256": "4681f817306ea572d80e9202a7d11677133da1ecd159921228cb8f7a20eb93a1"
+      }
+    },
     "liveEgressIsolation": "NOT VERIFIED"
   },
   "fixture": "C01",

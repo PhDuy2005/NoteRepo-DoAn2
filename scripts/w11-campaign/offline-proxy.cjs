@@ -24,6 +24,11 @@ process.on('message', async message => {
       process.send({ state: 'RECORDED' });
       return;
     }
+    if (message.type === 'open-attempt' && guard) {
+      guard.openAttempt(message.attempt, message.acceptedAt);
+      process.send({ state: 'ATTEMPT_OPEN' });
+      return;
+    }
     if (message.type !== 'offline-grant' || guard || message.mode !== 'OFFLINE_ONLY'
       || message.manifest.dispatchOnly || !message.manifest.resources) {
       process.send({ state: 'CLOSED' });

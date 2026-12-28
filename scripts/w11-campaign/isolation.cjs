@@ -13,6 +13,7 @@ const ATTEMPT = 'E1-isolation-probe';
 const MODEL = 'loopback-model';
 const UPSTREAM = 19081;
 const PROXY = 19080;
+const FIXTURE_GATEWAY_TOKEN = 'fixture-gateway-token';
 
 function observation(event, fields) {
   process.stdout.write(JSON.stringify({ event, ...fields }) + '\n');
@@ -33,8 +34,14 @@ async function serve() {
     if (event.event === 'stop') observation('stop', event);
   } });
   const upstream = http.createServer((request, response) => {
-    observation('upstream', { id: request.headers['x-dispatch-id'], path: request.url, counters: guard.snapshot() });
+    const gatewayCredentialMatches = request.headers.authorization === `Bearer ${FIXTURE_GATEWAY_TOKEN}`;
+    observation('upstream', { id: request.headers['x-dispatch-id'], path: request.url,
+      counters: guard.snapshot(), gatewayCredentialMatches });
     request.resume();
+    if (!gatewayCredentialMatches) {
+      response.writeHead(401).end();
+      return;
+    }
     response.writeHead(503, { 'Retry-After': '0' }).end(JSON.stringify({
       model: MODEL, usage: { prompt_tokens: 2, completion_tokens: 1 },
       error: { code: 'fixture', message: 'unexpected offline fault' },
@@ -43,7 +50,7 @@ async function serve() {
   upstream.listen(UPSTREAM, '127.0.0.1');
   await once(upstream, 'listening');
   guard.openPhase(PHASE);
-  const proxy = createCampaignProxy(guard, UPSTREAM);
+  const proxy = createCampaignProxy(guard, UPSTREAM, { upstreamBearerToken: FIXTURE_GATEWAY_TOKEN });
   proxy.prependListener('request', request => observation('ingress', { id: request.headers['x-dispatch-id'] }));
   proxy.listen(PROXY, '0.0.0.0');
   await once(proxy, 'listening');

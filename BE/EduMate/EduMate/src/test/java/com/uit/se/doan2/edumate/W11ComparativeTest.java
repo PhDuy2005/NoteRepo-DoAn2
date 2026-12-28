@@ -173,6 +173,14 @@ class W11ComparativeTest extends W11Phase2Harness {
     }
 
     @AfterAll
+    @SuppressWarnings("removal")
+    static void releaseRehearsalGuard() throws Exception {
+        if ("1".equals(System.getenv("W11_INSTALL_REHEARSAL_GUARD")) && System.getSecurityManager() != null) {
+            Class.forName("W11NetworkGuard").getMethod("releaseAfterRehearsal").invoke(null);
+        }
+    }
+
+    @AfterAll
     static void requirePairedSmokeParity() throws Exception {
         String selected = System.getenv("W11_COMPARATIVE_PROBE");
         if (productMatrix() || selected != null && !selected.isBlank()) {
@@ -208,6 +216,7 @@ class W11ComparativeTest extends W11Phase2Harness {
         String prefix = probe.toString();
         var traceDir = Files.createDirectory(Path.of(System.getenv("W11_DIR"), prefix + "-trace"));
         var trace = new TraceRecorder(true, traceDir.toString(), Duration.ofDays(1));
+        installRehearsalGuard();
         try (var transport = new W11ComparativeTransport(requested)) {
             var provider = transport.provider(trace, prefix, probe.index());
             long run;
@@ -219,19 +228,31 @@ class W11ComparativeTest extends W11Phase2Harness {
             }
             int expectedCalls = List.of(0, 1, 3, 6, 6).get(probe.index());
             transport.verify(expectedCalls);
+            if (externalGuard()) {
+                expectedCalls = transport.issuedCount();
+                verifyNativeTools(traceDir);
+            }
+            var wireContracts = transport.wireContracts();
+            if (!wireContracts.isEmpty()) {
+                save(prefix + "-wire-contract.json", wireContracts);
+            }
             verifyResult(probe, oracle, run, activeBefore, expectedCalls, traceDir);
         }
     }
 
     private long executeProbe(Probe probe, Input oracle, PlanningStrategyType requested,
             PlanningProvider provider, TraceRecorder trace, W11ComparativeTransport transport) throws Exception {
-        if (probe.repetition() > 0) {
+        if (probe.repetition() > 0 || externalGuard()) {
             long started = System.nanoTime();
             var anchor = at(probe.fixture().cutoff());
             when(clock.instant()).thenAnswer(invocation -> anchor.plusNanos(System.nanoTime() - started));
         }
         if (!probe.browser()) {
+            Instant wallBeforeEnqueue = Instant.now();
             long run = enqueueWithPolicy(probe.fixture().mode(), probe.toString(), requested, provider);
+            if (externalGuard()) {
+                synchronizeAdmission(run, wallBeforeEnqueue);
+            }
             bindCapture(probe, oracle, run, transport);
             process(provider, trace, probe.index() == 3);
             return run;
@@ -494,7 +515,8 @@ class W11ComparativeTest extends W11Phase2Harness {
         }
         lock(probe + "-allocation-shape", rows.stream()
                 .map(r -> List.of(r.task(), r.start(), r.end(), r.pin(), r.checked())).toList());
-        String scope = probe.repetition() > 0 ? "offline product" : "offline diagnostic";
+        String scope = externalGuard() ? "external guard T06-SOL-01"
+                : probe.repetition() > 0 ? "offline product" : "offline diagnostic";
         save(probe + "-result.json", Map.ofEntries(Map.entry("scope", scope),
                 Map.entry("probeId", probe.toString()), Map.entry("runId", run), Map.entry("draftRevisionId", draft),
                 Map.entry("setupRunIds", setupRunIds), Map.entry("requestedStrategy", type),
@@ -507,6 +529,46 @@ class W11ComparativeTest extends W11Phase2Harness {
         long outsider = tx.execute(status -> owner("outsider-" + username(probe), 180, at(420)));
         http(outsider, get(RUNS + "/" + run), 404);
         http(outsider, get(path(draft)), 404);
+    }
+
+    private void synchronizeAdmission(long run, Instant wallBeforeEnqueue) throws Exception {
+        var policy = JSON.readValue(jdbc.queryForObject("select policy_json from planning_run where id=?",
+                String.class, run), PlanningRunPolicy.class);
+        Path directory = Path.of(System.getenv("W11_DIR"));
+        save("native-accepted.json", Map.of("runId", run, "fixtureAcceptedAt", policy.acceptedAt(),
+                "wallBeforeEnqueue", wallBeforeEnqueue, "wallAfterEnqueue", Instant.now()));
+        long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (!Files.exists(directory.resolve("native-accepted.ack")) && System.nanoTime() < until) {
+            Thread.sleep(20);
+        }
+        assertThat(Files.exists(directory.resolve("native-accepted.ack"))).as("guard admission ACK").isTrue();
+    }
+
+    @SuppressWarnings("removal")
+    private static void installRehearsalGuard() throws Exception {
+        if ("1".equals(System.getenv("W11_INSTALL_REHEARSAL_GUARD"))) {
+            assertThat(System.getenv("W11_EXTERNAL_REHEARSAL")).isEqualTo("1");
+            var guard = (SecurityManager) Class.forName("W11NetworkGuard").getConstructor().newInstance();
+            System.setSecurityManager(guard);
+        }
+    }
+
+    private static boolean externalGuard() {
+        return System.getenv("W11_EXTERNAL_GUARD_URL") != null;
+    }
+
+    private static void verifyNativeTools(Path directory) throws Exception {
+        List<Path> traces;
+        try (var files = Files.list(directory)) {
+            traces = files.filter(p -> p.toString().endsWith(".jsonl")).toList();
+        }
+        assertThat(traces).hasSize(1);
+        var events = Files.readAllLines(traces.getFirst()).stream().map(JSON::readTree)
+                .filter(event -> "tool_call".equals(event.path("type").asString())
+                        && "success".equals(event.path("status").asString()))
+                .map(event -> event.path("tool").asString()).toList();
+        assertThat(events).contains("validate_plan", "submit_plan");
+        assertThat(events.indexOf("validate_plan")).isLessThan(events.indexOf("submit_plan"));
     }
 
     private static void verifyTrace(Probe probe, long run, Path directory) throws Exception {

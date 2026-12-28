@@ -1,5 +1,38 @@
 # Test Plan / Report · W11
 
+## Sol T06 · Windows native offline rehearsal
+
+| Kiểm tra | Kết quả thực tế |
+|---|---|
+| JVM guard, JDK 21 | **PASS** Socket và NIO đến proxy/DB loopback, từ chối cổng loopback khác và địa chỉ ngoài; từ chối gỡ guard và tạo process con. `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/native-isolation.ps1 -EvidenceDirectory .tmp/evidence/w11/native-jvm-03`. Log tại `native-jvm-03/{compile,probe}.log`. Đây là kiểm tra JVM, không chứng minh cô lập OS hoặc chặn JNI/native. |
+| JVM guard có cleanup | **PASS** probe ở `native-jvm-05` cả khi `W11_INSTALL_REHEARSAL_GUARD=1`: các phép kiểm trên vẫn đạt và caller probe không được gọi cleanup. Lệnh: `$env:W11_INSTALL_REHEARSAL_GUARD='1'; powershell -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/native-isolation.ps1 -EvidenceDirectory .tmp/evidence/w11/native-jvm-05`. Caller check hỗ trợ lifecycle test không đối kháng, không phải OS isolation. |
+| Node regression khi phát triển | **FAIL** 1/71 ở mỗi lượt `native-node-01` và `native-node-02`: runtime manifest cũ khi mã nguồn được sửa song song; 70/71 còn lại PASS, 0 skip. Lệnh: `$env:W11_CAMPAIGN_EVIDENCE=(Resolve-Path .tmp/evidence/w11/<run>).Path; node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs scripts/w11-campaign/live-adapter.test.cjs`. Log `node-test.log` ở từng run. Cần refresh snapshot và chạy lại khi mã ổn định. |
+| Controller rehearsal đầu tiên | **FAIL** `controller-rehearsal-01` do controller xử lý sai `acceptedAt` dạng ISO. Lệnh của phiên bản runner lúc đó: `node scripts/w11-campaign/rehearse-sol.cjs controller-rehearsal-01 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin`. Sau khi dừng wrapper, MySQL con cần được dọn riêng. |
+| Gradle worker với guard kích hoạt lúc khởi động | **FAIL** tại `controller-rehearsal-02`: guard từ chối socket loopback cổng động mà Gradle Test Executor dùng cho IPC trước khi chạy test; wrapper được dừng thủ công. Lệnh: `node scripts/w11-campaign/rehearse-sol.cjs controller-rehearsal-02 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin .tmp/evidence/w11/native-jvm-03`. `runner.err` ghi `SecurityException`; artifact tại `.tmp/evidence/w11/controller-rehearsal-02-controller/`. Không suy ra app/worker đã qua proxy từ lượt này. |
+| Guard sau Gradle handshake | **FAIL** `controller-rehearsal-03`: guard cài trước Spring context ảnh hưởng khởi tạo Mockito và cleanup của Gradle. Controller ghi 0 dispatch và chưa mở attempt; không suy ra thành công từ lượt này. Lệnh như trên với ID `controller-rehearsal-03`; report tại `.tmp/evidence/w11/controller-rehearsal-03-controller/report.json`. |
+| Rehearsal E2, guard sau Spring context | Test fixture `C01-E2` **PASS** tại `controller-rehearsal-04`: exit 0, 2 dispatch qua guard, ID tool `valid` được phát và trả lại. Lệnh như trên với ID `controller-rehearsal-04`; `app_test/results.csv`, `native-dispatch-ids.json`, `native-tool-ids.json` và controller `audit.jsonl` là evidence. Tuy Gradle exit 0, `app_test/gradle.log` ghi `SecurityException` khi Gradle reset guard. Controller report ghi outcome `T06-SOL-01` **OUTCOME UNKNOWN**, 14 attempt sau **NOT RUN**; chưa chứng minh controller đã ghi outcome. Guard chỉ cài sau context, nên các socket mở trước đó ngoài phạm vi kiểm tra. |
+| Rehearsal có thay đổi source đồng thời | **FAIL** `controller-rehearsal-05`: một dispatch nhận 502, guard dừng `USAGE_UNKNOWN`, test báo assertion `Expecting actual not to be empty`; XML ghi `NoClassDefFoundError` trong fixture handler. `@AfterAll` báo `NoSuchMethodException` do guard đã compile trước khi method cleanup được thêm. Không dùng lượt này xác minh cleanup hoặc outcome. Report và log nằm tại `.tmp/evidence/w11/controller-rehearsal-05-controller/`; XML tại thư mục `controller-rehearsal-05/app_test/xml/`. |
+| Rehearsal với cleanup | **FAIL** tổng thể `controller-rehearsal-06`: test C01-E2 và build Gradle PASS, có 2 dispatch, không còn lỗi reset SecurityManager trong log; runner trả mã 1 vì phát hiện `PlanningApplyConcurrencyIntegrationTest.java` đổi trong lượt. Lệnh: `node scripts/w11-campaign/rehearse-sol.cjs controller-rehearsal-06 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin .tmp/evidence/w11/native-jvm-05`. Evidence `controller-rehearsal-06-controller/{report.json,runner.err}` và `controller-rehearsal-06/app_test/`. Không tính lượt này là tích hợp PASS. |
+| Rehearsal cuối | **PASS** offline `controller-rehearsal-07`: test C01-E2 1/1, 2 dispatch có usage qua proxy/fixture, ID tool `valid` phát và trả lại, oracle đạt, controller ghi `T06-SOL-01: SUCCESS` trong rehearsal và 14 attempt còn lại **NOT RUN**. Không còn lỗi reset guard trong log. Lệnh: `node scripts/w11-campaign/rehearse-sol.cjs controller-rehearsal-07 .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin .tmp/evidence/w11/native-jvm-05`. Evidence tại `.tmp/evidence/w11/controller-rehearsal-07/app_test/` và `controller-rehearsal-07-controller/`. Đây là fixture offline, không phải kết quả T06 live. |
+| Node regression cuối | **PASS** 72/72, 0 skip. Dùng lệnh Node ở dòng phát triển với `W11_CAMPAIGN_EVIDENCE` trỏ `.tmp/evidence/w11/native-node-final-01`; log `node-test.log`. Sau khi source ổn định, `node scripts/w11-campaign/refresh-manifests.cjs --write` rồi `node scripts/w11-campaign/refresh-manifests.cjs --check` **PASS**. `git diff --check` **PASS**. |
+| Java Regression | **PASS** 429/429, 0 FAIL, 0 SKIP, runner exit 0 và source integrity đạt ở `native-java-regression-02`; evidence `app_test/{gradle.log,results.csv,xml/}`. Lệnh: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/w11-regression-runner-02/w11.ps1 -Run native-java-regression-02 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13412 -Suite Regression`. Bản sao runner trong `.tmp/w11-regression-runner-02/` chỉ đổi `Set-Location` sang root tuyệt đối và thêm `--project-cache-dir` riêng. Lượt `native-java-regression-01` trước đó **FAIL** với 8 lỗi classpath và source đổi; evidence được giữ nguyên. Đây là regression lọc, không phải full gate. |
+| Java `checkstyleTest` | **PASS** sau khi sửa thứ tự import. Từ `BE/EduMate/EduMate`: `.\gradlew.bat --offline --no-daemon --console=plain checkstyleTest`. Report `BE/EduMate/EduMate/build/reports/checkstyle/test.html`; console log không được lưu riêng. |
+| OS egress isolation trên Windows native | **NOT VERIFIED**. WFP chưa được cài hoặc kiểm thử với token hiện tại; không có attestation OS. |
+| T06 live | **NOT RUN**. Không suy ra kết quả hoặc quyền chạy live từ rehearsal. |
+
+Để chạy lại với evidence mới, từ root checkout dùng các lệnh dưới đây; thay `my-new-run` nếu các thư mục đã tồn tại. Cần JDK 21, Node và MySQL portable tại đường dẫn đã nêu. Không chạy đồng thời việc sửa source backend trong lượt kiểm tra toàn vẹn.
+
+```powershell
+$env:W11_INSTALL_REHEARSAL_GUARD='1'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/w11-campaign/native-isolation.ps1 -EvidenceDirectory .tmp/evidence/w11/my-new-run-guard
+Remove-Item Env:W11_INSTALL_REHEARSAL_GUARD
+node scripts/w11-campaign/rehearse-sol.cjs my-new-run .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin .tmp/evidence/w11/my-new-run-guard
+node scripts/w11-campaign/refresh-manifests.cjs --check
+New-Item -ItemType Directory .tmp/evidence/w11/my-new-run-node | Out-Null
+$env:W11_CAMPAIGN_EVIDENCE=(Resolve-Path .tmp/evidence/w11/my-new-run-node).Path
+node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs scripts/w11-campaign/live-adapter.test.cjs
+```
+
 ## Sol T06 · Live preflight
 
 **BLOCKED** tại baseline `719bf25306b9660e8d907d8500db915deb8a3312`. Owner duyệt offline preflight và đóng F01–F04. [CI `verify` SUCCESS](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52323292541)
@@ -9,14 +42,84 @@
 | Route/model cấu hình local | **PASS** kiểm tra tĩnh. SHA-256 của base local trùng hồ sơ L01. Có một listener trên cổng cấu hình HTTP loopback. Model yêu cầu đúng `cx/gpt-6.2-sol`. |
 | Pin account cho route hiện tại | **PASS** kiểm cấu hình ngày 29/12/2026. Selector `fill-first`, #1 là connection active duy nhất và đủ điều kiện theo bộ lọc model. #2–#6 disabled. Credential local vẫn không giới hạn truy cập. Account và model upstream thực tế của T06 **NOT VERIFIED**. |
 | Gửi lại sau auth refresh | **NOT RUN** trên runner Sol. Kiểm tĩnh xác nhận giới hạn môi trường: bản cài `0.6.3` có thể refresh rồi replay sau 401/403. Owner đã duyệt [hard cap tại guard → gateway](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-l02-c--đề-xuất-ranh-giới-đếm-dispatch-cho-sol-t06) ngày 29/12/2026. Số HTTP request vật lý upstream **NOT VERIFIED**. |
-| Route/account/model hiệu lực và rate card | **NOT RUN** kiểm chứng provider. Owner đã chọn bảng giá ước tính Sol từ ảnh. Guard hiện tính input/output tổng và phí cố định, chưa phân biệt cached input với cache write 30m/12h. Bảng giá áp dụng cho account #1, đơn vị trên nguồn đầy đủ và cách áp giá cache trong runtime còn chờ xác minh. Cost runtime **UNAVAILABLE**. |
+| Bảng giá ước tính Sol | **PASS** preflight dùng bảng giá owner cung cấp cho T06 trên connection #1. Guard chấp nhận dùng để theo dõi ngưỡng USD theo usage quan sát được. Billing và account/model của response Sol **NOT VERIFIED**. |
 | Manifest Sol | **PASS** cho 15 attempt đã khóa, đúng thứ tự và 252 dispatch cộng theo cap từng attempt. T06 có hard cap 300, ngưỡng 1.500.000 token và 10 USD. Các mục campaign ID, effective policy và prompt/tool/schema hash còn trống cho lần bind runtime. |
 | Guard và fail-closed offline | **PASS** 64/64, 0 skip. Kiểm thiếu usage/rate card, route/model lệch, counter/trace lỗi và controller restart từ chối grant cũ. Lần gọi đầu **FAIL** 3/64 do thiếu biến đường dẫn evidence và fingerprint cũ của `PlanningProvider.java` sau lần đổi import. Lượt có đường dẫn evidence riêng và fingerprint đồng bộ **PASS**. |
 | Java Campaign | **PASS** 41/41, 0 skip. App/worker chạy với MySQL fixture riêng và upstream loopback. |
 | Egress offline với Node và JVM | **PASS** cả hai. Mỗi lượt có 0 default route, 2 bypass TCP bị từ chối, một ingress và một upstream cùng dispatch ID. Guard ghi usage rồi dừng sau 503 ngoài probe. Lượt JVM đầu dùng build cũ trả 409 thay vì 503. Lượt dùng build mới của Campaign **PASS**. |
 | Live binding, egress và fail-closed trên runner Sol | **NOT RUN**. Hai entry point controller/proxy hiện nhận grant `OFFLINE_ONLY`. Java binding đã kiểm dùng proxy fixture. Cần nối chính runner vào proxy với route/account đã xác nhận, bảo đảm app/worker chỉ tới proxy, và kiểm lại guard trên topology này trước khi mở live. |
-| T06 live | **NOT RUN**, 0/15. Cần quyền thực thi và chi tiêu T06 riêng của owner. Khi chưa có rate card áp dụng, Amendment C yêu cầu quyết định riêng của owner cho phạm vi thiếu dữ liệu. |
+| T06 live | **NOT RUN**, 0/15. Cần quyền thực thi và chi tiêu T06 riêng của owner. |
 | Smoke một lượt qua JVM và guard | **PASS** offline ngày 29/12/2026. Một ingress và một upstream fixture cùng dispatch ID, 0 default route, hai kết nối bypass bị từ chối. Sau HTTP 503, guard ghi usage rồi đóng campaign. Rate card của fixture là dữ liệu tổng hợp. Sol live **NOT RUN**. |
+| Admission tuần tự Sol qua controller | **PASS** offline. Controller nạp đúng 15 ID và tổng cap 252, mở từng attempt theo ordinal và ghi cutoff từ `acceptedAt`. Hai request tổng hợp tới upstream fixture, 13 ô còn lại **NOT RUN**. Guard từ chối gửi trước khi mở, gửi lại attempt đã ghi outcome và gửi vào attempt kế tiếp chưa mở. Mở sai ordinal đóng listener. Guard chờ dispatch đang xử lý trước khi mở attempt tiếp theo và dừng khi outcome lệch manifest. |
+
+Binding tuần tự dùng route và rate card tổng hợp trong fixture. `runtimeRevision` cùng `sourceSha256Lf` trong manifest Sol tiếp tục mô tả baseline đã khóa; fingerprint working tree được lưu riêng và phải kiểm lại khi code ổn định. Binding route/account/model hiệu lực vẫn chờ xác minh trước khi khóa runtime live.
+
+Chạy kiểm tra admission tuần tự, manifest, controller restart, tranh quota và cutoff bằng lệnh sau từ gốc checkout. Kết quả **PASS 9/9**, evidence gồm `targeted-tests.log`, `controller-restart-audit.jsonl` và `sol-sequence-audit.jsonl`.
+
+```powershell
+$env:W11_CAMPAIGN_EVIDENCE = (Resolve-Path .tmp/evidence/w11/sol-sequence-562da95f).Path
+node --test --test-name-pattern 'Sol sequence|frozen manifest|controller process replacement|last slot is atomic|55s cutoff' scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs
+```
+
+Chạy lại lệnh JVM isolation bên dưới sau khi cập nhật guard. Kết quả **PASS 1/1** với hai kết nối bypass bị từ chối, 0 default route, 1 dispatch tới fixture và stop sau 503. Log `.tmp/evidence/w11/sol-jvm-isolation-c17f0556/java-isolation.log`. Topology runner Sol với gateway thật **NOT RUN**.
+
+Audit cấu hình account pin **PASS**. Base `/v1` khớp L01, chỉ connection #1 đủ điều kiện, selector `fill-first` và adapter khai báo OpenAI Responses. Manifest giữ fingerprint của connection đã cấu hình. Input/output trong bundle khớp ảnh owner. Billing, breakdown cache và model phản hồi của runner Sol **NOT VERIFIED**. Audit đọc cấu hình cục bộ, 0 dispatch provider. Evidence `.tmp/evidence/w11/sol-account-pin-6f7dee62/configured-binding.json`.
+
+```powershell
+$env:W11_ROUTE_PACKAGE = Join-Path (npm root -g) '9router'
+node --disable-warning=ExperimentalWarning .tmp/evidence/w11/sol-account-pin-6f7dee62/account-pin.cjs
+$env:W11_CAMPAIGN_EVIDENCE = (Resolve-Path .tmp/evidence/w11/sol-binding-tests-6bbdb4bd).Path
+node --test --test-name-pattern 'frozen manifest|Sol sequence|incomplete or unbound price evidence|unexpected provider errors' scripts/w11-campaign/resources.test.cjs
+```
+
+Kiểm manifest, thứ tự admission và fail-closed khi thiếu rate card hoặc gặp lỗi provider **PASS 9/9**. Log `.tmp/evidence/w11/sol-binding-tests-6bbdb4bd/targeted-tests.log`. Audit account ghi file một lần ở cùng thư mục script. Khi chạy lại, sao chép script sang thư mục evidence mới.
+
+Kiểm đường gửi có xác thực guard → gateway fixture **PASS 11/11**. Guard gắn bearer của fixture ở hop outbound. Mỗi lỗi 401, 403, 429, 503, redirect hoặc disconnect ghi đúng một lần gửi, và credential sai định dạng bị từ chối trước khi mở proxy. Gateway thật và OAuth replay upstream **NOT RUN** trong lượt này. Log `.tmp/evidence/w11/sol-auth-guard-b6188ab9/targeted-tests.log`.
+
+```powershell
+node --test --test-name-pattern 'no automatic follow-ups|malformed gateway credentials|explicit duplicate' scripts/w11-campaign/guard.test.cjs
+```
+
+Lệnh JVM isolation bên dưới chạy lại với gateway fixture yêu cầu bearer riêng. Kết quả **PASS 1/1**. JVM có 0 default route, cả hai kết nối bypass bị từ chối. Fixture xác nhận bearer do guard gắn và đúng một request cùng dispatch ID. Guard ghi usage rồi dừng sau HTTP 503. Log `.tmp/evidence/w11/sol-auth-egress-f7ed3deb/java-isolation.log`.
+
+Nạp binding owner cung cấp trong `.env` vào cấu hình guard và proxy ở chế độ không gửi. Base, model, credential local đang active và fingerprint connection #1 khớp manifest. Guard nạp đủ 15 attempt, dừng với `COST_UNAVAILABLE` trước khi proxy mở listener, 0 dispatch. 54 bản ghi Sol lịch sử của connection #1 có 0 lượt với cache read hoặc cache write dương trong sổ gateway. Chưa có bằng chứng để chốt billing hay phân loại cache write 30m/12h. Evidence `.tmp/evidence/w11/sol-configured-guard-a36b4384/configured-guard.json`.
+
+```powershell
+node --disable-warning=ExperimentalWarning .tmp/evidence/w11/sol-configured-guard-a36b4384/configured-guard.cjs
+```
+
+Sau khi owner yêu cầu dùng bảng giá đã cung cấp, guard nạp lại đúng binding Sol và chấp nhận basis `OWNER_ESTIMATE` cho T06. Guard ghi nhận phase với đủ 15 attempt, proxy chưa mở listener, 0 dispatch. Ước tính dùng các mức giá trong manifest cho usage quan sát được. Khi usage có cache write nhưng thiếu TTL, hoặc không phân loại được phần input chưa phân bổ, guard dùng mức cao nhất áp dụng trong bảng giá. Báo cáo phân biệt ước tính và billing đã đối soát. Các request OAuth replay mà gateway không báo usage vẫn nằm ngoài độ bao phủ. Evidence mới `.tmp/evidence/w11/sol-estimate-gate-8f5a0772/configured-guard.json`.
+
+```powershell
+node --disable-warning=ExperimentalWarning .tmp/evidence/w11/sol-estimate-gate-8f5a0772/configured-guard.cjs
+$env:W11_CAMPAIGN_EVIDENCE = (Resolve-Path .tmp/evidence/w11/sol-owner-estimate-16241d54).Path
+node --test --test-name-pattern 'Sol owner estimate|Sol sequence|frozen manifest|incomplete or unbound price evidence|both scope thresholds|reverse completion' scripts/w11-campaign/resources.test.cjs
+```
+
+Kiểm giá cache, ngưỡng, billing thay thế ước tính và binding **PASS 15/15**. Log `.tmp/evidence/w11/sol-owner-estimate-16241d54/targeted-tests.log`. Kiểm topology live và 15 lượt Sol **NOT RUN**.
+
+Chạy lại bộ kiểm trên với thư mục `.tmp/evidence/w11/sol-owner-estimate-final-0427456c/` và thêm `|Ollama` vào regex của `--test-name-pattern`. Kết quả cuối **PASS 16/16**, gồm kiểm phí 0 USD trên route Ollama local.
+
+### Fingerprint runner Java offline
+
+Bộ Campaign **PASS 41/41**, 0 skip. Fixture sau guard nhận đúng native options `max_tokens=4096`, `n=1`, `parallel_tool_calls=false` và `tool_choice=auto`. E2 ghi một contract. E3 và E4 ghi cùng ba contract theo vai trò, cùng hash policy đã chuẩn hóa, system prompt và tool schema. Manifest khóa các giá trị đối chiếu trong `offlineRuntimeReference`. `projectedSolPolicySha256` lấy policy fixture đã bỏ route và timestamp, rồi thay `fixture-model` bằng `cx/gpt-6.2-sol`. Các hash hiệu lực trên runner live vẫn **NOT VERIFIED**.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run sol-wire-contract-bd5c331e -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13596 -Suite Campaign
+node .tmp/evidence/w11/sol-wire-contract-bd5c331e/verify-wire.cjs
+```
+
+Evidence ở `.tmp/evidence/w11/sol-wire-contract-bd5c331e/`, gồm `app_test/results.csv`, `app_test/C01-E{2,3,4}-wire-contract.json` và `wire-fingerprints.json`. Để chạy lại, dùng tên `-Run` mới và sao chép verifier sang thư mục mới. Verifier từ chối ghi đè evidence.
+
+### Khả năng kết nối TCP tới gateway
+
+**BLOCKED** cho cách đặt guard và runner cùng bridge cô lập rồi nối thẳng guard tới gateway Windows. Kết nối TCP từ Windows loopback thành công. Container trên bridge W11 `internal` có 0 default route và timeout khi kết nối tới cổng gateway qua `host.docker.internal`. Đối chứng trên default bridge Docker có một default route và kết nối được. Đặt runner trên default bridge làm mất đặc tính cô lập đã kiểm. Giữ runner trên mạng internal; đường từ guard tới gateway còn cần kiểm chứng riêng. Probe chỉ mở rồi đóng socket, 0 HTTP request và 0 model dispatch.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/evidence/w11/sol-topology-677b057f/check-topology.ps1
+```
+
+Evidence `.tmp/evidence/w11/sol-topology-677b057f/topology.json`. Lệnh đầu dừng do script lấy sai vị trí đối số cổng Node. Sau khi sửa, phép kiểm hoàn tất và mạng tạm được thu hồi. Dùng thư mục evidence mới khi chạy lại.
 
 Chạy từ gốc checkout. Evidence guard và isolation nằm trong `.tmp/evidence/w11/sol-preflight-153980a4/`.
 

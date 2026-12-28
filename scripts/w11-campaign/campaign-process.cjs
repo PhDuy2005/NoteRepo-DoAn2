@@ -25,24 +25,38 @@ if (require.main === module) {
   if (!process.send) throw new Error('Offline controller requires a grant issuer');
   const session = randomUUID();
   let worker;
+  let pending = false;
   process.on('disconnect', () => process.exit(0));
+  function exchange(message) {
+    pending = true;
+    worker.once('message', result => {
+      pending = false;
+      process.send({ ...result, session });
+    });
+    if (message) worker.send(message);
+  }
   process.on('message', message => {
-    if (message.type === 'status') {
-      if (worker?.connected) {
-        worker.once('message', result => process.send({ ...result, session }));
-        worker.send({ type: 'status' });
-      } else {
-        process.send({ state: 'CLOSED', session });
-      }
+    if (pending || (message.type !== 'status' && message.session !== session)) {
+      process.send({ state: 'CLOSED', session });
       return;
     }
-    if (message.type !== 'grant' || message.session !== session || worker) {
+    if (['status', 'open-attempt', 'outcome'].includes(message.type)) {
+      if (worker?.connected) exchange(message);
+      else process.send({ state: 'CLOSED', session });
+      return;
+    }
+    if (message.type !== 'grant' || worker) {
       process.send({ state: 'CLOSED', session });
       return;
     }
     try {
       worker = startOfflineCampaign(message.grant);
-      worker.once('message', result => process.send({ ...result, session }));
+      worker.once('exit', () => {
+        if (!pending) return;
+        pending = false;
+        process.send({ state: 'CLOSED', session });
+      });
+      exchange();
     } catch {
       process.send({ state: 'CLOSED', session });
     }
