@@ -56,8 +56,8 @@ describe('authentication lifecycle', () => {
     expect(router.currentRoute.value.fullPath).toBe('/calendar?week=1');
   }, 15000);
   it('rejects external redirect destinations', () => {
-    expect(safeRedirect('//evil.example')).toBe('/dashboard');
-    expect(safeRedirect('/\\evil.example')).toBe('/dashboard');
+    expect(safeRedirect('//evil.example')).toBe('/calendar');
+    expect(safeRedirect('/\\evil.example')).toBe('/calendar');
     expect(safeRedirect('/calendar?week=1')).toBe('/calendar?week=1');
   });
   it('clears the local workspace when another tab changes the session', async () => {

@@ -46,13 +46,17 @@ describe('weekly calendar task pagination', () => {
 
   it.each(['MISSED', 'PARTIALLY_COMPLETED'])('offers replan after %s when the server confirms eligibility', async outcome => {
     api.tasks.mockResolvedValue(page([], 0));
-    api.week.mockResolvedValue({ value: { planId: 1, activeRevisionId: 2, replan: { eligible: true } } });
+    api.week
+      .mockResolvedValue({ value: { planId: 1, activeRevisionId: 2, replan: { eligible: true } } })
+      .mockResolvedValueOnce({ value: { planId: 1, activeRevisionId: 2, replan: { eligible: false } } });
     api.checkIn.mockResolvedValue({ actualMinutes: 0, remainingAfter: 60 });
     const wrapper = shallowMount(WeeklyCalendarView, { global: { stubs: { RouterLink: true } } });
     await flushPromises();
+    expect(wrapper.findComponent({ name: 'RouterLink' }).exists()).toBe(false);
     await (wrapper.vm as unknown as { sendCheckIn: (id: string, input: object) => Promise<void> }).sendCheckIn('9', { outcome });
     await flushPromises();
     expect(api.checkIn).toHaveBeenCalledOnce();
+    expect(api.week).toHaveBeenCalledTimes(2);
     expect(wrapper.findComponent({ name: 'RouterLink' }).exists()).toBe(true);
     wrapper.unmount();
   });

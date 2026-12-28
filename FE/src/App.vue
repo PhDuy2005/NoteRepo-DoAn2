@@ -28,9 +28,9 @@ const pageSubtitle = computed(() => route.meta.subtitle as string | undefined);
 const navGroups = computed<NavGroup[]>(() => [
   {
     id: 'core',
-    label: 'Tổng quan & Lịch',
+    label: 'Kế hoạch học tập',
     items: [
-      { id: 'dashboard', label: 'Tổng quan', to: '/dashboard', icon: 'dashboard' },
+      ...(isMockMode ? [{ id: 'dashboard', label: 'Tổng quan', to: '/dashboard', icon: 'dashboard' as const }] : []),
       { id: 'calendar', label: 'Lịch học tuần', to: '/calendar', icon: 'calendar' },
       {
         id: 'planner',
@@ -38,13 +38,6 @@ const navGroups = computed<NavGroup[]>(() => [
         to: '/planner',
         icon: 'sparkles',
         badge: planStore.draftProposal ? 'Draft' : undefined,
-      },
-      {
-        id: 'replan',
-        label: 'Re-plan',
-        to: '/replan',
-        icon: 'refresh',
-        badge: planStore.missedCount > 0 ? planStore.missedCount : undefined,
       },
     ],
   },
@@ -55,7 +48,6 @@ const navGroups = computed<NavGroup[]>(() => [
       { id: 'tasks', label: 'Công việc', to: '/tasks', icon: 'tasks', ...(isMockMode ? { badge: planStore.tasks.length } : {}) },
       { id: 'courses', label: 'Môn học', to: '/courses', icon: 'book' },
       { id: 'availability', label: 'Thời gian rảnh', to: '/availability', icon: 'clock' },
-      { id: 'progress', label: 'Tiến độ', to: '/progress', icon: 'chart' },
     ],
   },
   {
@@ -63,7 +55,6 @@ const navGroups = computed<NavGroup[]>(() => [
     label: 'Thiết lập & Hệ thống',
     items: [
       { id: 'profile', label: 'Hồ sơ học tập', to: '/profile', icon: 'user' },
-      { id: 'onboarding', label: 'Onboarding', to: '/onboarding', icon: 'compass' },
       ...(isMockMode ? [{ id: 'ui-kit', label: 'UI Kit & States', to: '/ui-kit', icon: 'layers' as const }] : []),
     ],
   },
@@ -100,7 +91,7 @@ async function handleLogout() {
       <p role="status">Chế độ mô phỏng: dữ liệu chỉ dùng để minh họa.</p>
       <RouterView />
     </template>
-    <RouterView v-else-if="route.name === 'profile' || route.name === 'availability' || route.name === 'courses' || route.name === 'tasks' || route.name === 'planner' || route.name === 'calendar' || route.name === 'progress'" />
+    <RouterView v-else-if="route.name === 'profile' || route.name === 'availability' || route.name === 'courses' || route.name === 'tasks' || route.name === 'planner' || route.name === 'calendar' || route.name === 'onboarding'" />
     <StateView v-else state="empty" title="Chức năng lập kế hoạch chưa khả dụng" description="API dữ liệu học tập chưa được tích hợp." />
   </AppShell>
 </template>

@@ -29,7 +29,7 @@ async function handleRegister() {
     confirmPassword: confirmPassword.value,
   });
   if (created) {
-    await router.push({ path: '/login', query: route.query });
+    await router.push({ path: '/login', query: { ...route.query, redirect: '/onboarding' } });
   }
 }
 </script>

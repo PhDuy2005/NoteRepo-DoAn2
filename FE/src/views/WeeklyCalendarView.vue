@@ -41,7 +41,7 @@ const manualTarget = ref<StudySession | null>(null);
 const checkInLoading = ref(false);
 const checkInError = ref('');
 const checkInNotice = ref('');
-const checkInReplanEligible = ref(false);
+const replanEligible = ref(false);
 const checkInOutcome = ref<'partial' | 'missed'>('partial');
 const weekProgress = ref<WeeklyProgress | null>(null);
 const progressError = ref('');
@@ -62,16 +62,17 @@ async function loadProgress(week: string, epoch: number) {
 async function loadActiveWeek() {
   if (isMockMode) return;
   const epoch = ++calendarEpoch; const monday = getISOWeekStartDate(selectedWeek.value); calendarLoading.value = true; calendarError.value = '';
+  replanEligible.value = false;
   void loadProgress(monday, epoch);
   try {
     const [week, taskPage, profile] = await Promise.all([planningApi.week(monday), tasksApi.list(0, { archived: false }), profileApi.get()]);
-    if (epoch !== calendarEpoch || !week.value.planId || !week.value.activeRevisionId) {
-      if (epoch === calendarEpoch) {
-        planStore.activeSessions = [];
-        editableRevision.value = null;
-      }
+    if (epoch !== calendarEpoch) return;
+    if (!week.value.planId || !week.value.activeRevisionId) {
+      planStore.activeSessions = [];
+      editableRevision.value = null;
       return;
     }
+    replanEligible.value = week.value.replan?.eligible === true;
     const courses: Awaited<ReturnType<typeof coursesApi.list>>['value']['items'] = [];
     for (const archived of [false, true]) { let pages = 1; for (let page=0; page<pages; page++) { const result = await coursesApi.list(page,100,archived); if (epoch !== calendarEpoch) return; if (!page) pages=result.value.totalPages; courses.push(...result.value.items); } }
     const tasksById = new Map(taskPage.value.items.map(task => [task.id, task]));
@@ -169,7 +170,7 @@ watch(() => [selectedWeek.value, auth.sessionId ?? auth.token, auth.user?.id], (
   progressError.value = '';
   weekProgress.value = null;
   checkInNotice.value = '';
-  checkInReplanEligible.value = false;
+  replanEligible.value = false;
 }, { flush: 'sync' });
 const visibleSessions = computed(() => planStore.activeSessions.filter((item) => item.date >= weekStart.value && item.date <= addCalendarDays(weekStart.value, 6)));
 function changeWeek(offset: number) { selectedWeek.value = getISOWeekKey(addCalendarDays(weekStart.value, offset * 7)); }
@@ -310,7 +311,6 @@ async function sendCheckIn(sessionId: string, input: CheckInInput) {
   checkInLoading.value = true;
   checkInError.value = '';
   checkInNotice.value = '';
-  checkInReplanEligible.value = false;
   try {
     const receipt = await progressApi.checkIn(revision.planId, revision.revisionId, sessionId, input, key);
     if (!stillCurrent()) return;
@@ -319,10 +319,6 @@ async function sendCheckIn(sessionId: string, input: CheckInInput) {
     checkInTarget.value = null;
     closeSessionDetails();
     await loadActiveWeek();
-    if (input.outcome === 'MISSED' || input.outcome === 'PARTIALLY_COMPLETED') {
-      const projection = await planningApi.week(getISOWeekStartDate(selectedWeek.value)).catch(() => null);
-      if (stillCurrent()) checkInReplanEligible.value = projection?.value.replan?.eligible === true;
-    }
   } catch (caught) {
     if (!stillCurrent()) return;
     const api = caught instanceof HttpClientError ? caught : undefined;
@@ -377,7 +373,8 @@ function handleCheckInSubmit(payload: {
     </div>
     <WeeklyProgressSummary v-if="weekProgress" :progress="weekProgress" />
     <p v-if="checkInNotice" class="sf-text-secondary" role="status">{{ checkInNotice }}</p>
-    <router-link v-if="checkInReplanEligible" :to="{ path: '/planner', query: { week: selectedWeek } }">Tái lập lịch tuần</router-link>
+    <router-link v-if="replanEligible" class="sf-calendar-page__replan"
+      :to="{ path: '/planner', query: { week: selectedWeek } }">Tái lập lịch tuần</router-link>
     <FeedbackBanner v-if="progressError" variant="warning" title="Không tải được tiến độ" :description="progressError">
       <template #actions><BaseButton variant="secondary" @click="loadActiveWeek">Thử lại</BaseButton></template>
     </FeedbackBanner>
@@ -520,6 +517,13 @@ function handleCheckInSubmit(payload: {
 }
 
 .sf-week-nav { display: flex; align-items: center; gap: var(--space-3); }
+
+.sf-calendar-page__replan {
+  align-self: flex-start;
+  color: var(--text-accent);
+  font-weight: 500;
+  text-decoration: underline;
+}
 
 .sf-session-list {
   display: grid;

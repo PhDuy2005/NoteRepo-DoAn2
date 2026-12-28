@@ -2,14 +2,16 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore';
 import { isMockMode } from '@/config/runtimeMode';
 
+const homePath = isMockMode ? '/dashboard' : '/calendar';
+
 export const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/dashboard' },
-  {
+  { path: '/', redirect: homePath },
+  isMockMode ? {
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/views/DashboardView.vue'),
     meta: { requiresAuth: true, title: 'Tổng quan học tập', subtitle: 'Ảnh chụp tiến độ hôm nay, deadline sắp tới và rủi ro quá tải' },
-  },
+  } : { path: '/dashboard', redirect: '/calendar', meta: { requiresAuth: true } },
   {
     path: '/calendar',
     name: 'calendar',
@@ -22,12 +24,12 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/PlannerView.vue'),
     meta: { requiresAuth: true, title: 'AI Planner', subtitle: 'Cấu hình, sinh bản nháp và phê duyệt kế hoạch tuần (Draft → Apply)' },
   },
-  {
+  isMockMode ? {
     path: '/replan',
     name: 'replan',
     component: () => import('@/views/ReplanView.vue'),
     meta: { requiresAuth: true, title: 'Tái lập kế hoạch (Re-plan)', subtitle: 'So sánh lịch cũ và đề xuất điều chỉnh từ thời điểm hiện tại' },
-  },
+  } : { path: '/replan', redirect: '/planner', meta: { requiresAuth: true } },
   {
     path: '/tasks',
     name: 'tasks',
@@ -46,12 +48,12 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/AvailabilityView.vue'),
     meta: { requiresAuth: true, title: 'Quản lý thời gian rảnh', subtitle: 'Lịch bận cố định hàng tuần và ngoại lệ bận đột xuất theo ngày' },
   },
-  {
+  isMockMode ? {
     path: '/progress',
     name: 'progress',
     component: () => import('@/views/ProgressView.vue'),
     meta: { requiresAuth: true, title: 'Theo dõi tiến độ', subtitle: 'Tỷ lệ hoàn thành, số giờ thực tế và xử lý phiên bỏ lỡ' },
-  },
+  } : { path: '/progress', redirect: '/calendar', meta: { requiresAuth: true } },
   {
     path: '/profile',
     name: 'profile',
@@ -82,7 +84,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/RegisterView.vue'),
     meta: { title: 'Đăng ký tài khoản', publicShell: true, public: true, requiresAuth: false },
   },
-  { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
+  { path: '/:pathMatch(.*)*', redirect: homePath },
 ];
 
 const router = createRouter({
@@ -91,14 +93,14 @@ const router = createRouter({
 });
 
 export function safeRedirect(value: unknown): string {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\x00-\x1f]/.test(value)) return '/dashboard';
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\x00-\x1f]/.test(value)) return homePath;
   const resolved = router.resolve(value);
-  if (!resolved.meta.requiresAuth || resolved.meta.developmentOnly) return '/dashboard';
+  if (!resolved.meta.requiresAuth || resolved.meta.developmentOnly) return homePath;
   return resolved.fullPath;
 }
 router.beforeEach(async (to) => {
-  if (to.meta.developmentOnly && !isMockMode) return '/dashboard';
-  if (isMockMode) return to.meta.public ? '/dashboard' : true;
+  if (to.meta.developmentOnly && !isMockMode) return homePath;
+  if (isMockMode) return to.meta.public ? homePath : true;
   const auth = useAuthStore();
   if (auth.state === 'initializing') await auth.fetchAccount();
   if (to.meta.public) return auth.isAuthenticated ? safeRedirect(to.query.redirect) : true;
