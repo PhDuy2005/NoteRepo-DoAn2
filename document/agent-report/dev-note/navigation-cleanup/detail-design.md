@@ -1,0 +1,5 @@
+# Detail Design
+
+- Sidebar chế độ API hiện Lịch học tuần, AI Planner, Công việc, Môn học, Thời gian rảnh và Hồ sơ học tập. Các đường dẫn cũ `/dashboard` và `/progress` chuyển đến `/calendar`, còn `/replan` chuyển đến `/planner` và giữ query của URL cũ. Các màn hình mô phỏng vẫn truy cập được bằng đường dẫn tương ứng. [App.vue](../../../../FE/src/App.vue) · [Router](../../../../FE/src/router/index.ts)
+- Luồng đăng ký thành công chuyển đến đăng nhập với đích `/onboarding`. Trang này hướng dẫn bốn bước qua các trang cấu hình hiện có và dẫn vào AI Planner. [RegisterView.vue](../../../../FE/src/views/RegisterView.vue) · [OnboardingView.vue](../../../../FE/src/views/OnboardingView.vue)
+- Lịch học tuần dùng kết quả đủ điều kiện từ lần tải kế hoạch tuần hiện có để hiển thị liên kết “Tái lập lịch tuần”. Sau check-in, lần tải lại lịch cập nhật cả liên kết và tổng kết. Liên kết chuyển sang AI Planner cùng mã ISO của tuần đang xem. [WeeklyCalendarView.vue](../../../../FE/src/views/WeeklyCalendarView.vue)
