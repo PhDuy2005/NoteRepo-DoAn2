@@ -1,5 +1,11 @@
 # Minor ADR
 
+## Phase 3.1 · Môi trường kiểm T04
+
+- **Quyết định thực thi** ngày 28/12/2026. Dùng chiến lược `DETERMINISTIC` và provider tắt trong một runtime cô lập, với dữ liệu tổng hợp tuần 28/12. Đây là cấu hình của lượt thử offline theo phạm vi owner giao.
+- Dùng clock nghiệp vụ có offset trong fixture để kiểm check-in sau giờ kết thúc giữa cùng một lượt. Đồng hồ xác thực giữ theo runtime. Cách này cho phép chạy qua UI, scheduler và các API sản phẩm, kể cả reload và kiểm tra session thật. Thời lượng automation không dùng để kết luận NFR.
+- N/A cho thay đổi quyết định sản phẩm. Các phát hiện UI chuyển vào [báo cáo T04](test-plan-report.md#phase-31--t04-browser-e2e) để review.
+
 [Chỉ mục](../W11-e2e-evaluation.md) · [Quyết định nguồn](../../dev-plan/W11-e2e-evaluation/minor-adr.md)
 
 - **R01 · APPROVED**, owner ngày 27/12/2026. Trong 30 click bắt buộc, chọn 12 product E0/E1/E2/E4 cho PERF-01 thay cho mẫu gộp. 3 E3 product và 15 matched vẫn được kiểm và báo riêng. Không thay đổi giới hạn deadline.

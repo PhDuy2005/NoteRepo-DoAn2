@@ -64,3 +64,17 @@ Base `43f1be8`. [Lệnh và kết quả](test-plan-report.md#phase-2--re-review-
 - `.tmp/evidence/w11/p2rrb-phase2/app_test/` lưu XML, CSV, log và 30 bộ candidate/draft/oracle input. XML ghi E28, sáu invocation deadline và hai phép thử veto E15 đều PASS.
 - `.tmp/evidence/w11/p2rrb-reg/app_test/xml/TEST-com.uit.se.doan2.edumate.ArchivePreparationIntegrationTest.xml` ghi 5 test, 0 failure, 0 error và 0 skip, gồm `httpArchiveWorkflowRequiresAuthenticationAndUsesWireContract()`. Có 429 lượt trong `results.csv`, tất cả PASS.
 - `.tmp/evidence/w11/p2rrb-static/reconcile.log` ghi kết quả đối soát 334 hash nguồn mỗi suite, toàn bộ invocation trong XML/CSV, hash ba lớp test của lượt static và bốn XML static. Hai file `environment.json` khớp sidecar SHA-256. Cả hai MySQL test có `Shutdown complete` trong log riêng dưới `.tmp/w11-p2rrb-{phase2,reg}/`.
+
+## Phase 3.1 · T04 Browser E2E
+
+[Kịch bản và kết quả](test-plan-report.md#phase-31--t04-browser-e2e). Thư mục evidence cục bộ `.tmp/evidence/w11/t04-19/` giữ các tệp sau.
+
+| Tệp | Đối chiếu |
+|---|---|
+| `environment.json`, `browser.json`, `SHA256SUMS` | Base, hash harness và JAR, Chrome, viewport, múi giờ, migration/checksum và toàn vẹn artifact. |
+| `01-profile.png` đến `14-discarded.png` | Màn hình theo hành trình, gồm modal tiến trình, lý do xếp lịch, xác nhận Apply, diff, lịch tải lại, pin xung đột và kết quả bỏ draft. |
+| `api.json`, `browser-writes.json` | Đường dẫn, HTTP status, input version, payload nghiệp vụ tổng hợp đã chọn và thứ tự lệnh ghi. Hai POST Apply đều có xác nhận. |
+| `mysql.json`, `oracle.json` | Mười sáu checkpoint. Hàng revision, hai pointer, allocation, progress, catalog và facts lưu. Oracle tính lại demand, protected và các mệnh đề factual E30 từ fixture, snapshot và giờ phiên. |
+| `report.json` | Trạng thái 15 bước chức năng và giải thích theo revision. |
+
+Evidence loại khỏi capture body xác thực, header xác thực, cookie, mật khẩu và metadata định danh request. Các ID plan, revision và session là ID do MySQL cô lập cấp cho fixture. File DB, log server và môi trường bí mật thuộc scratch runtime, không dùng trong handoff. Artifacts đã lọc lưu local theo quy ước của repo.

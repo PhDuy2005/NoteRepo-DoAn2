@@ -64,3 +64,15 @@ Kết quả mới trên base `43f1be8`. Bảng trên giữ kết quả lịch s�
 | AC04 | **PASS** E28 và assertion 404 `RESOURCE_NOT_FOUND` của Archive theo [W11-P2-02 B](minor-adr.md). Phạm vi rộng hơn vẫn **NOT VERIFIED**. |
 | AC05 | **PASS** các ca fault đã chạy lại. Phạm vi E15 tích hợp vẫn **PARTIALLY VERIFIED** theo [W11-P2-01 A](minor-adr.md). |
 | AC08 | **PASS** các gate offline của re-review. Phase2 31/31, Regression 429/429 gồm Archive 5/5, 0 skip ở cả hai suite, Checkstyle và PMD 0 vi phạm. Ma trận cuối và Gate D vẫn **NOT VERIFIED**. |
+
+## Phase 3.1 · T04
+
+| AC | Phạm vi và kết quả |
+|---|---|
+| AC01 | Manifest trước lượt chạy ghi source SHA, hash JAR và harness, môi trường và fixture clock. Chrome và Flyway checksum nằm trong `browser.json`. Gate tái lập toàn bộ corpus của W11 nằm ngoài T04. |
+| AC02 | **PASS** các phép kiểm oracle của fixture T04 với phát sinh tự động và các mẫu factual E30 nêu trong report. Độ bao phủ E01–E30 trên toàn bộ strategy cần các pha còn lại. |
+| AC03 | **PASS** hành trình browser T04 với Apply tường minh, pin và phiên đã check-in được giữ, ledger và Active khớp sau reload. Trạng thái phiên hiển thị ở Planner có sai lệch riêng được ghi trong review UI. |
+| AC07 | **FAIL** USAB-02 trên fixture T04. **NOT VERIFIED** EXPL-01 tổng thể và USAB-01. Các phép đo chuyên biệt T05 **NOT RUN**. |
+| AC04–06, AC08 | **NOT RUN** các gate riêng ngoài T04, gồm đo NFR, demo fallback, benchmark, live/canary và ma trận cuối. |
+
+[Test Report và nhận xét UI](test-plan-report.md#phase-31--t04-browser-e2e) · [Evidence](evidence.md#phase-31--t04-browser-e2e)

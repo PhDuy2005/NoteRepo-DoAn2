@@ -450,3 +450,68 @@ Lượt thử `p2rr-static` **FAIL** ở PMD với tổng CyclomaticComplexity 8
 **Đối soát · PASS.** XML và CSV khớp từng lượt. Danh sách invocation Phase2 và Regression giữ nguyên so với lượt trước tại `597fd22`. Hai runner và kiểm tra tĩnh khớp hash của ba lớp đã sửa. `git diff --check` đạt. [Artifact](evidence.md#phase-2--re-review-r01r04).
 
 **NOT RUN** live/canary, browser, benchmark, E30 mới, đo NFR và Upgrade. Gate D **NOT VERIFIED**. Phase 2 chờ final review. Phase 3 chưa bắt đầu.
+
+## Phase 3.1 · T04 Browser E2E
+
+Base sản phẩm `52f822c1a5464e54d3564551dd85f4d8b5f4ca75` đã được owner duyệt. Kịch bản dùng Chrome 159 tại 1366×1000, Vite API, Spring Boot và MySQL 8.4.13.1 trên loopback. Múi giờ nghiệp vụ Asia/Ho_Chi_Minh. Dữ liệu tổng hợp được tạo bằng thao tác giao diện.
+
+Lệnh build chạy từ `BE/EduMate/EduMate`. Init script chỉ chuyển `buildDirectory` vào thư mục riêng dùng cho lượt thử.
+
+```powershell
+./gradlew.bat --offline --no-daemon --max-workers=2 --init-script D:/CodeLearning/NoteRepo/.tmp/w11-t04-build/init.gradle --project-cache-dir D:/CodeLearning/NoteRepo/.tmp/w11-t04-build/cache bootJar --console=plain
+```
+
+Lệnh browser chạy từ gốc repo.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11-browser.ps1 -Run t04-19 -DbPort 13439 -ApiPort 18439 -UiPort 15439 -Bin D:/w10-portable-8413/mysql-8.4.13.1-winx64/bin -Jar .tmp/w11-t04-build/build/libs/EduMate-0.0.1-SNAPSHOT.jar
+```
+
+Trong hành trình chính, Generate xếp 180/195 phút và báo thiếu 15 phút. Apply đầu đưa revision 1 thành Active. Chuyển phiên 08:15–09:15 từ thứ Hai sang thứ Ba tạo revision 2 và ghim tạo revision 3. Check-in phiên thứ Hai 07:00–08:00 ghi đúng 25 phút thực tế và 25 phút credit, còn 170 phút công việc và một dòng ledger. Replan tạo revision 4 dựa trên revision 3. Diff hiện thêm 2, bỏ 2, giữ 2. Hai phiên được bảo vệ giữ nguyên logical ID, task, khoảng giờ, pin và nguồn. Active vẫn là 3 đến lúc xác nhận Apply. Reload đọc Active 4 và ledger 25 phút.
+
+| Kịch bản | Kết quả | Quan sát |
+|---|---|---|
+| Profile | **PASS** | Lưu sở thích sáng, phiên 60 phút, tối đa 180 phút/ngày. |
+| Availability | **PASS** | Cả lớp thứ Hai và ca làm thứ Ba được tạo qua drawer, hiển thị trên Availability và khớp MySQL. Hiển thị trên Lịch học tuần có lỗi riêng bên dưới. |
+| Course | **PASS** | Môn TK11 đọc lại trong danh mục và MySQL. |
+| Task | **PASS** | Task của TK11 có 195 phút và deadline 30/12 18:00 giờ Việt Nam. |
+| Generate, Draft và cảnh báo | **PASS** | Run 1 công bố Draft 1, Active trống. Phân bổ và shortfall khớp oracle. |
+| E30 Generate | **PASS** | Hai lý do mở trong UI và khớp API, xem bảng mẫu bên dưới. |
+| Apply Generate | **PASS** | Mở hộp xác nhận giữ Draft 1, chỉ POST khi bấm xác nhận. Active chuyển thành 1. |
+| Manual edit | **PASS** | Sửa ngày tạo Active 2, giữ logical ID và remaining 195 phút. |
+| Pin | **PASS** | Active 3 khóa cùng logical ID và khoảng giờ vừa sửa. |
+| Check-in | **PASS** | HTTP 201, UI báo 25 phút thực tế, ledger có một dòng 25 phút credit và 170 phút còn lại. |
+| Replan, Diff và protected | **PASS** | Run 2 tạo Draft 4. Diff +2, −2, giữ 2. Phiên đã check-in và phiên ghim giữ nguyên trong Draft. |
+| E30 sau thay đổi và lịch sử | **PASS** | Lý do cũ của revision 1 giữ nguyên. Phiên sửa tay và phiên mới theo sở thích chiều có lý do khớp facts tại revision. |
+| Apply Replan và Reload | **PASS** | Active vẫn là 3 trước xác nhận. Sau Apply và reload, Active là 4, Draft trống, khớp session và check-in theo DB. |
+| Pinned conflict | **PASS** | Run 3 trả `FAILED/PINNED_CONFLICT`. UI nêu phiên ghim xung đột. Active vẫn là 4, Draft trống, trạng thái DB không đổi. |
+| Discard | **PASS** | Run 4 tạo Draft 5. Hủy trả HTTP 204, Draft 5 thành `DISCARDED`, Active 4 và các allocation, catalog, ledger giữ nguyên. `inputVersion` tăng 13 → 14 theo [hợp đồng Discard](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/PlanningCommandService.java#L201). |
+| Các phép đo chuyên biệt, T05–T09 và live | **NOT RUN** | Dừng ở Phase 3.1 để review. |
+
+Các lượt `t04-01` đến `t04-15` được giữ làm lịch sử thiết lập và chỉnh selector. `t04-16` báo **FAIL** ở assertion Discard vì so nguyên hàng profile dù đầu vào nghiệp vụ và ledger được giữ, chỉ `inputVersion` tăng theo hợp đồng. Hai lượt `t04-17` và `t04-18` đạt 15/15 bước browser, nhưng xuất checksum chưa vận hành đúng. Lượt `t04-19` chạy từ DB sạch với bản sửa thu thập toàn bộ digest trước khi mở tệp checksum.
+
+#### E30 theo revision
+
+| Mẫu | Đối chiếu | Kết quả factual |
+|---|---|---|
+| Revision 1, session 1 | 60 phút, kết thúc trước deadline 3480 phút, bắt đầu trong buổi sáng ở snapshot Generate. UI và API cùng văn bản. | **PASS** |
+| Revision 1, session 2 | 60 phút, cách deadline 3405 phút, buổi sáng. GET lại revision 1 sau đổi ngày phiên và đổi sở thích trả cùng văn bản và factors. | **PASS** |
+| Revision 3, session 2 | Câu “Bạn đã đổi giờ học” đối chiếu với revision 2 và lịch trước sửa. Giờ kết thúc mới cách deadline 1965 phút. Buổi sáng thuộc snapshot của lần sửa tay. UI và API cùng văn bản. | **PASS** |
+| Revision 4, session 5 | 60 phút, cách deadline 3180 phút, buổi chiều thuộc snapshot Replan. UI và API cùng văn bản. | **PASS** |
+
+Bốn mẫu riêng, năm lần đọc. Các mẫu có 35–36 từ, hai câu và facts lưu với schema version 1. Template đối chiếu theo [renderer của base đã thử](../../../../BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/service/ExplanationRenderer.java). Báo cáo oracle chứa văn bản, factors và phép tính theo giờ bắt đầu/kết thúc, deadline và sở thích tại revision. Astra nhận xét thời lượng tính bằng số phút lớn khó đọc và hộp thoại thiếu thông tin nhận diện phiên. Chưa có bằng chứng tương đương từ người đọc cho đủ năm tiêu chí của toàn bộ mẫu bắt buộc. **EXPL-01 tổng thể NOT VERIFIED**.
+
+### Nhận xét UI T04 của Astra 6.3
+
+| Mức | Vấn đề | Bằng chứng |
+|---|---|---|
+| Cao | Lịch tuần có chú giải “Lịch bận cố định” nhưng các khung đã lưu vắng mặt trong chế độ API. Trang Thời gian rảnh vẽ cả lớp và ca làm cùng màu vì chỉ phân loại theo lịch lặp hay một lần. **USAB-02 FAIL** trên fixture này. | `t04-15/07-week-grid.png`, `t04-15/12-reloaded-calendar.png`, `t04-14/oracle.json` ghi 0 khối bận, `t04-15/02-availability.png` có lớp thứ Hai 10–11h và ca làm thứ Ba 15–17h. [Lịch tuần](../../../../FE/src/views/WeeklyCalendarView.vue#L400) · [Availability store](../../../../FE/src/stores/availabilityStore.ts) |
+| Trung bình | Planner vẫn gắn “Đã lên lịch” cho phiên đã check-in một phần. Tổng 230 phút và số 170 phút được phân bổ xuất hiện cạnh nhau mà không giải thích phạm vi. Lịch tuần vẫn gợi ý tái lập lịch sau khi bản đã Apply hết số phút thiếu. | `t04-15/09-checked-in.png`, `t04-15/10-diff.png`, `t04-15/12-reloaded-planner.png` và `t04-15/12-reloaded-calendar.png`. |
+| Trung bình | Thanh bên có mục Re-plan nhưng `/replan` trong chế độ API hiển thị chức năng chưa khả dụng. Luồng thật ở AI Planner. | Thanh bên trong `t04-13/04-task.png` và đối chiếu nguồn. [App.vue](../../../../FE/src/App.vue#L43) |
+| Trung bình | Lần Apply đầu tiên dùng câu chữ thay lịch đang dùng. Sau khi Apply, khối Active vẫn nhắc đến bản nháp khi không còn Draft. | `t04-13/06-generate-apply-confirm.png` và `t04-13/06-generate-apply.png`. [PlannerView.vue](../../../../FE/src/views/PlannerView.vue#L565) |
+| Trung bình | Hộp xung đột nêu đúng phiên, nhưng nút chính “Tạo lịch lại” không dẫn tới nơi xử lý pin hay lịch bận. Cảnh báo nền ghi “Có 0 phiên bỏ lỡ chưa xử lý và lịch bận mới”. | `t04-16/13-pinned-conflict.png`. |
+| Thấp | Hộp lý do thiếu tên và giờ phiên, dùng số như 3480 phút khó đọc. Hồ sơ và hộp chỉnh phiên hiển thị mã yêu cầu nội bộ. Trường ngày hiển thị tháng/ngày/năm trong giao diện tiếng Việt. | `t04-15/06-generated-explanation-0.png`, `t04-15/01-profile.png` và `t04-15/07-manual-editor.png`. |
+
+Ngoài review Astra, lượt `t04-07` tái hiện mở trực tiếp `/register` trong context mới dẫn về `/login`. Từ liên kết “Chưa có tài khoản?” trên màn đăng nhập, đăng ký và đăng nhập tiếp thành công. [Route guard và trạng thái xác thực](../../../../FE/src/App.vue#L18)
+
+Review mã còn ghi nhận focus từ “Xem bản nháp” đi thẳng đến danh sách phiên phía sau phần so sánh. Các cảnh báo ở cuối danh sách có nhánh loại trừ với cảnh báo thiếu thời lượng. Hai điểm này là quan sát từ mã, chưa xác nhận ảnh hưởng bằng kiểm thử bàn phím và fixture đa cảnh báo. [PlannerView.vue](../../../../FE/src/views/PlannerView.vue#L415)

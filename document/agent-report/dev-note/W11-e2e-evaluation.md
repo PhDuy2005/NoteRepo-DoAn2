@@ -1,8 +1,12 @@
-# W11 · Phase 1–2 · T00–T03 offline
+# W11 · Phase 1–3.1 offline
+
+**Phase 3.1 · T04 Browser E2E · chờ review.** Owner duyệt base `52f822c`. Hành trình chức năng và hai nhánh pin xung đột, bỏ draft đạt **15/15** trên FE, BE và MySQL local với provider tắt. Astra 6.3 xác nhận **USAB-02 FAIL** do lịch tuần thiếu khung bận đã lưu và màu lớp/ca làm không phân biệt. Gate D chưa đạt ở tiêu chí này. T05 trở đi và live **NOT RUN**. [Test Report và UI review](W11-e2e-evaluation/test-plan-report.md#phase-31--t04-browser-e2e) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-31--t04) · [Evidence](W11-e2e-evaluation/evidence.md#phase-31--t04-browser-e2e)
+
+## Lịch sử Phase 2
 
 **Phase 2 · Re-review R01–R04 · PASS · chờ final review.** Trên base `43f1be8`, Phase2 đạt 31/31 và Regression đạt 429/429, 0 skip ở cả hai suite. Archive đạt 5/5, gồm toàn bộ ca HTTP. Checkstyle và PMD đạt trên main và test. Gate D vẫn **NOT VERIFIED**. Live **NOT RUN**, Phase 3 chưa bắt đầu. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-2--re-review-r01r04) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-2--re-review-r01r04) · [Evidence](W11-e2e-evaluation/evidence.md#phase-2--re-review-r01r04)
 
-## Lịch sử Phase 1–2
+### Các lượt trước re-review
 
 **Final verification sau F01–F04 · FAIL tại `597fd22`.** Phase1 đạt 66/66 và 30/30 trên hai schema, Phase2 đạt 31/31, Regression đạt 428/429. Cả ba suite có 0 skip. E11, E12, E28 và sáu ca deadline **PASS**. Regression còn một assertion Archive theo hợp đồng cũ. Checkstyle và PMD đạt trên mã chính, còn lỗi ở mã test. [Test Report](W11-e2e-evaluation/test-plan-report.md#phase-2--final-verification-sau-f01f04) · [AC](W11-e2e-evaluation/acceptance-criteria.md#phase-2--final-verification-sau-f01f04) · [Evidence](W11-e2e-evaluation/evidence.md#phase-2--final-verification)
 
