@@ -85,6 +85,6 @@ Kết quả mới trên base `43f1be8`. Bảng trên giữ kết quả lịch s�
 | P3-F02 | AC03 | **PASS** map `COMPLETED`, `PARTIALLY_COMPLETED`, `MISSED` và số phút thực tế, kể cả 0. T04 thấy nhãn “Một phần” cùng 25 phút trên Active, phiên được giữ trong Draft và Active sau reload. |
 | P3-F03 | AC03 / AC07 | **PASS** Draft Replan hiển thị tổng thời lượng phiên 230 phút và 170 phút đã xếp cho nhu cầu còn lại bằng nhãn riêng. Ledger và demand được đối chiếu qua API/MySQL. |
 | P3-F05 | AC03 | **PASS** hộp thoại phân biệt áp dụng lần đầu và thay thế Active. Khi Draft trống sau Apply/reload, khu vực Active hiển thị tổng thời lượng phiên và không còn hướng dẫn xác nhận Draft. |
-| Mã màu lớp học và việc làm | AC07 / USAB-02 | **FAIL** tiêu chí phân biệt hai loại hoạt động bằng màu. Cả hai xuất hiện trên lưới dưới dạng khung bận, riêng với phiên học. Category còn mở tại [W11-P3-01](minor-adr.md#w11-p3-01--open--phân-loại-lịch-bận-để-áp-dụng-mã-màu). |
+| Mã màu lớp học và việc làm | AC07 / USAB-02 | **FAIL** tiêu chí phân biệt hai loại hoạt động bằng màu. Cả hai xuất hiện trên lưới dưới dạng khung bận, riêng với phiên học. Owner chọn giữ hợp đồng khung bận hiện tại. [W11-P3-01 · APPROVED B](minor-adr.md#w11-p3-01--phân-loại-lịch-bận-để-áp-dụng-mã-màu) |
 
 [Test Report re-review](test-plan-report.md#phase-31--re-review-ui) · [Evidence re-review](evidence.md#phase-31--evidence-re-review-ui)

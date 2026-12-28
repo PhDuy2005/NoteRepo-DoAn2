@@ -530,7 +530,7 @@ Chạy lại trọn hành trình T04 offline theo plan đã duyệt. Bổ sung k
 | Full FE | **PASS** 346/346 trong 37 file | `.tmp/evidence/w11/p31-fe-02/test.log` |
 | FE production build | **PASS** `vue-tsc -b` và Vite | `.tmp/evidence/w11/p31-fe-02/build.log`. Build đầu báo lỗi TypeScript do gán trực tiếp thuộc tính auth chỉ đọc trong test. Đã sửa fixture và chạy lại. |
 | T04 browser offline | **PASS** 17/17 bước, gồm E30, pinned conflict và discard | Chrome 159.0.8154.113, 1366×1000, loopback, API mode, MySQL fixture sạch, provider tắt. `.tmp/evidence/w11/t04-p31-01/report.json`, 39 digest capture khớp. |
-| USAB-02 · mã màu lớp học/việc làm | **FAIL** | Lớp học và ca làm hiện đúng giờ trên lưới, dùng cùng màu khung bận. [W11-P3-01 · OPEN](minor-adr.md#w11-p3-01--open--phân-loại-lịch-bận-để-áp-dụng-mã-màu) |
+| USAB-02 · mã màu lớp học/việc làm | **FAIL** | Lớp học và ca làm hiện đúng giờ trên lưới, dùng cùng màu khung bận. [W11-P3-01 · APPROVED B](minor-adr.md#w11-p3-01--phân-loại-lịch-bận-để-áp-dụng-mã-màu) |
 | T05–T09 và live | **NOT RUN** | Dừng ở re-review UI Phase 3.1. Giữ kết luận **NOT VERIFIED** cho USAB-01 và EXPL-01 tổng thể. |
 
 Lệnh chạy từ `FE/`.
