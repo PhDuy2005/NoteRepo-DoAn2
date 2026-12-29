@@ -1,5 +1,33 @@
 # W11 · Đánh giá E2E Sol T06 và T07
 
+## Final Acceptance
+
+**Gate D FAIL** vì USAB-02 vẫn vi phạm yêu cầu phân biệt lớp học và việc làm bằng màu. Gate A, B v2.0 và C **NOT VERIFIED**. Owner duyệt Phase 5.3.5 tại `1c43f2f` ngày 29/12/2026. Kết luận này áp dụng cho nghiệm thu cuối, các pha trước giữ nguyên kết quả tại thời điểm chạy.
+
+| Nhóm | PASS | FAIL | NOT VERIFIED |
+|---|---:|---:|---:|
+| MUST | 18 | 0 | 1 |
+| SHOULD | 4 | 0 | 1 |
+| BR | 14 | 0 | 3 |
+| NFR | 3 | 1 | 6 |
+| AC01–08 | 1 | 2 | 5 |
+
+[Gate](W11-e2e-evaluation/acceptance-criteria.md#gate) · [MUST](W11-e2e-evaluation/acceptance-criteria.md#must) · [SHOULD](W11-e2e-evaluation/acceptance-criteria.md#should) · [BR](W11-e2e-evaluation/acceptance-criteria.md#business-rules) · [NFR](W11-e2e-evaluation/acceptance-criteria.md#nfr) · [AC01–08](W11-e2e-evaluation/acceptance-criteria.md#ac01ac08) · [Phạm vi kiểm chứng](W11-e2e-evaluation/test-plan-report.md#final-acceptance) · [Ngoại lệ](W11-e2e-evaluation/minor-adr.md#final-acceptance)
+
+**W11-535-01 — Khuyến nghị giữ mặc định WORKFLOW.** E1 đạt 24/24 SUCCESS, p50 backend 4,746 giây và dùng ít token quan sát nhất trong nhóm AI. E0 đạt 24/24 với p50 0,616 giây và không gọi model. Trên 117 bộ chất lượng live, 117 vector ưu tiên bằng W5. Chưa thấy lợi ích về phút phân bổ khi chuyển sang E2–E4 trên các cặp đo được. Giữ E1 vẫn phát sinh phí provider. [So sánh ghép cặp](W11-e2e-evaluation/phase-5-3-5/paired.csv) · [ADR](W11-e2e-evaluation/minor-adr.md#w11-535-01--mặc-định-sau-t07)
+
+### Known Issues
+
+- **USAB-02 FAIL** dù hai khung bận đã hiện đúng trên lưới. W11-P3-01 B giữ màu chung. Đây là lý do độc lập khiến AC07 và Gate D FAIL.
+- **Sol L03 FAIL** ở 04–06, phục hồi ngay 0/3. Cả ba cần thêm một lượt. Java PASS 15/15 không kiểm đủ tiêu chí này. [Canary](W11-e2e-evaluation/acceptance-criteria.md#sol-t06-online)
+- **T07 có 3 JUnit FAIL** ở E2 C01 lượt 1 và 3, C02 lượt 2 do gián đoạn, lỗi xác thực/gateway và PROTOCOL_ERROR. Cả ba fallback, thiếu quality. Tổng 109 SUCCESS, 7 PARTIAL, 4 FALLBACK, oracle đạt 120/120. Hai dispatch thiếu usage. Ước tính 2,981585 USD từ 643/645 lượt có usage, billing và số request vật lý upstream NOT VERIFIED. [Phân nhóm tài khoản và giới hạn M1–M6](W11-e2e-evaluation/phase-5-3-5/README.md)
+
+### Future Work
+
+1. Khi owner mở lại phạm vi giao diện, tách loại khung bận và kiểm lại màu. Bổ sung thời gian sinh viên, đánh giá người đọc độc lập và kiểm summary tuần trên UI.
+2. Đối soát W0–4 theo owner, EMPTY_DRAFT của Replan, BR còn thiếu, E15 tích hợp, privacy và deadline trên các kênh chưa đo. Xác minh hồi quy và E2E trên cùng bản cuối, ghi riêng opt-in và coverage FE.
+3. Nếu được duyệt riêng, kiểm lại L03, Critic feedback, permit sau hủy, usage và hóa đơn. Hoàn thiện cap chung trước matched. Ollama và matched chưa có kết quả để so sánh. Không có lệnh chạy mới trong khuyến nghị này.
+
 ## Phase 5.3.5 · Evaluation Summary
 
 **Đã tổng hợp 120 ô live và 120 ô offline riêng biệt.** Ngày 29/12/2026, owner duyệt T07 tại `be8f0e8` với trạng thái **APPROVED WITH LIMITATIONS**. Đề xuất giữ mặc định WORKFLOW. E1 đạt 24/24 SUCCESS trên live, trung vị backend 4,746 giây. Chưa có bằng chứng tăng phút phân bổ so với E0 trên các cặp đo được.

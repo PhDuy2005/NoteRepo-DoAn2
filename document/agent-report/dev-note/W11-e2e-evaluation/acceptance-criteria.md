@@ -1,5 +1,129 @@
 # Acceptance Criteria
 
+## Final Acceptance
+
+Ngày 29/12/2026, owner duyệt Phase 5.3.5 tại `1c43f2f`. Phạm vi đối chiếu gồm [19 MUST và 5 SHOULD](../../dev-plan/W11-e2e-evaluation/requirements.md), [quy định FR, BR và NFR](../../../approved-application-docs/requirements_analysis.md), [AC01–08 và R01](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md). PASS chỉ áp dụng cho điều kiện và mẫu ghi trên dòng. NOT VERIFIED giữ nguyên khi bằng chứng chỉ bao phủ một phần. Các kết luận từ mục Phase 5.3.5 trở đi là lịch sử từng pha.
+
+### Gate
+
+| Gate | Kết luận | Đối chiếu [roadmap](../../../approved-application-docs/system-design/06-implementation-roadmap.md) và [kiểm kê ban đầu](evidence.md) |
+|---|---|---|
+| A | NOT VERIFIED | W1–4 có hành trình thật [T04], E28 và [T09] ca 12–13 chặn đọc/ghi chéo owner. Chưa có đối chiếu đầy đủ runtime W0 và owner scoping cho từng module W1–4 trên cùng baseline. |
+| B v2.0 | NOT VERIFIED | [E] E15–20/28, [T08], [T09] ca 07–08 xác nhận veto, stale, Apply riêng, cách ly, fallback và provenance trên mẫu. [Product] có bốn strategy, E3 là đối chứng tuần tự, 106 delegation live, overlap HTTP E3 0/24 và E4 5/24, 7/7 rescue khi chạm STEP_LIMIT. [T06] L03 **FAIL**. [Ma trận capability T3](../../dev-plan/W6.5-initial-evaluation/test-plan-report.md#t3--ma-trận-live) còn thiếu luồng feedback Critic tới Planner repair, quyền thực thi sau hủy, privacy, chứng cứ deadline đầy đủ và regression/E2E tương đương. Áp dụng [AC05 W6.5](../../dev-plan/W6.5-initial-evaluation/acceptance-criteria.md) cho các ô thiếu. L03 đo phục hồi tức thì riêng của W11. |
+| C | NOT VERIFIED | [T04], [T09], [W8], [W9] xác nhận sửa, ghim, ledger, Replan và Apply. E12 chỉ là Generate, chưa chứng minh EMPTY_DRAFT qua Replan thông thường. [E30] chưa đóng đánh giá người đọc W10. |
+| D | **FAIL** | USAB-02 vi phạm yêu cầu bắt buộc nên AC07 FAIL ngay cả khi owner giữ hành vi hiện tại. A–C, một số MUST và NFR còn thiếu bằng chứng. Trạng thái NOT VERIFIED ở các báo cáo trước ghi nhận thời điểm trước nghiệm thu cuối. |
+
+### MUST
+
+| FR | Kỳ vọng | Kết quả | Quan sát và nguồn |
+|---|---|---|---|
+| FR-PROFILE-001 | Lưu và đọc hồ sơ cá nhân | PASS | [W1] kiểm POST, PATCH, đọc lại, biên và ownership. [T04] lưu profile qua UI. |
+| FR-PROFILE-002 | Lưu tham số xếp lịch | PASS | [T04] buổi sáng, 60 phút/phiên, 180 phút/ngày. [E30] đổi sang chiều vẫn giữ snapshot cũ. |
+| FR-SCHEDULE-001 | CRUD khung bận cố định | PASS | [W2] AC01/07 kiểm replay, version và MySQL. [T04] lưu cả lớp và ca làm. |
+| FR-SCHEDULE-002 | Tính slot rảnh sau hợp khoảng | PASS | [T01] E02–03 khớp bitmap tuần, cho phép kết thúc đúng đầu busy. |
+| FR-TASK-001 | Quản lý môn và giữ lịch sử | PASS | [T04] đọc lại TK11, [T09] kiểm archive và rollback, [W3] kiểm danh mục. |
+| FR-TASK-002 | Quản lý task, effort, deadline và ưu tiên | PASS | [T04] 195 phút, hạn 30/12 18h. [W4], [T01] E08–09/19 kiểm thứ tự và sửa đầu vào. |
+| FR-TASK-003 | Theo dõi remaining | PASS | [T04] 195 − 25 = 170. [T09] ca 09–10 không trừ reservation thành actual. |
+| FR-PLAN-001 | Sinh lịch tuần | PASS | [T01] E01 đủ 120 phút, [T04] Run 1 tạo Draft 1, Active trống. |
+| FR-PLAN-002 | Chia task lớn | PASS | [T01] E05 chia 360 thành 6 × 60 phút. |
+| FR-PLAN-003 | Review, validation và repair | NOT VERIFIED | [E] E14 sửa sau một lượt. [F04] veto riêng PASS, chuỗi ACCEPT tích hợp PARTIALLY VERIFIED. |
+| FR-PLAN-004 | Cảnh báo thiếu thời gian | PASS | [T01] E06 thiếu 180 phút, [P2] E12 draft rỗng báo thiếu 60 phút. |
+| FR-PLAN-005 | Ghim và giữ giờ | PASS | [E] E26–27 giữ ID/task và giờ, xung đột không tạo revision. |
+| FR-PLAN-006 | Bốn strategy trên cùng verifier | PASS | [Product] E0 deterministic, E1 workflow, E2 single, E4 multi có thực thi và oracle chung. Capability và matched xét riêng. |
+| FR-MODIFY-001 | Sửa phiên và xác nhận xung đột | PASS | [T04] Active 2 giữ logical ID. [E] E21–22 kiểm fingerprint và audit. |
+| FR-MODIFY-002 | Thêm và xóa thủ công | PASS | [E] E21–22 remove/add giữ remaining 60 phút. |
+| FR-PROGRESS-001 | Hoàn thành chỉ ghi một lần | PASS | [E] E23–24 retry hai key vẫn một check-in, actual 60. |
+| FR-PROGRESS-002 | Ghi partial và missed | PASS | [E] E23–24 hai check-in, actual 25, còn 95/120. |
+| FR-REPLAN-001 | Đề xuất lại và Apply riêng | PASS | [T04] Run 2 diff +2/−2, giữ 2, Active 3 → 4 sau xác nhận và reload. |
+| FR-EXPLAIN-001 | Nêu căn cứ theo phiên | PASS | [E30] 4/4 mẫu UI khớp facts, kể cả phiên sửa. Khả năng hiểu xét tại EXPL-01. |
+
+### SHOULD
+
+| FR | Kỳ vọng | Kết quả | Quan sát và nguồn |
+|---|---|---|---|
+| FR-SCHEDULE-003 | Ngoại lệ theo ngày độc lập lịch lặp | PASS | [W2] AC01/05 kiểm phạm vi ngày, tuần và recurrence. [T01] E02 hợp ONE_OFF với WEEKLY. |
+| FR-TASK-004 | Phân loại vòng đời | PASS | [W4] AC04 kiểm thứ tự trạng thái tại biên deadline và overdue. |
+| FR-PROGRESS-003 | Tổng kết tuần | PASS | [W8] AC5–6 giữ tổng D-09 sau archive, Apply, mất phản hồi và reload. |
+| FR-REPLAN-002 | Gợi ý khi hai MISSED hoặc ONE_OFF tác động | PASS | [W9] AC05 kiểm gợi ý hai MISSED trên browser và tín hiệu ONE_OFF qua restart. |
+| FR-EXPLAIN-002 | Tóm tắt tuần ≤100 từ | NOT VERIFIED | [W10] T07 bác summary quá dài, M05 đọc lại khớp 27/27, M06 kiểm căn cứ, [E30] loại summary khỏi mẫu. Thiếu đối chiếu độ dài trên bản hiển thị thật. Chưa ghi nhận owner duyệt hoãn, để mở. |
+
+### Business rules
+
+| BR | Kỳ vọng | Kết quả | Quan sát và nguồn |
+|---|---|---|---|
+| BR-PLAN-001 | Không đè lịch bận | PASS | [T01] E02–03 khớp khoảng 10–11h và biên tiếp giáp. |
+| BR-PLAN-002 | Giới hạn ngày | PASS | [T01] E06 chỉ xếp 120/300 phút. |
+| BR-PLAN-003 | Giới hạn phiên | PASS | [T01] E05/10 phiên 60 trong trần 180, dư 20 dưới sàn. |
+| BR-PLAN-004 | Không vượt deadline | PASS | [T01] E04 kết thúc đúng 08:45, thiếu 45 phút. |
+| BR-PLAN-005 | Chia task | PASS | [T01] E05 đủ 360 phút qua 6 phiên. |
+| BR-PLAN-006 | Ưu tiên khi thiếu chỗ | PASS | [T01] E08–09 cùng hạn chọn 4,7 trên 2,0, khác hạn ưu tiên sớm hơn một phút. |
+| BR-PLAN-007 | Khoảng nghỉ tối thiểu | PASS | [T01] E07 cả validator và oracle bác gap 10. |
+| BR-PLAN-008 | Không tự dời quá khứ | PASS | [E] E25 lúc 09:25 giữ phiên đã qua và đang học. |
+| BR-USER-001 | Cho phép sửa phiên | PASS | [T04] đổi ngày, giữ ID. [E] E21–22 đổi giờ. |
+| BR-USER-002 | AI giữ tên và deadline | NOT VERIFIED | [E] E19 kiểm stale sau người dùng sửa, thiếu đối chiếu hai trường trước/sau AI trên toàn mẫu. |
+| BR-USER-003 | Xác nhận ghi đè | PASS | [E] E21–22 thiếu xác nhận trả 409, token sai không tạo audit, đúng có audit. |
+| BR-USER-004 | Giữ pin khi lập lại | PASS | [E] E26–27 giữ 10:30–11:30 qua Apply. |
+| BR-USER-005 | Người học quyết định Apply | PASS | [T04] chỉ POST sau xác nhận, Discard giữ Active 4. |
+| BR-PROGRESS-001 | Loại task hoàn tất | NOT VERIFIED | [P2] E11 không còn task hợp lệ trả 422. Chưa tách riêng task hoàn tất trong tập hỗn hợp từ kết quả này. |
+| BR-PROGRESS-002 | Trừ đúng phần đã học | PASS | [T04] một credit 25, còn 170 qua Replan. |
+| BR-PROGRESS-003 | Đưa phần bỏ lỡ vào Replan | NOT VERIFIED | [E] E24–25 giữ dư nợ, [W9] AC05 có tín hiệu. Chưa truy đủ phút MISSED tới phân bổ lại. |
+| BR-PROGRESS-004 | Chỉ xếp lại từ hiện tại | PASS | [E] E25 giữ nguyên hai phiên bắt đầu trước 09:25. |
+
+### NFR
+
+| NFR | Kỳ vọng | Kết quả | Quan sát và nguồn |
+|---|---|---|---|
+| NFR-USAB-01 | Sinh viên tạo và duyệt dưới 5 phút | NOT VERIFIED | [T05] thiếu thời gian người thật. Không dùng thời gian automation thay thế. |
+| NFR-USAB-02 | Lưới tuần phân biệt hoạt động bằng màu | **FAIL** | [UI] lớp và việc làm cùng màu busy dù đã hiển thị. W11-P3-01 B giữ hợp đồng hiện tại. |
+| NFR-PERF-01 | R01 đủ 12 click đúng draft ≤60 s, backend 55/60 s | PASS | [Offline] và [Live] mỗi nhóm 12/12 E0/E1/E2/E4, live max 47.321 ms. E3 riêng 3/3 mỗi nhóm, 15 matched NOT RUN. Không suy rộng sang toàn bộ M4. |
+| NFR-PERF-02 | Check-in dưới 500 ms | PASS | [T05] Chrome local 5 hoàn thành + 5 partial đều đạt, khớp receipt và ledger. |
+| NFR-REL-01 | Không mất hoặc ghi trùng khi song song | NOT VERIFIED | [T04] reload và [T09] concurrency, rollback, restart PASS. Chưa xác nhận lại toàn bộ trên source cuối. |
+| NFR-AI-01 | Không công bố sai, override có audit | NOT VERIFIED | [Product] mỗi nhóm 0/120 lịch sai, [E] E21–22 có audit. [F04] chưa đủ chuỗi tích hợp và chưa kiểm mọi attempt. |
+| NFR-AI-02 | Chạy có giới hạn, rescue, fallback và loại kết quả muộn | NOT VERIFIED | [T08] 429 và veto đúng, [T06] 13–15 đóng kết nối 3/3. L03 04–06 FAIL riêng. Thiếu xác nhận trả permit và late acceptance toàn bộ [Product]. |
+| NFR-EXPL-01 | 20–60 từ, đủ 5 tiêu chí, mọi mệnh đề có căn cứ | NOT VERIFIED | [E30] 4/4 UI đạt độ dài và căn cứ, 0/4 có phản hồi hữu ích tương đương. M10 NOT VERIFIED, T11 COMPLETED_WITH_LIMITATIONS. |
+| NFR-PRIV-01 | Không lộ ID, PII, prompt hay phản hồi thô | NOT VERIFIED | [P2] E28–29 và marker trên kênh đã thu PASS. Thiếu capture provider/fault và marker Product. |
+| NFR-MAINT-01 | Tách orchestration, strategy, provider và repository | PASS | [T09] rà dependency và truy vấn chỉ ở repository interface trên bản được kiểm. [Regression] static analysis PASS tại mốc đó. |
+
+### AC01–AC08
+
+| AC | Điều kiện | Kết quả | Đối chiếu |
+|---|---|---|---|
+| AC01 | Khóa manifest, replay DB sạch, đối soát mọi ô | NOT VERIFIED | [P2] hai schema, 35 cặp hash và 11 draft khớp. [Product] đủ ID và outcome mỗi nhóm, chưa có replay tương đương cho mọi workload. |
+| AC02 | E01–30, tích hợp, mutation và draft mọi strategy | NOT VERIFIED | [T01], [E], [P2], [E30], [T09] có kết quả, oracle 18/18. [F04] còn thiếu mắt xích, [Product] thiếu 52/96 verdict first-pass AI live. |
+| AC03 | Profile → Apply Replan → reload, protected và ledger | PASS | [T04] và [T08] 17/17, [T09] giữ dữ liệu và receipt. [Product] 45/45 protected trên 117 bộ live có số liệu, 45/45 offline. |
+| AC04 | Cách ly owner, capture đủ kênh và query đúng tầng | NOT VERIFIED | [T09] ca 12–14 PASS và rà repository đạt. Thiếu kênh nêu ở PRIV-01. |
+| AC05 | Fault đúng loại, deadline và demo offline | NOT VERIFIED | [E] E13–18, [T08] và [T09] restart đạt trong mẫu. [F04] còn một phần, [T06] L03 FAIL 0/3 phục hồi ngay, còn thiếu quan sát sau hủy. |
+| AC06 | Parity, canary đạt capability, Product và matched | **FAIL** | [T06] Sol không đạt L03 trước T07. Ngoại lệ cho phép chạy. [Offline] parity và Product đạt, [Live] đủ 120 ô nhưng 3 JUnit FAIL. Matched NOT VERIFIED, Ollama NOT RUN. |
+| AC07 | Đạt cả 10 NFR | **FAIL** | [UI] USAB-02 FAIL. Ba PASS và sáu NOT VERIFIED theo bảng NFR. Không dùng p95 bù lỗi. |
+| AC08 | Truy vết cuối và hồi quy bản cuối | NOT VERIFIED | Ma trận đã lập. [Regression] full gate trên `599c1a2`, [đối chiếu thay đổi](test-plan-report.md#final-acceptance) chưa đủ chứng minh tương đương. |
+
+### Nguồn đối chiếu
+
+Các liên kết dẫn tới ca chạy, lệnh và artifact trong báo cáo từng pha. [Evidence W11](evidence.md) lưu mốc source, manifest và đường dẫn capture. [Quyết định và giới hạn](minor-adr.md#final-acceptance) áp dụng cho cả bốn gate.
+
+[T01]: test-plan-report.md#t01--oracle-và-sản-phẩm
+[E]: test-plan-report.md#phase-2
+[F04]: test-plan-report.md#w11-f04
+[P2]: #phase-2--final-verification-sau-f01f04
+[T04]: test-plan-report.md#phase-31--t04-browser-e2e
+[UI]: #re-review-ui-trên-base-3e595bc
+[T05]: #phase-33--t05-nfr-measurement
+[E30]: #phase-32--e30-explanation-verification
+[T06]: #sol-t06-online
+[T08]: test-plan-report.md#phase-34--t08-offline-fallback-demo
+[T09]: test-plan-report.md#phase-51--t09-final-integration-offline
+[Regression]: test-plan-report.md#phase-52--full-regression-và-static-analysis-offline
+[Offline]: #phase-43--product-budget-benchmark
+[Live]: test-plan-report.md#t07-live-product
+[Product]: phase-5-3-5/README.md
+[W1]: ../W1-student-profile/acceptance-criteria.md
+[W2]: ../W2-availability/acceptance-criteria.md
+[W3]: ../W3-courses/acceptance-criteria.md
+[W4]: ../W4-tasks/acceptance-criteria.md
+[W8]: ../W8-progress/acceptance-criteria.md
+[W9]: ../W9-replan/acceptance-criteria.md
+[W10]: ../W10-explanation/test-plan-report.md
+
 ## Phase 5.3.5
 
 **PASS cho tổng hợp và xuất bản số liệu.** [Kiểm tra](test-plan-report.md#phase-535) bảo toàn 120 ID mỗi nhóm, các outcome, ba JUnit FAIL, hai dispatch thiếu usage, mẫu số chất lượng, cặp bị loại và hai nhóm click C12. [Giới hạn kết luận](phase-5-3-5/README.md) giữ nguyên L03 FAIL theo tiêu chí gốc và Gate D NOT VERIFIED. Duyệt có giới hạn áp dụng cho T07 tại `be8f0e8`.

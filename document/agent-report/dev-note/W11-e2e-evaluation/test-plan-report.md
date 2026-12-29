@@ -1,5 +1,18 @@
 # Test Plan / Report · W11
 
+## Final Acceptance
+
+### Test Plan · Final Acceptance
+
+Tái sử dụng [T00–T09](../../dev-plan/W11-e2e-evaluation/test-plan-report.md) theo lệnh và artifact ở từng pha. Đối chiếu phạm vi source, kết quả âm và các ngoại lệ trước khi tổng hợp [ma trận](acceptance-criteria.md#final-acceptance).
+
+### Test Report · Final Acceptance
+
+- **PASS** kiểm tra phạm vi bằng `git diff --name-only 599c1a2 1c43f2f -- BE FE` và `git log --oneline 599c1a2..1c43f2f -- BE/EduMate/EduMate/src/main`. Có thay đổi ở PlanningNativeTransport, PlanningProvider, PlanningProviderConfiguration, SingleAgentPlanningStrategy và TraceRecorder, gồm guard `d90daf6` và retry `69c28e8`. Có thể ảnh hưởng dispatch, phục hồi và trace.
+- **PASS** [Phase 5.2](#phase-52--full-regression-và-static-analysis-offline) tại `599c1a2` sau chạy lại. Regression lọc 429/429 trùng với một phần backend mặc định 808 PASS, 35 SKIP opt-in, 0 FAIL. FE 346/346. Coverage FE đầy đủ và chấm lại E30 NOT RUN. [Windows native](#sol-t06--windows-native-offline-rehearsal) có Regression lọc 429/429, không thay thế full gate.
+- **NOT RUN** hồi quy mới, live, matched và Ollama trong Final Acceptance. AC08 NOT VERIFIED cho hồi quy bản cuối. Các lệnh, lần FAIL trước khi chạy lại và danh sách skip giữ nguyên tại nguồn. [T06](#sol-t06-online) và [T07](#t07-live-product) giữ FAIL theo từng phép kiểm.
+- **PASS** đối chiếu ID bằng `python -X utf8 -c "import re,pathlib as p,collections as c; d=p.Path('document'); r=r'^\| ((?:FR|BR|NFR)-[A-Z]+-\d+|AC0[1-8]) \|'; ids=lambda f:c.Counter(re.findall(r,f.read_text(encoding='utf8').split('## Phase 5.3.5')[0],re.M)); assert ids(d/'agent-report/dev-note/W11-e2e-evaluation/acceptance-criteria.md')==ids(d/'approved-application-docs/requirements_analysis.md')+c.Counter('AC%02d'%i for i in range(1,9))"`. Đủ 24 FR, 17 BR, 10 NFR và 8 AC, mỗi ID một dòng.
+
 ## Phase 5.3.5
 
 ### Test Plan
