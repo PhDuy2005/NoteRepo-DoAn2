@@ -1,4 +1,12 @@
-# W11 · Phase 1–5.3.1 offline
+# W11 · Đánh giá E2E và kết quả T06 online
+
+## W11 T06 online với GPT-6.2 Sol · 29/12/2026
+
+**12/12 lượt tạo lịch thành công và 3/3 lượt hết hạn chuyển sang dự phòng đúng dự kiến.** Java và bộ chạy đều báo PASS 15/15. Tuy nhiên ở 04–06, cả ba lần agent chỉ phục hồi sau một yêu cầu bổ sung. Tiêu chí phục hồi ngay phản hồi kế tiếp **FAIL, 0/3 đạt**. Gate D **NOT VERIFIED**.
+
+[Báo cáo trước và sau sửa](W11-e2e-evaluation/test-plan-report.md#sol-t06-online) · [Đối chiếu tiêu chí](W11-e2e-evaluation/acceptance-criteria.md#sol-t06-online) · [Bằng chứng và lệnh chạy](W11-e2e-evaluation/evidence.md#sol-t06-online) · [PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17)
+
+Các trạng thái BLOCKED và NOT RUN bên dưới mô tả từng mốc chuẩn bị trước đợt chạy này. Kết quả online chỉ áp dụng cho T06 Sol trên C01.
 
 ## Sol T06 · Live preflight
 

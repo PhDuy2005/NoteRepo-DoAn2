@@ -1,5 +1,60 @@
 # Test Plan / Report · W11
 
+## Sol T06 online
+
+### Test Plan
+
+Chạy 15 lượt trên C01 theo [thứ tự và tiêu chí đã khóa](l02-c/sol-t06-runtime-lock.json). Mỗi nhóm có ba lượt. E2 kiểm tra Single-agent ở điều kiện bình thường (01–03) và khi proxy làm sai tham số tool đầu tiên (04–06). E3 chạy tuần tự (07–09). E4 chạy song song (10–12), sau đó kiểm tra hủy khi hết hạn (13–15). Ở 13–15, proxy giữ phản hồi Planner sau khi chuyển yêu cầu đi để kiểm tra hành vi dự phòng.
+
+Đối chiếu riêng kết quả Java, trạng thái ứng dụng, oracle lịch 60 phút và [từng tiêu chí nghiệm thu](acceptance-criteria.md#sol-t06-online). Supervisor E3/E4 chạy theo kịch bản. Planner và Critic gọi Sol khi được điều phối. [Nguồn dữ liệu và lệnh chạy](evidence.md#sol-t06-online)
+
+### Test Report · 29/12/2026
+
+**Sau sửa, 12/12 lượt yêu cầu tạo lịch đều thành công.** Cả 3 lượt cố ý gây timeout đều chuyển sang dự phòng trong hạn. Java và bộ chạy báo **PASS 15/15**, nhưng **0/3** lượt thử tham số sai phục hồi ngay phản hồi kế tiếp.
+
+| Chỉ số | [Trước sửa](sol-t06/before.json) | [Sau sửa](sol-t06/after.json) |
+|---|---:|---:|
+| Java PASS | 3/15 | 15/15 |
+| Ứng dụng SUCCESS, chỉ tính 01–12 | 5/12 | 12/12 |
+| FALLBACK theo dự kiến, chỉ tính 13–15 | 3/3 | 3/3 |
+| Oracle đạt 60 phút, gồm cả lịch dự phòng | 15/15 | 15/15 |
+| HTTP 200 có usage tại gateway | 64/64 | 90/90 |
+| Token đầu vào | 29.869 | 49.070 |
+| Token đầu ra | 1.559 | 2.851 |
+| Tổng token | 31.428 | 51.921 |
+| Chi phí ước tính (USD) | 0,164935 | 0,273860 |
+
+**Cách đọc kết quả.** Năm lượt 07–10 và 12 trước sửa đã tạo được lịch nhưng Java đếm 8 HTTP request thành 8 lần chạy Planner. Trace cho thấy chỉ có 2 lần chạy. Vì vậy mức tăng Java PASS bao gồm cả việc sửa phép đo. Tổng token cũng tăng vì nhiều lượt đi đến bước nộp lịch thay vì dừng sớm.
+
+### Chi tiết 15 lượt
+
+ID viết tắt cho `T06-SOL-NN`. Hai cột “trước” lấy từ đợt đầu. Các cột còn lại thuộc đợt sau sửa, khi cả 15 lượt đều PASS Java. Thời gian đo từ lúc nhận yêu cầu đến trạng thái cuối. HTTP chỉ đếm yêu cầu qua gateway. Dấu — chỉ phép đo không áp dụng.
+
+| ID | Java trước | Ứng dụng trước | Ứng dụng sau | Thời gian (ms) | HTTP | E2 thử lại | Planner/Critic chồng lấn (ms) |
+|---|---|---|---|---:|---:|---:|---:|
+| 01 | FAIL | FALLBACK | SUCCESS | 14783 | 4 | 0 | — |
+| 02 | FAIL | FALLBACK | SUCCESS | 12626 | 5 | 1 | — |
+| 03 | FAIL | FALLBACK | SUCCESS | 13333 | 5 | 0 | — |
+| 04 | FAIL | FALLBACK | SUCCESS | 13904 | 6 | 1 | — |
+| 05 | FAIL | FALLBACK | SUCCESS | 19931 | 7 | 1 | — |
+| 06 | FAIL | FALLBACK | SUCCESS | 15843 | 6 | 1 | — |
+| 07 | FAIL | SUCCESS | SUCCESS | 21180 | 9 | — | 0,000 |
+| 08 | FAIL | SUCCESS | SUCCESS | 23260 | 9 | — | 0,000 |
+| 09 | FAIL | SUCCESS | SUCCESS | 20702 | 9 | — | 0,000 |
+| 10 | FAIL | SUCCESS | SUCCESS | 16329 | 9 | — | 3193,808 |
+| 11 | FAIL | FALLBACK | SUCCESS | 16357 | 9 | — | 3574,870 |
+| 12 | FAIL | SUCCESS | SUCCESS | 16085 | 9 | — | 2552,550 |
+| 13 | PASS | FALLBACK | FALLBACK | 55055 | 1 | — | — |
+| 14 | PASS | FALLBACK | FALLBACK | 55059 | 1 | — | — |
+| 15 | PASS | FALLBACK | FALLBACK | 55060 | 1 | — | — |
+
+- **01–06 · Single-agent.** Trước sửa, 6/6 lượt dừng với `PROTOCOL_ERROR`. Sau sửa, các lượt 02, 04, 05 và 06 đều dùng một lần thử lại và nộp được lịch. Riêng 04–06, proxy nhận lại `INVALID_ARGUMENTS` đúng ID nhưng phản hồi kế tiếp rỗng. Bộ chạy chấp nhận việc hoàn thành sau thử lại nên kết quả Java không biểu thị đạt tiêu chí phục hồi tức thời.
+- **07–12 · Multi-agent.** E3 trung bình 21,714 giây, E4 trung bình 16,257 giây. Chênh lệch 5,457 giây tương ứng giảm 25,1% so với E3. Đây là quan sát trên ba lượt mỗi nhóm, cùng một fixture và chạy E3 trước E4. Không suy rộng mức giảm cho tải thực tế. Thời gian chồng lấn là tổng phần giao của các HTTP request thuộc lần Planner sửa lịch với Critic, loại trừ khoảng nghỉ giữa các request.
+- **11 · Chuẩn bị phương án.** Đợt trước có 0 phương án hợp lệ và `PROVIDER_FAILED` tại Supervisor. Hai tình huống offline, vi phạm cutoff và tham số sai, đều tái hiện được chuỗi lỗi. Chưa xác định tình huống nào xảy ra ở lượt gốc. Sau sửa, 6/6 lượt 07–12 vào batch ngay lần đầu. Nhánh chuẩn bị lại chỉ được xác minh offline.
+- **13–15 · Timeout.** Đợt trước, lượt 13 ghi `DELEGATION_FAILED` và làm bộ điều khiển dừng dù Java PASS. Đợt sau, cả ba ghi `COMPUTE_DEADLINE_EXCEEDED`, đóng kết nối, không có phương án đã xác minh và lưu lịch dự phòng sau 55,055–55,060 giây.
+
+**Phạm vi kết luận.** Gate D **NOT VERIFIED**. Kết quả không bao gồm T07, thử nghiệm giao diện hay đánh giá nhiều bộ dữ liệu. Các mục bên dưới ghi lại mốc offline và preflight trước khi chạy online.
+
 ## Sol T06 · Windows native offline rehearsal
 
 | Kiểm tra | Kết quả thực tế |

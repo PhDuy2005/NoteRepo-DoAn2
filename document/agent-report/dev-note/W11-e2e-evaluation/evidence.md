@@ -1,4 +1,49 @@
-# Evidence · Kiểm kê tại 19377bd
+# Evidence · W11
+
+## Sol T06 online
+
+[So sánh 15 lượt](test-plan-report.md#sol-t06-online) · [Tiêu chí nghiệm thu](acceptance-criteria.md#sol-t06-online) · [Thay đổi trong PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17)
+
+Ngày 29/12/2026, hai đợt cùng gửi `cx/gpt-6.2-sol` và nhận `gpt-6.2-sol` trên Windows native qua proxy loopback. Mỗi đợt dùng một working tree và bộ chạy riêng. Đợt sau thay đổi cả prompt, logic phục hồi và phép đo nên không thể quy toàn bộ chênh lệch cho một thay đổi.
+
+| Bản tổng hợp | Nguồn dưới `.tmp/evidence/w11/` | SHA-256 của JSON chuẩn hóa LF |
+|---|---|---|
+| [Trước sửa](sol-t06/before.json) | `sol-rerun-01/summary.json` trên nền `5ed478a`. Lượt 01–13 ở `sol-rerun-01`, lượt 14–15 tiếp tục ở `sol-rerun-01-b` với ngân sách còn lại. | `dda67226fc89223daf1bd6fe70559b55c8c5b544141aae904d1ac8d87e8abf80` |
+| [Sau sửa](sol-t06/after.json) | `sol-step5-01/summary.json` trên nền `ec3f0a7` cùng thay đổi chưa commit khi chạy, sau đó ghi nhận trong `69c28e8` và `b82a8b1`. | `501acd7044390c1fbfc1c1dce4b50bbebd342c2afe96e964d6cf5ac44ae9ce70` |
+
+Hai tệp giữ nguyên schema của từng lần tổng hợp. Thời gian và số lần gửi trước sửa dùng `elapsedMs` và `dispatch`, sau sửa dùng `ms` và `http`. Trường `verified` là số phương án được xác minh. `scripted` đếm lượt Supervisor giả lập. Không so trực tiếp `overlapMs` giữa hai đợt vì mã tổng hợp cũ lấy phần giao lớn nhất, mã mới cộng các phần giao thực tế.
+
+### Đường chạy và giới hạn bằng chứng
+
+- Bộ chạy cục bộ tạo bản sao test Java để nối guard, ghi terminal và chạy các probe ngoài C01-E2. Có guard JVM, không có xác nhận cô lập mạng ở mức hệ điều hành. Không dùng kết quả này để kết luận runner chuẩn chạy được đủ 15 lượt từ một checkout mới.
+- Đợt sau dùng policy C01 từ `supervisor-comparative-01/app_test/`, thay model fixture bằng Sol rồi kiểm tra hash từng lượt. E2 dùng `w6.3-single-agent-v3`. E3/E4 giữ `w6.4-multi-agent-v3`. [Lock thiết kế](l02-c/sol-t06-runtime-lock.json) giữ mốc lịch sử và trạng thái dự kiến. Không cập nhật ngược `NOT RUN` trong lock thành kết quả live.
+- Mỗi thư mục chạy có `campaign.json`, `audit.jsonl`, `wire.jsonl` và `report.json`. Thư mục cùng cấp có hậu tố `-T06-SOL-NN/app_test/` giữ JUnit, `results.csv`, trace và oracle. Đây là bằng chứng cục bộ. Hai JSON đính kèm chỉ chứa kết quả tổng hợp.
+- Đếm tại guard → gateway. Không còn yêu cầu đang xử lý hoặc thiếu usage khi kết thúc mỗi phần. Số lần gửi vật lý phía upstream và hóa đơn **NOT VERIFIED**. Theo [cách tính chi phí](../../../../scripts/w11-campaign/resources.cjs), khi thiếu thông tin ghi cache, bộ chạy dùng mức ước tính bảo thủ. Hai tổng khớp phép tính `(input × 5 + output × 10) / 1.000.000` USD với số token trong bảng. Chi phí không gồm các lượt chẩn đoán ngoài hai đợt.
+
+### Lệnh đã chạy
+
+Các lệnh dưới đây ghi lại thứ tự gọi script từ thư mục gốc. `W11_ROUTE_PACKAGE` trỏ đến bản cài đặt cục bộ. Mỗi thư mục đã dùng chỉ dành cho đối chiếu. `live.cjs` gửi yêu cầu có chi phí. Hai lệnh `audit-run.cjs` và `report.cjs` chỉ tổng hợp dữ liệu đã lưu.
+
+```powershell
+node .tmp/evidence/w11/sol-rerun-01/account-pin.cjs
+node .tmp/evidence/w11/sol-rerun-01/prepare.cjs
+node .tmp/evidence/w11/sol-rerun-01/live.cjs
+node .tmp/evidence/w11/sol-rerun-01-b/account-pin.cjs
+node .tmp/evidence/w11/sol-rerun-01-b/prepare.cjs
+node .tmp/evidence/w11/sol-rerun-01-b/live.cjs
+node .tmp/evidence/w11/sol-rerun-01/audit-run.cjs
+node .tmp/evidence/w11/sol-rerun-01/report.cjs
+
+node .tmp/evidence/w11/sol-step5-01/account-pin.cjs
+node .tmp/evidence/w11/sol-step5-01/prepare.cjs
+node .tmp/evidence/w11/sol-step5-01/live.cjs
+node .tmp/evidence/w11/sol-step5-01/audit-run.cjs
+node .tmp/evidence/w11/sol-step5-01/report.cjs
+```
+
+Lệnh kiểm tra snapshot offline `node scripts/w11-campaign/refresh-manifests.cjs --check` **PASS**. Kết quả này chỉ xác nhận fingerprint nguồn.
+
+Các mục sau giữ lịch sử chẩn đoán và kiểm kê offline, gồm mốc `19377bd`.
 
 ## Sol T06 · Windows native offline rehearsal
 

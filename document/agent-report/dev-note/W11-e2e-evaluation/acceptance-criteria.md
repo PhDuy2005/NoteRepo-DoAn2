@@ -1,5 +1,22 @@
 # Acceptance Criteria
 
+## Sol T06 online
+
+Đối chiếu đợt sau sửa ngày 29/12/2026 với `expectedEvidence` theo từng ID trong [manifest Sol](l02-c/sol-t06-runtime-lock.json). [Kết quả từng lượt](test-plan-report.md#sol-t06-online) · [Dữ liệu sau sửa](sol-t06/after.json)
+
+| ID | Tiêu chí | Kết quả |
+|---|---|---|
+| 01–03 | Gọi tool hợp lệ, trả kết quả theo ID, kiểm tra trước khi nộp | **PASS 3/3**. Có `validate_plan` trước `submit_plan`, oracle đạt 60 phút. |
+| 04–06 | Trả `INVALID_ARGUMENTS` đúng ID cho lời gọi bị sửa | **PASS 3/3** với `invalidReturned=true`. |
+| 04–06 | Phản hồi kế tiếp phải gọi tool hợp lệ | **FAIL, 0/3 đạt**. Cả ba có `nextFinish=stop`, `nextTextLength=0`, `immediateRecovery=false`. Sau một lần thử lại, cả ba nộp được lịch. |
+| 07–09 | Planner sửa lịch xong trước khi Critic bắt đầu | **PASS 3/3**. Giao thời gian HTTP bằng 0, tối đa một yêu cầu đồng thời. |
+| 10–12 | Planner sửa lịch và Critic có HTTP chồng lấn, tối đa hai yêu cầu đồng thời | **PASS 3/3**. Đỉnh bằng 2 ở cả ba lượt. |
+| 07–12 | Giới hạn tool theo vai trò và cách ly ngữ cảnh | **PASS** cho danh sách tool đã kiểm tra. **NOT VERIFIED** cho cách ly toàn bộ ngữ cảnh giữa hai vai trò. |
+| 13–15 | Giữ phản hồi Planner, quan sát đóng kết nối và dự phòng trong 60 giây | **PASS 3/3**. `closed=true`, 0 candidate đã xác minh, không dùng kết quả muộn trong lịch được lưu. |
+| 10–15 | Xác nhận trả lại quyền thực thi sau batch hoặc hủy | **NOT VERIFIED** trong đợt online. Đóng kết nối và hết yêu cầu HTTP đang chạy chưa chứng minh semaphore của worker đã được trả. |
+
+**Gate D — NOT VERIFIED.** Tổng PASS của Java chỉ phản ánh các điều kiện bộ test thực sự kiểm tra. T07 và đánh giá matched không thuộc đợt này.
+
 ## Sol T06 · Windows native offline rehearsal
 
 Rehearsal `controller-rehearsal-07` **PASS** cho C01-E2 qua guard và upstream fixture, với outcome được ghi; đây là một phép thử offline, không phải T06 live. JVM guard chỉ có bằng chứng chặn các đường Socket/NIO được probe ở JDK 21; **NOT VERIFIED** cho cô lập egress ở mức OS và các đường native. Không có attestation containment; cổng live giữ đóng. Các kết quả Docker offline lịch sử bên dưới không chứng minh Windows native đã đạt cùng ranh giới. [Báo cáo](test-plan-report.md#sol-t06--windows-native-offline-rehearsal)
