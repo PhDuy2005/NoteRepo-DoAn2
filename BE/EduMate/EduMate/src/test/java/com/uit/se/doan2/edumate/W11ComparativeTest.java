@@ -71,6 +71,7 @@ class W11ComparativeTest extends W11Phase2Harness {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired TraceRecorder defaultTrace;
     private Instant workerReturnedAt;
+    private int preparationRetries;
     private final List<Long> taskIds = new ArrayList<>();
     private final List<Long> courseIds = new ArrayList<>();
     private final List<Long> setupRunIds = new ArrayList<>();
@@ -227,6 +228,13 @@ class W11ComparativeTest extends W11Phase2Harness {
                 worker.setTraceRecorder(defaultTrace);
             }
             int expectedCalls = List.of(0, 1, 3, 6, 6).get(probe.index());
+            var preparation = transport.preparation();
+            preparationRetries = preparation.retries();
+            if (preparationRetries > 0 || preparation.failure() != null) {
+                save(prefix + "-preparation.json", preparation);
+            }
+            preparation.verify();
+            expectedCalls += 2 * preparationRetries;
             transport.verify(expectedCalls);
             if (externalGuard()) {
                 expectedCalls = transport.issuedCount();
@@ -504,7 +512,7 @@ class W11ComparativeTest extends W11Phase2Harness {
         assertThat(terminal.outcome()).isEqualTo(SUCCESS);
         assertThat(terminal.actualStrategy()).isEqualTo(type);
         if (probe.index() >= 3) {
-            assertThat(terminal.delegations()).isEqualTo(3);
+            assertThat(terminal.delegations()).isEqualTo(3 + preparationRetries);
             assertThat(terminal.modelCalls()).isEqualTo(calls);
         }
         verifyTrace(probe, run, directory);
@@ -571,7 +579,7 @@ class W11ComparativeTest extends W11Phase2Harness {
         assertThat(events.indexOf("validate_plan")).isLessThan(events.indexOf("submit_plan"));
     }
 
-    private static void verifyTrace(Probe probe, long run, Path directory) throws Exception {
+    private void verifyTrace(Probe probe, long run, Path directory) throws Exception {
         if (probe.index() < 3) {
             return;
         }
@@ -586,64 +594,73 @@ class W11ComparativeTest extends W11Phase2Harness {
                 .map(event -> new Span(event.path("role").asString(), event.path("invocation_id").asString(),
                         event.path("parent_id").asString(), event.path("start_ns").asLong(),
                         event.path("end_ns").asLong())).toList();
-        long overlap = validateSpans(spans, externalGuard(), probe.index() == 4);
+        long overlap = SpanValidator.validateSpans(spans, externalGuard(), probe.index() == 4, preparationRetries);
         save(probe + "-overlap.json", Map.of("runId", run, "spans", spans,
                 "pairedBatches", 1, "overlapNs", overlap));
     }
 
     static long validateSpans(List<Span> spans, boolean online, boolean parallel) {
-        for (Span span : spans) {
-            assertThat(span.role()).isIn("planner", "critic", "supervisor");
-            assertThat(span.invocation()).isNotBlank();
-            assertThat(span.endNs()).isGreaterThan(span.startNs());
-        }
-        var groups = spans.stream().filter(span -> span.role().equals("planner"))
-                .collect(java.util.stream.Collectors.groupingBy(Span::invocation));
-        assertThat(groups).hasSize(2);
-        var planners = groups.values().stream()
-                .map(group -> group.stream().sorted(java.util.Comparator.comparingLong(Span::startNs)).toList())
-                .sorted(java.util.Comparator.comparingLong(group -> group.getFirst().startNs())).toList();
-        for (var group : planners) {
-            if (!online) {
-                assertThat(group).hasSize(1);
+        return SpanValidator.validateSpans(spans, online, parallel, 0);
+    }
+
+    static final class SpanValidator {
+        static long validateSpans(List<Span> spans, boolean online, boolean parallel, int retries) {
+            assertThat(retries).isBetween(0, 1);
+            for (Span span : spans) {
+                assertThat(span.role()).isIn("planner", "critic", "supervisor");
+                assertThat(span.invocation()).isNotBlank();
+                assertThat(span.endNs()).isGreaterThan(span.startNs());
             }
-            assertThat(group.stream().map(Span::parent).distinct()).hasSize(1);
-            for (int i = 1; i < group.size(); i++) {
-                assertThat(group.get(i - 1).endNs()).isLessThanOrEqualTo(group.get(i).startNs());
+            var groups = spans.stream().filter(span -> span.role().equals("planner"))
+                    .collect(java.util.stream.Collectors.groupingBy(Span::invocation));
+            assertThat(groups).hasSize(2 + retries);
+            var planners = groups.values().stream()
+                    .map(group -> group.stream().sorted(java.util.Comparator.comparingLong(Span::startNs)).toList())
+                    .sorted(java.util.Comparator.comparingLong(group -> group.getFirst().startNs())).toList();
+            for (var group : planners) {
+                if (!online) {
+                    assertThat(group).hasSize(1);
+                }
+                assertThat(group.stream().map(Span::parent).distinct()).hasSize(1);
+                for (int i = 1; i < group.size(); i++) {
+                    assertThat(group.get(i - 1).endNs()).isLessThanOrEqualTo(group.get(i).startNs());
+                }
             }
+            var critics = spans.stream().filter(span -> span.role().equals("critic")).toList();
+            var supervisor = spans.stream().filter(span -> span.role().equals("supervisor"))
+                    .sorted(java.util.Comparator.comparingLong(Span::startNs)).toList();
+            assertThat(critics).hasSize(1);
+            assertThat(supervisor).hasSize(3 + retries);
+            var supervisorIds = supervisor.stream().map(Span::invocation).toList();
+            assertThat(planners.stream().map(group -> group.getFirst().invocation()).toList())
+                    .doesNotContainAnyElementsOf(supervisorIds);
+            assertThat(critics.getFirst().invocation()).isNotIn(supervisorIds);
+            Span critic = critics.getFirst();
+            var batch = supervisor.get(1 + retries);
+            for (int i = 0; i <= retries; i++) {
+                var preparation = planners.get(i);
+                assertThat(preparation.getFirst().parent()).isEqualTo(supervisor.get(i).invocation());
+                assertThat(preparation.getFirst().invocation()).isNotEqualTo(critic.invocation());
+                assertThat(preparation.getFirst().startNs()).isGreaterThanOrEqualTo(supervisor.get(i).endNs());
+                assertThat(preparation.getLast().endNs()).isLessThanOrEqualTo(supervisor.get(i + 1).startNs());
+            }
+            var repair = planners.getLast();
+            assertThat(repair.getFirst().parent()).isNotBlank().isEqualTo(critic.parent())
+                    .isEqualTo(batch.invocation());
+            assertThat(repair.getFirst().invocation()).isNotEqualTo(critic.invocation());
+            for (Span child : Stream.concat(repair.stream(), critics.stream()).toList()) {
+                assertThat(child.startNs()).isGreaterThanOrEqualTo(batch.endNs());
+                assertThat(child.endNs()).isLessThanOrEqualTo(supervisor.getLast().startNs());
+            }
+            long overlap = repair.stream().mapToLong(span -> span.overlap(critic)).sum();
+            if (parallel) {
+                assertThat(overlap).isPositive();
+            } else {
+                assertThat(repair.getLast().endNs()).isLessThanOrEqualTo(critic.startNs());
+                assertThat(overlap).isZero();
+            }
+            return overlap;
         }
-        var critics = spans.stream().filter(span -> span.role().equals("critic")).toList();
-        var supervisor = spans.stream().filter(span -> span.role().equals("supervisor"))
-                .sorted(java.util.Comparator.comparingLong(Span::startNs)).toList();
-        assertThat(critics).hasSize(1);
-        assertThat(supervisor).hasSize(3);
-        var supervisorIds = supervisor.stream().map(Span::invocation).toList();
-        assertThat(planners.stream().map(group -> group.getFirst().invocation()).toList())
-                .doesNotContainAnyElementsOf(supervisorIds);
-        assertThat(critics.getFirst().invocation()).isNotIn(supervisorIds);
-        Span critic = critics.getFirst();
-        var initial = planners.getFirst();
-        var repair = planners.getLast();
-        assertThat(repair.getFirst().parent()).isNotBlank().isEqualTo(critic.parent())
-                .isEqualTo(supervisor.get(1).invocation());
-        assertThat(initial.getFirst().parent()).isEqualTo(supervisor.getFirst().invocation());
-        assertThat(initial.getFirst().startNs()).isGreaterThanOrEqualTo(supervisor.getFirst().endNs());
-        assertThat(initial.getFirst().invocation()).isNotEqualTo(critic.invocation());
-        assertThat(repair.getFirst().invocation()).isNotEqualTo(critic.invocation());
-        assertThat(initial.getLast().endNs()).isLessThanOrEqualTo(supervisor.get(1).startNs());
-        for (Span child : Stream.concat(repair.stream(), critics.stream()).toList()) {
-            assertThat(child.startNs()).isGreaterThanOrEqualTo(supervisor.get(1).endNs());
-            assertThat(child.endNs()).isLessThanOrEqualTo(supervisor.getLast().startNs());
-        }
-        assertThat(initial.stream().mapToLong(span -> span.overlap(critic)).sum()).isZero();
-        long overlap = repair.stream().mapToLong(span -> span.overlap(critic)).sum();
-        if (parallel) {
-            assertThat(overlap).isPositive();
-        } else {
-            assertThat(repair.getLast().endNs()).isLessThanOrEqualTo(critic.startNs());
-            assertThat(overlap).isZero();
-        }
-        return overlap;
     }
 
     private static String lock(String name, Object value) throws Exception {

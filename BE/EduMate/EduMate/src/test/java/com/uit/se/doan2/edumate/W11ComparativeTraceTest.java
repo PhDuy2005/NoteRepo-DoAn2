@@ -11,6 +11,22 @@ import org.junit.jupiter.api.Test;
 import com.uit.se.doan2.edumate.W11ComparativeTest.Span;
 
 class W11ComparativeTraceTest {
+    private static final String PLANNER = "planner";
+    private static final String SUPERVISOR = "supervisor";
+
+    @Test
+    void retryIsSeparateFromMeasuredBatchAndRequiresItsOwnSupervisorWindow() {
+        var spans = online(245, 255);
+        spans.add(span(SUPERVISOR, "retry", "", 100, 110));
+        spans.add(span(PLANNER, "p-retry", "retry", 120, 140));
+        assertThat(W11ComparativeTest.SpanValidator.validateSpans(spans, true, true, 1)).isEqualTo(5);
+        assertThatThrownBy(() -> W11ComparativeTest.validateSpans(spans, true, true))
+                .isInstanceOf(AssertionError.class);
+        spans.set(spans.size() - 1, span(PLANNER, "p-retry", "retry", 120, 201));
+        assertThatThrownBy(() -> W11ComparativeTest.SpanValidator.validateSpans(spans, true, true, 1))
+                .isInstanceOf(AssertionError.class);
+    }
+
     @Test
     void onlineGroupsFourPlannerTurnsAndMeasuresRealOverlap() {
         assertThat(W11ComparativeTest.validateSpans(online(245, 255), true, true)).isEqualTo(5);
@@ -20,7 +36,7 @@ class W11ComparativeTraceTest {
     void onlineAcceptsDifferentNumbersOfTurnsInEachInvocation() {
         var spans = online(245, 255);
         spans.remove(4);
-        spans.add(span("planner", "p1", "s1", 310, 320));
+        spans.add(span(PLANNER, "p1", "s1", 310, 320));
         assertThat(W11ComparativeTest.validateSpans(spans, true, true)).isEqualTo(5);
     }
 
@@ -41,10 +57,10 @@ class W11ComparativeTraceTest {
     }
     @Test
     void offlineLegacySingleTurnPerPlannerStillWorks() {
-        var spans = List.of(span("supervisor", "s0", "", 0, 10),
-                span("planner", "p0", "s0", 20, 30), span("supervisor", "s1", "", 40, 50),
-                span("planner", "p1", "s1", 60, 80), span("critic", "c1", "s1", 70, 90),
-                span("supervisor", "s2", "", 100, 110));
+        var spans = List.of(span(SUPERVISOR, "s0", "", 0, 10),
+                span(PLANNER, "p0", "s0", 20, 30), span(SUPERVISOR, "s1", "", 40, 50),
+                span(PLANNER, "p1", "s1", 60, 80), span("critic", "c1", "s1", 70, 90),
+                span(SUPERVISOR, "s2", "", 100, 110));
         assertThat(W11ComparativeTest.validateSpans(spans, false, true)).isEqualTo(10);
     }
 
@@ -57,7 +73,7 @@ class W11ComparativeTraceTest {
     @Test
     void differentPlannerInvocationCannotBeMerged() {
         var spans = online(245, 255);
-        spans.set(3, span("planner", "other", "s0", 40, 50));
+        spans.set(3, span(PLANNER, "other", "s0", 40, 50));
         assertThatThrownBy(() -> W11ComparativeTest.validateSpans(spans, true, true))
                 .isInstanceOf(AssertionError.class);
     }
@@ -65,19 +81,19 @@ class W11ComparativeTraceTest {
     @Test
     void supervisorTurnsMayShareInvocationId() {
         var spans = online(245, 255);
-        spans.set(0, span("supervisor", "s1", "", 0, 10));
+        spans.set(0, span(SUPERVISOR, "s1", "", 0, 10));
         for (int i = 1; i <= 4; i++) {
             var turn = spans.get(i);
-            spans.set(i, span("planner", "p0", "s1", turn.startNs(), turn.endNs()));
+            spans.set(i, span(PLANNER, "p0", "s1", turn.startNs(), turn.endNs()));
         }
-        spans.set(11, span("supervisor", "s1", "", 400, 410));
+        spans.set(11, span(SUPERVISOR, "s1", "", 400, 410));
         assertThat(W11ComparativeTest.validateSpans(spans, true, true)).isEqualTo(5);
     }
 
     @Test
     void wrongRepairParentIsRejected() {
         var spans = online(245, 255);
-        spans.set(6, span("planner", "p1", "s0", 220, 230));
+        spans.set(6, span(PLANNER, "p1", "s0", 220, 230));
         assertThatThrownBy(() -> W11ComparativeTest.validateSpans(spans, true, true))
                 .isInstanceOf(AssertionError.class);
     }
@@ -85,20 +101,20 @@ class W11ComparativeTraceTest {
     @Test
     void initialPlannerAfterSecondSupervisorIsRejected() {
         var spans = online(245, 255);
-        spans.set(4, span("planner", "p0", "s0", 210, 215));
+        spans.set(4, span(PLANNER, "p0", "s0", 210, 215));
         assertThatThrownBy(() -> W11ComparativeTest.validateSpans(spans, true, true))
                 .isInstanceOf(AssertionError.class);
     }
 
     private static ArrayList<Span> online(long criticStart, long criticEnd) {
-        return new ArrayList<>(List.of(span("supervisor", "s0", "", 0, 10),
-                span("planner", "p0", "s0", 20, 30), span("planner", "p0", "s0", 40, 50),
-                span("planner", "p0", "s0", 60, 70), span("planner", "p0", "s0", 80, 90),
-                span("supervisor", "s1", "", 200, 210),
-                span("planner", "p1", "s1", 220, 230), span("planner", "p1", "s1", 250, 260),
-                span("planner", "p1", "s1", 270, 280), span("planner", "p1", "s1", 290, 300),
+        return new ArrayList<>(List.of(span(SUPERVISOR, "s0", "", 0, 10),
+                span(PLANNER, "p0", "s0", 20, 30), span(PLANNER, "p0", "s0", 40, 50),
+                span(PLANNER, "p0", "s0", 60, 70), span(PLANNER, "p0", "s0", 80, 90),
+                span(SUPERVISOR, "s1", "", 200, 210),
+                span(PLANNER, "p1", "s1", 220, 230), span(PLANNER, "p1", "s1", 250, 260),
+                span(PLANNER, "p1", "s1", 270, 280), span(PLANNER, "p1", "s1", 290, 300),
                 span("critic", "c1", "s1", criticStart, criticEnd),
-                span("supervisor", "s2", "", 400, 410)));
+                span(SUPERVISOR, "s2", "", 400, 410)));
     }
 
     private static Span span(String role, String invocation, String parent, long start, long end) {
