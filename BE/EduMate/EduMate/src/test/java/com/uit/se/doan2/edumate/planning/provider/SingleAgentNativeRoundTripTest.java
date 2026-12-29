@@ -52,8 +52,12 @@ class SingleAgentNativeRoundTripTest {
             assertThat(endpoint.requests()).hasSize(5);
             var first = endpoint.requests().getFirst();
             assertThat(first.path("tools").size()).isEqualTo(5);
+            assertThat(first.path("tool_choice").asString()).isEqualTo("auto");
             assertThat(first.path("parallel_tool_calls").asBoolean()).isFalse();
             assertThat(first.path(MESSAGES).get(0).path(ROLE).asString()).isEqualTo("system");
+            assertThat(first.path(MESSAGES).get(0).path("content").asString())
+                    .contains("For each turn call exactly one provided tool")
+                    .contains("Always respond with a native tool call, never a text-only message.");
             assertThat(first.path(MESSAGES).get(1).path(ROLE).asString()).isEqualTo("user");
             var second = endpoint.requests().get(1);
             var history = second.path(MESSAGES);

@@ -57,13 +57,18 @@ final class SingleAgentHttpFixture implements AutoCloseable {
 
     PlanningEngine.Result execute(TraceRecorder trace, TraceContext traceContext, int repairCap, AgentPolicy limits,
             PlanningSnapshot snapshot) {
-        var now = Instant.now();
+        return execute(trace, traceContext, repairCap, limits, snapshot, Clock.systemUTC());
+    }
+
+    PlanningEngine.Result execute(TraceRecorder trace, TraceContext traceContext, int repairCap, AgentPolicy limits,
+            PlanningSnapshot snapshot, Clock clock) {
+        var now = clock.instant();
         var policy = new PlanningRunPolicy(PlanningStrategyType.SINGLE_AGENT, now, now.plusSeconds(15),
                 now.plusSeconds(20), repairCap, OPENAI, MODEL, "fixture",
                 SingleAgentPlanningStrategy.PROMPT_VERSION, SingleAgentPlanningStrategy.promptHash(),
                 PlanningEngine.RULES_VERSION, limits);
         return new SingleAgentPlanningStrategy(provider, trace).execute(
-                snapshot, new PlanningExecutionContext(policy, traceContext, Clock.systemUTC()));
+                snapshot, new PlanningExecutionContext(policy, traceContext, clock));
     }
 
     PlanningProvider provider() {

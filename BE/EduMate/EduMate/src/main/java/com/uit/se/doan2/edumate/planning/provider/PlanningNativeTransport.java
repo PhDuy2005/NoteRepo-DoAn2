@@ -109,7 +109,7 @@ final class PlanningNativeTransport {
         Response response = null;
         try {
             response = chain.proceed(request);
-            inspect(response, policy);
+            inspect(response, policy, role == null);
             finishSpan(trace, context, metadata, "completed");
             return response;
         } catch (IOException | RuntimeException failure) {
@@ -142,7 +142,7 @@ final class PlanningNativeTransport {
         }
     }
 
-    private static void inspect(Response response, AgentPolicy policy) throws IOException {
+    private static void inspect(Response response, AgentPolicy policy, boolean singleAgent) throws IOException {
         int limit = policy.maxResponseBytes();
         if (response.body() == null || response.body().contentLength() > limit) {
             throw new Rejection(RESPONSE_LIMIT);
@@ -152,28 +152,52 @@ final class PlanningNativeTransport {
             throw new Rejection(RESPONSE_LIMIT);
         }
         if (response.isSuccessful()) {
-            requireSingleNativeCall(body);
+            requireSingleNativeCall(body, singleAgent && response.code() == 200);
         }
     }
 
     // Spring AI ignores SDK tool variants it does not understand. Check the full batch before that filtering.
-    private static void requireSingleNativeCall(byte[] body) throws Rejection {
+    private static void requireSingleNativeCall(byte[] body, boolean singleAgent) throws Rejection {
         JsonNode response;
         try {
             response = SingleAgentTools.JSON.readTree(body);
         } catch (RuntimeException malformed) {
             throw new Rejection(PROTOCOL);
         }
+        JsonNode choice = singleChoice(response, singleAgent);
+        var message = choice.path("message");
+        var calls = message.path("tool_calls");
+        if (singleAgent && emptyAssistantStop(choice, message, calls)) {
+            throw new Rejection("EMPTY_NATIVE_RESPONSE");
+        }
+        if (!nativeEnvelope(choice, message, calls) || !nativeFunction(calls.get(0))) {
+            throw new Rejection(PROTOCOL);
+        }
+    }
+
+    private static JsonNode singleChoice(JsonNode response, boolean singleAgent) throws Rejection {
+        var error = response.path("error");
+        if (singleAgent && !error.isMissingNode() && !error.isNull()) {
+            throw new Rejection(PROTOCOL);
+        }
         var choices = response.path("choices");
         if (!choices.isArray() || choices.size() != 1) {
             throw new Rejection(PROTOCOL);
         }
-        JsonNode choice = choices.get(0);
-        var message = choice.path("message");
-        var calls = message.path("tool_calls");
-        if (!nativeEnvelope(choice, message, calls) || !nativeFunction(calls.get(0))) {
-            throw new Rejection(PROTOCOL);
-        }
+        return choices.get(0);
+    }
+
+    private static boolean emptyAssistantStop(JsonNode choice, JsonNode message, JsonNode calls) {
+        var content = message.path("content");
+        var refusal = message.path("refusal");
+        var legacy = message.path("function_call");
+        return message.isObject() && "assistant".equals(message.path("role").asString())
+                && "stop".equals(choice.path("finish_reason").asString())
+                && (content.isMissingNode() || content.isNull()
+                        || (content.isTextual() && content.asString().isEmpty()))
+                && (calls.isMissingNode() || calls.isNull() || (calls.isArray() && calls.isEmpty()))
+                && (refusal.isMissingNode() || refusal.isNull())
+                && (legacy.isMissingNode() || legacy.isNull());
     }
 
     private static boolean nativeEnvelope(JsonNode choice, JsonNode message, JsonNode calls) {
