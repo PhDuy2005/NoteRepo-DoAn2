@@ -37,17 +37,19 @@ import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
  */
 public final class W11ComparativeTransport implements AutoCloseable {
     private static final String DELEGATE = "delegate";
+    private static final String ROLE = "role";
     private static final String PLANNER = "PLANNER";
     private static final String CRITIC = "CRITIC";
     private final java.util.concurrent.ExecutorService threads = Executors.newCachedThreadPool();
     private final AtomicInteger calls = new AtomicInteger();
-    private final AtomicInteger supervisor = new AtomicInteger();
+    private final Supervisor supervisor = new Supervisor();
     private final AtomicInteger planner = new AtomicInteger();
     private final AtomicReference<Throwable> failure = new AtomicReference<>();
     private final CountDownLatch batch = new CountDownLatch(2);
     private final HttpServer server;
     private final PlanningStrategyType type;
-    private volatile String candidate;
+    private final List<String> preparationInputs;
+
     private volatile String allocations;
     private final java.util.concurrent.ConcurrentLinkedQueue<String> dispatches =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -57,7 +59,26 @@ public final class W11ComparativeTransport implements AutoCloseable {
     private final java.util.concurrent.ConcurrentLinkedQueue<Map<String, String>> nativeTools =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
 
+    public record Preparation(String retryReason, String failure) {
+        public int retries() {
+            return retryReason == null ? 0 : 1;
+        }
+
+        public void verify() {
+            assertThat(failure).as("CANDIDATE_PREPARATION_FAILED").isNull();
+        }
+    }
+
+    public Preparation preparation() {
+        return supervisor.preparation();
+    }
+
     public W11ComparativeTransport(PlanningStrategyType type) throws IOException {
+        this(type, List.of());
+    }
+
+    W11ComparativeTransport(PlanningStrategyType type, List<String> preparationInputs) throws IOException {
+        this.preparationInputs = List.copyOf(preparationInputs);
         this.type = type;
         if (System.getenv("W11_EXTERNAL_GUARD_URL") != null
                 && !"1".equals(System.getenv("W11_EXTERNAL_REHEARSAL"))) {
@@ -85,20 +106,7 @@ public final class W11ComparativeTransport implements AutoCloseable {
     public PlanningProvider provider(TraceRecorder trace, String attempt, int configuration) throws IOException {
         String endpoint = System.getenv("W11_EXTERNAL_GUARD_URL");
         if (endpoint != null && !endpoint.isBlank()) {
-            if (configuration != 2 || !"C01-E2".equals(attempt)
-                    || !endpoint.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}/v1")) {
-                throw new IllegalArgumentException("Invalid external guard binding");
-            }
-            String model = System.getenv("W11_EXTERNAL_MODEL");
-            String campaignId = System.getenv("W11_EXTERNAL_CAMPAIGN");
-            if (model == null || model.isBlank() || campaignId == null || campaignId.isBlank()) {
-                throw new IllegalArgumentException("Missing external guard identity");
-            }
-            external = true;
-            var caller = new W11CampaignCaller(endpoint, campaignId, "T06-SOL-01", dispatches::add, nativeTools);
-            var provider = new PlanningProvider("openai", endpoint, model, "guard-only", "", "", 3, caller);
-            provider.setTraceRecorder(trace);
-            return provider;
+            return externalProvider(trace, attempt, configuration, endpoint);
         }
         String root = System.getenv("W11_CAMPAIGN_ROOT");
         if (root == null || root.isBlank()) {
@@ -109,6 +117,28 @@ public final class W11ComparativeTransport implements AutoCloseable {
         var provider = campaign.provider(MODEL);
         provider.setTraceRecorder(trace);
         return provider;
+    }
+
+    private PlanningProvider externalProvider(TraceRecorder trace, String attempt, int configuration,
+            String endpoint) {
+        validateExternalBinding(attempt, configuration, endpoint);
+        String model = System.getenv("W11_EXTERNAL_MODEL");
+        String campaignId = System.getenv("W11_EXTERNAL_CAMPAIGN");
+        if (model == null || model.isBlank() || campaignId == null || campaignId.isBlank()) {
+            throw new IllegalArgumentException("Missing external guard identity");
+        }
+        external = true;
+        var caller = new W11CampaignCaller(endpoint, campaignId, "T06-SOL-01", dispatches::add, nativeTools);
+        var provider = new PlanningProvider("openai", endpoint, model, "guard-only", "", "", 3, caller);
+        provider.setTraceRecorder(trace);
+        return provider;
+    }
+
+    private static void validateExternalBinding(String attempt, int configuration, String endpoint) {
+        if (configuration != 2 || !"C01-E2".equals(attempt)
+                || !endpoint.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}/v1")) {
+            throw new IllegalArgumentException("Invalid external guard binding");
+        }
     }
 
     public static MultiAgentPlanningStrategy multi(PlanningProvider provider, TraceRecorder trace, boolean serial) {
@@ -133,6 +163,7 @@ public final class W11ComparativeTransport implements AutoCloseable {
     }
 
     public void verify(int expected) throws IOException {
+        preparation().verify();
         if (external) {
             java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("W11_DIR"),
                     "native-dispatch-ids.json"), SingleAgentTools.JSON.writeValueAsString(dispatches),
@@ -167,7 +198,7 @@ public final class W11ComparativeTransport implements AutoCloseable {
 
     private void captureWireContract(JsonNode request) {
         var prompt = request.path("messages").get(0);
-        assertThat(prompt.path("role").asString()).isIn("system", "developer");
+        assertThat(prompt.path(ROLE).asString()).isIn("system", "developer");
         var projection = SingleAgentTools.JSON.createObjectNode();
         projection.set("prompt", prompt);
         for (String field : List.of("tools", "max_tokens", "max_completion_tokens", "n",
@@ -184,15 +215,10 @@ public final class W11ComparativeTransport implements AutoCloseable {
             try {
                 var request = SingleAgentTools.JSON.readTree(exchange.getRequestBody());
                 int call = calls.incrementAndGet();
-                if (campaign != null) {
-                    dispatches.add(exchange.getRequestHeaders().getFirst("x-dispatch-id"));
-                    if (type == PlanningStrategyType.SINGLE_AGENT || type == PlanningStrategyType.MULTI_AGENT) {
-                        captureWireContract(request);
-                    }
-                }
+                captureDispatch(exchange, request);
                 assertThat(allocations).isNotNull();
                 var response = switch (type) {
-                    case WORKFLOW -> completion("stop", Map.of("role", "assistant", "content", allocations));
+                    case WORKFLOW -> completion("stop", Map.of(ROLE, "assistant", "content", allocations));
                     case SINGLE_AGENT -> single(request, call);
                     case MULTI_AGENT -> multi(request);
                     default -> throw new IllegalStateException("Unexpected E0 dispatch");
@@ -213,6 +239,15 @@ public final class W11ComparativeTransport implements AutoCloseable {
         }
     }
 
+    private void captureDispatch(HttpExchange exchange, JsonNode request) {
+        if (campaign != null) {
+            dispatches.add(exchange.getRequestHeaders().getFirst("x-dispatch-id"));
+            if (type == PlanningStrategyType.SINGLE_AGENT || type == PlanningStrategyType.MULTI_AGENT) {
+                captureWireContract(request);
+            }
+        }
+    }
+
     private Map<String, ?> single(JsonNode request, int call) {
         if ("1".equals(System.getenv("W11_EXTERNAL_REHEARSAL"))) {
             return switch (call) {
@@ -220,7 +255,7 @@ public final class W11ComparativeTransport implements AutoCloseable {
                 case 2 -> {
                     var messages = request.path("messages");
                     var result = messages.get(messages.size() - 1);
-                    assertThat(result.path("role").asString()).isEqualTo("tool");
+                    assertThat(result.path(ROLE).asString()).isEqualTo("tool");
                     assertThat(result.path("tool_call_id").asString()).isEqualTo("valid");
                     yield tool("submit", SUBMIT, json(Map.of(REF, ref(lastTool(request)))));
                 }
@@ -241,12 +276,15 @@ public final class W11ComparativeTransport implements AutoCloseable {
     private Map<String, ?> multi(JsonNode request) throws InterruptedException {
         String system = request.path("messages").get(0).path("content").asString();
         if (system.startsWith("Delegate planning")) {
-            return supervisor(request);
+            return supervisor.respond(request);
         }
         if (system.startsWith("Use snapshot")) {
             assertTools(request, VALIDATE, SUBMIT, DELEGATE);
             int turn = planner.incrementAndGet();
-            if (turn == 2) {
+            if (supervisor.candidate == null && turn <= preparationInputs.size()) {
+                return tool("planner-" + turn, VALIDATE, preparationInputs.get(turn - 1));
+            }
+            if (supervisor.candidate != null) {
                 rendezvous();
             }
             return tool("planner-" + turn, VALIDATE, allocations);
@@ -254,26 +292,82 @@ public final class W11ComparativeTransport implements AutoCloseable {
         assertThat(system).startsWith("Report one structured");
         assertTools(request, "report_critique", SUBMIT, DELEGATE);
         rendezvous();
-        return tool("critic", "report_critique", json(Map.of(REF, candidate, "observation", "BALANCE")));
+        return tool("critic", "report_critique", json(Map.of(REF, supervisor.candidate, "observation", "BALANCE")));
     }
 
-    private Map<String, ?> supervisor(JsonNode request) {
-        assertTools(request, DELEGATE, VALIDATE, "report_critique");
-        return switch (supervisor.incrementAndGet()) {
-            case 1 -> tool("initial", DELEGATE, json(Map.of("jobs", List.of(Map.of("role", PLANNER)))));
-            case 2 -> {
-                candidate = ref(child(lastTool(request), 0));
-                yield tool("batch", DELEGATE, json(Map.of("jobs",
-                        List.of(Map.of("role", PLANNER, REF, candidate), Map.of("role", CRITIC, REF, candidate)))));
+    private static final class Supervisor {
+        private int turns;
+        private volatile String candidate;
+        private volatile String preparationFailure;
+        private volatile String retryReason;
+
+        Preparation preparation() {
+            if (retryReason != null && candidate == null && preparationFailure == null) {
+                return new Preparation(retryReason, "RETRY_DID_NOT_COMPLETE");
             }
-            case 3 -> {
-                var results = lastTool(request);
-                assertThat(ref(child(results, 0))).isNotBlank();
-                assertThat(child(results, 1).path("code").asString()).isEqualTo("OK");
-                yield tool("final", SUBMIT, json(Map.of(REF, candidate)));
+            return new Preparation(retryReason, preparationFailure);
+        }
+
+        private synchronized Map<String, ?> respond(JsonNode request) {
+            assertTools(request, DELEGATE, VALIDATE, "report_critique");
+            int turn = ++turns;
+            if (turn == 1) {
+                return preparePlanner("initial", Map.of(ROLE, PLANNER));
             }
-            default -> throw new IllegalStateException("Unexpected Supervisor turn");
-        };
+            if (candidate == null) {
+                return prepareBatch(lastTool(request));
+            }
+            assertThat(turn).isEqualTo(3 + preparation().retries());
+            var results = lastTool(request);
+            assertThat(ref(child(results, 0))).isNotBlank();
+            assertThat(child(results, 1).path("code").asString()).isEqualTo("OK");
+            return tool("final", SUBMIT, json(Map.of(REF, candidate)));
+        }
+
+        private Map<String, ?> prepareBatch(JsonNode batchResult) {
+            var results = batchResult.path("results");
+            if (!results.isArray() || results.size() != 1 || !results.get(0).isTextual()) {
+                return preparationFailed("MISSING_PLANNER_RESULT");
+            }
+            var result = child(batchResult, 0);
+            String code = result.path("code").asString("");
+            if ("VALIDATED".equals(code) && result.path(REF).asString("").startsWith("c_")) {
+                candidate = ref(result);
+                return tool("batch", DELEGATE, json(Map.of("jobs",
+                        List.of(Map.of(ROLE, PLANNER, REF, candidate), Map.of(ROLE, CRITIC, REF, candidate)))));
+            }
+            return retryPreparation(result, code);
+        }
+
+        // One extra preparation at most. The production worker still admits each delegation and model call.
+        private Map<String, ?> retryPreparation(JsonNode result, String code) {
+            if (!"VALIDATION_FAILED".equals(code) && !"INVALID_ARGUMENTS".equals(code)) {
+                return preparationFailed("UNEXPECTED_PLANNER_RESULT");
+            }
+            if (retryReason != null) {
+                return preparationFailed(code);
+            }
+            Map<String, String> job = Map.of(ROLE, PLANNER);
+            if ("VALIDATION_FAILED".equals(code)) {
+                String attempt = result.path("attemptRef").asString("");
+                if (!attempt.startsWith("a_")) {
+                    return preparationFailed("MISSING_ATTEMPT_REF");
+                }
+                job = Map.of(ROLE, PLANNER, "attemptRef", attempt);
+            }
+            retryReason = code;
+            return preparePlanner("prepare-again", job);
+        }
+
+        private static Map<String, ?> preparePlanner(String id, Map<String, String> job) {
+            return tool(id, DELEGATE, json(Map.of("jobs", List.of(job))));
+        }
+
+        private Map<String, ?> preparationFailed(String code) {
+            preparationFailure = code;
+            // No valid candidate to submit. Stop the script without manufacturing a provider HTTP failure.
+            return completion("stop", Map.of(ROLE, "assistant", "content", "CANDIDATE_PREPARATION_FAILED"));
+        }
     }
 
     private void rendezvous() throws InterruptedException {

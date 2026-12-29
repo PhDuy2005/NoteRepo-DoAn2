@@ -1,5 +1,206 @@
 # Test Plan / Report · W11
 
+## Bàn giao
+
+### Test Plan · Bàn giao
+
+Đối chiếu [source và finding W11-H01](evidence.md#bàn-giao) từ Phase 5.2, chạy bộ backend mặc định không lọc trước và sau sửa fixture. Tách phép lặp tập trung, Node loopback và CI. Kiểm tra lại cây source của bản bàn giao. Phạm vi không có yêu cầu gọi model.
+
+### Test Report · Bàn giao
+
+Chạy tại root trên Windows, Microsoft OpenJDK 21.0.12, Gradle 9.9.3, MySQL 8.4.13 riêng từng lượt, UTC. Node 22.22.2. Các mã run dưới đây nằm tại `.tmp/evidence/w11/`. Runner riêng của [Phase 5.2](#phase-52--full-regression-và-static-analysis-offline) kiểm datadir, tạo schema và secret tạm thời, tắt provider rồi đối chiếu hash source khi kết thúc. SHA-256 của runner là `477B113E40F995C59448EB81D92BA1BE73C272E4F99D340D045A66751E63A9E3`. Không cần runner cục bộ để chạy [CI mặc định](../../../../.github/workflows/backend-ci.yml).
+
+| Kiểm tra | Kết quả và artifact |
+|---|---|
+| CI trước sửa | **FAIL** tại [0d996eb](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52455534827), 836 PASS, 1 FAIL, 28 SKIP. HTML lưu tại `handoff-0d996eb-ci-01/tests/test/`. Xem [W11-H01](evidence.md#w11-h01--thứ-tự-kết-thúc-http). |
+| Full backend trước sửa | **PASS** `handoff-0d996eb-01`, Gradle 4m40s, 121 XML, 837 PASS, 0 FAIL, 35 SKIP. Không dùng lượt local để xóa lỗi CI. |
+| Guard, resource và adapter | **PASS** 72/72 test Node dùng fixture loopback, không skip, 2,398 s. `handoff-0d996eb-node-01/node-test.log`. Manifest offline khớp trước và sau sửa test. |
+| W11-H01 sau sửa tại `8b4c10f` | **PASS** 20 cặp, mỗi cặp chạy một lần serial và một lần parallel. JUnit Platform dùng class đã biên dịch từ `handoff-8b4c10f-01`. `handoff-8b4c10f-repeat-01/repeat.log` và 40 JSON. Tính lại giao hai khoảng bằng min(end) − max(start), chặn dưới tại 0. E3 20/20 bằng 0, E4 20/20 dương từ 1.836.000 đến 6.244.100 ns và Critic kết thúc trong span Planner repair. |
+| Full backend sau sửa | **PASS** `handoff-8b4c10f-01`, Gradle 5m38s, 121 XML, 837 PASS, 0 FAIL, 35 SKIP. |
+| W11 Phase2 opt-in tại `8b4c10f` | **PASS** 31/31 trong 1m51s. W11Phase2FaultTest 16/16 gồm native rescue, cutoff và veto. W11Phase2Test 15/15. MySQL riêng, `handoff-8b4c10f-p2-01/app_test/results.csv` và `xml/`. Không cộng vào kết quả mặc định. |
+| Tác vụ ngoài phạm vi | **NOT RUN** live, Ollama, matched, Product mới, browser, chấm lại E30, FE build/test mới, đo coverage FE và lượt Regression lọc riêng. [Cơ sở tái sử dụng](evidence.md#bàn-giao). |
+
+Hai lượt full dùng cùng runner và 347 fingerprint, chỉ khác `MultiAgentPlanningStrategyTest.java`. Tree `src/test` sau sửa là `02e97852e572cb3a2e4c9657319d37304e56774d`. Trong lượt sau sửa, MultiAgentPlanningStrategyTest 14/14, SingleAgentEmptyRetryTest 14/14, SingleAgentNativeRoundTripTest 6/6, W11ComparativeTraceTest 12/12, TraceRecorderTests 11/11, PlanningProviderTransportDeadlineTest và MultiAgentTransportCancellationTest mỗi lớp 1/1. Checkstyle và PMD main/test, JaCoCo và bootJar thuộc cùng lệnh Gradle. Log có cảnh báo API deprecated và unchecked. Lỗi pipe 109 của thao tác chẩn đoán `jcmd` khi đọc một phần thread dump được tách khỏi kết quả JUnit.
+
+35 SKIP theo XML gồm 6 provider/canary, 6 migration/upgrade, 1 W9 legacy replay, 1 W10 read audit và 21 W11 (Comparative 1, FinalIntegration 3, Integration 1, Phase2Fault 5, Phase2 11). Khi opt-in, test tham số có thể sinh nhiều invocation. Không thay 16 SKIP Phase2 của bộ mặc định bằng 31 PASS của lượt riêng.
+
+#### Lệnh đã chạy
+
+```powershell
+gh run view 52455534827 --log-failed
+gh run download 52455534827 -n backend-verification-reports -D .tmp/evidence/w11/handoff-0d996eb-ci-01
+gh run view 52453610988 --log-failed
+$env:GRADLE_USER_HOME=(Resolve-Path .tmp/p42-gradle).Path
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/p52-599c1a2-a/full-backend-retry.ps1 -Run handoff-0d996eb-01 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13539
+$env:W11_CAMPAIGN_EVIDENCE=(New-Item -ItemType Directory .tmp/evidence/w11/handoff-0d996eb-node-01).FullName
+node scripts/w11-campaign/refresh-manifests.cjs --check
+node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs scripts/w11-campaign/live-adapter.test.cjs > "$env:W11_CAMPAIGN_EVIDENCE/node-test.log"
+$env:GRADLE_USER_HOME=(Resolve-Path .tmp/p42-gradle).Path
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/p52-599c1a2-a/full-backend-retry.ps1 -Run handoff-8b4c10f-01 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13540
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run handoff-8b4c10f-p2-01 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13541 -Suite Phase2
+$d='.tmp/evidence/w11/handoff-8b4c10f-repeat-01'
+Push-Location $d
+try { java '-Duser.timezone=UTC' '@classpath.txt' RepeatOverlap.java > repeat.log 2>&1 } finally { Pop-Location }
+```
+
+Mỗi runner backend gọi `.\gradlew.bat --offline --no-daemon --max-workers=2 --project-cache-dir "$tmp/project-cache" --console=plain --init-script "$tmp/full.gradle" --continue clean check bootJar`. Kết quả từng run có `environment.json`, `gradle.log`, `build/test-results/test/TEST-*.xml` và `build/reports/`. Probe lặp dùng helper cục bộ `RepeatOverlap.java` cùng classpath Gradle, chọn đúng method bằng JUnit Launcher. Có cảnh báo biên dịch helper về enum Status.STABLE, exit 0. Có thể chạy riêng một cặp qua `.\gradlew.bat test --tests "*MultiAgentPlanningStrategyTest.plannerRepairAndCriticOverlapAtTransport*" --rerun-tasks` trong thư mục backend. Kết quả CI trên commit tài liệu cuối được ghi tại [PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17/checks).
+
+## Final Acceptance
+
+### Test Plan · Final Acceptance
+
+Tái sử dụng [T00–T09](../../dev-plan/W11-e2e-evaluation/test-plan-report.md) theo lệnh và artifact ở từng pha. Đối chiếu phạm vi source, kết quả âm và các ngoại lệ trước khi tổng hợp [ma trận](acceptance-criteria.md#final-acceptance).
+
+### Test Report · Final Acceptance
+
+- **PASS** kiểm tra phạm vi bằng `git diff --name-only 599c1a2 1c43f2f -- BE FE` và `git log --oneline 599c1a2..1c43f2f -- BE/EduMate/EduMate/src/main`. Có thay đổi ở PlanningNativeTransport, PlanningProvider, PlanningProviderConfiguration, SingleAgentPlanningStrategy và TraceRecorder, gồm guard `d90daf6` và retry `69c28e8`. Có thể ảnh hưởng dispatch, phục hồi và trace.
+- **PASS** [Phase 5.2](#phase-52--full-regression-và-static-analysis-offline) tại `599c1a2` sau chạy lại. Regression lọc 429/429 trùng với một phần backend mặc định 808 PASS, 35 SKIP opt-in, 0 FAIL. FE 346/346. Coverage FE đầy đủ và chấm lại E30 NOT RUN. [Windows native](#sol-t06--windows-native-offline-rehearsal) có Regression lọc 429/429, không thay thế full gate.
+- **NOT RUN** hồi quy mới, live, matched và Ollama trong Final Acceptance. AC08 NOT VERIFIED cho hồi quy bản cuối. Các lệnh, lần FAIL trước khi chạy lại và danh sách skip giữ nguyên tại nguồn. [T06](#sol-t06-online) và [T07](#t07-live-product) giữ FAIL theo từng phép kiểm.
+- **PASS** đối chiếu ID bằng `python -X utf8 -c "import re,pathlib as p,collections as c; d=p.Path('document'); r=r'^\| ((?:FR|BR|NFR)-[A-Z]+-\d+|AC0[1-8]) \|'; ids=lambda f:c.Counter(re.findall(r,f.read_text(encoding='utf8').split('## Phase 5.3.5')[0],re.M)); assert ids(d/'agent-report/dev-note/W11-e2e-evaluation/acceptance-criteria.md')==ids(d/'approved-application-docs/requirements_analysis.md')+c.Counter('AC%02d'%i for i in range(1,9))"`. Đủ 24 FR, 17 BR, 10 NFR và 8 AC, mỗi ID một dòng.
+
+## Phase 5.3.5
+
+### Test Plan
+
+Đối chiếu checksum, 120 ID mỗi nhóm, snapshot, trạng thái JUnit, mẫu số M1–M6, chênh lệch từng cặp và phân vị offline. Kiểm tra tổng phút theo task, click UI, ngân sách quan sát, tệp hình và liên kết. [Nguồn](evidence.md#phase-535).
+
+### Test Report · 29/12/2026
+
+Chạy từ gốc repo với Node.js 22. Lệnh đầu chỉ cần khi trích lại từ capture cục bộ. Các lệnh sau dùng dữ liệu đã lưu trong repo. Render dùng Playwright của FE và Chrome cục bộ ở chế độ offline.
+
+```powershell
+$d = 'document/agent-report/dev-note/W11-e2e-evaluation/phase-5-3-5'
+node "$d/extract.cjs"
+node "$d/build.cjs"
+node "$d/figures.cjs"
+node "$d/render.cjs"
+node "$d/verify.cjs"
+```
+
+- **PASS** trích xuất, tính toán và đối soát 240 ô, 1.856 dòng task, 240 cặp dự kiến. Đã so với checksum offline, tổng live theo tài khoản và chênh lệch offline gốc.
+- **PASS** xuất và xem ba hình SVG, kiểm tra biên chữ và PNG 2400 × 1320. [Bảng và hình](phase-5-3-5/README.md).
+- **NOT RUN** thêm live, matched, Ollama và test ứng dụng. Phase này chỉ phân tích bằng chứng hiện hữu.
+
+## T07 Live Product
+
+### Test Plan
+
+Theo [W11-T07-01](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-01--quyết-định-mở-t07-sol), chạy Sol theo thứ tự Product seed 19377 với Supervisor tự quyết định. Kiểm snapshot nghiệp vụ và policy trước khi gọi model, kiểm oracle và đối chiếu từng dispatch với usage tại guard. Giữ mọi outcome, gồm cả fallback. Không chạy matched hay Ollama.
+
+### Test Report · 29/12/2026
+
+**Đã chạy 120/120 ô, 120 terminal, 120 lịch qua oracle, 15/15 click có render.** JUnit **PASS 117, FAIL 3**. [Dữ liệu từng ô](sol-t07-120.json) · [Lệnh và bằng chứng](evidence.md#t07-live-product)
+
+Mỗi cấu hình có 24 lượt. Thời gian backend từ nhận đến terminal tính bằng ms, gồm mọi outcome, không thiếu mẫu. Phân vị nội suy theo M4.
+
+| Cấu hình | SUCCESS | PARTIAL | FALLBACK | p50 | p95 | Max | Dispatch | Token quan sát | Tool / delegation / repair |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| E0 | 24 | 0 | 0 | 616 | 1.015,20 | 1.053 | 0 | 0 | 0 / 0 / 0 |
+| E1 | 24 | 0 | 0 | 4.746 | 16.205,45 | 18.763 | 24 | 78.772 | 0 / 0 / 0 |
+| E2 | 20 | 0 | 4 | 14.099 | 20.612,55 | 25.436 | 105 | 101.649 | 96 / 0 / 0 |
+| E3 | 21 | 3 | 0 | 28.565,5 | 46.149,60 | 49.374 | 254 | 187.761 | 254 / 52 / 22 |
+| E4 | 20 | 4 | 0 | 27.128 | 45.446,25 | 46.804 | 262 | 192.424 | 262 / 54 / 24 |
+
+**Chất lượng.** 85/96 lượt yêu cầu AI có SUCCESS đúng strategy và candidate đã xác minh. 82/96 còn có trace đạt kiểm tra đầy đủ của witness. Verdict đầu hợp lệ ở 44/44 lượt có bằng chứng, thiếu 52/96, E0 N/A. 117/117 vector có baseline khớp baseline, thiếu 3 bộ metrics. Có 30/117 lịch còn thiếu phút so với nhu cầu. Oracle đạt không bảo đảm đáp ứng hết nhu cầu. Xem trường `quality` cho phân bổ, sức chứa, sở thích và số phiên. Không suy ra tối ưu.
+
+**Đối chiếu ghép cặp.** Trung vị chênh lệch terminal so với E0 theo cùng workload, lần lặp và tài khoản lần lượt là E1 +3.945,5 ms (24 cặp), E2 +13.501 ms (24), E3 +28.419 ms (23), E4 +26.525 ms (23). Loại hai cặp khác tài khoản ở C01 lần 3. E3 có 0/24 lượt chồng lấn HTTP child, E4 có 5/24. Số batch đủ điều kiện và được chọn chưa xác minh độc lập. Cả 7 PARTIAL đều do STEP_LIMIT. Không suy ra hiệu quả nhân quả của chạy song song.
+
+**PERF-01 PASS.** C12 có 12/12 click E0/E1/E2/E4 hiển thị đúng run và revision, không reject hoặc draft sai. p50/p95/max click đến render là 16.224,5 / 44.757,45 / 47.321 ms. E3 experimental 3/3, tương ứng 42.447 / 43.395,6 / 43.501 ms. Không thiếu mẫu hoặc vi phạm 55/60 s theo các phép đo này. Toàn bộ 120 ô có queue + compute tối đa 49.324 ms. Matched DEFERRED, Gate D NOT VERIFIED, mặc định WORKFLOW.
+
+**Tài khoản và usage.** A và B ở mốc 13 ô bên dưới. Theo [W11-T07-03](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-03--tiếp-tục-sau-lỗi-xác-thực), C chạy 107 ô, gồm 98 SUCCESS, 7 PARTIAL, 2 FALLBACK, 612 dispatch, 536.444 token, ước tính 2,857035 USD. Tổng 645/1.344 dispatch, có usage cho 643 lượt, 524.895 token vào và 35.711 token ra. Ước tính 2,981585 USD chỉ cho phần quan sát, chưa tính dự phòng. Số request upstream và hóa đơn NOT VERIFIED.
+
+**Sai lệch đo.** Ba JUnit FAIL ở E2 gồm hai lượt C01 dưới đây và C02 lần 2. C02 có PROTOCOL_ERROR, ứng dụng lưu lịch dự phòng. Guard có usage của cả 4 HTTP 200 nhưng trace thiếu token. Sau khi đối soát, giữ nguyên FAIL, tiếp tục 96 ô từ C02 lần 2 E3. Từ đó witness ghi INCOMPLETE_USAGE khi thiếu token trong trace, bỏ qua kiểm tổng token của trace đó. Cả ba E2 của C06 và E2 lần đầu C12 thuộc trường hợp này. C12 lần đầu E2 cũng FALLBACK do PROTOCOL_ERROR. Không coi 117 JUnit PASS là 117 trace đầy đủ. Guard vẫn dừng khi gateway thiếu usage. Các thay đổi runner và tài khoản giới hạn khả năng so sánh.
+
+### Mốc lịch sử sau 13 ô
+
+**Dừng theo L02 C sau 13/120 ô, tất cả thuộc C01.** [Dữ liệu từng ô](sol-t07-checkpoint.json) · [Lệnh và bằng chứng](evidence.md#t07-live-product)
+
+| Tài khoản | JUnit PASS / đã thử | FALLBACK và JUnit FAIL | Dispatch | Token quan sát | Ước tính USD từ usage |
+|---|---:|---:|---:|---:|---:|
+| A trước đổi | 4/5 | 1 | 14 | 9.203 | 0,047525 |
+| B sau đổi | 7/8 | 1 | 19 | 14.959 | 0,077025 |
+
+Tại C01-product-3-E2, gateway ghi lỗi xác thực OAuth 401 lúc 10:03:14 UTC+7 và trả HTTP 503 không có usage. Guard dừng với `USAGE_UNKNOWN`. Ứng dụng lưu lịch dự phòng sau 2.315 ms. Oracle đạt 60 phút ở cả 13 ô, gồm hai lượt dự phòng. Guard có usage cho 31/33 dispatch. Không gán 0 token cho hai lượt còn thiếu. Chưa đủ căn cứ so sánh các strategy. 107 ô **NOT RUN**, bắt đầu từ C01-product-3-E3, gồm cả 15 click C12.
+
+**Mốc dừng đổi tài khoản · 5/120 ô đã thử.** C01 lần 1 có E3, E4, E0 và E1 **PASS**. E2 **FAIL** tại W11ProductWitness.java:118 khi owner yêu cầu dừng. Ứng dụng lưu FALLBACK, PROVIDER_FAILED sau 3.155 ms, oracle đạt 60 phút. Không dùng ô bị gián đoạn để suy ra chất lượng Sol. 115 ô **NOT RUN** tại mốc này.
+
+Guard ghi 14 dispatch, 13 phản hồi có 8.901 token vào và 302 token ra. Gateway ghi thêm một hàng 494/15 cùng tài khoản và thời gian, thiếu ID liên kết nên usage của dispatch cuối vẫn **NOT VERIFIED**. Tổng ước tính bảo thủ cho 13 phản hồi là 0,047525 USD. Nếu tính dự phòng thêm 509 token thì tổng dự trù là 0,050145 USD. Hóa đơn **NOT VERIFIED**.
+
+Lượt đầu C01-product-1-E3 **PASS** ở JUnit, oracle hợp lệ, 6 dispatch và 3.140 token. PowerShell **FAIL** sau khi xuất CSV do kiểm tra `$checks.Count` trên một đối tượng đơn. Đã tái hiện lỗi với chính CSV đó và sửa cách đếm thành `@($checks).Count` trong bản chạy tiếp. Giữ ô E3, đối soát đủ 6 ID, bắt đầu phần còn lại từ E4 với 119 ID và tối đa 1.338 dispatch. Đã trừ 3.140 token và 0,016390 USD ước tính khỏi ngưỡng theo dõi. Các mốc T06 dưới đây có trước quyết định cho chạy T07.
+
+## Sol T06 online
+
+### Test Plan
+
+Chạy 15 lượt trên C01 theo [thứ tự và tiêu chí đã khóa](l02-c/sol-t06-runtime-lock.json). Mỗi nhóm có ba lượt. E2 kiểm tra Single-agent ở điều kiện bình thường (01–03) và khi proxy làm sai tham số tool đầu tiên (04–06). E3 chạy tuần tự (07–09). E4 chạy song song (10–12), sau đó kiểm tra hủy khi hết hạn (13–15). Ở 13–15, proxy giữ phản hồi Planner sau khi chuyển yêu cầu đi để kiểm tra hành vi dự phòng.
+
+Đối chiếu riêng kết quả Java, trạng thái ứng dụng, oracle lịch 60 phút và [từng tiêu chí nghiệm thu](acceptance-criteria.md#sol-t06-online). Supervisor E3/E4 chạy theo kịch bản. Planner và Critic gọi Sol khi được điều phối. [Nguồn dữ liệu và lệnh chạy](evidence.md#sol-t06-online)
+
+### Test Report · 29/12/2026
+
+**Sau sửa, 12/12 lượt yêu cầu tạo lịch đều thành công.** Cả 3 lượt cố ý gây timeout đều chuyển sang dự phòng trong hạn. Java và bộ chạy báo **PASS 15/15**, nhưng **0/3** lượt thử tham số sai phục hồi ngay phản hồi kế tiếp.
+
+| Chỉ số | [Trước sửa](sol-t06/before.json) | [Sau sửa](sol-t06/after.json) |
+|---|---:|---:|
+| Java PASS | 3/15 | 15/15 |
+| Ứng dụng SUCCESS, chỉ tính 01–12 | 5/12 | 12/12 |
+| FALLBACK theo dự kiến, chỉ tính 13–15 | 3/3 | 3/3 |
+| Oracle đạt 60 phút, gồm cả lịch dự phòng | 15/15 | 15/15 |
+| HTTP 200 có usage tại gateway | 64/64 | 90/90 |
+| Token đầu vào | 29.869 | 49.070 |
+| Token đầu ra | 1.559 | 2.851 |
+| Tổng token | 31.428 | 51.921 |
+| Chi phí ước tính (USD) | 0,164935 | 0,273860 |
+
+**Cách đọc kết quả.** Năm lượt 07–10 và 12 trước sửa đã tạo được lịch nhưng Java đếm 8 HTTP request thành 8 lần chạy Planner. Trace cho thấy chỉ có 2 lần chạy. Vì vậy mức tăng Java PASS bao gồm cả việc sửa phép đo. Tổng token cũng tăng vì nhiều lượt đi đến bước nộp lịch thay vì dừng sớm.
+
+### Đối chiếu L03 và L04
+
+Ngày 29/12/2026, [đối chiếu dữ liệu đã lưu](evidence.md#kiểm-tra-offline-l03-và-l04) **PASS** cho cả hai đợt. Không ghép mẫu, chạy lại hay thay thế ID. **Sol L03 FAIL** vì [04–06](acceptance-criteria.md#sol-t06-online) đều cần thêm một lượt sau phản hồi rỗng. Kết quả cuối đúng không đáp ứng yêu cầu phục hồi ở phản hồi kế tiếp.
+
+Theo [quyết định owner](../../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-03l03--approved-skip), Ollama **NOT RUN** (0/15), capability **NOT VERIFIED**. Không chuyển quota sang Sol. **T07 Live Product NOT RUN** (0/120), chưa mở bước chuẩn bị live hoặc cấp quyền chạy và chi tiêu.
+
+Kiểm tra tĩnh ma trận có sẵn **PASS**. Seed 19377, 120 ID đúng thứ tự ledger, mỗi cấu hình có 24 cặp workload và repetition khác nhau. C12 có 15 ô dự kiến, gồm 12 NFR và 3 E3 experimental. Mặc định **WORKFLOW**, matched **DEFERRED**, compute 55 s và terminal 60 s từ `acceptedAt`.
+
+| Cấu hình | Strategy theo [manifest](t06-t07/comparative-manifest.json) | Trần dispatch mỗi ô |
+|---|---|---:|
+| E0 | DETERMINISTIC | 0 |
+| E1 | WORKFLOW | 4 |
+| E2 | SINGLE_AGENT | 12 |
+| E3 | MULTI_AGENT tuần tự | 20 |
+| E4 | MULTI_AGENT song song khi đủ điều kiện và được chọn | 20 |
+
+**Guard live T07 NOT VERIFIED.** [Guard](../../../../scripts/w11-campaign/guard.cjs) khai báo trần 1.344 dispatch cho T07 Product. [Binding offline](../../../../scripts/w11-campaign/manifest.cjs) chỉ dùng loopback. [Adapter live](../../../../scripts/w11-campaign/live-adapter.cjs) khóa T06-SOL-01 và [transport trong repo](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11ComparativeTransport.java) giới hạn C01-E2. [OWNER_ESTIMATE](../../../../scripts/w11-campaign/resources.cjs) chỉ áp dụng cho T06-OPENAI. Chưa chứng minh E0 không gửi request và mọi dispatch E1–E4 đi qua guard trên đường live T07. Phê duyệt đếm tại guard → gateway của Sol T06 không tự áp dụng cho T07.
+
+### Chi tiết 15 lượt
+
+ID viết tắt cho `T06-SOL-NN`. Hai cột “trước” lấy từ đợt đầu. Các cột còn lại thuộc đợt sau sửa, khi cả 15 lượt đều PASS Java. Thời gian đo từ lúc nhận yêu cầu đến trạng thái cuối. HTTP chỉ đếm yêu cầu qua gateway. Dấu — chỉ phép đo không áp dụng.
+
+| ID | Java trước | Ứng dụng trước | Ứng dụng sau | Thời gian (ms) | HTTP | E2 thử lại | Planner/Critic chồng lấn (ms) |
+|---|---|---|---|---:|---:|---:|---:|
+| 01 | FAIL | FALLBACK | SUCCESS | 14783 | 4 | 0 | — |
+| 02 | FAIL | FALLBACK | SUCCESS | 12626 | 5 | 1 | — |
+| 03 | FAIL | FALLBACK | SUCCESS | 13333 | 5 | 0 | — |
+| 04 | FAIL | FALLBACK | SUCCESS | 13904 | 6 | 1 | — |
+| 05 | FAIL | FALLBACK | SUCCESS | 19931 | 7 | 1 | — |
+| 06 | FAIL | FALLBACK | SUCCESS | 15843 | 6 | 1 | — |
+| 07 | FAIL | SUCCESS | SUCCESS | 21180 | 9 | — | 0,000 |
+| 08 | FAIL | SUCCESS | SUCCESS | 23260 | 9 | — | 0,000 |
+| 09 | FAIL | SUCCESS | SUCCESS | 20702 | 9 | — | 0,000 |
+| 10 | FAIL | SUCCESS | SUCCESS | 16329 | 9 | — | 3193,808 |
+| 11 | FAIL | FALLBACK | SUCCESS | 16357 | 9 | — | 3574,870 |
+| 12 | FAIL | SUCCESS | SUCCESS | 16085 | 9 | — | 2552,550 |
+| 13 | PASS | FALLBACK | FALLBACK | 55055 | 1 | — | — |
+| 14 | PASS | FALLBACK | FALLBACK | 55059 | 1 | — | — |
+| 15 | PASS | FALLBACK | FALLBACK | 55060 | 1 | — | — |
+
+- **01–06 · Single-agent.** Trước sửa, 6/6 lượt dừng với `PROTOCOL_ERROR`. Sau sửa, các lượt 02, 04, 05 và 06 đều dùng một lần thử lại và nộp được lịch. Riêng 04–06, proxy nhận lại `INVALID_ARGUMENTS` đúng ID nhưng phản hồi kế tiếp rỗng. Bộ chạy chấp nhận việc hoàn thành sau thử lại nên kết quả Java không biểu thị đạt tiêu chí phục hồi tức thời.
+- **07–12 · Multi-agent.** E3 trung bình 21,714 giây, E4 trung bình 16,257 giây. Chênh lệch 5,457 giây tương ứng giảm 25,1% so với E3. Đây là quan sát trên ba lượt mỗi nhóm, cùng một fixture và chạy E3 trước E4. Không suy rộng mức giảm cho tải thực tế. Thời gian chồng lấn là tổng phần giao của các HTTP request thuộc lần Planner sửa lịch với Critic, loại trừ khoảng nghỉ giữa các request.
+- **11 · Chuẩn bị phương án.** Đợt trước có 0 phương án hợp lệ và `PROVIDER_FAILED` tại Supervisor. Hai tình huống offline, vi phạm cutoff và tham số sai, đều tái hiện được chuỗi lỗi. Chưa xác định tình huống nào xảy ra ở lượt gốc. Sau sửa, 6/6 lượt 07–12 vào batch ngay lần đầu. Nhánh chuẩn bị lại chỉ được xác minh offline.
+- **13–15 · Timeout.** Đợt trước, lượt 13 ghi `DELEGATION_FAILED` và làm bộ điều khiển dừng dù Java PASS. Đợt sau, cả ba ghi `COMPUTE_DEADLINE_EXCEEDED`, đóng kết nối, không có phương án đã xác minh và lưu lịch dự phòng sau 55,055–55,060 giây.
+
+**Phạm vi kết luận.** Gate D **NOT VERIFIED**. Kết quả không bao gồm T07, thử nghiệm giao diện hay đánh giá nhiều bộ dữ liệu. Các mục bên dưới ghi lại mốc offline và preflight trước khi chạy online.
+
 ## Sol T06 · Windows native offline rehearsal
 
 | Kiểm tra | Kết quả thực tế |

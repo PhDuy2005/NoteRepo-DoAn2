@@ -27,6 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.uit.se.doan2.edumate.planning.domain.PlanningStrategyType;
 import com.uit.se.doan2.edumate.planning.service.PlanningExecutionContext;
+import com.uit.se.doan2.edumate.planning.trace.TraceContext;
 import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 import com.uit.se.doan2.edumate.planning.trace.TraceVersions;
 
@@ -340,13 +341,19 @@ class MultiAgentPlanningStrategyTest {
                 exchange.getResponseHeaders().add(CONTENT_TYPE, APPLICATION_JSON);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
-                if (system.startsWith("Report one structured")) {
-                    criticFinished.countDown();
-                }
             }
         });
         server.start();
-        var trace = new TraceRecorder(true, directory.toString(), Duration.ofDays(1));
+        var trace = new TraceRecorder(true, directory.toString(), Duration.ofDays(1)) {
+            @Override
+            public void record(TraceContext context, String type, String status, Map<String, Object> metadata) {
+                super.record(context, type, status, metadata);
+                // Writing the HTTP response does not mean the client has finished measuring it.
+                if ("transport_span".equals(type) && "critic".equals(metadata.get(ROLE))) {
+                    criticFinished.countDown();
+                }
+            }
+        };
         var traceContext = trace.start(new TraceVersions("fixture", null, MODEL));
         var provider = provider(server);
         var strategy = new MultiAgentPlanningStrategy(provider, trace);

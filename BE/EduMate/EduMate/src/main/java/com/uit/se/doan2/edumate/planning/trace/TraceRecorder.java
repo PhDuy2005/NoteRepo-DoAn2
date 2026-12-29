@@ -30,7 +30,7 @@ public class TraceRecorder {
     private static final Logger LOG = LoggerFactory.getLogger(TraceRecorder.class);
     private static final Set<String> TYPES = Set.of(
             "model_call", "transport_span", "delegation", "verifier", "lifecycle", "tool_call",
-            "tool_rejected", "agent_stop");
+            "tool_rejected", "agent_stop", "agent_retry");
     private static final Set<String> STATUSES = Set.of(
             "started", "success", "failed", "timeout", "rejected", "completed", "skipped", "cancelled");
     private static final Set<String> NUMERIC = Set.of("attempt", "duration_ms", "tokens_in", "tokens_out",
@@ -44,6 +44,7 @@ public class TraceRecorder {
             "accepted", "rejected",
             "accepted_by_validator", "rejected_by_validator", "fallback", "valid", "invalid", "unknown",
             "error", "timeout", "provider_error", "unavailable", "retry", "completed", "started",
+            "EMPTY_NATIVE_RESPONSE",
             "SUCCESS", "PARTIAL", "FALLBACK", "STALE", "FAILED", "COMPLETED", "COMPUTE_INTERRUPTED",
             "DEADLINE_EXCEEDED", "STALE_PLAN", "PLAN_INVALID", "GENERATION_FAILED", "POLICY_UNAVAILABLE",
             "COMPUTE_DEADLINE_EXCEEDED", "PROVIDER_FAILED", "COMPUTE_BUSY",

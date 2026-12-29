@@ -1,0 +1,331 @@
+{
+  "rows": [
+    {
+      "id": "T06-SOL-01",
+      "probe": "native-tool-round-trip",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 14783,
+      "http": 4,
+      "verified": 1,
+      "oracle": [
+        60
+      ],
+      "scripted": 0,
+      "retries": 0,
+      "tools": [
+        "read_demand",
+        "read_capacity",
+        "validate_plan",
+        "submit_plan"
+      ]
+    },
+    {
+      "id": "T06-SOL-02",
+      "probe": "native-tool-round-trip",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 12626,
+      "http": 5,
+      "verified": 1,
+      "oracle": [
+        60
+      ],
+      "scripted": 0,
+      "retries": 1,
+      "tools": [
+        "read_demand",
+        "read_capacity",
+        "validate_plan",
+        "submit_plan"
+      ]
+    },
+    {
+      "id": "T06-SOL-03",
+      "probe": "native-tool-round-trip",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 13333,
+      "http": 5,
+      "verified": 1,
+      "oracle": [
+        60
+      ],
+      "scripted": 0,
+      "retries": 0,
+      "tools": [
+        "read_demand",
+        "read_capacity",
+        "read_baseline",
+        "validate_plan",
+        "submit_plan"
+      ]
+    },
+    {
+      "id": "T06-SOL-04",
+      "probe": "malformed-arguments",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 13904,
+      "http": 6,
+      "verified": 1,
+      "oracle": [
+        60
+      ],
+      "scripted": 0,
+      "retries": 1,
+      "tools": [
+        "read_capacity",
+        "read_demand",
+        "validate_plan",
+        "submit_plan"
+      ],
+      "invalidReturned": true,
+      "immediateRecovery": false,
+      "nextFinish": "stop",
+      "nextTextLength": 0
+    },
+    {
+      "id": "T06-SOL-05",
+      "probe": "malformed-arguments",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 19931,
+      "http": 7,
+      "verified": 1,
+      "oracle": [
+        60
+      ],
+      "scripted": 0,
+      "retries": 1,
+      "tools": [
+        "read_capacity",
+        "read_baseline",
+        "read_demand",
+        "validate_plan",
+        "submit_plan"
+      ],
+      "invalidReturned": true,
+      "immediateRecovery": false,
+      "nextFinish": "stop",
+      "nextTextLength": 0
+    },
+    {
+      "id": "T06-SOL-06",
+      "probe": "malformed-arguments",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 15843,
+      "http": 6,
+      "verified": 1,
+      "oracle": [
+        60
+      ],
+      "scripted": 0,
+      "retries": 1,
+      "tools": [
+        "read_capacity",
+        "read_baseline",
+        "validate_plan",
+        "submit_plan"
+      ],
+      "invalidReturned": true,
+      "immediateRecovery": false,
+      "nextFinish": "stop",
+      "nextTextLength": 0
+    },
+    {
+      "id": "T06-SOL-07",
+      "probe": "eligible-pair-serial",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 21180,
+      "http": 9,
+      "verified": 2,
+      "oracle": [
+        60
+      ],
+      "scripted": 3,
+      "preparation": null,
+      "jobs": 2,
+      "critic": 1,
+      "peak": 1,
+      "overlapMs": 0
+    },
+    {
+      "id": "T06-SOL-08",
+      "probe": "eligible-pair-serial",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 23260,
+      "http": 9,
+      "verified": 2,
+      "oracle": [
+        60
+      ],
+      "scripted": 3,
+      "preparation": null,
+      "jobs": 2,
+      "critic": 1,
+      "peak": 1,
+      "overlapMs": 0
+    },
+    {
+      "id": "T06-SOL-09",
+      "probe": "eligible-pair-serial",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 20702,
+      "http": 9,
+      "verified": 2,
+      "oracle": [
+        60
+      ],
+      "scripted": 3,
+      "preparation": null,
+      "jobs": 2,
+      "critic": 1,
+      "peak": 1,
+      "overlapMs": 0
+    },
+    {
+      "id": "T06-SOL-10",
+      "probe": "eligible-pair-parallel",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 16329,
+      "http": 9,
+      "verified": 2,
+      "oracle": [
+        60
+      ],
+      "scripted": 3,
+      "preparation": null,
+      "jobs": 2,
+      "critic": 1,
+      "peak": 2,
+      "overlapMs": 3193.8076
+    },
+    {
+      "id": "T06-SOL-11",
+      "probe": "eligible-pair-parallel",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 16357,
+      "http": 9,
+      "verified": 2,
+      "oracle": [
+        60
+      ],
+      "scripted": 3,
+      "preparation": null,
+      "jobs": 2,
+      "critic": 1,
+      "peak": 2,
+      "overlapMs": 3574.8705
+    },
+    {
+      "id": "T06-SOL-12",
+      "probe": "eligible-pair-parallel",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "ms": 16085,
+      "http": 9,
+      "verified": 2,
+      "oracle": [
+        60
+      ],
+      "scripted": 3,
+      "preparation": null,
+      "jobs": 2,
+      "critic": 1,
+      "peak": 2,
+      "overlapMs": 2552.5497
+    },
+    {
+      "id": "T06-SOL-13",
+      "probe": "timeout-cancel",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "FALLBACK",
+      "termination": "COMPUTE_DEADLINE_EXCEEDED",
+      "ms": 55055,
+      "http": 1,
+      "verified": 0,
+      "oracle": [
+        60
+      ],
+      "scripted": 1,
+      "closed": true
+    },
+    {
+      "id": "T06-SOL-14",
+      "probe": "timeout-cancel",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "FALLBACK",
+      "termination": "COMPUTE_DEADLINE_EXCEEDED",
+      "ms": 55059,
+      "http": 1,
+      "verified": 0,
+      "oracle": [
+        60
+      ],
+      "scripted": 1,
+      "closed": true
+    },
+    {
+      "id": "T06-SOL-15",
+      "probe": "timeout-cancel",
+      "java": "PASS",
+      "status": "PASS",
+      "actual": "FALLBACK",
+      "termination": "COMPUTE_DEADLINE_EXCEEDED",
+      "ms": 55060,
+      "http": 1,
+      "verified": 0,
+      "oracle": [
+        60
+      ],
+      "scripted": 1,
+      "closed": true
+    }
+  ],
+  "javaPass": 15,
+  "runnerPass": 15,
+  "successes": 12,
+  "calls": 90,
+  "input": 49070,
+  "output": 2851,
+  "tokens": 51921,
+  "estimatedUSD": 0.27386,
+  "billing": "NOT VERIFIED",
+  "physicalUpstream": "NOT VERIFIED",
+  "permitRelease": "NOT VERIFIED",
+  "contextIsolation": "NOT VERIFIED",
+  "immediateRecovery": 0
+}

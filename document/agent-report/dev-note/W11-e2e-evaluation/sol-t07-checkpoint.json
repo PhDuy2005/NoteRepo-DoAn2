@@ -1,0 +1,215 @@
+{
+  "rows": [
+    {
+      "id": "C01-product-1-E3",
+      "part": "01",
+      "account": "A",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "MULTI_AGENT",
+      "ms": 15890,
+      "dispatches": 6,
+      "unknown": 0,
+      "input": 3002,
+      "output": 138,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-1-E4",
+      "part": "02",
+      "account": "A",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "MULTI_AGENT",
+      "ms": 14032,
+      "dispatches": 6,
+      "unknown": 0,
+      "input": 3005,
+      "output": 141,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-1-E0",
+      "part": "02",
+      "account": "A",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "DETERMINISTIC",
+      "ms": 969,
+      "dispatches": 0,
+      "unknown": 0,
+      "input": 0,
+      "output": 0,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-1-E1",
+      "part": "02",
+      "account": "A",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "WORKFLOW",
+      "ms": 5079,
+      "dispatches": 1,
+      "unknown": 0,
+      "input": 2894,
+      "output": 23,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-1-E2",
+      "part": "02",
+      "account": "A",
+      "outcome": "FALLBACK",
+      "termination": "PROVIDER_FAILED",
+      "actual": "DETERMINISTIC",
+      "ms": 3155,
+      "dispatches": 1,
+      "unknown": 1,
+      "input": 0,
+      "output": 0,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-2-E4",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "MULTI_AGENT",
+      "ms": 16142,
+      "dispatches": 6,
+      "unknown": 0,
+      "input": 3003,
+      "output": 139,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-2-E0",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "DETERMINISTIC",
+      "ms": 915,
+      "dispatches": 0,
+      "unknown": 0,
+      "input": 0,
+      "output": 0,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-2-E1",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "WORKFLOW",
+      "ms": 3382,
+      "dispatches": 1,
+      "unknown": 0,
+      "input": 2894,
+      "output": 23,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-2-E2",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "SINGLE_AGENT",
+      "ms": 14338,
+      "dispatches": 4,
+      "unknown": 0,
+      "input": 2720,
+      "output": 123,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-2-E3",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "MULTI_AGENT",
+      "ms": 12423,
+      "dispatches": 6,
+      "unknown": 0,
+      "input": 3002,
+      "output": 138,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-3-E0",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "DETERMINISTIC",
+      "ms": 626,
+      "dispatches": 0,
+      "unknown": 0,
+      "input": 0,
+      "output": 0,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-3-E1",
+      "part": "03",
+      "account": "B",
+      "outcome": "SUCCESS",
+      "termination": "COMPLETED",
+      "actual": "WORKFLOW",
+      "ms": 3104,
+      "dispatches": 1,
+      "unknown": 0,
+      "input": 2894,
+      "output": 23,
+      "oracle": [
+        60
+      ]
+    },
+    {
+      "id": "C01-product-3-E2",
+      "part": "03",
+      "account": "B",
+      "outcome": "FALLBACK",
+      "termination": "PROVIDER_FAILED",
+      "actual": "DETERMINISTIC",
+      "ms": 2315,
+      "dispatches": 1,
+      "unknown": 1,
+      "input": 0,
+      "output": 0,
+      "oracle": [
+        60
+      ]
+    }
+  ],
+  "notRun": 107,
+  "billing": "NOT VERIFIED",
+  "upstream": "NOT VERIFIED"
+}

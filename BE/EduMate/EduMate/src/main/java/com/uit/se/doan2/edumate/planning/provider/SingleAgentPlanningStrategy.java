@@ -28,9 +28,9 @@ import com.uit.se.doan2.edumate.planning.trace.TraceRecorder;
 /** A model chooses one snapshot-only tool per checked native turn and explicitly selects a verified candidate. */
 @Component
 public final class SingleAgentPlanningStrategy implements PlanningStrategy {
-    public static final String PROMPT_VERSION = "w6.3-single-agent-v1";
+    public static final String PROMPT_VERSION = "w6.3-single-agent-v3";
     private static final String INSTRUCTIONS = """
-            Generate a weekly study draft. For each turn call at most one provided tool for the current week.
+            Generate a weekly study draft. For each turn call exactly one provided tool for the current week.
             Read whichever facts you need. Submit only a candidate reference returned by validate_plan.
             Use integer local minutes since Monday 00:00, with ends at or before task deadlines.
             Include only new allocations, using task aliases. Protected sessions are added by the application.
@@ -40,7 +40,9 @@ public final class SingleAgentPlanningStrategy implements PlanningStrategy {
             the verified baseline minutes vector. Treat time-of-day and duration preferences as soft.
             If validation returns an error, use its codes to revise the proposal or submit an earlier candidate.
             Text is not a submission. Never send identity, owner, or external data to a tool.
-            """;
+            """ + " Always respond with a native tool call, never a text-only message.";
+    private static final String RETRY_INSTRUCTION =
+            "Your last response was empty. Respond with exactly one native tool call using the provided tools.";
     private static final Pattern CALL_ID = Pattern.compile("[A-Za-z0-9_.:-]{1,128}");
     private static final String TIMEOUT = "COMPUTE_DEADLINE";
     private static final String PROTOCOL = "PROTOCOL_ERROR";
@@ -63,7 +65,7 @@ public final class SingleAgentPlanningStrategy implements PlanningStrategy {
     }
 
     public static String promptHash() {
-        return PlanningProviderConfiguration.identity(INSTRUCTIONS + SingleAgentTools.contract());
+        return PlanningProviderConfiguration.identity(INSTRUCTIONS + RETRY_INSTRUCTION + SingleAgentTools.contract());
     }
 
     @Override
@@ -112,10 +114,21 @@ public final class SingleAgentPlanningStrategy implements PlanningStrategy {
                 new SystemMessage(INSTRUCTIONS), new UserMessage(tools.userContext())));
         Set<String> ids = new HashSet<>();
         int step = 0;
+        boolean retriedEmpty = false;
         context.getProgress().singleAgentStarted();
         while (true) {
             var turn = transport.call(history, tools.callbacks(), context, trace);
             step = Math.max(step, turn.step());
+            if ("EMPTY_NATIVE_RESPONSE".equals(turn.reason())) {
+                String retryStop = emptyResponseStop(context, step, retriedEmpty);
+                if (retryStop != null) {
+                    return stop(context, step, retryStop);
+                }
+                retriedEmpty = true;
+                record(context, "agent_retry", "started", step, null, "EMPTY_NATIVE_RESPONSE", null, null);
+                history.add(new UserMessage(RETRY_INSTRUCTION));
+                continue;
+            }
             String reason = turn.reason() == null ? handleTurn(context, tools, loop, history, ids, turn)
                     : rejected(context, step, null, turn.reason());
             if (reason != null) {
@@ -126,6 +139,16 @@ public final class SingleAgentPlanningStrategy implements PlanningStrategy {
                 return stop(context, step, reason);
             }
         }
+    }
+
+    private String emptyResponseStop(PlanningExecutionContext context, int step, boolean retriedEmpty) {
+        if (!context.computeOpen()) {
+            return rejected(context, step, null, TIMEOUT);
+        }
+        if (!retriedEmpty && step >= context.agentPolicy().maxSteps()) {
+            return "STEP_LIMIT";
+        }
+        return retriedEmpty ? rejected(context, step, null, PROTOCOL) : null;
     }
 
     private String handleTurn(PlanningExecutionContext context, SingleAgentTools tools, SingleAgentLoop loop,

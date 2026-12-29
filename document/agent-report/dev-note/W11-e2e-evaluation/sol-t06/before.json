@@ -1,0 +1,257 @@
+{
+  "rows": [
+    {
+      "id": "T06-SOL-01",
+      "probe": "native-tool-round-trip",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROTOCOL_ERROR",
+      "elapsedMs": 5853,
+      "dispatch": 2,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true
+    },
+    {
+      "id": "T06-SOL-02",
+      "probe": "native-tool-round-trip",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROTOCOL_ERROR",
+      "elapsedMs": 5142,
+      "dispatch": 2,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true
+    },
+    {
+      "id": "T06-SOL-03",
+      "probe": "native-tool-round-trip",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROTOCOL_ERROR",
+      "elapsedMs": 5311,
+      "dispatch": 2,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true
+    },
+    {
+      "id": "T06-SOL-04",
+      "probe": "malformed-arguments",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROTOCOL_ERROR",
+      "elapsedMs": 5878,
+      "dispatch": 2,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "invalidReturned": true
+    },
+    {
+      "id": "T06-SOL-05",
+      "probe": "malformed-arguments",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROTOCOL_ERROR",
+      "elapsedMs": 5795,
+      "dispatch": 2,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "invalidReturned": true
+    },
+    {
+      "id": "T06-SOL-06",
+      "probe": "malformed-arguments",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROTOCOL_ERROR",
+      "elapsedMs": 6177,
+      "dispatch": 2,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "invalidReturned": true
+    },
+    {
+      "id": "T06-SOL-07",
+      "probe": "eligible-pair-serial",
+      "java": "FAIL",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "elapsedMs": 19530,
+      "dispatch": 9,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "plannerCalls": 8,
+      "plannerJobs": 2,
+      "criticCalls": 1,
+      "peak": 1,
+      "overlapMs": 0,
+      "serialOrder": true,
+      "allCompleted": true
+    },
+    {
+      "id": "T06-SOL-08",
+      "probe": "eligible-pair-serial",
+      "java": "FAIL",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "elapsedMs": 20984,
+      "dispatch": 9,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "plannerCalls": 8,
+      "plannerJobs": 2,
+      "criticCalls": 1,
+      "peak": 1,
+      "overlapMs": 0,
+      "serialOrder": true,
+      "allCompleted": true
+    },
+    {
+      "id": "T06-SOL-09",
+      "probe": "eligible-pair-serial",
+      "java": "FAIL",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "elapsedMs": 18045,
+      "dispatch": 9,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "plannerCalls": 8,
+      "plannerJobs": 2,
+      "criticCalls": 1,
+      "peak": 1,
+      "overlapMs": 0,
+      "serialOrder": true,
+      "allCompleted": true
+    },
+    {
+      "id": "T06-SOL-10",
+      "probe": "eligible-pair-parallel",
+      "java": "FAIL",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "elapsedMs": 16542,
+      "dispatch": 9,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "plannerCalls": 8,
+      "plannerJobs": 2,
+      "criticCalls": 1,
+      "peak": 2,
+      "overlapMs": 3550.8139,
+      "serialOrder": false,
+      "allCompleted": true
+    },
+    {
+      "id": "T06-SOL-11",
+      "probe": "eligible-pair-parallel",
+      "java": "FAIL",
+      "actual": "FALLBACK",
+      "termination": "PROVIDER_FAILED",
+      "elapsedMs": 8070,
+      "dispatch": 4,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "plannerCalls": 4,
+      "plannerJobs": 1,
+      "criticCalls": 0,
+      "peak": 1,
+      "overlapMs": 0,
+      "serialOrder": false,
+      "allCompleted": true
+    },
+    {
+      "id": "T06-SOL-12",
+      "probe": "eligible-pair-parallel",
+      "java": "FAIL",
+      "actual": "SUCCESS",
+      "termination": "COMPLETED",
+      "elapsedMs": 16075,
+      "dispatch": 9,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "plannerCalls": 8,
+      "plannerJobs": 2,
+      "criticCalls": 1,
+      "peak": 2,
+      "overlapMs": 1762.0607,
+      "serialOrder": false,
+      "allCompleted": true
+    },
+    {
+      "id": "T06-SOL-13",
+      "probe": "timeout-cancel",
+      "java": "PASS",
+      "actual": "FALLBACK",
+      "termination": "DELEGATION_FAILED",
+      "elapsedMs": 55054,
+      "dispatch": 1,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "deadlineCode": false,
+      "clientClosed": true
+    },
+    {
+      "id": "T06-SOL-14",
+      "probe": "timeout-cancel",
+      "java": "PASS",
+      "actual": "FALLBACK",
+      "termination": "COMPUTE_DEADLINE_EXCEEDED",
+      "elapsedMs": 55056,
+      "dispatch": 1,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "deadlineCode": true,
+      "clientClosed": true
+    },
+    {
+      "id": "T06-SOL-15",
+      "probe": "timeout-cancel",
+      "java": "PASS",
+      "actual": "FALLBACK",
+      "termination": "COMPUTE_DEADLINE_EXCEEDED",
+      "elapsedMs": 55050,
+      "dispatch": 1,
+      "oracle": [
+        60
+      ],
+      "policyMatch": true,
+      "deadlineCode": true,
+      "clientClosed": true
+    }
+  ],
+  "calls": 64,
+  "input": 29869,
+  "output": 1559,
+  "tokens": 31428,
+  "estimatedUSD": 0.164935,
+  "billing": "NOT VERIFIED",
+  "upstreamPhysical": "NOT VERIFIED"
+}

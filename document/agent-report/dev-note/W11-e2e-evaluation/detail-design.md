@@ -1,5 +1,9 @@
 # Detail Design
 
+## Phase 5.3.5
+
+[Bộ tổng hợp](phase-5-3-5/build.cjs) ghép ID và hash nghiệp vụ để xác nhận cùng ma trận. Mỗi nhóm tính riêng theo cấu hình yêu cầu, giữ cả outcome thực. Mẫu số từng phép đo phụ thuộc bằng chứng sẵn có. Không điền giá trị thiếu từ lượt khác. Ghép theo danh sách [cặp đã đăng ký](p43-product/paired-deltas.jsonl), loại chênh lệch khi khác tài khoản và giữ lý do trong [bảng chi tiết](phase-5-3-5/deltas.csv). [Định nghĩa cột và giới hạn](phase-5-3-5/README.md).
+
 ## Amendment W11-L02 C
 
 [Harness Node](../../../../scripts/w11-campaign/guard.cjs) giữ một campaign đã khóa trong một tiến trình. Manifest xác định model, phase, attempt, deadline và cap. Guard tuần tự hóa bước kiểm ID, hủy, deadline và quota với việc tăng cả ba counter và chuyển request sang HTTP trong cùng lượt event loop. Phase mở theo thứ tự manifest, giữ nguyên tổng campaign. Fixture có barrier riêng trước admission để tạo tranh chấp có kiểm soát.

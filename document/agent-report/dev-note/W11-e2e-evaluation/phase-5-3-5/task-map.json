@@ -1,0 +1,328 @@
+{
+  "C01": [
+    {
+      "task": 1,
+      "demand": 60,
+      "protected": 0
+    }
+  ],
+  "C02": [
+    {
+      "task": 1,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 2,
+      "demand": 90,
+      "protected": 0
+    }
+  ],
+  "C03": [
+    {
+      "task": 2,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 3,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 1,
+      "demand": 60,
+      "protected": 0
+    }
+  ],
+  "C04": [
+    {
+      "task": 1,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 2,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 3,
+      "demand": 20,
+      "protected": 0
+    }
+  ],
+  "C05": [
+    {
+      "task": 1,
+      "demand": 120,
+      "protected": 60
+    }
+  ],
+  "C06": [
+    {
+      "task": 1,
+      "demand": 90,
+      "protected": 0
+    },
+    {
+      "task": 2,
+      "demand": 60,
+      "protected": 0
+    }
+  ],
+  "C12": [
+    {
+      "task": 1,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 6,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 11,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 16,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 21,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 2,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 7,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 12,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 17,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 22,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 3,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 8,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 13,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 18,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 23,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 4,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 9,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 14,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 19,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 24,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 5,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 10,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 15,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 20,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 25,
+      "demand": 60,
+      "protected": 0
+    }
+  ],
+  "Replan25": [
+    {
+      "task": 6,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 11,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 16,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 21,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 2,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 7,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 12,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 17,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 22,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 3,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 8,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 13,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 18,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 23,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 4,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 9,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 14,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 19,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 24,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 5,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 10,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 15,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 20,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 25,
+      "demand": 60,
+      "protected": 0
+    },
+    {
+      "task": 1,
+      "demand": 120,
+      "protected": 60
+    }
+  ]
+}

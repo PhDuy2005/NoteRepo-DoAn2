@@ -10,7 +10,14 @@ chat, embedding, image, moderation, audio speech and audio transcription selecto
 `spring.ai.model` are explicitly set to `none`. This disables inherited provider model defaults for
 the baseline, which needs no OpenAI key. Enabling an AI feature requires explicit provider configuration.
 The original starter package was normalized to `com.uit.se.doan2.edumate` to satisfy the boilerplate's
-lowercase package rule. The application name remains EduMate. No education-domain features are added.
+lowercase package rule. EduMate now includes student profiles, availability, courses, tasks,
+planning, progress and explanations. See the [integrated demo](../../../README.md#demo)
+and [W11 acceptance report](../../../document/agent-report/dev-note/W11-e2e-evaluation.md).
+
+For a local demo with no model requests, set `PLANNING_PROVIDER=disabled` and
+`PLANNING_STRATEGY=DETERMINISTIC` in the launching shell before starting Gradle.
+The application default remains `WORKFLOW`. Use `REFRESH_COOKIE_SECURE=false` only
+for local HTTP. The browser connects through Vite on port 5173.
 
 ## Local setup
 
@@ -208,5 +215,6 @@ does not establish a passing build, runtime smoke test or CI result.
 Add business features as sibling packages with their own entity, DTO, repository, service and controller.
 Keep controllers thin, map DTOs inside service transactions, use constructor injection, and add additive
 Flyway migrations. Keep database account locking for token-version changes and service authorization.
-Role mutation, password reset, account deletion and AI application flows require separate
-contracts and negative tests before implementation.
+Consult the [API contract](../../../document/approved-application-docs/system-design/04-api-contract.md)
+and [planning design](../../../document/approved-application-docs/system-design/05-agent-architecture.md)
+before changing an existing flow.

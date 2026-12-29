@@ -79,6 +79,28 @@ T06 giữ tối đa 20 dispatch/attempt và 15 attempt/họ, đồng thời tuâ
 
 ### W11-L03 · Canary và capability gates · APPROVED A
 
+#### W11-T07-01 · Quyết định mở T07 Sol
+
+**APPROVED · 29/12/2026.** Sau khi xem [kết quả L03](../../dev-note/W11-e2e-evaluation/acceptance-criteria.md#sol-t06-online), owner chọn “Xem như đã pass L03 và chạy test live product” thay cho tiếp tục chờ gate. Chấp nhận ngoại lệ để vào L04 cho riêng Sol. Giữ nguyên kết quả đo T06 và những giới hạn bằng chứng. Không chạy lại canary.
+
+Owner xác nhận trong phiên này “Duyệt cả hai cho T07 và chạy trong phạm vi trên”. Áp dụng ranh giới đếm guard → gateway và bảng giá ước tính owner đã cung cấp cho cùng connection #1, model Sol. Giới hạn cứng 1.344 dispatch T07, riêng E0–E4 lần lượt 0/4/12/20/20 mỗi ô. Theo dõi 12 triệu token và 90 USD theo L02 C. Gateway có thể replay ngoài guard nên không bảo đảm số lượt upstream hoặc hóa đơn. Giữ nguyên điều kiện dừng L02 C, thứ tự 120 ô Product, deadline 55/60 s, WORKFLOW mặc định và matched DEFERRED. Ollama vẫn bỏ qua và không chuyển quota.
+
+#### W11-T07-02 · Đổi tài khoản Sol
+
+**APPROVED · 29/12/2026.** Owner trả lời “approved” khi được hỏi mở đợt mới cho 115 ô chưa chạy hoặc dừng ở 5 ô đã thử. Đóng campaign cũ, giữ C01-product-1-E2 là lượt gián đoạn. Chạy từ C01-product-2-E4 trên tài khoản mới ở connection #1, giữ model, giá ước tính và guard đã duyệt. Tách kết quả theo tài khoản. Trừ 14 dispatch đã cấp và tính dự phòng 509 token cho lượt thiếu usage. Không phân bổ lại quota của 5 ô đầu. 115 ô còn lại có tổng trần 1.288 dispatch.
+
+#### W11-T07-03 · Tiếp tục sau lỗi xác thực
+
+**APPROVED · 29/12/2026.** Owner trả lời “approved” cho phương án mở đợt mới với 107 ô trên connection #1 đã đổi, thay cho dừng ở 13 ô. Giữ nguyên 13 lượt trước và tách nhóm tài khoản. Bắt đầu từ C01-product-3-E3, giữ guard, giá ước tính và ngân sách cộng dồn. Trừ 33 dispatch đã cấp, giữ riêng hai lượt thiếu usage, gồm khoản dự phòng 509 token của đợt đầu. Không gán usage bằng 0 cho lỗi 503. Tổng trần theo các ô còn lại là 1.216 dispatch.
+
+#### Amendment W11-03/L03 · APPROVED SKIP
+
+Ngày 29/12/2026, owner quyết định bỏ canary Ollama trong đợt này do deadline. Quyết định thay thế yêu cầu chạy cả hai họ của phương án A. Ghi Ollama **NOT RUN**, capability **NOT VERIFIED**. Giữ nguyên các ngưỡng L02, không chuyển quota Ollama sang Sol và không ngoại suy từ Sol.
+
+Chỉ xét 15 attempt Sol theo đủ năm gate dưới đây. Nếu Sol đạt, được chuẩn bị 120 ô Product theo L04. Việc áp dụng ranh giới đếm dispatch của Sol T06 cho T07, quyền chạy và chi tiêu T07 vẫn cần quyết định riêng. Giữ matched **DEFERRED**, mặc định **WORKFLOW**, compute 55 s và terminal 60 s từ `acceptedAt`.
+
+#### Thiết kế A ban đầu
+
 **Câu hỏi.** Canary theo từng họ provider cần bao nhiêu mẫu và bằng chứng nào để mở T07?
 
 **Đề xuất A.** Mỗi họ khóa 15 attempt diagnostic: 5 cấu hình × 3 lần, chạy tuần tự theo thứ tự đã khai báo. Dùng fixture tổng hợp C01 và synthetic fault qua proxy quan sát riêng. E3/E4 dùng cùng input và routing, policy đang chạy, E3 executor tuần tự và E4 executor sản phẩm tối đa 2 child. Cấu hình OpenAI-compatible theo L01, bao gồm các tham số native đã quan sát `max_tokens=4096`, `n=1`, `parallel_tool_calls=false`, `tool_choice=auto` khi adapter hỗ trợ. Tham số tool call trong một request và overlap của hai HTTP child được đo riêng. Ollama chỉ dùng route/model local đã kiểm kê, ghi options thực tế và đối chiếu cùng contract tool. Cả hai dùng deadline 55/60 s và cap riêng của L02. Tính attempt đầu vào mẫu dù cold, ghi cold/warm riêng và giữ nguyên thứ tự. [T06/T07 offline](../../dev-note/W11-e2e-evaluation/test-plan-report.md#phase-41--t06t07-offline)
@@ -130,7 +152,7 @@ Nguồn chung cho ba quyết định dưới đây là chỉ đạo của owner 
 |---|---|---|
 | W11-01 · APPROVED · A | Dùng executor tuần tự riêng hay chỉ phân tích các nhánh quan sát được? | Chọn executor tuần tự riêng cho E3 theo [thiết kế](detail-design.md), kiểm parity trước T07. Chỉ quan sát có nguy cơ thiên lệch chọn mẫu và thiếu E3. |
 | W11-02 · APPROVED · A | Match cả tài nguyên và thời gian hay chỉ thời gian? | Dùng chung trần model calls, tổng token và deadline cho E1–E4. T00 kiểm khả năng cưỡng chế và đối soát. Thiếu bằng chứng thì matched budget vẫn NOT VERIFIED. |
-| W11-03 · APPROVED · A | Chạy benchmark đầy đủ theo từng nhóm hay cùng lúc cả hai họ provider? | Canary cả OpenAI-compatible và Ollama. Chạy đủ ma trận trước cho một nhóm đạt capability. Báo riêng trạng thái từng họ, không ngoại suy kết quả hoặc tự mở rộng sang nhóm thứ hai. |
+| W11-03 · APPROVED · A amended | Chạy benchmark đầy đủ theo từng nhóm hay cùng lúc cả hai họ provider? | [Amendment W11-03/L03](#amendment-w11-03l03--approved-skip) chỉ xét Sol cho T07 Product. Bỏ canary Ollama trong đợt này, báo riêng trạng thái từng họ. |
 
 ## R01 · APPROVED
 

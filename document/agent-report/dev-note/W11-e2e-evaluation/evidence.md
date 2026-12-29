@@ -1,4 +1,131 @@
-# Evidence · Kiểm kê tại 19377bd
+# Evidence · W11
+
+## Bàn giao
+
+Tự rà soát [Final Acceptance](acceptance-criteria.md#final-acceptance) ngày 29/12/2026 trên `0d996eb`, theo yêu cầu owner. Đây là rà soát của tác nhân thực hiện. Quyết định duyệt, merge và phát hành thuộc owner.
+
+| Phạm vi | Đối chiếu với Phase 5.2 tại `599c1a2` |
+|---|---|
+| Backend | `git diff --name-only 599c1a2 0d996eb -- BE FE` trả về 5 file main và 10 file test. Thay đổi ở PlanningNativeTransport, PlanningProvider, PlanningProviderConfiguration, SingleAgentPlanningStrategy và TraceRecorder cần kiểm transport, provider, retry và trace. Tree `BE/EduMate/EduMate/src/main` tại `0d996eb` là `db942e7b073ed8cd735691193baaa7fc9f22c1c7`. |
+| FE | `git rev-parse 599c1a2:FE 0d996eb:FE` cùng trả `fe7cb64b139d282800f69b9855377e6e50dd1283`. Thay đổi FE trong bàn giao chỉ là README. Dùng lại [Vitest 346/346 và build](test-plan-report.md#phase-52--full-regression-và-static-analysis-offline). Không suy ra có E2E mới với backend đã đổi. |
+| Product | Đối chiếu [cells.csv](phase-5-3-5/cells.csv) bằng `Import-Csv` và `Group-Object group,oracle,full,junit`. Oracle đạt 120/120 từng nhóm. Live giữ 3 JUnit FAIL, 106 delegation và 2 dispatch thiếu usage. Mẫu, số liệu và phê duyệt cũ giữ nguyên. |
+
+### W11-H01 · Thứ tự kết thúc HTTP
+
+[CI be8f0e8](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52453610988) **FAIL**, [CI 1c43f2f](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52454764725) **PASS**, [CI 0d996eb](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52455534827) **FAIL**. Cùng source BE theo `git diff be8f0e8 0d996eb -- BE`. Hai lượt lỗi cùng ghi 865 invocation, 1 FAIL, 28 SKIP. Xem [assertion tại thời điểm lỗi](https://github.com/PhDuy2005/NoteRepo-DoAn2/blob/0d996eb514e8743da43aa01e68df592499dddba2/BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentPlanningStrategyTest.java#L394-L400).
+
+Nhánh `serial=false` vượt kiểm tra overlap, rồi thất bại khi kiểm `planner.start < critic.end < planner.end`. Server mở latch ngay sau khi ghi response. Client ghi `end_ns` trong `PlanningNativeTransport.finishSpan` sau đó theo lịch thực thi của thread riêng. Latch cũ không bảo đảm thứ tự giữa hai client. Artifact HTML xác nhận assertion false, thiếu timestamp gốc để xác định thứ tự cụ thể của từng lần lỗi. Không suy ra vi phạm deadline hoặc mất overlap trong production.
+
+## Phase 5.3.5
+
+Nguồn tại `be8f0e8` gồm [120 ô live](sol-t07-120.json), [checkpoint 13 ô](sol-t07-checkpoint.json), [ledger offline](p43-product/run-ledger.jsonl), [JUnit offline](p43-product/checks.csv), [tổng hợp offline](p43-product/summary.json), [cặp gốc](p43-product/paired-deltas.jsonl) và [SHA-256](p43-product/SHA256SUMS). Chỉ đếm 120 test W11ComparativeTest theo ID, không cộng test phụ. Checkpoint là một phần của 120 ô live.
+
+[extract.cjs](phase-5-3-5/extract.cjs) đọc bản lưu cục bộ `.tmp/evidence/w11/sol-product-01…05`, các thư mục theo ID và `p43-product-final`. Script đối chiếu số dispatch, token, snapshot và overlap, chỉ xuất [giá ước tính cùng số đo HTTP](phase-5-3-5/guard-spans.csv) và [ordinal task cùng số phút](phase-5-3-5/task-map.json). Không xuất lịch thô. Chi phí lấy từ estimatedPicoUsd tại guard, chia 10¹² ra USD. Theo bảng giá owner ngày 29/12/2026 cho Sol, trên một triệu token, input 2 USD, output 10 USD, đọc cache 0,10 USD, ghi 30 phút 2,50 USD hoặc 12 giờ 5 USD. [Monitor](../../../../scripts/w11-campaign/resources.cjs) dùng mức bảo thủ khi thiếu thông tin cache. Không thay usage thiếu bằng ước lượng.
+
+[Tệp xuất và phương pháp](phase-5-3-5/README.md) · [Lệnh kiểm tra](test-plan-report.md#phase-535)
+
+## T07 Live Product
+
+Các lệnh dưới đây ghi lại lịch sử thực thi từ gốc repo. Mỗi lệnh có `--live` phát sinh chi phí. Không chạy lại các ID đã thử.
+
+```powershell
+node .tmp/evidence/w11/sol-product-01/live.cjs --live
+node .tmp/evidence/w11/sol-product-02/live.cjs --live
+node .tmp/evidence/w11/sol-product-03/live.cjs
+node .tmp/evidence/w11/sol-product-03/live.cjs --live
+node .tmp/evidence/w11/sol-product-03/checkpoint.cjs
+node .tmp/evidence/w11/sol-product-04/check-guard-offline.cjs
+node .tmp/evidence/w11/sol-product-04/live.cjs --live
+node .tmp/evidence/w11/sol-product-05/live.cjs --live
+node .tmp/evidence/w11/sol-product-04/final.cjs save
+node .tmp/evidence/w11/sol-product-04/enrich.cjs
+```
+
+Lệnh checkpoint **PASS** khi đối soát 13 ID theo thứ tự ledger, 33 dispatch duy nhất, giới hạn mỗi ô, JUnit, oracle và terminal. [Snapshot kết quả](sol-t07-checkpoint.json) chỉ cộng token từ phản hồi có usage. Trường `unknown` đếm dispatch thiếu usage.
+
+Phần 04 và 05 cùng tài khoản C. Kiểm guard offline **PASS**. Runner live 01 **FAIL** khi đếm CSV, 02 bị ngắt, 03 **FAIL** HTTP 503, 04 **FAIL** khi witness thiếu usage trong trace, 05 **PASS** 96/96 JUnit với giới hạn đo ghi trong báo cáo. Hai lệnh tổng hợp cuối **PASS** cho [120 ô](sol-t07-120.json), bao gồm khớp ID, hash snapshot chuẩn hóa bỏ ID dòng bảo vệ, policy, trần từng ô, dispatch, oracle, terminal và 15 render. Đường dẫn cục bộ theo mẫu `.tmp/evidence/w11/sol-product-<part>-<id>/app_test/`.
+
+Hai thư mục đầu thuộc tài khoản ban đầu. Thư mục thứ ba thuộc [quyết định đổi tài khoản](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-02--đổi-tài-khoản-sol). Đối chiếu `configured-binding.json`, `campaign.json`, `audit.jsonl` từng phần với `native-dispatch-ids.json`, JUnit XML, oracle và terminal tại thư mục cùng tên thêm hậu tố `-<ID>/app_test/`. Guard chạy trong JVM và proxy loopback. Không xác nhận cô lập toàn hệ điều hành. [Test Report](test-plan-report.md#t07-live-product)
+
+## Sol T06 online
+
+[So sánh 15 lượt](test-plan-report.md#sol-t06-online) · [Tiêu chí nghiệm thu](acceptance-criteria.md#sol-t06-online) · [Thay đổi trong PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17)
+
+Ngày 29/12/2026, hai đợt cùng gửi `cx/gpt-6.2-sol` và nhận `gpt-6.2-sol` trên Windows native qua proxy loopback. Mỗi đợt dùng một working tree và bộ chạy riêng. Đợt sau thay đổi cả prompt, logic phục hồi và phép đo nên không thể quy toàn bộ chênh lệch cho một thay đổi.
+
+| Bản tổng hợp | Nguồn dưới `.tmp/evidence/w11/` | SHA-256 của JSON chuẩn hóa LF |
+|---|---|---|
+| [Trước sửa](sol-t06/before.json) | `sol-rerun-01/summary.json` trên nền `5ed478a`. Lượt 01–13 ở `sol-rerun-01`, lượt 14–15 tiếp tục ở `sol-rerun-01-b` với ngân sách còn lại. | `dda67226fc89223daf1bd6fe70559b55c8c5b544141aae904d1ac8d87e8abf80` |
+| [Sau sửa](sol-t06/after.json) | `sol-step5-01/summary.json` trên nền `ec3f0a7` cùng thay đổi chưa commit khi chạy, sau đó ghi nhận trong `69c28e8` và `b82a8b1`. | `501acd7044390c1fbfc1c1dce4b50bbebd342c2afe96e964d6cf5ac44ae9ce70` |
+
+Hai tệp giữ nguyên schema của từng lần tổng hợp. Thời gian và số lần gửi trước sửa dùng `elapsedMs` và `dispatch`, sau sửa dùng `ms` và `http`. Trường `verified` là số phương án được xác minh. `scripted` đếm lượt Supervisor giả lập. Không so trực tiếp `overlapMs` giữa hai đợt vì mã tổng hợp cũ lấy phần giao lớn nhất, mã mới cộng các phần giao thực tế.
+
+### Kiểm tra offline L03 và L04
+
+Ngày 29/12/2026, chạy từ gốc repo bằng PowerShell. **PASS** cho đối chiếu hai bản tổng hợp và cấu hình offline. Lệnh đầu xác nhận cả ba phản hồi rỗng, dẫn đến [L03 FAIL](test-plan-report.md#đối-chiếu-l03-và-l04). Lệnh sau chỉ đọc ma trận hiện có.
+
+```powershell
+node -e "
+const assert=require('node:assert/strict')
+const base='./document/agent-report/dev-note/W11-e2e-evaluation/'
+for(const [name,dir] of [['before','sol-rerun-01'],['after','sol-step5-01']]){
+  const x=require(base+'sol-t06/'+name+'.json'), r=x.rows
+  assert.deepEqual(x,require('./.tmp/evidence/w11/'+dir+'/summary.json'))
+  assert.deepEqual(r.map(t=>t.id),Array.from({length:15},(_,i)=>'T06-SOL-'+String(i+1).padStart(2,'0')))
+  assert.equal(r.reduce((s,t)=>s+(t.http??t.dispatch),0),x.calls)
+  assert.equal(x.input+x.output,x.tokens)
+  assert.equal((5*x.input+10*x.output)/1e6,x.estimatedUSD)
+  assert(r.every(t=>t.oracle[0]===60))
+  console.log(name,r.filter(t=>t.java==='PASS').length,x.calls,x.tokens,x.estimatedUSD)
+  if(name==='after'){
+    assert(r.every(t=>t.status==='PASS' && t.ms<=60000))
+    assert(r.slice(0,12).every(t=>t.actual==='SUCCESS'))
+    assert(r.slice(12).every(t=>t.actual==='FALLBACK' && t.closed && t.termination==='COMPUTE_DEADLINE_EXCEEDED'))
+    assert(r.slice(3,6).every(t=>t.invalidReturned && t.immediateRecovery===false && t.nextFinish==='stop' && t.nextTextLength===0 && t.retries===1))
+  }
+}"
+
+node -e "
+const m=require('./scripts/w11-campaign/manifest.cjs').prepareManifest()
+const r=m.productAttempts
+console.log(m.mode,m.seed,m.defaultStrategy,m.matched,m.computeMs,m.executionMs,r.length,new Set(r.map(t=>t.id)).size)
+for(const e of ['E0','E1','E2','E3','E4']){
+  const a=r.filter(t=>t.configuration===e)
+  console.log(e,a.length,new Set(a.map(t=>t.fixture+'-'+t.repetition)).size,a.filter(t=>t.fixture==='C12').length,[...new Set(a.map(t=>t.maxHttpDispatches))])
+}"
+```
+
+### Đường chạy và giới hạn bằng chứng
+
+- Bộ chạy cục bộ tạo bản sao test Java để nối guard, ghi terminal và chạy các probe ngoài C01-E2. Có guard JVM, không có xác nhận cô lập mạng ở mức hệ điều hành. Không dùng kết quả này để kết luận runner chuẩn chạy được đủ 15 lượt từ một checkout mới.
+- Đợt sau dùng policy C01 từ `supervisor-comparative-01/app_test/`, thay model fixture bằng Sol rồi kiểm tra hash từng lượt. E2 dùng `w6.3-single-agent-v3`. E3/E4 giữ `w6.4-multi-agent-v3`. [Lock thiết kế](l02-c/sol-t06-runtime-lock.json) giữ mốc lịch sử và trạng thái dự kiến. Không cập nhật ngược `NOT RUN` trong lock thành kết quả live.
+- Mỗi thư mục chạy có `campaign.json`, `audit.jsonl`, `wire.jsonl` và `report.json`. Thư mục cùng cấp có hậu tố `-T06-SOL-NN/app_test/` giữ JUnit, `results.csv`, trace và oracle. Đây là bằng chứng cục bộ. Hai JSON đính kèm chỉ chứa kết quả tổng hợp.
+- Đếm tại guard → gateway. Không còn yêu cầu đang xử lý hoặc thiếu usage khi kết thúc mỗi phần. Số lần gửi vật lý phía upstream và hóa đơn **NOT VERIFIED**. Theo [cách tính chi phí](../../../../scripts/w11-campaign/resources.cjs), khi thiếu thông tin ghi cache, bộ chạy dùng mức ước tính bảo thủ. Hai tổng khớp phép tính `(input × 5 + output × 10) / 1.000.000` USD với số token trong bảng. Chi phí không gồm các lượt chẩn đoán ngoài hai đợt.
+
+### Lệnh đã chạy
+
+Các lệnh dưới đây ghi lại thứ tự gọi script từ thư mục gốc. `W11_ROUTE_PACKAGE` trỏ đến bản cài đặt cục bộ. Mỗi thư mục đã dùng chỉ dành cho đối chiếu. `live.cjs` gửi yêu cầu có chi phí. Hai lệnh `audit-run.cjs` và `report.cjs` chỉ tổng hợp dữ liệu đã lưu.
+
+```powershell
+node .tmp/evidence/w11/sol-rerun-01/account-pin.cjs
+node .tmp/evidence/w11/sol-rerun-01/prepare.cjs
+node .tmp/evidence/w11/sol-rerun-01/live.cjs
+node .tmp/evidence/w11/sol-rerun-01-b/account-pin.cjs
+node .tmp/evidence/w11/sol-rerun-01-b/prepare.cjs
+node .tmp/evidence/w11/sol-rerun-01-b/live.cjs
+node .tmp/evidence/w11/sol-rerun-01/audit-run.cjs
+node .tmp/evidence/w11/sol-rerun-01/report.cjs
+
+node .tmp/evidence/w11/sol-step5-01/account-pin.cjs
+node .tmp/evidence/w11/sol-step5-01/prepare.cjs
+node .tmp/evidence/w11/sol-step5-01/live.cjs
+node .tmp/evidence/w11/sol-step5-01/audit-run.cjs
+node .tmp/evidence/w11/sol-step5-01/report.cjs
+```
+
+Lệnh kiểm tra snapshot offline `node scripts/w11-campaign/refresh-manifests.cjs --check` **PASS**. Kết quả này chỉ xác nhận fingerprint nguồn.
+
+Các mục sau giữ lịch sử chẩn đoán và kiểm kê offline, gồm mốc `19377bd`.
 
 ## Sol T06 · Windows native offline rehearsal
 
