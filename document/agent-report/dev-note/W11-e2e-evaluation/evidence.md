@@ -1,5 +1,28 @@
 # Evidence · W11
 
+## T07 Live Product
+
+Các lệnh dưới đây ghi lại lịch sử thực thi từ gốc repo. Mỗi lệnh có `--live` phát sinh chi phí. Không chạy lại các ID đã thử.
+
+```powershell
+node .tmp/evidence/w11/sol-product-01/live.cjs --live
+node .tmp/evidence/w11/sol-product-02/live.cjs --live
+node .tmp/evidence/w11/sol-product-03/live.cjs
+node .tmp/evidence/w11/sol-product-03/live.cjs --live
+node .tmp/evidence/w11/sol-product-03/checkpoint.cjs
+node .tmp/evidence/w11/sol-product-04/check-guard-offline.cjs
+node .tmp/evidence/w11/sol-product-04/live.cjs --live
+node .tmp/evidence/w11/sol-product-05/live.cjs --live
+node .tmp/evidence/w11/sol-product-04/final.cjs save
+node .tmp/evidence/w11/sol-product-04/enrich.cjs
+```
+
+Lệnh checkpoint **PASS** khi đối soát 13 ID theo thứ tự ledger, 33 dispatch duy nhất, giới hạn mỗi ô, JUnit, oracle và terminal. [Snapshot kết quả](sol-t07-checkpoint.json) chỉ cộng token từ phản hồi có usage. Trường `unknown` đếm dispatch thiếu usage.
+
+Phần 04 và 05 cùng tài khoản C. Kiểm guard offline **PASS**. Runner live 01 **FAIL** khi đếm CSV, 02 bị ngắt, 03 **FAIL** HTTP 503, 04 **FAIL** khi witness thiếu usage trong trace, 05 **PASS** 96/96 JUnit với giới hạn đo ghi trong báo cáo. Hai lệnh tổng hợp cuối **PASS** cho [120 ô](sol-t07-120.json), bao gồm khớp ID, hash snapshot chuẩn hóa bỏ ID dòng bảo vệ, policy, trần từng ô, dispatch, oracle, terminal và 15 render. Đường dẫn cục bộ theo mẫu `.tmp/evidence/w11/sol-product-<part>-<id>/app_test/`.
+
+Hai thư mục đầu thuộc tài khoản ban đầu. Thư mục thứ ba thuộc [quyết định đổi tài khoản](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-02--đổi-tài-khoản-sol). Đối chiếu `configured-binding.json`, `campaign.json`, `audit.jsonl` từng phần với `native-dispatch-ids.json`, JUnit XML, oracle và terminal tại thư mục cùng tên thêm hậu tố `-<ID>/app_test/`. Guard chạy trong JVM và proxy loopback. Không xác nhận cô lập toàn hệ điều hành. [Test Report](test-plan-report.md#t07-live-product)
+
 ## Sol T06 online
 
 [So sánh 15 lượt](test-plan-report.md#sol-t06-online) · [Tiêu chí nghiệm thu](acceptance-criteria.md#sol-t06-online) · [Thay đổi trong PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17)
@@ -12,6 +35,41 @@ Ngày 29/12/2026, hai đợt cùng gửi `cx/gpt-6.2-sol` và nhận `gpt-6.2-so
 | [Sau sửa](sol-t06/after.json) | `sol-step5-01/summary.json` trên nền `ec3f0a7` cùng thay đổi chưa commit khi chạy, sau đó ghi nhận trong `69c28e8` và `b82a8b1`. | `501acd7044390c1fbfc1c1dce4b50bbebd342c2afe96e964d6cf5ac44ae9ce70` |
 
 Hai tệp giữ nguyên schema của từng lần tổng hợp. Thời gian và số lần gửi trước sửa dùng `elapsedMs` và `dispatch`, sau sửa dùng `ms` và `http`. Trường `verified` là số phương án được xác minh. `scripted` đếm lượt Supervisor giả lập. Không so trực tiếp `overlapMs` giữa hai đợt vì mã tổng hợp cũ lấy phần giao lớn nhất, mã mới cộng các phần giao thực tế.
+
+### Kiểm tra offline L03 và L04
+
+Ngày 29/12/2026, chạy từ gốc repo bằng PowerShell. **PASS** cho đối chiếu hai bản tổng hợp và cấu hình offline. Lệnh đầu xác nhận cả ba phản hồi rỗng, dẫn đến [L03 FAIL](test-plan-report.md#đối-chiếu-l03-và-l04). Lệnh sau chỉ đọc ma trận hiện có.
+
+```powershell
+node -e "
+const assert=require('node:assert/strict')
+const base='./document/agent-report/dev-note/W11-e2e-evaluation/'
+for(const [name,dir] of [['before','sol-rerun-01'],['after','sol-step5-01']]){
+  const x=require(base+'sol-t06/'+name+'.json'), r=x.rows
+  assert.deepEqual(x,require('./.tmp/evidence/w11/'+dir+'/summary.json'))
+  assert.deepEqual(r.map(t=>t.id),Array.from({length:15},(_,i)=>'T06-SOL-'+String(i+1).padStart(2,'0')))
+  assert.equal(r.reduce((s,t)=>s+(t.http??t.dispatch),0),x.calls)
+  assert.equal(x.input+x.output,x.tokens)
+  assert.equal((5*x.input+10*x.output)/1e6,x.estimatedUSD)
+  assert(r.every(t=>t.oracle[0]===60))
+  console.log(name,r.filter(t=>t.java==='PASS').length,x.calls,x.tokens,x.estimatedUSD)
+  if(name==='after'){
+    assert(r.every(t=>t.status==='PASS' && t.ms<=60000))
+    assert(r.slice(0,12).every(t=>t.actual==='SUCCESS'))
+    assert(r.slice(12).every(t=>t.actual==='FALLBACK' && t.closed && t.termination==='COMPUTE_DEADLINE_EXCEEDED'))
+    assert(r.slice(3,6).every(t=>t.invalidReturned && t.immediateRecovery===false && t.nextFinish==='stop' && t.nextTextLength===0 && t.retries===1))
+  }
+}"
+
+node -e "
+const m=require('./scripts/w11-campaign/manifest.cjs').prepareManifest()
+const r=m.productAttempts
+console.log(m.mode,m.seed,m.defaultStrategy,m.matched,m.computeMs,m.executionMs,r.length,new Set(r.map(t=>t.id)).size)
+for(const e of ['E0','E1','E2','E3','E4']){
+  const a=r.filter(t=>t.configuration===e)
+  console.log(e,a.length,new Set(a.map(t=>t.fixture+'-'+t.repetition)).size,a.filter(t=>t.fixture==='C12').length,[...new Set(a.map(t=>t.maxHttpDispatches))])
+}"
+```
 
 ### Đường chạy và giới hạn bằng chứng
 

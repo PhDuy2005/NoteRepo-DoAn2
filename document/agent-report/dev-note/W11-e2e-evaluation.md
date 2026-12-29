@@ -1,6 +1,14 @@
-# W11 · Đánh giá E2E và kết quả T06 online
+# W11 · Đánh giá E2E Sol T06 và T07
+
+## T07 Live Product · 29/12/2026
+
+**Đã chạy đủ 120/120 ô Sol.** 109 SUCCESS, 7 PARTIAL và 4 FALLBACK. Oracle không phát hiện vi phạm ở 120 lịch. JUnit PASS 117, FAIL 3. PERF-01 đạt 12/12 click. [Kết quả từng ô](W11-e2e-evaluation/sol-t07-120.json) · [Phân tích và giới hạn](W11-e2e-evaluation/test-plan-report.md#t07-live-product)
+
+Owner chấp nhận ngoại lệ L03 để chạy 120 ô Sol theo [W11-T07-01](../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-01--quyết-định-mở-t07-sol). [Báo cáo live](W11-e2e-evaluation/test-plan-report.md#t07-live-product). Các mốc trước quyết định này ghi lại trạng thái tại thời điểm đánh giá T06.
 
 ## W11 T06 online với GPT-6.2 Sol · 29/12/2026
+
+**Sol L03 FAIL theo tiêu chí ban đầu.** Theo [amendment W11-03/L03](../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-03l03--approved-skip), owner bỏ canary Ollama do deadline. Ollama **NOT RUN**, capability **NOT VERIFIED**, quota giữ riêng. [Kết luận gate và đối chiếu offline](W11-e2e-evaluation/test-plan-report.md#đối-chiếu-l03-và-l04)
 
 **12/12 lượt tạo lịch thành công và 3/3 lượt hết hạn chuyển sang dự phòng đúng dự kiến.** Java và bộ chạy đều báo PASS 15/15. Tuy nhiên ở 04–06, cả ba lần agent chỉ phục hồi sau một yêu cầu bổ sung. Tiêu chí phục hồi ngay phản hồi kế tiếp **FAIL, 0/3 đạt**. Gate D **NOT VERIFIED**.
 

@@ -1,5 +1,52 @@
 # Test Plan / Report · W11
 
+## T07 Live Product
+
+### Test Plan
+
+Theo [W11-T07-01](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-01--quyết-định-mở-t07-sol), chạy Sol theo thứ tự Product seed 19377 với Supervisor tự quyết định. Kiểm snapshot nghiệp vụ và policy trước khi gọi model, kiểm oracle và đối chiếu từng dispatch với usage tại guard. Giữ mọi outcome, gồm cả fallback. Không chạy matched hay Ollama.
+
+### Test Report · 29/12/2026
+
+**Đã chạy 120/120 ô, 120 terminal, 120 lịch qua oracle, 15/15 click có render.** JUnit **PASS 117, FAIL 3**. [Dữ liệu từng ô](sol-t07-120.json) · [Lệnh và bằng chứng](evidence.md#t07-live-product)
+
+Mỗi cấu hình có 24 lượt. Thời gian backend từ nhận đến terminal tính bằng ms, gồm mọi outcome, không thiếu mẫu. Phân vị nội suy theo M4.
+
+| Cấu hình | SUCCESS | PARTIAL | FALLBACK | p50 | p95 | Max | Dispatch | Token quan sát | Tool / delegation / repair |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| E0 | 24 | 0 | 0 | 616 | 1.015,20 | 1.053 | 0 | 0 | 0 / 0 / 0 |
+| E1 | 24 | 0 | 0 | 4.746 | 16.205,45 | 18.763 | 24 | 78.772 | 0 / 0 / 0 |
+| E2 | 20 | 0 | 4 | 14.099 | 20.612,55 | 25.436 | 105 | 101.649 | 96 / 0 / 0 |
+| E3 | 21 | 3 | 0 | 28.565,5 | 46.149,60 | 49.374 | 254 | 187.761 | 254 / 52 / 22 |
+| E4 | 20 | 4 | 0 | 27.128 | 45.446,25 | 46.804 | 262 | 192.424 | 262 / 54 / 24 |
+
+**Chất lượng.** 85/96 lượt yêu cầu AI có SUCCESS đúng strategy và candidate đã xác minh. 82/96 còn có trace đạt kiểm tra đầy đủ của witness. Verdict đầu hợp lệ ở 44/44 lượt có bằng chứng, thiếu 52/96, E0 N/A. 117/117 vector có baseline khớp baseline, thiếu 3 bộ metrics. Có 30/117 lịch còn thiếu phút so với nhu cầu. Oracle đạt không bảo đảm đáp ứng hết nhu cầu. Xem trường `quality` cho phân bổ, sức chứa, sở thích và số phiên. Không suy ra tối ưu.
+
+**Đối chiếu ghép cặp.** Trung vị chênh lệch terminal so với E0 theo cùng workload, lần lặp và tài khoản lần lượt là E1 +3.945,5 ms (24 cặp), E2 +13.501 ms (24), E3 +28.419 ms (23), E4 +26.525 ms (23). Loại hai cặp khác tài khoản ở C01 lần 3. E3 có 0/24 lượt chồng lấn HTTP child, E4 có 5/24. Số batch đủ điều kiện và được chọn chưa xác minh độc lập. Cả 7 PARTIAL đều do STEP_LIMIT. Không suy ra hiệu quả nhân quả của chạy song song.
+
+**PERF-01 PASS.** C12 có 12/12 click E0/E1/E2/E4 hiển thị đúng run và revision, không reject hoặc draft sai. p50/p95/max click đến render là 16.224,5 / 44.757,45 / 47.321 ms. E3 experimental 3/3, tương ứng 42.447 / 43.395,6 / 43.501 ms. Không thiếu mẫu hoặc vi phạm 55/60 s theo các phép đo này. Toàn bộ 120 ô có queue + compute tối đa 49.324 ms. Matched DEFERRED, Gate D NOT VERIFIED, mặc định WORKFLOW.
+
+**Tài khoản và usage.** A và B ở mốc 13 ô bên dưới. Theo [W11-T07-03](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-t07-03--tiếp-tục-sau-lỗi-xác-thực), C chạy 107 ô, gồm 98 SUCCESS, 7 PARTIAL, 2 FALLBACK, 612 dispatch, 536.444 token, ước tính 2,857035 USD. Tổng 645/1.344 dispatch, có usage cho 643 lượt, 524.895 token vào và 35.711 token ra. Ước tính 2,981585 USD chỉ cho phần quan sát, chưa tính dự phòng. Số request upstream và hóa đơn NOT VERIFIED.
+
+**Sai lệch đo.** Ba JUnit FAIL ở E2 gồm hai lượt C01 dưới đây và C02 lần 2. C02 có PROTOCOL_ERROR, ứng dụng lưu lịch dự phòng. Guard có usage của cả 4 HTTP 200 nhưng trace thiếu token. Sau khi đối soát, giữ nguyên FAIL, tiếp tục 96 ô từ C02 lần 2 E3. Từ đó witness ghi INCOMPLETE_USAGE khi thiếu token trong trace, bỏ qua kiểm tổng token của trace đó. Cả ba E2 của C06 và E2 lần đầu C12 thuộc trường hợp này. C12 lần đầu E2 cũng FALLBACK do PROTOCOL_ERROR. Không coi 117 JUnit PASS là 117 trace đầy đủ. Guard vẫn dừng khi gateway thiếu usage. Các thay đổi runner và tài khoản giới hạn khả năng so sánh.
+
+### Mốc lịch sử sau 13 ô
+
+**Dừng theo L02 C sau 13/120 ô, tất cả thuộc C01.** [Dữ liệu từng ô](sol-t07-checkpoint.json) · [Lệnh và bằng chứng](evidence.md#t07-live-product)
+
+| Tài khoản | JUnit PASS / đã thử | FALLBACK và JUnit FAIL | Dispatch | Token quan sát | Ước tính USD từ usage |
+|---|---:|---:|---:|---:|---:|
+| A trước đổi | 4/5 | 1 | 14 | 9.203 | 0,047525 |
+| B sau đổi | 7/8 | 1 | 19 | 14.959 | 0,077025 |
+
+Tại C01-product-3-E2, gateway ghi lỗi xác thực OAuth 401 lúc 10:03:14 UTC+7 và trả HTTP 503 không có usage. Guard dừng với `USAGE_UNKNOWN`. Ứng dụng lưu lịch dự phòng sau 2.315 ms. Oracle đạt 60 phút ở cả 13 ô, gồm hai lượt dự phòng. Guard có usage cho 31/33 dispatch. Không gán 0 token cho hai lượt còn thiếu. Chưa đủ căn cứ so sánh các strategy. 107 ô **NOT RUN**, bắt đầu từ C01-product-3-E3, gồm cả 15 click C12.
+
+**Mốc dừng đổi tài khoản · 5/120 ô đã thử.** C01 lần 1 có E3, E4, E0 và E1 **PASS**. E2 **FAIL** tại W11ProductWitness.java:118 khi owner yêu cầu dừng. Ứng dụng lưu FALLBACK, PROVIDER_FAILED sau 3.155 ms, oracle đạt 60 phút. Không dùng ô bị gián đoạn để suy ra chất lượng Sol. 115 ô **NOT RUN** tại mốc này.
+
+Guard ghi 14 dispatch, 13 phản hồi có 8.901 token vào và 302 token ra. Gateway ghi thêm một hàng 494/15 cùng tài khoản và thời gian, thiếu ID liên kết nên usage của dispatch cuối vẫn **NOT VERIFIED**. Tổng ước tính bảo thủ cho 13 phản hồi là 0,047525 USD. Nếu tính dự phòng thêm 509 token thì tổng dự trù là 0,050145 USD. Hóa đơn **NOT VERIFIED**.
+
+Lượt đầu C01-product-1-E3 **PASS** ở JUnit, oracle hợp lệ, 6 dispatch và 3.140 token. PowerShell **FAIL** sau khi xuất CSV do kiểm tra `$checks.Count` trên một đối tượng đơn. Đã tái hiện lỗi với chính CSV đó và sửa cách đếm thành `@($checks).Count` trong bản chạy tiếp. Giữ ô E3, đối soát đủ 6 ID, bắt đầu phần còn lại từ E4 với 119 ID và tối đa 1.338 dispatch. Đã trừ 3.140 token và 0,016390 USD ước tính khỏi ngưỡng theo dõi. Các mốc T06 dưới đây có trước quyết định cho chạy T07.
+
 ## Sol T06 online
 
 ### Test Plan
@@ -25,6 +72,24 @@ Chạy 15 lượt trên C01 theo [thứ tự và tiêu chí đã khóa](l02-c/so
 | Chi phí ước tính (USD) | 0,164935 | 0,273860 |
 
 **Cách đọc kết quả.** Năm lượt 07–10 và 12 trước sửa đã tạo được lịch nhưng Java đếm 8 HTTP request thành 8 lần chạy Planner. Trace cho thấy chỉ có 2 lần chạy. Vì vậy mức tăng Java PASS bao gồm cả việc sửa phép đo. Tổng token cũng tăng vì nhiều lượt đi đến bước nộp lịch thay vì dừng sớm.
+
+### Đối chiếu L03 và L04
+
+Ngày 29/12/2026, [đối chiếu dữ liệu đã lưu](evidence.md#kiểm-tra-offline-l03-và-l04) **PASS** cho cả hai đợt. Không ghép mẫu, chạy lại hay thay thế ID. **Sol L03 FAIL** vì [04–06](acceptance-criteria.md#sol-t06-online) đều cần thêm một lượt sau phản hồi rỗng. Kết quả cuối đúng không đáp ứng yêu cầu phục hồi ở phản hồi kế tiếp.
+
+Theo [quyết định owner](../../dev-plan/W11-e2e-evaluation/minor-adr.md#amendment-w11-03l03--approved-skip), Ollama **NOT RUN** (0/15), capability **NOT VERIFIED**. Không chuyển quota sang Sol. **T07 Live Product NOT RUN** (0/120), chưa mở bước chuẩn bị live hoặc cấp quyền chạy và chi tiêu.
+
+Kiểm tra tĩnh ma trận có sẵn **PASS**. Seed 19377, 120 ID đúng thứ tự ledger, mỗi cấu hình có 24 cặp workload và repetition khác nhau. C12 có 15 ô dự kiến, gồm 12 NFR và 3 E3 experimental. Mặc định **WORKFLOW**, matched **DEFERRED**, compute 55 s và terminal 60 s từ `acceptedAt`.
+
+| Cấu hình | Strategy theo [manifest](t06-t07/comparative-manifest.json) | Trần dispatch mỗi ô |
+|---|---|---:|
+| E0 | DETERMINISTIC | 0 |
+| E1 | WORKFLOW | 4 |
+| E2 | SINGLE_AGENT | 12 |
+| E3 | MULTI_AGENT tuần tự | 20 |
+| E4 | MULTI_AGENT song song khi đủ điều kiện và được chọn | 20 |
+
+**Guard live T07 NOT VERIFIED.** [Guard](../../../../scripts/w11-campaign/guard.cjs) khai báo trần 1.344 dispatch cho T07 Product. [Binding offline](../../../../scripts/w11-campaign/manifest.cjs) chỉ dùng loopback. [Adapter live](../../../../scripts/w11-campaign/live-adapter.cjs) khóa T06-SOL-01 và [transport trong repo](../../../../BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/W11ComparativeTransport.java) giới hạn C01-E2. [OWNER_ESTIMATE](../../../../scripts/w11-campaign/resources.cjs) chỉ áp dụng cho T06-OPENAI. Chưa chứng minh E0 không gửi request và mọi dispatch E1–E4 đi qua guard trên đường live T07. Phê duyệt đếm tại guard → gateway của Sol T06 không tự áp dụng cho T07.
 
 ### Chi tiết 15 lượt
 

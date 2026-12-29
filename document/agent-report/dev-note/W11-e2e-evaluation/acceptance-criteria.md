@@ -2,6 +2,8 @@
 
 ## Sol T06 online
 
+**Capability Sol L03 FAIL.** [L03](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-l03--canary-và-capability-gates--approved-a) yêu cầu từng nhóm đạt 3/3. Riêng vi phạm quan sát được ở 04–06 đã đủ để dừng trước L04. Các mục thiếu bằng chứng bên dưới vẫn là **NOT VERIFIED**. Quyết định bỏ Ollama không thay đổi tiêu chí Sol.
+
 Đối chiếu đợt sau sửa ngày 29/12/2026 với `expectedEvidence` theo từng ID trong [manifest Sol](l02-c/sol-t06-runtime-lock.json). [Kết quả từng lượt](test-plan-report.md#sol-t06-online) · [Dữ liệu sau sửa](sol-t06/after.json)
 
 | ID | Tiêu chí | Kết quả |
