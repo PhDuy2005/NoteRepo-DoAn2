@@ -1,5 +1,28 @@
 # Test Plan / Report · W11
 
+## Phase 5.3.5
+
+### Test Plan
+
+Đối chiếu checksum, 120 ID mỗi nhóm, snapshot, trạng thái JUnit, mẫu số M1–M6, chênh lệch từng cặp và phân vị offline. Kiểm tra tổng phút theo task, click UI, ngân sách quan sát, tệp hình và liên kết. [Nguồn](evidence.md#phase-535).
+
+### Test Report · 29/12/2026
+
+Chạy từ gốc repo với Node.js 22. Lệnh đầu chỉ cần khi trích lại từ capture cục bộ. Các lệnh sau dùng dữ liệu đã lưu trong repo. Render dùng Playwright của FE và Chrome cục bộ ở chế độ offline.
+
+```powershell
+$d = 'document/agent-report/dev-note/W11-e2e-evaluation/phase-5-3-5'
+node "$d/extract.cjs"
+node "$d/build.cjs"
+node "$d/figures.cjs"
+node "$d/render.cjs"
+node "$d/verify.cjs"
+```
+
+- **PASS** trích xuất, tính toán và đối soát 240 ô, 1.856 dòng task, 240 cặp dự kiến. Đã so với checksum offline, tổng live theo tài khoản và chênh lệch offline gốc.
+- **PASS** xuất và xem ba hình SVG, kiểm tra biên chữ và PNG 2400 × 1320. [Bảng và hình](phase-5-3-5/README.md).
+- **NOT RUN** thêm live, matched, Ollama và test ứng dụng. Phase này chỉ phân tích bằng chứng hiện hữu.
+
 ## T07 Live Product
 
 ### Test Plan

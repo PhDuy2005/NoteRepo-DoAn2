@@ -1,5 +1,9 @@
 # Acceptance Criteria
 
+## Phase 5.3.5
+
+**PASS cho tổng hợp và xuất bản số liệu.** [Kiểm tra](test-plan-report.md#phase-535) bảo toàn 120 ID mỗi nhóm, các outcome, ba JUnit FAIL, hai dispatch thiếu usage, mẫu số chất lượng, cặp bị loại và hai nhóm click C12. [Giới hạn kết luận](phase-5-3-5/README.md) giữ nguyên L03 FAIL theo tiêu chí gốc và Gate D NOT VERIFIED. Duyệt có giới hạn áp dụng cho T07 tại `be8f0e8`.
+
 ## Sol T06 online
 
 **Capability Sol L03 FAIL.** [L03](../../dev-plan/W11-e2e-evaluation/minor-adr.md#w11-l03--canary-và-capability-gates--approved-a) yêu cầu từng nhóm đạt 3/3. Riêng vi phạm quan sát được ở 04–06 đã đủ để dừng trước L04. Các mục thiếu bằng chứng bên dưới vẫn là **NOT VERIFIED**. Quyết định bỏ Ollama không thay đổi tiêu chí Sol.

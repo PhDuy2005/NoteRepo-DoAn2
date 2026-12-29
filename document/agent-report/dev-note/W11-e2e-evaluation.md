@@ -1,5 +1,11 @@
 # W11 · Đánh giá E2E Sol T06 và T07
 
+## Phase 5.3.5 · Evaluation Summary
+
+**Đã tổng hợp 120 ô live và 120 ô offline riêng biệt.** Ngày 29/12/2026, owner duyệt T07 tại `be8f0e8` với trạng thái **APPROVED WITH LIMITATIONS**. Đề xuất giữ mặc định WORKFLOW. E1 đạt 24/24 SUCCESS trên live, trung vị backend 4,746 giây. Chưa có bằng chứng tăng phút phân bổ so với E0 trên các cặp đo được.
+
+[Bản tổng hợp M1–M6 và hình Chương 6](W11-e2e-evaluation/phase-5-3-5/README.md) · [Bảng theo cấu hình](W11-e2e-evaluation/phase-5-3-5/metrics.csv) · [Chênh lệch ghép cặp](W11-e2e-evaluation/phase-5-3-5/paired.csv) · [Kiểm chứng](W11-e2e-evaluation/test-plan-report.md#phase-535)
+
 ## T07 Live Product · 29/12/2026
 
 **Đã chạy đủ 120/120 ô Sol.** 109 SUCCESS, 7 PARTIAL và 4 FALLBACK. Oracle không phát hiện vi phạm ở 120 lịch. JUnit PASS 117, FAIL 3. PERF-01 đạt 12/12 click. [Kết quả từng ô](W11-e2e-evaluation/sol-t07-120.json) · [Phân tích và giới hạn](W11-e2e-evaluation/test-plan-report.md#t07-live-product)

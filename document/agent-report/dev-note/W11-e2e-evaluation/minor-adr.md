@@ -1,5 +1,9 @@
 # Minor ADR
 
+## W11-535-01 · Mặc định sau T07
+
+**PROPOSED · 29/12/2026.** Giữ WORKFLOW hay chuyển sang một cấu hình khác? Owner duyệt T07 tại `be8f0e8` với giới hạn và yêu cầu đề xuất giữ WORKFLOW. [Kết quả](phase-5-3-5/README.md) cho thấy E1 có đủ bằng chứng ở 24/24 lượt live, dùng ít token quan sát nhất trong các cấu hình AI và có trung vị thấp nhất trong nhóm đó. E0 nhanh hơn và đạt cùng vector ưu tiên. E2–E4 chưa cho thấy tăng phút phân bổ trên các cặp có dữ liệu. Giữ E1 duy trì hành vi hiện tại và vẫn phát sinh chi phí provider. Không thay cấu hình hoặc suy ra Gate D đạt.
+
 ## W11-T00-01 · Guard campaign tại HTTP dispatch
 
 **APPROVED C · 28/12/2026.** Owner chọn C trong yêu cầu soạn amendment, trên baseline T00 `31069b0`. Câu hỏi là giữ hard cap cho những đại lượng nào sau khi T00 xác định thiếu guard campaign và hợp đồng cận token, đồng thời tái hiện HTTP follow-up.

@@ -1,5 +1,13 @@
 # Evidence · W11
 
+## Phase 5.3.5
+
+Nguồn tại `be8f0e8` gồm [120 ô live](sol-t07-120.json), [checkpoint 13 ô](sol-t07-checkpoint.json), [ledger offline](p43-product/run-ledger.jsonl), [JUnit offline](p43-product/checks.csv), [tổng hợp offline](p43-product/summary.json), [cặp gốc](p43-product/paired-deltas.jsonl) và [SHA-256](p43-product/SHA256SUMS). Chỉ đếm 120 test W11ComparativeTest theo ID, không cộng test phụ. Checkpoint là một phần của 120 ô live.
+
+[extract.cjs](phase-5-3-5/extract.cjs) đọc bản lưu cục bộ `.tmp/evidence/w11/sol-product-01…05`, các thư mục theo ID và `p43-product-final`. Script đối chiếu số dispatch, token, snapshot và overlap, chỉ xuất [giá ước tính cùng số đo HTTP](phase-5-3-5/guard-spans.csv) và [ordinal task cùng số phút](phase-5-3-5/task-map.json). Không xuất lịch thô. Chi phí lấy từ estimatedPicoUsd tại guard, chia 10¹² ra USD. Theo bảng giá owner ngày 29/12/2026 cho Sol, trên một triệu token, input 2 USD, output 10 USD, đọc cache 0,10 USD, ghi 30 phút 2,50 USD hoặc 12 giờ 5 USD. [Monitor](../../../../scripts/w11-campaign/resources.cjs) dùng mức bảo thủ khi thiếu thông tin cache. Không thay usage thiếu bằng ước lượng.
+
+[Tệp xuất và phương pháp](phase-5-3-5/README.md) · [Lệnh kiểm tra](test-plan-report.md#phase-535)
+
 ## T07 Live Product
 
 Các lệnh dưới đây ghi lại lịch sử thực thi từ gốc repo. Mỗi lệnh có `--live` phát sinh chi phí. Không chạy lại các ID đã thử.
