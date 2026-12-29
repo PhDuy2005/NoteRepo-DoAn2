@@ -1,5 +1,21 @@
 # Evidence · W11
 
+## Bàn giao
+
+Tự rà soát [Final Acceptance](acceptance-criteria.md#final-acceptance) ngày 29/12/2026 trên `0d996eb`, theo yêu cầu owner. Đây là rà soát của tác nhân thực hiện. Quyết định duyệt, merge và phát hành thuộc owner.
+
+| Phạm vi | Đối chiếu với Phase 5.2 tại `599c1a2` |
+|---|---|
+| Backend | `git diff --name-only 599c1a2 0d996eb -- BE FE` trả về 5 file main và 10 file test. Thay đổi ở PlanningNativeTransport, PlanningProvider, PlanningProviderConfiguration, SingleAgentPlanningStrategy và TraceRecorder cần kiểm transport, provider, retry và trace. Tree `BE/EduMate/EduMate/src/main` tại `0d996eb` là `db942e7b073ed8cd735691193baaa7fc9f22c1c7`. |
+| FE | `git rev-parse 599c1a2:FE 0d996eb:FE` cùng trả `fe7cb64b139d282800f69b9855377e6e50dd1283`. Thay đổi FE trong bàn giao chỉ là README. Dùng lại [Vitest 346/346 và build](test-plan-report.md#phase-52--full-regression-và-static-analysis-offline). Không suy ra có E2E mới với backend đã đổi. |
+| Product | Đối chiếu [cells.csv](phase-5-3-5/cells.csv) bằng `Import-Csv` và `Group-Object group,oracle,full,junit`. Oracle đạt 120/120 từng nhóm. Live giữ 3 JUnit FAIL, 106 delegation và 2 dispatch thiếu usage. Mẫu, số liệu và phê duyệt cũ giữ nguyên. |
+
+### W11-H01 · Thứ tự kết thúc HTTP
+
+[CI be8f0e8](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52453610988) **FAIL**, [CI 1c43f2f](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52454764725) **PASS**, [CI 0d996eb](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52455534827) **FAIL**. Cùng source BE theo `git diff be8f0e8 0d996eb -- BE`. Hai lượt lỗi cùng ghi 865 invocation, 1 FAIL, 28 SKIP. Xem [assertion tại thời điểm lỗi](https://github.com/PhDuy2005/NoteRepo-DoAn2/blob/0d996eb514e8743da43aa01e68df592499dddba2/BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentPlanningStrategyTest.java#L394-L400).
+
+Nhánh `serial=false` vượt kiểm tra overlap, rồi thất bại khi kiểm `planner.start < critic.end < planner.end`. Server mở latch ngay sau khi ghi response. Client ghi `end_ns` trong `PlanningNativeTransport.finishSpan` sau đó theo lịch thực thi của thread riêng. Latch cũ không bảo đảm thứ tự giữa hai client. Artifact HTML xác nhận assertion false, thiếu timestamp gốc để xác định thứ tự cụ thể của từng lần lỗi. Không suy ra vi phạm deadline hoặc mất overlap trong production.
+
 ## Phase 5.3.5
 
 Nguồn tại `be8f0e8` gồm [120 ô live](sol-t07-120.json), [checkpoint 13 ô](sol-t07-checkpoint.json), [ledger offline](p43-product/run-ledger.jsonl), [JUnit offline](p43-product/checks.csv), [tổng hợp offline](p43-product/summary.json), [cặp gốc](p43-product/paired-deltas.jsonl) và [SHA-256](p43-product/SHA256SUMS). Chỉ đếm 120 test W11ComparativeTest theo ID, không cộng test phụ. Checkpoint là một phần của 120 ô live.

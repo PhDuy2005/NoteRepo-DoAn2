@@ -17,9 +17,9 @@ npm run dev
 
 ## Kiến trúc
 
-- `academicStore` sở hữu hồ sơ, môn học và công việc. `availabilityStore` sở hữu lịch bận định kỳ và ngoại lệ theo ngày. `planStore` điều phối phiên học, bản nháp, lịch sử check-in và nhật ký ghi đè cục bộ.
-- `mocks/fixtures` chứa dữ liệu theo tuần hiện tại. `mocks/adapters/demoPlanner.ts` chọn trong các khung minh họa và lọc theo ràng buộc lịch. Bản nháp mô phỏng chỉ thêm phiên. `basePlanVersion` là revision cục bộ để kiểm tra thao tác đang xem đã cũ hay chưa. Backend sẽ cấp version có thẩm quyền khi có hợp đồng API lập kế hoạch.
-- Ngày lịch dùng `YYYY-MM-DD`, giờ dùng `HH:mm`, tuần bắt đầu thứ Hai. Trình duyệt diễn giải ngày giờ theo múi giờ cục bộ. Backend sẽ quyết định múi giờ và giá trị nghiệp vụ khi tích hợp hợp đồng chính thức.
+- Trong chế độ API, dùng [hướng dẫn tích hợp](../README.md#demo). `/calendar` hiển thị lịch tuần và check-in. `/planner` xử lý Generate, Replan, xem diff và Apply. `/replan` chuyển đến `/planner`, `/progress` chuyển đến `/calendar`. Backend quản lý revision, trạng thái Active và dữ liệu tiến độ.
+- Trong chế độ mock, `academicStore`, `planStore`, `mocks/fixtures` và `mocks/adapters/demoPlanner.ts` cung cấp dữ liệu minh họa và bản nháp cục bộ. Chạy demo mock không kiểm chứng lưu trữ, worker hay validator backend.
+- Ngày lịch dùng `YYYY-MM-DD`, giờ dùng `HH:mm`, tuần bắt đầu thứ Hai. Khi đối chiếu API và lịch tuần, dùng múi giờ nghiệp vụ `Asia/Ho_Chi_Minh`.
 - `authStore` xác thực lại JWT đã lưu qua `/auth/account`. Khi lớp xác thực từ chối access token, HTTP client gọi `POST /auth/refresh` một lần cho các request đang chờ và gửi lại từng request một lần. Một lần gia hạn giữ nguyên trạng thái nhập liệu. Nếu refresh bị từ chối, frontend xóa phiên và đưa người dùng về đăng nhập. Lỗi mạng hoặc 5xx khi refresh cho phép thử lại.
 - Access token vẫn được lưu trong `localStorage` và có thể bị đọc nếu origin xảy ra XSS. Refresh token nằm trong cookie `HttpOnly` do backend cấp. Phiên được gia hạn tối đa đến thời hạn ban đầu, mặc định 7 ngày. Phiên cũ trước khi triển khai cần đăng nhập lại khi access token hết hạn. Đăng xuất xóa trạng thái cục bộ và thu hồi phiên ở backend khi request đến được máy chủ.
 

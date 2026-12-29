@@ -1,5 +1,11 @@
 # Minor ADR
 
+## Bàn giao
+
+**W11-H01 · APPROVED · 29/12/2026.** Sau khi xem [finding](evidence.md#w11-h01--thứ-tự-kết-thúc-http), owner chọn sửa riêng fixture rồi chạy lại regression và CI thay vì chỉ ghi nhận lỗi. Tại `8b4c10f`, recorder test gọi implementation thật trước khi thả Planner khi nhận span Critic. Giữ barrier hai request, timeout, phép kiểm overlap và thứ tự kết thúc. Không thay đổi production, deadline hay policy.
+
+**W11-H02 · PROPOSED · 29/12/2026.** Owner yêu cầu cân nhắc trạng thái kết thúc W11. Đề xuất COMPLETED WITH LIMITATIONS cho công việc đánh giá khi CI đầu nhánh đạt và owner chấp nhận danh sách giới hạn. Nếu còn lỗi blocking trên revision bàn giao, giữ mở để review. Quyết định này tách khỏi Gate D, quyền merge và phát hành. [Kết quả và giới hạn](../W11-e2e-evaluation.md#final-acceptance).
+
 ## Final Acceptance
 
 Ngày 29/12/2026, owner xác nhận Phase 5.3.5 **APPROVED** tại `1c43f2f` và yêu cầu nghiệm thu trên evidence đã có. [W11-535-01](#w11-535-01--mặc-định-sau-t07) giữ trạng thái khuyến nghị, cấu hình không đổi. [Ma trận](acceptance-criteria.md#final-acceptance) áp dụng các quyết định sau.

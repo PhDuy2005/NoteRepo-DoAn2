@@ -1,5 +1,13 @@
 # W11 · Đánh giá E2E Sol T06 và T07
 
+## Bàn giao
+
+**Đề xuất W11 COMPLETED WITH LIMITATIONS** cho phạm vi đánh giá và hồ sơ bàn giao, với điều kiện CI đạt trên đầu nhánh và owner chấp nhận các giới hạn còn lại. Owner chưa duyệt trạng thái này. Gate D **FAIL**. Gate A, B v2.0 và C **NOT VERIFIED**. Giữ mặc định WORKFLOW theo W11-535-01.
+
+[README và demo](../../../README.md) · [Đối chiếu revision và W11-H01](W11-e2e-evaluation/evidence.md#bàn-giao) · [Regression](W11-e2e-evaluation/test-plan-report.md#bàn-giao) · [Ảnh hưởng đến AC](W11-e2e-evaluation/acceptance-criteria.md#bàn-giao) · [Quyết định](W11-e2e-evaluation/minor-adr.md#bàn-giao) · [PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17)
+
+Mốc nghiệm thu bên dưới giữ nguyên kết quả trước khi sửa đồng bộ fixture. Chưa merge, tạo tag hoặc chạy lại đánh giá live.
+
 ## Final Acceptance
 
 **Gate D FAIL** vì USAB-02 vẫn vi phạm yêu cầu phân biệt lớp học và việc làm bằng màu. Gate A, B v2.0 và C **NOT VERIFIED**. Owner duyệt Phase 5.3.5 tại `1c43f2f` ngày 29/12/2026. Kết luận này áp dụng cho nghiệm thu cuối, các pha trước giữ nguyên kết quả tại thời điểm chạy.

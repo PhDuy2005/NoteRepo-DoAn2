@@ -1,5 +1,50 @@
 # Test Plan / Report · W11
 
+## Bàn giao
+
+### Test Plan · Bàn giao
+
+Đối chiếu [source và finding W11-H01](evidence.md#bàn-giao) từ Phase 5.2, chạy bộ backend mặc định không lọc trước và sau sửa fixture. Tách phép lặp tập trung, Node loopback và CI. Kiểm tra lại cây source của bản bàn giao. Phạm vi không có yêu cầu gọi model.
+
+### Test Report · Bàn giao
+
+Chạy tại root trên Windows, Microsoft OpenJDK 21.0.12, Gradle 9.9.3, MySQL 8.4.13 riêng từng lượt, UTC. Node 22.22.2. Các mã run dưới đây nằm tại `.tmp/evidence/w11/`. Runner riêng của [Phase 5.2](#phase-52--full-regression-và-static-analysis-offline) kiểm datadir, tạo schema và secret tạm thời, tắt provider rồi đối chiếu hash source khi kết thúc. SHA-256 của runner là `477B113E40F995C59448EB81D92BA1BE73C272E4F99D340D045A66751E63A9E3`. Không cần runner cục bộ để chạy [CI mặc định](../../../../.github/workflows/backend-ci.yml).
+
+| Kiểm tra | Kết quả và artifact |
+|---|---|
+| CI trước sửa | **FAIL** tại [0d996eb](https://github.com/PhDuy2005/NoteRepo-DoAn2/actions/runs/52455534827), 836 PASS, 1 FAIL, 28 SKIP. HTML lưu tại `handoff-0d996eb-ci-01/tests/test/`. Xem [W11-H01](evidence.md#w11-h01--thứ-tự-kết-thúc-http). |
+| Full backend trước sửa | **PASS** `handoff-0d996eb-01`, Gradle 4m40s, 121 XML, 837 PASS, 0 FAIL, 35 SKIP. Không dùng lượt local để xóa lỗi CI. |
+| Guard, resource và adapter | **PASS** 72/72 test Node dùng fixture loopback, không skip, 2,398 s. `handoff-0d996eb-node-01/node-test.log`. Manifest offline khớp trước và sau sửa test. |
+| W11-H01 sau sửa tại `8b4c10f` | **PASS** 20 cặp, mỗi cặp chạy một lần serial và một lần parallel. JUnit Platform dùng class đã biên dịch từ `handoff-8b4c10f-01`. `handoff-8b4c10f-repeat-01/repeat.log` và 40 JSON. Tính lại giao hai khoảng bằng min(end) − max(start), chặn dưới tại 0. E3 20/20 bằng 0, E4 20/20 dương từ 1.836.000 đến 6.244.100 ns và Critic kết thúc trong span Planner repair. |
+| Full backend sau sửa | **PASS** `handoff-8b4c10f-01`, Gradle 5m38s, 121 XML, 837 PASS, 0 FAIL, 35 SKIP. |
+| W11 Phase2 opt-in tại `8b4c10f` | **PASS** 31/31 trong 1m51s. W11Phase2FaultTest 16/16 gồm native rescue, cutoff và veto. W11Phase2Test 15/15. MySQL riêng, `handoff-8b4c10f-p2-01/app_test/results.csv` và `xml/`. Không cộng vào kết quả mặc định. |
+| Tác vụ ngoài phạm vi | **NOT RUN** live, Ollama, matched, Product mới, browser, chấm lại E30, FE build/test mới, đo coverage FE và lượt Regression lọc riêng. [Cơ sở tái sử dụng](evidence.md#bàn-giao). |
+
+Hai lượt full dùng cùng runner và 347 fingerprint, chỉ khác `MultiAgentPlanningStrategyTest.java`. Tree `src/test` sau sửa là `02e97852e572cb3a2e4c9657319d37304e56774d`. Trong lượt sau sửa, MultiAgentPlanningStrategyTest 14/14, SingleAgentEmptyRetryTest 14/14, SingleAgentNativeRoundTripTest 6/6, W11ComparativeTraceTest 12/12, TraceRecorderTests 11/11, PlanningProviderTransportDeadlineTest và MultiAgentTransportCancellationTest mỗi lớp 1/1. Checkstyle và PMD main/test, JaCoCo và bootJar thuộc cùng lệnh Gradle. Log có cảnh báo API deprecated và unchecked. Lỗi pipe 109 của thao tác chẩn đoán `jcmd` khi đọc một phần thread dump được tách khỏi kết quả JUnit.
+
+35 SKIP theo XML gồm 6 provider/canary, 6 migration/upgrade, 1 W9 legacy replay, 1 W10 read audit và 21 W11 (Comparative 1, FinalIntegration 3, Integration 1, Phase2Fault 5, Phase2 11). Khi opt-in, test tham số có thể sinh nhiều invocation. Không thay 16 SKIP Phase2 của bộ mặc định bằng 31 PASS của lượt riêng.
+
+#### Lệnh đã chạy
+
+```powershell
+gh run view 52455534827 --log-failed
+gh run download 52455534827 -n backend-verification-reports -D .tmp/evidence/w11/handoff-0d996eb-ci-01
+gh run view 52453610988 --log-failed
+$env:GRADLE_USER_HOME=(Resolve-Path .tmp/p42-gradle).Path
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/p52-599c1a2-a/full-backend-retry.ps1 -Run handoff-0d996eb-01 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13539
+$env:W11_CAMPAIGN_EVIDENCE=(New-Item -ItemType Directory .tmp/evidence/w11/handoff-0d996eb-node-01).FullName
+node scripts/w11-campaign/refresh-manifests.cjs --check
+node --test scripts/w11-campaign/guard.test.cjs scripts/w11-campaign/resources.test.cjs scripts/w11-campaign/live-adapter.test.cjs > "$env:W11_CAMPAIGN_EVIDENCE/node-test.log"
+$env:GRADLE_USER_HOME=(Resolve-Path .tmp/p42-gradle).Path
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp/p52-599c1a2-a/full-backend-retry.ps1 -Run handoff-8b4c10f-01 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13540
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/w11.ps1 -Run handoff-8b4c10f-p2-01 -Bin .tmp/w64-mysql84-bin/mysql-8.4.13.1-winx64/bin -Port 13541 -Suite Phase2
+$d='.tmp/evidence/w11/handoff-8b4c10f-repeat-01'
+Push-Location $d
+try { java '-Duser.timezone=UTC' '@classpath.txt' RepeatOverlap.java > repeat.log 2>&1 } finally { Pop-Location }
+```
+
+Mỗi runner backend gọi `.\gradlew.bat --offline --no-daemon --max-workers=2 --project-cache-dir "$tmp/project-cache" --console=plain --init-script "$tmp/full.gradle" --continue clean check bootJar`. Kết quả từng run có `environment.json`, `gradle.log`, `build/test-results/test/TEST-*.xml` và `build/reports/`. Probe lặp dùng helper cục bộ `RepeatOverlap.java` cùng classpath Gradle, chọn đúng method bằng JUnit Launcher. Có cảnh báo biên dịch helper về enum Status.STABLE, exit 0. Có thể chạy riêng một cặp qua `.\gradlew.bat test --tests "*MultiAgentPlanningStrategyTest.plannerRepairAndCriticOverlapAtTransport*" --rerun-tasks` trong thư mục backend. Kết quả CI trên commit tài liệu cuối được ghi tại [PR #17](https://github.com/PhDuy2005/NoteRepo-DoAn2/pull/17/checks).
+
 ## Final Acceptance
 
 ### Test Plan · Final Acceptance

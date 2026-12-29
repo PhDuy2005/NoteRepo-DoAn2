@@ -1,5 +1,12 @@
 # Acceptance Criteria
 
+## Bàn giao
+
+[Regression sau Final Acceptance](test-plan-report.md#bàn-giao) bổ sung kết quả cho backend tại `8b4c10f`. [W11-H01](evidence.md#w11-h01--thứ-tự-kết-thúc-http) thay đổi đồng bộ fixture, giữ nguyên các assertion và cây production. Kết quả lặp trên transport giả lập không xác nhận năng lực provider thật.
+
+- **AC08** đã có full regression mặc định cho backend sau thay đổi kể từ Phase 5.2. Giữ **NOT VERIFIED** cho toàn bộ điều kiện do chưa tái xác nhận tương đương các đường live và E2E qua provider, trace và retry đã thay đổi. FE dùng lại bằng chứng cùng source.
+- **AC06 và AC07 FAIL**. L03 và USAB-02 vẫn vi phạm. Không thay đổi ma trận FR/BR/NFR hoặc kết luận Gate A–D từ kết quả bộ test cục bộ.
+
 ## Final Acceptance
 
 Ngày 29/12/2026, owner duyệt Phase 5.3.5 tại `1c43f2f`. Phạm vi đối chiếu gồm [19 MUST và 5 SHOULD](../../dev-plan/W11-e2e-evaluation/requirements.md), [quy định FR, BR và NFR](../../../approved-application-docs/requirements_analysis.md), [AC01–08 và R01](../../dev-plan/W11-e2e-evaluation/acceptance-criteria.md). PASS chỉ áp dụng cho điều kiện và mẫu ghi trên dòng. NOT VERIFIED giữ nguyên khi bằng chứng chỉ bao phủ một phần. Các kết luận từ mục Phase 5.3.5 trở đi là lịch sử từng pha.
