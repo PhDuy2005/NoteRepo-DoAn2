@@ -586,31 +586,64 @@ class W11ComparativeTest extends W11Phase2Harness {
                 .map(event -> new Span(event.path("role").asString(), event.path("invocation_id").asString(),
                         event.path("parent_id").asString(), event.path("start_ns").asLong(),
                         event.path("end_ns").asLong())).toList();
-        var planners = spans.stream().filter(span -> span.role().equals("planner")).toList();
+        long overlap = validateSpans(spans, externalGuard(), probe.index() == 4);
+        save(probe + "-overlap.json", Map.of("runId", run, "spans", spans,
+                "pairedBatches", 1, "overlapNs", overlap));
+    }
+
+    static long validateSpans(List<Span> spans, boolean online, boolean parallel) {
+        for (Span span : spans) {
+            assertThat(span.role()).isIn("planner", "critic", "supervisor");
+            assertThat(span.invocation()).isNotBlank();
+            assertThat(span.endNs()).isGreaterThan(span.startNs());
+        }
+        var groups = spans.stream().filter(span -> span.role().equals("planner"))
+                .collect(java.util.stream.Collectors.groupingBy(Span::invocation));
+        assertThat(groups).hasSize(2);
+        var planners = groups.values().stream()
+                .map(group -> group.stream().sorted(java.util.Comparator.comparingLong(Span::startNs)).toList())
+                .sorted(java.util.Comparator.comparingLong(group -> group.getFirst().startNs())).toList();
+        for (var group : planners) {
+            if (!online) {
+                assertThat(group).hasSize(1);
+            }
+            assertThat(group.stream().map(Span::parent).distinct()).hasSize(1);
+            for (int i = 1; i < group.size(); i++) {
+                assertThat(group.get(i - 1).endNs()).isLessThanOrEqualTo(group.get(i).startNs());
+            }
+        }
         var critics = spans.stream().filter(span -> span.role().equals("critic")).toList();
-        assertThat(planners).hasSize(2);
+        var supervisor = spans.stream().filter(span -> span.role().equals("supervisor"))
+                .sorted(java.util.Comparator.comparingLong(Span::startNs)).toList();
         assertThat(critics).hasSize(1);
-        assertThat(planners.getFirst().overlap(critics.getFirst())).isZero();
-        Span repair = planners.getLast();
-        Span critic = critics.getFirst();
-        assertThat(repair.parent()).isNotBlank().isEqualTo(critic.parent());
-        var supervisor = spans.stream().filter(span -> span.role().equals("supervisor")).toList();
         assertThat(supervisor).hasSize(3);
-        assertThat(repair.parent()).isEqualTo(supervisor.get(1).invocation());
-        assertThat(repair.invocation()).isNotEqualTo(critic.invocation());
-        assertThat(planners.getFirst().endNs()).isLessThanOrEqualTo(supervisor.get(1).startNs());
-        for (Span child : List.of(repair, critic)) {
+        var supervisorIds = supervisor.stream().map(Span::invocation).toList();
+        assertThat(planners.stream().map(group -> group.getFirst().invocation()).toList())
+                .doesNotContainAnyElementsOf(supervisorIds);
+        assertThat(critics.getFirst().invocation()).isNotIn(supervisorIds);
+        Span critic = critics.getFirst();
+        var initial = planners.getFirst();
+        var repair = planners.getLast();
+        assertThat(repair.getFirst().parent()).isNotBlank().isEqualTo(critic.parent())
+                .isEqualTo(supervisor.get(1).invocation());
+        assertThat(initial.getFirst().parent()).isEqualTo(supervisor.getFirst().invocation());
+        assertThat(initial.getFirst().startNs()).isGreaterThanOrEqualTo(supervisor.getFirst().endNs());
+        assertThat(initial.getFirst().invocation()).isNotEqualTo(critic.invocation());
+        assertThat(repair.getFirst().invocation()).isNotEqualTo(critic.invocation());
+        assertThat(initial.getLast().endNs()).isLessThanOrEqualTo(supervisor.get(1).startNs());
+        for (Span child : Stream.concat(repair.stream(), critics.stream()).toList()) {
             assertThat(child.startNs()).isGreaterThanOrEqualTo(supervisor.get(1).endNs());
             assertThat(child.endNs()).isLessThanOrEqualTo(supervisor.getLast().startNs());
         }
-        long overlap = repair.overlap(critic);
-        save(probe + "-overlap.json", Map.of("runId", run, "spans", spans,
-                "pairedBatches", 1, "overlapNs", overlap));
-        if (probe.index() == 3) {
-            assertThat(overlap).isZero();
-        } else {
+        assertThat(initial.stream().mapToLong(span -> span.overlap(critic)).sum()).isZero();
+        long overlap = repair.stream().mapToLong(span -> span.overlap(critic)).sum();
+        if (parallel) {
             assertThat(overlap).isPositive();
+        } else {
+            assertThat(repair.getLast().endNs()).isLessThanOrEqualTo(critic.startNs());
+            assertThat(overlap).isZero();
         }
+        return overlap;
     }
 
     private static String lock(String name, Object value) throws Exception {

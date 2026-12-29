@@ -67,7 +67,7 @@
     "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/SingleAgentTools.java": "03485c4b1c202f20d2ef37730d08d47bf6a36fd89b2a060df9bba214a44ec332",
     "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentPlanningStrategy.java": "da5c4e26600dca37926ab27046430e17a904e5a26e76a1010441a4c3944d9fbc",
     "BE/EduMate/EduMate/src/main/java/com/uit/se/doan2/edumate/planning/provider/MultiAgentDelegationParser.java": "1e0b525d9ed93f6b20f4a42c07df72064f607798227056bddbb0e3ef61b6e328",
-    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeTest.java": "d99e9378f0e38d91a8335820f0b19f757f49ba8193f10770ca853a6742ac9a33",
+    "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11ComparativeTest.java": "d3fe157705db5813a72a7a2ea15886d586c94ee79c414781247bd3e237b96807",
     "BE/EduMate/EduMate/src/test/java/com/uit/se/doan2/edumate/W11Phase2FaultTest.java": "5e1f9ccf3ddf6ba9bf314ad6e63c85220be624c9cd1a75a9510826d3b1706f7a",
     "BE/EduMate/EduMate/src/main/resources/application.yml": "ae7e934ff6fc7875752167e5ee46f0828bfef624555bc780a0c145cd90cc2aff",
     "scripts/w11.ps1": "c92994b7d3161c326a1ebf7219f53b161c470bfc8de343713d0be054e754e90e",
